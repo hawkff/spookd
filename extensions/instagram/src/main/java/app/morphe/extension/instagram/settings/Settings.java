@@ -254,6 +254,7 @@ public class Settings {
     public static final BooleanSetting HIDE_REELS_TAB_HEADER = new BooleanSetting("hide_reels_tab_header", false, REQUIRED);
     public static final BooleanSetting RESTORE_ACCOUNT_SEARCH = new BooleanSetting("restore_account_search", false, REQUIRED);
     public static final BooleanSetting HIDE_MUSE = new BooleanSetting("hide_muse", false, REQUIRED);
+    public static final BooleanSetting HIDE_META_PROMOTIONS = new BooleanSetting("hide_meta_promotions", false, REQUIRED);
     public static final BooleanSetting DISABLE_APP_HAPTICS = new BooleanSetting("disable_app_haptics", false, NOT_REQUIRED);
     public static final BooleanSetting TRACK_VISITED_PROFILES = new BooleanSetting("track_visited_profiles", false, NOT_REQUIRED);
     // Days between automatic Profile analyzer scans; "0" turns them off.
@@ -294,6 +295,7 @@ public class Settings {
             RESTORE_ACCOUNT_SEARCH.key,
             REELS_HOLD_TO_PAUSE.key,
             HIDE_MUSE.key,
+            HIDE_META_PROMOTIONS.key,
             HIDE_COUNTS.key,
             CONFIRM_DOUBLE_TAP_LIKE.key,
             SETTINGS_LOCK.key,

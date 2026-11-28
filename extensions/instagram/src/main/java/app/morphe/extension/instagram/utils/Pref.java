@@ -316,6 +316,10 @@ public class Pref {
         return on(Settings.HIDE_MUSE) && SettingsStatus.hideMuse;
     }
 
+    public static boolean hideMetaPromotions() {
+        return on(Settings.HIDE_META_PROMOTIONS) && SettingsStatus.hideMetaPromotions;
+    }
+
     public static boolean squareExploreGrid() {
         return on(Settings.SQUARE_EXPLORE_GRID) && SettingsStatus.squareExploreGrid;
     }
