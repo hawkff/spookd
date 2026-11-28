@@ -7,6 +7,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.KeyguardManager;
+import android.content.Context;
 import android.os.Looper;
 import android.view.WindowManager;
 
@@ -23,7 +24,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import app.morphe.extension.instagram.patches.dm.InboxLock;
-import app.morphe.extension.instagram.utils.Pref;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, manifest = Config.NONE)
@@ -34,13 +34,13 @@ public final class SettingsLockTest {
     public void setUp() {
         SettingsLock.installed = false;
         SettingsLock.unlocked = false;
-        SettingsLock.startedActivities = 0;
-        SettingsLock.stored = () -> switchOn[0];
+        SettingsLock.started.clear();
+        SettingsLock.stored = context -> switchOn[0];
     }
 
     @After
     public void tearDown() throws Exception {
-        SettingsLock.stored = Pref::settingsLock;
+        SettingsLock.stored = SettingsLock::storedSwitch;
         setPrompting(false);
     }
 
@@ -221,6 +221,34 @@ public final class SettingsLockTest {
 
     private static boolean isSecure(Activity activity) {
         return (activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0;
+    }
+
+    @Test
+    public void theSwitchIsReadFromTheFileItsRowWrites() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        SettingsLock.stored = SettingsLock::storedSwitch;
+        activity.getSharedPreferences("piko_settings", Context.MODE_PRIVATE).edit()
+                .putBoolean("settings_lock", true).commit();
+        try {
+            assertTrue(SettingsLock.storedSwitch(activity));
+        } finally {
+            activity.getSharedPreferences("piko_settings", Context.MODE_PRIVATE).edit().clear().commit();
+        }
+    }
+
+    @Test
+    public void watchingFromTheFirstSettingsLaunchStillClosesSettingsOnLeavingTheApp() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).create();
+        Activity activity = controller.get();
+        secure(activity, true);
+        switchOn[0] = true;
+        SettingsLock.unlocked = true;
+
+        // No startup hook ran: the launch itself starts watching, before its screen starts.
+        SettingsLock.open(activity, () -> { }, () -> { });
+        controller.start().resume().pause().stop();
+
+        assertTrue(activity.isFinishing());
     }
 
     private static void setPrompting(boolean prompting) throws Exception {

@@ -18,10 +18,10 @@ import android.view.WindowManager;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
+import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
-import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -34,8 +34,9 @@ public final class SettingsLock {
     // Package-private so tests can start from a fresh process state and stand in the switch.
     static boolean installed;
     static boolean unlocked;
-    static int startedActivities;
-    static BooleanSupplier stored = Pref::settingsLock;
+    static Predicate<Context> stored = SettingsLock::storedSwitch;
+    // Started activities seen since watching began; one stopped before that is simply not in it.
+    static final Set<Activity> started = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Set<Activity> screens = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Set<Activity> resumed = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -44,7 +45,13 @@ public final class SettingsLock {
 
     /** Whether the lock applies: the switch is on and a secure screen lock exists, so it never locks the user out. */
     static boolean enabled(Context context) {
-        return stored.getAsBoolean() && InboxLock.canConfirmCredential(context);
+        return stored.test(context) && InboxLock.canConfirmCredential(context);
+    }
+
+    /** The switch as its row stored it: the settings file, read through the screen's own context. */
+    static boolean storedSwitch(Context context) {
+        return context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE)
+                .getBoolean(Settings.SETTINGS_LOCK.key, false);
     }
 
     /** From the settings switch: false, with a toast, when there is no secure screen lock to ask for. */
@@ -58,14 +65,19 @@ public final class SettingsLock {
         return true;
     }
 
-    /** Called with the first resumed activity, the only started one then, so leaving the app can be told apart. Never throws. */
+    /** Called with the first resumed activity, so leaving the app can be told apart from then on. Never throws. */
     static void install(Activity first) {
+        watch(first);
+        started.add(first);
+        resumed.add(first);
+    }
+
+    // Also called from each settings launch, so closing on leaving the app never depends on the startup hook.
+    private static void watch(Activity activity) {
         if (installed) return;
         installed = true;
-        startedActivities = 1;
-        resumed.add(first);
         try {
-            register(first.getApplication());
+            register(activity.getApplication());
         } catch (Throwable t) {
             Logger.printException(() -> "Settings lock: cannot watch the app's activities", t);
         }
@@ -73,13 +85,13 @@ public final class SettingsLock {
 
     private static void register(Application app) {
         app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityStarted(Activity activity) { startedActivities++; }
+            @Override public void onActivityStarted(Activity activity) { started.add(activity); }
 
             @Override
             public void onActivityStopped(Activity activity) {
-                startedActivities = Math.max(0, startedActivities - 1);
+                started.remove(activity);
                 // A rotation stops and restarts the activity; only really leaving the app locks again.
-                if (startedActivities == 0 && !activity.isChangingConfigurations()) lock(activity);
+                if (started.isEmpty() && !activity.isChangingConfigurations()) lock(activity);
             }
 
             @Override public void onActivityCreated(Activity a, Bundle b) { }
@@ -107,14 +119,10 @@ public final class SettingsLock {
      * an already resumed activity is followed by {@code resumedInit}, the init its resume would run.
      */
     static void open(Activity activity, Runnable setup, Runnable resumedInit) {
-        boolean ask;
-        try {
-            ask = !unlocked && enabled(activity);
-        } catch (Throwable t) {
-            Logger.printException(() -> "Settings lock: cannot read its state, opening settings", t);
-            ask = false;
-        }
-        if (!ask) {
+        watch(activity);
+        String decision = decide(activity);
+        Logger.printInfo(() -> "Settings lock: " + decision);
+        if (!"asked".equals(decision)) {
             show(activity, setup, resumedInit);
             return;
         }
@@ -134,6 +142,19 @@ public final class SettingsLock {
         } catch (Throwable t) {
             Logger.printException(() -> "Settings lock: prompt failed, opening settings", t);
             show(activity, setup, resumedInit);
+        }
+    }
+
+    /** asked, unlocked, disabled, no secure lock, or unreadable, which opens settings. */
+    private static String decide(Activity activity) {
+        try {
+            if (unlocked) return "unlocked";
+            if (!stored.test(activity)) return "disabled";
+            if (!InboxLock.canConfirmCredential(activity)) return "no secure lock";
+            return "asked";
+        } catch (Throwable t) {
+            Logger.printException(() -> "Settings lock: cannot read its state, opening settings", t);
+            return "unreadable";
         }
     }
 
@@ -166,7 +187,7 @@ public final class SettingsLock {
     // The recents preview is taken after the app is left, too late for closing the screens to keep it out.
     private static void hideFromRecents(Activity activity) {
         try {
-            if (!stored.getAsBoolean()) return;
+            if (!stored.test(activity)) return;
             // Android 13 and newer keep ordinary screenshots working; older ones can only mark the window secure.
             if (Build.VERSION.SDK_INT >= 33) {
                 activity.setRecentsScreenshotEnabled(false);
