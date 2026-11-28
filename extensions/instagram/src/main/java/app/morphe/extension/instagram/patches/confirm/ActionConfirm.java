@@ -61,7 +61,6 @@ public final class ActionConfirm {
     // Double tap like surfaces, as stored in confirm_double_tap_like.
     static final String POSTS = "posts";
     static final String REELS = "reels";
-    static final String MESSAGES = "messages";
 
     // Set only while an approved action runs again: what it was about, and how it looked when asked.
     private static Object pendingToken;
@@ -557,11 +556,6 @@ public final class ActionConfirm {
     /** From a Reel's double tap, on the main thread, before Instagram likes the Reel. */
     public static boolean allowReelDoubleTap(GestureDetector.OnDoubleTapListener listener, MotionEvent event) {
         return allowDoubleTapLike(listener, event, REELS, Pref::disableDoubleTapReel, "spookd_confirm_reel_like_title");
-    }
-
-    /** From a message's double tap, on the main thread, before Instagram likes the message. */
-    public static boolean allowMessageDoubleTap(GestureDetector.OnDoubleTapListener listener, MotionEvent event) {
-        return allowDoubleTapLike(listener, event, MESSAGES, Pref::disableDoubleTapMessage, "spookd_confirm_message_like_title");
     }
 
     /**

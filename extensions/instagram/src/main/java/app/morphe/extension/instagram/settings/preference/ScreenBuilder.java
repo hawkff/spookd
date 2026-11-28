@@ -1380,8 +1380,8 @@ public class ScreenBuilder {
                 MultiSelectListPref doubleTap = (MultiSelectListPref) helper.multiSelectListPref(
                         str("spookd_confirm_double_tap_like"), str("spookd_confirm_double_tap_like_desc"), Settings.CONFIRM_DOUBLE_TAP_LIKE);
                 doubleTap.setEntries(new CharSequence[]{
-                        str("spookd_gallery_tab_posts"), str("spookd_navigation_tab_reels"), str("spookd_navigation_tab_messages")});
-                doubleTap.setEntryValues(new CharSequence[]{"posts", "reels", "messages"});
+                        str("spookd_gallery_tab_posts"), str("spookd_navigation_tab_reels")});
+                doubleTap.setEntryValues(new CharSequence[]{"posts", "reels"});
                 addPreference(confirmations, doubleTap);
             }
             if (SettingsStatus.confirmDisappearingMessages) {

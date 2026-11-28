@@ -6,7 +6,6 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
-import app.spookd.patches.instagram.misc.distractionFree.doubleTap.MessageGestureOnDoubleTapFingerprint
 import app.spookd.patches.instagram.misc.distractionFree.doubleTap.PostOnDoubleTapFingerprint
 import app.spookd.patches.instagram.misc.distractionFree.doubleTap.ReelOnDoubleTapFingerprint
 import app.spookd.patches.instagram.misc.settings.settingsPatch
@@ -51,7 +50,7 @@ private fun MutableMethod.addDoubleTapGate(entry: String): Boolean {
 val confirmDoubleTapLikePatch =
     patch(
         name = "Confirm double-tap likes",
-        description = "Adds an option to ask before a double tap likes a post, Reel or message.",
+        description = "Adds an option to ask before a double tap likes a post or Reel.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
         dependsOn(settingsPatch)
@@ -61,7 +60,6 @@ val confirmDoubleTapLikePatch =
             val added = listOf(
                 PostOnDoubleTapFingerprint to "allowPostDoubleTap",
                 ReelOnDoubleTapFingerprint to "allowReelDoubleTap",
-                MessageGestureOnDoubleTapFingerprint to "allowMessageDoubleTap",
             ).count { (fingerprint, entry) -> fingerprint.matchOrNull()?.method?.addDoubleTapGate(entry) == true }
             if (added > 0) enableSettings("confirmDoubleTapLike")
         }

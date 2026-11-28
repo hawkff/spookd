@@ -14,26 +14,25 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 
 public class DoubleTapConfirmTest {
-    private static final Set<String> POSTS_AND_MESSAGES =
-            new HashSet<>(Arrays.asList(ActionConfirm.POSTS, ActionConfirm.MESSAGES));
+    private static final Set<String> POSTS_ONLY =
+            new HashSet<>(Arrays.asList(ActionConfirm.POSTS));
 
     @Test
     public void onlySelectedSurfacesAreAsked() {
-        assertTrue(ActionConfirm.asksDoubleTap(POSTS_AND_MESSAGES, ActionConfirm.POSTS, () -> false));
-        assertTrue(ActionConfirm.asksDoubleTap(POSTS_AND_MESSAGES, ActionConfirm.MESSAGES, () -> false));
-        assertFalse(ActionConfirm.asksDoubleTap(POSTS_AND_MESSAGES, ActionConfirm.REELS, () -> false));
+        assertTrue(ActionConfirm.asksDoubleTap(POSTS_ONLY, ActionConfirm.POSTS, () -> false));
+        assertFalse(ActionConfirm.asksDoubleTap(POSTS_ONLY, ActionConfirm.REELS, () -> false));
         assertFalse(ActionConfirm.asksDoubleTap(Collections.emptySet(), ActionConfirm.POSTS, () -> false));
     }
 
     @Test
     public void disabledDoubleTapLikeWinsOverTheQuestion() {
-        assertFalse(ActionConfirm.asksDoubleTap(POSTS_AND_MESSAGES, ActionConfirm.POSTS, () -> true));
+        assertFalse(ActionConfirm.asksDoubleTap(POSTS_ONLY, ActionConfirm.POSTS, () -> true));
     }
 
     @Test
     public void disabledSwitchIsReadOnlyForSelectedSurfaces() {
         AtomicInteger reads = new AtomicInteger();
-        ActionConfirm.asksDoubleTap(POSTS_AND_MESSAGES, ActionConfirm.REELS, () -> reads.incrementAndGet() > 0);
+        ActionConfirm.asksDoubleTap(POSTS_ONLY, ActionConfirm.REELS, () -> reads.incrementAndGet() > 0);
         assertEquals(0, reads.get());
     }
 

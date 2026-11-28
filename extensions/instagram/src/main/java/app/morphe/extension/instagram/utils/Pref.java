@@ -761,7 +761,7 @@ public class Pref {
         return on(Settings.CONFIRM_COMMENT_LIKE);
     }
 
-    /** The surfaces whose double tap like asks first: "posts", "reels", "messages" (confirm_double_tap_like). */
+    /** The surfaces whose double tap like asks first: "posts", "reels" (confirm_double_tap_like). */
     public static Set<String> confirmDoubleTapLike() {
         return SettingsStatus.confirmDoubleTapLike && !SafeStartup.featuresOff()
                 ? SharedPref.getSetPref(Settings.CONFIRM_DOUBLE_TAP_LIKE) : Collections.emptySet();
