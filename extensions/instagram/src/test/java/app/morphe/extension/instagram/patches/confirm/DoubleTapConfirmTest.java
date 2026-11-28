@@ -37,6 +37,17 @@ public class DoubleTapConfirmTest {
     }
 
     @Test
+    public void copiedTapIsRecycledOnceWhenApprovalIsFollowedByDismissal() {
+        AtomicInteger recycles = new AtomicInteger();
+        Runnable recycle = ActionConfirm.once(recycles::incrementAndGet);
+
+        recycle.run();
+        recycle.run();
+
+        assertEquals(1, recycles.get());
+    }
+
+    @Test
     public void approvedDoubleTapReplaysOnTheSameListenerOnly() {
         Object listener = new Object();
         Object other = new Object();

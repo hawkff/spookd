@@ -574,11 +574,35 @@ public final class ActionConfirm {
             }
             // Instagram recycles the gesture's event once the tap is handled.
             MotionEvent tap = MotionEvent.obtain(event);
-            return !ask(null, LIKE, str(title), listener, state, () -> listener.onDoubleTap(tap));
+            Runnable recycle = once(tap::recycle);
+            try {
+                boolean shown = ask(null, LIKE, str(title), listener, state, () -> {
+                    try {
+                        listener.onDoubleTap(tap);
+                    } finally {
+                        recycle.run();
+                    }
+                }, recycle);
+                if (!shown) recycle.run();
+                return !shown;
+            } catch (Throwable t) {
+                recycle.run();
+                throw t;
+            }
         } catch (Throwable t) {
             Logger.printException(() -> "allowDoubleTapLike failure", t);
             return true;
         }
+    }
+
+    /** {@code action} the first time the result runs, nothing after. */
+    static Runnable once(Runnable action) {
+        boolean[] ran = {false};
+        return () -> {
+            if (ran[0]) return;
+            ran[0] = true;
+            action.run();
+        };
     }
 
     /** Whether a double tap on {@code surface} is asked; a disabled double tap like does nothing, so it is not. */
