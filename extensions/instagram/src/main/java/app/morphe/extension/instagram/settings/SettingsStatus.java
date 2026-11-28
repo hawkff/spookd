@@ -287,11 +287,13 @@ public class SettingsStatus {
     public static void restoreAccountSearch() { restoreAccountSearch = true; }
     public static boolean hideMuse = false;
     public static void hideMuse() { hideMuse = true; }
+    public static boolean hideCounts = false;
+    public static void hideCounts() { hideCounts = true; }
     public static boolean distractionFreeSection() {
         return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
                 || hideCommentEmojiBar || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
                 || hideRecentSearches || squareExploreGrid || hideReelsCommentBar || hideChatBlendButton || hideInboxInstants || hideReelsTabHeader
-                || restoreAccountSearch || hideMuse);
+                || restoreAccountSearch || hideMuse || hideCounts);
     }
 
     //Misc section.
@@ -352,12 +354,14 @@ public class SettingsStatus {
     public static boolean confirmDmActionsSection() {
         return confirmDisappearingMessages || confirmDmReactions || confirmVoiceMessages;
     }
+    public static boolean confirmDoubleTapLike = false;
+    public static void confirmDoubleTapLike() { confirmDoubleTapLike = true; }
     public static boolean refreshControls = false;
     public static void refreshControls() { refreshControls = true; }
     public static boolean confirmationsSection() {
         return confirmFollow || confirmFeedLike || confirmReelLike || confirmReelRepost || confirmComment || confirmCommentSheet
                 || confirmUnfollow || confirmFeedRepost || confirmStoryLike || confirmStoryReaction || confirmCall || confirmFollowRequest
-                || confirmRefresh || confirmCommentLike || confirmDmActionsSection();
+                || confirmRefresh || confirmCommentLike || confirmDmActionsSection() || confirmDoubleTapLike;
     }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
@@ -498,6 +502,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_hide_reshare_button"),SettingsStatus.hideReshareButton);
         FLAGS.put(str("spookd_hide_save_buttons"), SettingsStatus.hideSaveButtons);
         FLAGS.put(str("spookd_hide_likes"), SettingsStatus.hideLikes);
+        FLAGS.put(str("spookd_hide_counts"), SettingsStatus.hideCounts);
         FLAGS.put(str("spookd_hide_share_button"), SettingsStatus.hideShareButton);
         FLAGS.put(str("spookd_improve_image_viewing"),SettingsStatus.improveImageViewing);
         FLAGS.put(str("spookd_resume_reels_after_scrolling"), SettingsStatus.resumeReelsAfterScrolling);
@@ -551,6 +556,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_confirm_follow_request"), SettingsStatus.confirmFollowRequest);
         FLAGS.put(str("spookd_confirm_refresh"), SettingsStatus.confirmRefresh);
         FLAGS.put(str("spookd_confirm_comment_like"), SettingsStatus.confirmCommentLike);
+        FLAGS.put(str("spookd_confirm_double_tap_like"), SettingsStatus.confirmDoubleTapLike);
         FLAGS.put(str("spookd_patch_confirm_disappearing"), SettingsStatus.confirmDisappearingMessages);
         FLAGS.put(str("spookd_patch_confirm_dm_reactions"), SettingsStatus.confirmDmReactions);
         FLAGS.put(str("spookd_patch_confirm_voice_messages"), SettingsStatus.confirmVoiceMessages);

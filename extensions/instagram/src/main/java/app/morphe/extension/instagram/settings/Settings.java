@@ -96,6 +96,8 @@ public class Settings {
     public static final BooleanSetting CONFIRM_FOLLOW_REQUEST = new BooleanSetting("confirm_follow_request", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_REFRESH = new BooleanSetting("confirm_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_COMMENT_LIKE = new BooleanSetting("confirm_comment_like", false, NOT_REQUIRED);
+    // "posts", "reels".
+    public static final StringSetting CONFIRM_DOUBLE_TAP_LIKE = new StringSetting("confirm_double_tap_like", "", NOT_REQUIRED);
     // Pre-selection key; migrated once to CONFIRM_DM_ACTIONS_ON in Pref.
     public static final BooleanSetting CONFIRM_DM_ACTIONS = new BooleanSetting("confirm_dm_actions", false, NOT_REQUIRED);
     public static final StringSetting CONFIRM_DM_ACTIONS_ON = new StringSetting("confirm_dm_actions_on", "", NOT_REQUIRED);
@@ -126,6 +128,8 @@ public class Settings {
     // Pre-per-surface key; migrated once to the surfaces selection in Pref.
     public static final BooleanSetting HIDE_SAVE_BUTTONS_LEGACY = new BooleanSetting("hide_save_buttons", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_RESHARE_BUTTON = new BooleanSetting("hide_reshare_button", false, NOT_REQUIRED);
+    // "likes", "comments", "reposts", "shares", "saves"; Instagram keeps liked-by text it built until restart.
+    public static final StringSetting HIDE_COUNTS = new StringSetting("hide_counts", "", REQUIRED);
     public static final BooleanSetting INBOX_LOCK = new BooleanSetting("inbox_lock", false, REQUIRED);
     public static final BooleanSetting INBOX_LOCK_NOTIFICATIONS = new BooleanSetting("inbox_lock_notifications", false, NOT_REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
@@ -196,6 +200,8 @@ public class Settings {
     // Opt-in private gallery cleanup; "0" turns each limit off.
     public static final StringSetting GALLERY_MAX_AGE_DAYS = new StringSetting("gallery_max_age_days", "0", NOT_REQUIRED);
     public static final StringSetting GALLERY_MAX_SIZE_GB = new StringSetting("gallery_max_size_gb", "0", NOT_REQUIRED);
+    // Rows the download history keeps; lowering it drops the oldest at once.
+    public static final StringSetting DOWNLOAD_HISTORY_LIMIT = new StringSetting("download_history_limit", "500", NOT_REQUIRED);
     public static final BooleanSetting HOME_LONG_PRESS_GALLERY = new BooleanSetting("home_long_press_gallery", false, NOT_REQUIRED);
     public static final BooleanSetting GALLERY_PICKER = new BooleanSetting("gallery_picker", false, NOT_REQUIRED);
     public static final BooleanSetting STORY_STICKER_GALLERY = new BooleanSetting("story_sticker_gallery", false, NOT_REQUIRED);
@@ -262,6 +268,7 @@ public class Settings {
     public static final StringSetting PRESENCE_REFRESH_MINUTES = new StringSetting("presence_refresh_minutes", "default", NOT_REQUIRED);
     public static final BooleanSetting HOLD_SEND_COPY_LINK = new BooleanSetting("hold_send_copy_link", false, REQUIRED);
     public static final BooleanSetting OPEN_SETTINGS_ON_LAUNCH = new BooleanSetting("open_settings_on_launch", false, NOT_REQUIRED);
+    public static final BooleanSetting SETTINGS_LOCK = new BooleanSetting("settings_lock", false, NOT_REQUIRED);
     // Megabytes; "0" turns it off.
     public static final StringSetting AUTO_CLEAR_CACHE_MB = new StringSetting("auto_clear_cache_mb", "0", NOT_REQUIRED);
     public static final BooleanSetting SHOW_NEW_LABELS = new BooleanSetting("show_new_labels", true, NOT_REQUIRED);
@@ -287,6 +294,10 @@ public class Settings {
             RESTORE_ACCOUNT_SEARCH.key,
             REELS_HOLD_TO_PAUSE.key,
             HIDE_MUSE.key,
+            HIDE_COUNTS.key,
+            CONFIRM_DOUBLE_TAP_LIKE.key,
+            SETTINGS_LOCK.key,
+            DOWNLOAD_HISTORY_LIMIT.key,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"
