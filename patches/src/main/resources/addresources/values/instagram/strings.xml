@@ -679,6 +679,8 @@
     <string name="spookd_download_options">Download options</string>
     <string name="spookd_copy_media_link">Copy media link</string>
     <string name="spookd_copied_media_link">Copied media link</string>
+    <string name="spookd_copied_media_links">Copied %1$d media links</string>
+    <string name="spookd_download_copy_all_links">Copy all links</string>
     <string name="spookd_download_all">Download all</string>
     <string name="spookd_downloading_media">Downloading: </string>
     <string name="spookd_downloaded_media">Downloaded: </string>

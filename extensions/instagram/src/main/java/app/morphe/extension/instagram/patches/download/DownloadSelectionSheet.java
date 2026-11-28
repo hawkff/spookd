@@ -128,15 +128,12 @@ final class DownloadSelectionSheet {
         actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         actions.setPadding(dp(8), 0, dp(8), 0);
 
-        selectAll = new Button(context);
-        SpookdType.apply(selectAll, SpookdType.LABEL);
-        selectAll.setAllCaps(false);
-        selectAll.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-        selectAll.setPadding(dp(12), 0, dp(12), 0);
-        selectAll.setMinWidth(0);
-        selectAll.setMinimumWidth(0);
-        selectAll.setStateListAnimator(null);
-        applyPressedBackground(selectAll);
+        Button copyAll = textButton();
+        copyAll.setText(str("spookd_download_copy_all_links"));
+        copyAll.setOnClickListener(v -> copySelectedLinks(media));
+        actions.addView(copyAll, new LinearLayout.LayoutParams(-2, dp(48)));
+
+        selectAll = textButton();
         selectAll.setOnClickListener(v -> {
             boolean select = selectedIndexes().size() != checks.size();
             for (CheckBox check : checks) check.setChecked(select);
@@ -256,6 +253,35 @@ final class DownloadSelectionSheet {
         return row;
     }
 
+    private void copySelectedLinks(DownloadMediaGroup media) {
+        try {
+            // With nothing selected it copies every item's link.
+            List<Integer> indexes = selectedIndexes();
+            List<String> urls = new ArrayList<>();
+            for (int index = 0; index < checks.size(); index++) {
+                if (indexes.isEmpty() || indexes.contains(index)) urls.add(media.itemAt(index).getMediaLink());
+            }
+            String links = linkLines(urls);
+            if (links.isEmpty()) throw new IllegalStateException("Missing media links");
+            Utils.setClipboard(links);
+            Utils.showToastShort(str("spookd_copied_media_links", links.split("\n").length));
+        } catch (Exception e) {
+            Logger.printException(() -> "Could not copy the selected media links", e);
+            Utils.showToastShort(str("spookd_media_link_unavailable"));
+        }
+    }
+
+    /** One viewable link per line, in order; missing links are left out. */
+    static String linkLines(List<String> urls) {
+        StringBuilder lines = new StringBuilder();
+        for (String url : urls) {
+            if (url == null || url.trim().isEmpty()) continue;
+            if (lines.length() > 0) lines.append('\n');
+            lines.append(MediaUrls.forViewing(url.trim()));
+        }
+        return lines.toString();
+    }
+
     private List<Integer> selectedIndexes() {
         List<Integer> indexes = new ArrayList<>();
         for (int index = 0; index < checks.size(); index++) if (checks.get(index).isChecked()) indexes.add(index);
@@ -295,6 +321,19 @@ final class DownloadSelectionSheet {
                     : flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
         dialog.show();
+    }
+
+    private Button textButton() {
+        Button button = new Button(context);
+        SpookdType.apply(button, SpookdType.LABEL);
+        button.setAllCaps(false);
+        button.setTextColor(InstagramPreferenceStyle.primaryTextColor());
+        button.setPadding(dp(12), 0, dp(12), 0);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setStateListAnimator(null);
+        applyPressedBackground(button);
+        return button;
     }
 
     private ImageButton iconButton(String drawable, String description) {
