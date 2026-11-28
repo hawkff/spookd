@@ -13,13 +13,13 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.constants.ExtensionStrings;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
-import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.instagram.utils.Pref;
@@ -36,6 +36,7 @@ public final class DownloadHistory {
     static final String DOWNLOADING = "downloading";
     static final String SAVED = "saved";
     static final String FAILED = "failed";
+    static final String CANCELLED = "cancelled";
     private static final String TABLE = "download_history";
 
     // Failed requests of this process by row, so a retry runs the same request through the download writer again.
@@ -46,6 +47,11 @@ public final class DownloadHistory {
                     return size() > MAX_LIMIT;
                 }
             });
+
+    // Rows whose transfer runs on a cancellable downloader now, by id.
+    private static final Map<Long, Row> transferring = new ConcurrentHashMap<>();
+    // The row each download thread is saving.
+    private static final ThreadLocal<Row> current = new ThreadLocal<>();
 
     // Package-private so tests can stand in a store.
     static volatile DownloadHistory instance;
@@ -186,6 +192,13 @@ public final class DownloadHistory {
         update(id, values);
     }
 
+    synchronized void cancelled(long id) {
+        ContentValues values = new ContentValues();
+        values.put("status", CANCELLED);
+        values.putNull("error");
+        update(id, values);
+    }
+
     synchronized void failed(long id, String error) {
         ContentValues values = new ContentValues();
         values.put("status", FAILED);
@@ -274,6 +287,25 @@ public final class DownloadHistory {
         return request != null && alive(request, now);
     }
 
+    /** Download thread: {@code row}'s transfer can be cancelled from now on; false when it has no row id. */
+    static boolean cancellable(Row row) {
+        if (row.id < 0) return false;
+        if (transferring.putIfAbsent(row.id, row) == null) changed();
+        return true;
+    }
+
+    /** Whether row {@code id} is transferring and was not cancelled yet. */
+    static boolean canCancel(long id) {
+        Row row = transferring.get(id);
+        return row != null && !row.cancelRequested;
+    }
+
+    /** Any thread: stops row {@code id}'s transfer at its next write; nothing happens when it is not transferring. */
+    static void cancel(long id) {
+        Row row = transferring.get(id);
+        if (row != null) row.cancelRequested = true;
+    }
+
     /** When row {@code id}'s retry link expires, in epoch ms; 0 when it has none or cannot be retried. */
     static long retryExpiresAt(long id) {
         DownloadRequest request = retryable.get(id);
@@ -290,7 +322,7 @@ public final class DownloadHistory {
         if (!alive(request, now)) return false;
         // Without the folder grant the writer opens the folder picker instead, so the row stays retryable.
         if (request.privateTarget == null && !StorageUtils.checkStoragePermissions()) retryable.put(id, request);
-        new MediaDownloader(context).enqueue(request);
+        new CancellableDownloader(context).enqueue(request);
         return true;
     }
 
@@ -305,14 +337,34 @@ public final class DownloadHistory {
         private final GalleryItem item;
         private volatile long id = -1;
         private volatile long galleryId = -1;
+        private volatile boolean cancelRequested;
 
         private Row(DownloadRequest request, GalleryItem item) {
             this.request = request;
             this.item = item;
         }
 
+        /** The row the calling download thread is saving; null when none. */
+        static Row current() {
+            return current.get();
+        }
+
+        long id() {
+            return id;
+        }
+
+        boolean quiet() {
+            return request.quiet;
+        }
+
+        void checkCancelled() throws CancellableDownloader.Cancelled {
+            if (cancelRequested) throw new CancellableDownloader.Cancelled();
+        }
+
         @Override
         public void started() {
+            current.set(this);
+            cancelRequested = false;
             try {
                 galleryId = -1;
                 if (id < 0) {
@@ -333,12 +385,17 @@ public final class DownloadHistory {
 
         @Override
         public void ended(boolean saved, Uri document, Throwable error) {
+            current.remove();
+            transferring.remove(id);
             try {
                 // Ended before it started: it failed or was skipped while claiming its file.
                 if (id < 0) id = get().start(item.kind, item.ownerUsername, request.fileName);
                 if (saved) {
                     get().saved(id, request.fileName, galleryId < 0 ? null : galleryId,
                             document == null ? null : document.toString());
+                } else if (error instanceof CancellableDownloader.Cancelled) {
+                    retryable.put(id, request);
+                    get().cancelled(id);
                 } else {
                     // Retry is published before the change reaches an open screen.
                     if (error != null) retryable.put(id, request);

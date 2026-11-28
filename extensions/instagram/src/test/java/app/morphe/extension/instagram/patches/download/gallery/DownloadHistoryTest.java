@@ -160,6 +160,43 @@ public final class DownloadHistoryTest {
     }
 
     @Test
+    public void aCancelledTransferEndsCancelledAndRetryable() {
+        DownloadHistory.Row row = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
+        row.started();
+        assertSame(row, DownloadHistory.Row.current());
+        long id = only().id;
+        assertFalse(DownloadHistory.canCancel(id));
+        assertTrue(DownloadHistory.cancellable(row));
+        assertTrue(DownloadHistory.canCancel(id));
+
+        DownloadHistory.cancel(id);
+        assertFalse(DownloadHistory.canCancel(id));
+        CancellableDownloader.Cancelled cancelled = null;
+        try {
+            row.checkCancelled();
+        } catch (CancellableDownloader.Cancelled e) {
+            cancelled = e;
+        }
+        assertTrue(cancelled != null);
+        row.ended(false, null, cancelled);
+
+        DownloadHistory.Entry entry = only();
+        assertEquals(DownloadHistory.CANCELLED, entry.status);
+        assertNull(entry.error);
+        assertNull(DownloadHistory.Row.current());
+        assertTrue(DownloadHistory.canRetry(id, NOW));
+        assertEquals(Collections.singletonList(id), ids(history.list(DownloadHistory.CANCELLED, null)));
+        assertTrue(history.list(DownloadHistory.FAILED, null).isEmpty());
+
+        // A retry starts uncancelled.
+        row.started();
+        assertTrue(DownloadHistory.cancellable(row));
+        assertTrue(DownloadHistory.canCancel(id));
+        row.ended(true, null, null);
+        assertFalse(DownloadHistory.canCancel(id));
+    }
+
+    @Test
     public void aDuplicateRejectedWhileAnotherSavesTheFileAddsNoRow() {
         DownloadHistory.Row row = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
 

@@ -42,6 +42,7 @@ import java.util.TreeSet;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.patches.download.gallery.CancellableDownloader;
 import app.morphe.extension.instagram.patches.download.gallery.DownloadHistory;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
@@ -85,7 +86,7 @@ public class DownloadUtils {
 
     private static synchronized MediaDownloader getDownloadAllDownloader(Context context) {
         if (downloadAllDownloader == null) {
-            downloadAllDownloader = new MediaDownloader(context);
+            downloadAllDownloader = new CancellableDownloader(context);
         }
         return downloadAllDownloader;
     }
@@ -375,7 +376,7 @@ public class DownloadUtils {
         }
         MediaDownloader downloader = position == -1
                 ? getDownloadAllDownloader(context)
-                : new MediaDownloader(context);
+                : new CancellableDownloader(context);
         String username = mediaInfo.getUserData().getUsername();
         String subFolder = getSubfolderName(username);
 
@@ -463,7 +464,7 @@ public class DownloadUtils {
     }
 
     private static MediaDownloader firstFrameDownloader(Context context, MediaInterface video, long coverPixels) {
-        return new MediaDownloader(context) {
+        return new CancellableDownloader(context) {
             private boolean attempted;
 
             @Override
@@ -1092,7 +1093,7 @@ public class DownloadUtils {
             Utils.showToastShort(str("spookd_no_internet"));
             return;
         }
-        MediaDownloader downloader = new MediaDownloader(context);
+        MediaDownloader downloader = new CancellableDownloader(context);
         downloader.enqueue(request);
     }
 

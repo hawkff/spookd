@@ -717,6 +717,8 @@
     <string name="spookd_download_history_filter_failed">Failed</string>
     <string name="spookd_download_history_filter_done">Done</string>
     <string name="spookd_download_history_filter_audio">Audio</string>
+    <string name="spookd_download_history_filter_cancelled">Cancelled</string>
+    <string name="spookd_download_history_cancelled">cancelled</string>
     <string name="spookd_download_history_limit_desc">Keeps the newest %1$s downloads. Lowering it removes older entries at once; saved files are kept.</string>
     <string name="spookd_save_downloads_to_phone_storage">Save downloads to phone storage</string>
     <string name="spookd_save_downloads_to_phone_storage_desc">Saves downloads to the download folder. When off, downloads go to the private gallery, which lives inside Instagram and is deleted when Instagram\'s data is cleared or Instagram is uninstalled. Export copies items out to phone storage.</string>

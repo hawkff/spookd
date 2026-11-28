@@ -23,7 +23,7 @@ import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Set;
 
-import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
+import app.morphe.extension.instagram.patches.download.gallery.CancellableDownloader;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
@@ -130,7 +130,7 @@ public final class AudioPageDownload {
             String folder = Constants.DEFAULT_AUDIO_FOLDER;
             GalleryItem item = new GalleryItem(GalleryTab.of(null, null, folder), GalleryItem.AUDIO, artist,
                     null, null, audioPageLink(audio.getAudioId()), Gallery.accountId(), null);
-            new MediaDownloader(context).enqueue(DownloadUtils.createDownloadRequest(url, folder,
+            new CancellableDownloader(context).enqueue(DownloadUtils.createDownloadRequest(url, folder,
                     audioFileName(artist, audio.getAudioName(), url), item));
         } catch (Exception e) {
             Logger.printException(() -> "AudioPageDownload: download failed", e);
