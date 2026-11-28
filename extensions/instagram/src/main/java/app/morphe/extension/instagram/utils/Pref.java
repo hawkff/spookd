@@ -574,8 +574,12 @@ public class Pref {
         return on(Settings.UNLIMITED_REPLAYS) && SettingsStatus.unlimitedReplaysOnEphemeralMedia;
     }
 
+    private static final Cached<Boolean> HIDE_LIKES =
+            new Cached<>(() -> SharedPref.getBooleanPref(Settings.HIDE_LIKES), Settings.HIDE_LIKES.key);
+
+    /** Read on every feed, Reels and story like button bind. */
     public static boolean hideLikes() {
-        return on(Settings.HIDE_LIKES) && SettingsStatus.hideLikes;
+        return SettingsStatus.hideLikes && !SafeStartup.featuresOff() && HIDE_LIKES.get();
     }
 
     public static boolean showLikeButton(boolean visible) {
@@ -588,6 +592,14 @@ public class Pref {
 
     public static boolean hideShareButton() {
         return on(Settings.HIDE_SHARE_BUTTON) && SettingsStatus.hideShareButton;
+    }
+
+    private static final Cached<Set<String>> HIDE_COUNTS =
+            new Cached<>(() -> SharedPref.getSetPref(Settings.HIDE_COUNTS), Settings.HIDE_COUNTS.key);
+
+    /** The counts hidden next to feed and Reels buttons (hide_counts); read on every feed and Reels bind. */
+    public static Set<String> hideCounts() {
+        return SettingsStatus.hideCounts && !SafeStartup.featuresOff() ? HIDE_COUNTS.get() : Collections.emptySet();
     }
 
     private static final Cached<Set<String>> HIDE_SAVE_BUTTON_SURFACES = new Cached<>(
@@ -751,6 +763,12 @@ public class Pref {
 
     public static boolean confirmCommentLike() {
         return on(Settings.CONFIRM_COMMENT_LIKE);
+    }
+
+    /** The surfaces whose double tap like asks first: "posts", "reels" (confirm_double_tap_like). */
+    public static Set<String> confirmDoubleTapLike() {
+        return SettingsStatus.confirmDoubleTapLike && !SafeStartup.featuresOff()
+                ? SharedPref.getSetPref(Settings.CONFIRM_DOUBLE_TAP_LIKE) : Collections.emptySet();
     }
 
     public static boolean confirmDmActions() {

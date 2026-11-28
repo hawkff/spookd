@@ -96,6 +96,8 @@ public class Settings {
     public static final BooleanSetting CONFIRM_FOLLOW_REQUEST = new BooleanSetting("confirm_follow_request", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_REFRESH = new BooleanSetting("confirm_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_COMMENT_LIKE = new BooleanSetting("confirm_comment_like", false, NOT_REQUIRED);
+    // "posts", "reels".
+    public static final StringSetting CONFIRM_DOUBLE_TAP_LIKE = new StringSetting("confirm_double_tap_like", "", NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_DM_ACTIONS = new BooleanSetting("confirm_dm_actions", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_HOME_TAB_REFRESH = new BooleanSetting("disable_home_tab_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_HOME_BACKGROUND_REFRESH = new BooleanSetting("disable_home_background_refresh", false, NOT_REQUIRED);
@@ -124,6 +126,8 @@ public class Settings {
     // Pre-per-surface key; migrated once to the surfaces selection in Pref.
     public static final BooleanSetting HIDE_SAVE_BUTTONS_LEGACY = new BooleanSetting("hide_save_buttons", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_RESHARE_BUTTON = new BooleanSetting("hide_reshare_button", false, NOT_REQUIRED);
+    // "likes", "comments", "reposts", "shares", "saves"; Instagram keeps liked-by text it built until restart.
+    public static final StringSetting HIDE_COUNTS = new StringSetting("hide_counts", "", REQUIRED);
     public static final BooleanSetting INBOX_LOCK = new BooleanSetting("inbox_lock", false, REQUIRED);
     public static final BooleanSetting INBOX_LOCK_NOTIFICATIONS = new BooleanSetting("inbox_lock_notifications", false, NOT_REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
@@ -286,6 +290,8 @@ public class Settings {
             RESTORE_ACCOUNT_SEARCH.key,
             REELS_HOLD_TO_PAUSE.key,
             HIDE_MUSE.key,
+            HIDE_COUNTS.key,
+            CONFIRM_DOUBLE_TAP_LIKE.key,
             SETTINGS_LOCK.key,
             DOWNLOAD_HISTORY_LIMIT.key,
             "spookd_report_bug",

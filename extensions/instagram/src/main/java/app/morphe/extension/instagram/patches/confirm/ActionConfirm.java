@@ -14,6 +14,8 @@ import android.app.Application;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.os.Bundle;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 
 import java.lang.reflect.Field;
@@ -22,10 +24,12 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
+import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
@@ -54,6 +58,9 @@ public final class ActionConfirm {
     static final String DISAPPEARING = "disappearing";
     static final String INSTANT_VIDEO = "instant_video";
     static final String VOICE = "voice";
+    // Double tap like surfaces, as stored in confirm_double_tap_like.
+    static final String POSTS = "posts";
+    static final String REELS = "reels";
 
     // Set only while an approved action runs again: what it was about, and how it looked when asked.
     private static Object pendingToken;
@@ -539,6 +546,68 @@ public final class ActionConfirm {
         if (replay != null) return replay;
         if (tap == null || isLiked(enumName(reaction)) || !enabled.getAsBoolean()) return true;
         return !shown.test(state);
+    }
+
+    /** From a post's double tap, on the main thread, before Instagram likes the post. */
+    public static boolean allowPostDoubleTap(GestureDetector.OnDoubleTapListener listener, MotionEvent event) {
+        return allowDoubleTapLike(listener, event, POSTS, Pref::disableDoubleTapPost, "spookd_confirm_like_title");
+    }
+
+    /** From a Reel's double tap, on the main thread, before Instagram likes the Reel. */
+    public static boolean allowReelDoubleTap(GestureDetector.OnDoubleTapListener listener, MotionEvent event) {
+        return allowDoubleTapLike(listener, event, REELS, Pref::disableDoubleTapReel, "spookd_confirm_reel_like_title");
+    }
+
+    /**
+     * Asks before a double tap like; approval replays the tap on {@code listener}. Double taps only like, so
+     * none of them undoes a like. {@code disabled} is the surface's Disable double tap like switch.
+     */
+    private static boolean allowDoubleTapLike(GestureDetector.OnDoubleTapListener listener, MotionEvent event,
+                                              String surface, BooleanSupplier disabled, String title) {
+        try {
+            List<Object> state = Collections.emptyList();
+            Boolean replay = replayVerdict(listener, state);
+            if (replay != null) return replay;
+            if (listener == null || event == null || !asksDoubleTap(Pref.confirmDoubleTapLike(), surface,
+                    () -> SettingsStatus.disableDoubleTapLike && disabled.getAsBoolean())) {
+                return true;
+            }
+            // Instagram recycles the gesture's event once the tap is handled.
+            MotionEvent tap = MotionEvent.obtain(event);
+            Runnable recycle = once(tap::recycle);
+            try {
+                boolean shown = ask(null, LIKE, str(title), listener, state, () -> {
+                    try {
+                        listener.onDoubleTap(tap);
+                    } finally {
+                        recycle.run();
+                    }
+                }, recycle);
+                if (!shown) recycle.run();
+                return !shown;
+            } catch (Throwable t) {
+                recycle.run();
+                throw t;
+            }
+        } catch (Throwable t) {
+            Logger.printException(() -> "allowDoubleTapLike failure", t);
+            return true;
+        }
+    }
+
+    /** {@code action} the first time the result runs, nothing after. */
+    static Runnable once(Runnable action) {
+        boolean[] ran = {false};
+        return () -> {
+            if (ran[0]) return;
+            ran[0] = true;
+            action.run();
+        };
+    }
+
+    /** Whether a double tap on {@code surface} is asked; a disabled double tap like does nothing, so it is not. */
+    static boolean asksDoubleTap(Set<String> confirmed, String surface, BooleanSupplier disabled) {
+        return confirmed.contains(surface) && !disabled.getAsBoolean();
     }
 
     /** Whether an approved action is running again right now. */

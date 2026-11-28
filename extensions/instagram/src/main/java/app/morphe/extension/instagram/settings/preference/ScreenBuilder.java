@@ -912,6 +912,22 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.hideCounts) {
+            MultiSelectListPref hideCounts = (MultiSelectListPref) helper.multiSelectListPref(
+                    str("spookd_hide_counts"),
+                    str("spookd_hide_counts_desc"),
+                    Settings.HIDE_COUNTS
+            );
+            hideCounts.setEntries(new CharSequence[]{
+                    str("spookd_hide_counts_likes"),
+                    str("spookd_hide_counts_comments"),
+                    str("spookd_hide_counts_reposts"),
+                    str("spookd_hide_counts_shares"),
+                    str("spookd_hide_counts_saves")
+            });
+            hideCounts.setEntryValues(new CharSequence[]{"likes", "comments", "reposts", "shares", "saves"});
+            addPreference(hideCounts);
+        }
         if (SettingsStatus.hideShareButton) {
             addPreference(
                     helper.switchPreference(
@@ -1360,6 +1376,14 @@ public class ScreenBuilder {
             if (SettingsStatus.confirmCommentLike) {
                 addPreference(confirmations, helper.switchPreference(
                         str("spookd_confirm_comment_like"), str("spookd_confirm_comment_like_desc"), Settings.CONFIRM_COMMENT_LIKE));
+            }
+            if (SettingsStatus.confirmDoubleTapLike) {
+                MultiSelectListPref doubleTap = (MultiSelectListPref) helper.multiSelectListPref(
+                        str("spookd_confirm_double_tap_like"), str("spookd_confirm_double_tap_like_desc"), Settings.CONFIRM_DOUBLE_TAP_LIKE);
+                doubleTap.setEntries(new CharSequence[]{
+                        str("spookd_gallery_tab_posts"), str("spookd_navigation_tab_reels")});
+                doubleTap.setEntryValues(new CharSequence[]{"posts", "reels"});
+                addPreference(confirmations, doubleTap);
             }
             if (SettingsStatus.confirmDisappearingMessages) {
                 addPreference(confirmations, helper.switchPreference(
