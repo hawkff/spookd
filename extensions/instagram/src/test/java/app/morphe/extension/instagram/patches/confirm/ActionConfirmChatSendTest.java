@@ -29,16 +29,31 @@ public class ActionConfirmChatSendTest {
         assertFalse(dropped);
     }
 
+    /** Stands in for the chat composer: its {@code input} field returns the typed text. */
+    static final class Composer {
+        private final Input input;
+
+        Composer(Input input) {
+            this.input = input;
+        }
+    }
+
+    public interface Input {
+        String text();
+    }
+
     @Test
     public void anApprovedMessageIsSentOnlyWithTheTextAskedAbout() {
-        Object composer = new Object();
+        String[] typed = {"hi there"};
+        Composer composer = new Composer(() -> typed[0]);
         List<Object> asked = Arrays.asList("hi there", false);
         List<Boolean> seen = new ArrayList<>();
 
         boolean done = ActionConfirm.runConfirmed(composer, asked, () -> seen.add(
-                ActionConfirm.allowMessageSend(composer, "hi there", false, Object.class, "unused")));
+                ActionConfirm.allowMessageSend(composer, false, "input", "text", "unused")));
+        typed[0] = "hi where";
         boolean dropped = ActionConfirm.runConfirmed(composer, asked, () -> seen.add(
-                ActionConfirm.allowMessageSend(composer, "hi where", false, Object.class, "unused")));
+                ActionConfirm.allowMessageSend(composer, false, "input", "text", "unused")));
 
         assertEquals(Arrays.asList(true, false), seen);
         assertTrue(done);
@@ -46,9 +61,15 @@ public class ActionConfirmChatSendTest {
     }
 
     @Test
-    public void editsAndBlankTextAreNotAsked() {
-        assertTrue(ActionConfirm.allowMessageSend(new Object(), "fixed typo", true, Object.class, "unused"));
-        assertTrue(ActionConfirm.allowMessageSend(new Object(), "  ", false, Object.class, "unused"));
-        assertTrue(ActionConfirm.allowMessageSend(new Object(), null, false, Object.class, "unused"));
+    public void anEditIsSentWithoutReadingTheComposer() {
+        int[] reads = {0};
+        Composer composer = new Composer(() -> {
+            reads[0]++;
+            return "fixed typo";
+        });
+
+        assertTrue(ActionConfirm.allowMessageSend(composer, true, "input", "text", "unused"));
+        assertTrue(ActionConfirm.allowMessageSend(null, false, "input", "text", "unused"));
+        assertEquals(0, reads[0]);
     }
 }

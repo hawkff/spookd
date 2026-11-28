@@ -711,20 +711,35 @@ public final class ActionConfirm {
 
     /**
      * From a chat composer's static send, on the main thread, which its send button and the keyboard's send key
-     * call with the composer's {@code text}. {@code edit} is set while a sent message is edited, which is not asked.
+     * call. {@code edit} is set while a sent message is edited, which is not asked. The composer's text is read
+     * through its {@code textField} and that field's {@code textGetter}.
      */
-    public static boolean allowMessageSend(Object composer, String text, boolean edit, Class<?> owner, String name) {
+    public static boolean allowMessageSend(Object composer, boolean edit, String textField, String textGetter, String name) {
         try {
+            // While nothing can be asked, the composer is not touched.
+            if (composer == null || (composer != pendingToken
+                    && (edit || !Pref.confirmDmActionsOn().contains(MESSAGE)))) return true;
+            String text = composerText(composer, textField, textGetter);
             List<Object> state = Arrays.asList(text, edit);
             Boolean replay = replayVerdict(composer, state);
             if (replay != null) return replay;
-            if (composer == null || edit || isBlank(text) || !Pref.confirmDmActionsOn().contains(MESSAGE)) return true;
+            if (isBlank(text)) return true;
             return !ask(null, MESSAGE, str("spookd_confirm_message_title"), composer, state,
-                    invoker(owner, name, null, new Object[]{composer, false}));
+                    invoker(composer.getClass(), name, null, new Object[]{composer, false}));
         } catch (Throwable t) {
             Logger.printException(() -> "allowMessageSend failure", t);
             return true;
         }
+    }
+
+    /** What {@code composer}'s {@code field} returns from its no-argument {@code getter}, when that is a String. */
+    static String composerText(Object composer, String field, String getter) throws ReflectiveOperationException {
+        Field input = composer.getClass().getDeclaredField(field);
+        input.setAccessible(true);
+        Method read = input.getType().getMethod(getter);
+        read.setAccessible(true);
+        Object text = read.invoke(input.get(composer));
+        return text instanceof String ? (String) text : null;
     }
 
     private static boolean calledFromAudioFileSheet() {
