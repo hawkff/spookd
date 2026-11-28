@@ -21,7 +21,9 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.util.addInstructionsAtControlFlowLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 
 private const val HIDE_COUNTS = "$PATCHES_DESCRIPTOR/counts/HideCounts;"
 private const val TRUNCATE_AT = "Landroid/text/TextUtils\$TruncateAt;"
@@ -58,10 +60,16 @@ private object ReelRailTextFingerprint : Fingerprint(
     filters = listOf(string("android_purge_26_q2_ClipsUfiComponent_getUFITextComponent")),
 )
 
-// Picks the social line under a Reel, such as who liked it.
-private object ReelSocialContextFingerprint : Fingerprint(
-    returnType = "L",
-    filters = listOf(string("android_purge_26_q3_MediaSocialContextViewUtil_getClipsViewerSocialContextModelFromMedia")),
+// The social line type enum's liked-by constant.
+private object LikedByTypeFingerprint : Fingerprint(
+    name = "<clinit>",
+    filters = listOf(
+        string("EFFECT_USED_BY_FRIENDS"),
+        string("liked_by"),
+        string("LIKED_BY", location = MatchAfterImmediately()),
+        methodCall(name = "<init>", parameters = listOf("Ljava/lang/String;", "I", "Ljava/lang/String;")),
+        fieldAccess(opcode = Opcode.SPUT_OBJECT, location = MatchAfterImmediately()),
+    ),
 )
 
 @Suppress("unused")
@@ -172,22 +180,57 @@ private fun hideReelCounts(): Boolean {
     return true
 }
 
-/** Passes each social line a Reel shows through HideCounts, which drops liked-by lines. */
+/**
+ * Rejects the liked-by candidate while Instagram picks a Reel's social line, so it picks the next one, and
+ * keeps its own liked-by fallback from being built. Both hooks only add code beside the branches that Hide
+ * like buttons also hooks, so either patch can run first.
+ */
 private fun hideReelLikedBy() {
-    val method = ReelSocialContextFingerprint.uniqueMatch()?.method ?: return
-    val returns = method.implementation!!.instructions.withIndex()
-        .filter { it.value.opcode == Opcode.RETURN_OBJECT }
-        .map { it.index to (it.value as OneRegisterInstruction).registerA }
-    if (returns.any { (_, register) -> register > 255 }) return
-    // Last first, so the earlier indices stay put.
-    returns.asReversed().forEach { (index, register) ->
-        method.addInstructionsAtControlFlowLabel(
-            index,
-            """
-            invoke-static/range {v$register .. v$register}, $HIDE_COUNTS->reelSocialContext(Ljava/lang/Object;)Ljava/lang/Object;
-            move-result-object v$register
-            check-cast v$register, ${method.returnType}
-            """.trimIndent(),
-        )
-    }
+    val likedBy = LikedByTypeFingerprint.uniqueMatch()?.instructionMatches?.last()?.fieldReference ?: return
+    val selector = Fingerprint(
+        returnType = "L",
+        filters = listOf(
+            string("android_purge_26_q3_MediaSocialContextViewUtil_getClipsViewerSocialContextModelFromMedia"),
+            fieldAccess(reference = likedBy, opcode = Opcode.SGET_OBJECT),
+            opcode(Opcode.IF_NE, location = MatchAfterImmediately()),
+        ),
+    ).uniqueMatch() ?: return
+    val method = selector.method
+    val instructions = method.implementation!!.instructions
+    val candidate = selector.instructionMatches.last()
+    val nextCandidate = method.getInstruction(
+        method.getInstruction<BuilderOffsetInstruction>(candidate.index).target.location.index,
+    )
+    val fallbackType = instructions.indices.firstOrNull {
+        it + 1 < instructions.size && instructions[it].opcode == Opcode.SGET_OBJECT &&
+            (instructions[it] as ReferenceInstruction).reference == likedBy &&
+            instructions[it + 1].opcode == Opcode.NEW_INSTANCE
+    } ?: return
+    // The fallback's eligibility check; Hide like buttons may have put its own check after it.
+    val eligible = (fallbackType - 1 downTo maxOf(1, fallbackType - 4)).firstOrNull {
+        instructions[it].opcode == Opcode.IF_EQZ && instructions[it - 1].opcode == Opcode.MOVE_RESULT &&
+            (instructions[it - 1] as OneRegisterInstruction).registerA == (instructions[it] as OneRegisterInstruction).registerA
+    } ?: return
+    if (eligible <= candidate.index) return
+    val eligibleRegister = (instructions[eligible] as OneRegisterInstruction).registerA
+    val candidateRegister = candidate.instruction.registersUsed.first()
+
+    // The later hook first, so the candidate branch keeps its index.
+    method.addInstructionsAtControlFlowLabel(
+        eligible,
+        """
+        invoke-static/range {v$eligibleRegister .. v$eligibleRegister}, $HIDE_COUNTS->showLikedBy(Z)Z
+        move-result v$eligibleRegister
+        """.trimIndent(),
+    )
+    // Past the type check the candidate register is overwritten on both paths, as Hide like buttons relies on too.
+    method.addInstructionsWithLabels(
+        candidate.index + 1,
+        """
+        invoke-static {}, $HIDE_COUNTS->hideLikedBy()Z
+        move-result v$candidateRegister
+        if-nez v$candidateRegister, :next_candidate
+        """.trimIndent(),
+        ExternalLabel("next_candidate", nextCandidate),
+    )
 }

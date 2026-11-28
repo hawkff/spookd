@@ -2,8 +2,6 @@ package app.morphe.extension.instagram.patches.counts;
 
 import android.text.TextUtils;
 
-import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -30,9 +28,6 @@ public final class HideCounts {
     private static final String[] REEL_COUNT_VIEWS = {"like_count", "comment_count", "repost_count", "save_count", "ufi_text_component"};
     private static final String[] REEL_COUNT_KINDS = {LIKES, COMMENTS, REPOSTS, SAVES, SHARES};
     private static int[] reelCountIds;
-    // The social line model's enum fields, found once for its class.
-    private static Class<?> socialContextClass;
-    private static Field[] socialContextTypes;
 
     private HideCounts() {
     }
@@ -57,7 +52,10 @@ public final class HideCounts {
         return shows(show, REPOSTS);
     }
 
-    /** From the feed post's summary row once it picked its likes line; true leaves the row out. */
+    /**
+     * From the feed post's summary row once it picked its likes line, and from the Reels social line picker
+     * at a liked-by candidate; true leaves the row out or moves on to the next candidate.
+     */
     public static boolean hideLikedBy() {
         return hides(LIKES);
     }
@@ -78,14 +76,9 @@ public final class HideCounts {
         }
     }
 
-    /** From the Reels social line builder's returns: null instead of a liked-by line. */
-    public static Object reelSocialContext(Object context) {
-        try {
-            if (context != null && hides(LIKES) && isLikedBy(context)) return null;
-        } catch (Throwable t) {
-            Logger.printException(() -> "reelSocialContext failure", t);
-        }
-        return context;
+    /** From the Reels social line picker: whether it may still build its own liked-by line. */
+    public static boolean showLikedBy(boolean eligible) {
+        return shows(eligible, LIKES);
     }
 
     /** The count a Reels rail text with {@code viewId} shows, or null when it shows none. */
@@ -97,25 +90,6 @@ public final class HideCounts {
             return SHARES.equals(REEL_COUNT_KINDS[i]) && truncated ? null : REEL_COUNT_KINDS[i];
         }
         return null;
-    }
-
-    static boolean isLikedBy(Object context) throws IllegalAccessException {
-        Class<?> type = context.getClass();
-        if (type != socialContextClass) {
-            List<Field> enums = new ArrayList<>();
-            for (Field field : type.getDeclaredFields()) {
-                if (!Enum.class.isAssignableFrom(field.getType())) continue;
-                field.setAccessible(true);
-                enums.add(field);
-            }
-            socialContextTypes = enums.toArray(new Field[0]);
-            socialContextClass = type;
-        }
-        for (Field field : socialContextTypes) {
-            Object value = field.get(context);
-            if (value instanceof Enum && "LIKED_BY".equals(((Enum<?>) value).name())) return true;
-        }
-        return false;
     }
 
     private static int[] reelCountIds() {
