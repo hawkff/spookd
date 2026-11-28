@@ -170,6 +170,11 @@ public class HiddenChatsPref extends BaseSharedPref {
         return seen;
     }
 
+    /** Whether {@code person} was added by @username and their chat has not been seen since. */
+    static boolean isPendingPerson(Map<String, String> users, String person) {
+        return person != null && users.containsKey(PERSON_PREFIX + person);
+    }
+
     /** Whether someone was added by @username and their chat has not been seen since. */
     static synchronized boolean hasPendingPeople(String userId) {
         for (String chat : hiddenUsers(userId).keySet()) {

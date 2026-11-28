@@ -79,7 +79,10 @@ public final class HiddenChatsAdd {
             return false;
         }
         boolean added = HiddenChatsPref.addPerson(account, person);
-        if (added) HiddenChats.refresh(account);
+        if (added) {
+            HiddenChats.hidePendingInLastInbox(account);
+            HiddenChats.refresh(account);
+        }
         Utils.showToastShort(str(added ? "spookd_hidden_chats_add_added" : "spookd_hidden_chats_add_already", username));
         return true;
     }

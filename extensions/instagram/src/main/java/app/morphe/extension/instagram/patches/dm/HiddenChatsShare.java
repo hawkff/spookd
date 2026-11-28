@@ -9,6 +9,7 @@ package app.morphe.extension.instagram.patches.dm;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,7 @@ public final class HiddenChatsShare {
     public static List filterTargets(List targets, String account) {
         try {
             if (account == null || targets == null || targets.isEmpty()) return targets;
+            hidePendingTargets(account, targets);
             return keep(targets, HiddenChatsPref.ids(account), HiddenChatsPref.hiddenUsers(account));
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChatsShare.filterTargets failed", t);
@@ -72,6 +74,7 @@ public final class HiddenChatsShare {
         try {
             if (!suggested) return false;
             String account = accountToFilter(session);
+            if (account != null) hidePendingTargets(account, Collections.singletonList(target));
             return account != null
                     && isHidden(target, HiddenChatsPref.ids(account), HiddenChatsPref.hiddenUsers(account));
         } catch (Throwable t) {
@@ -158,7 +161,26 @@ public final class HiddenChatsShare {
         }
     }
 
-    private static Object cachedThread(UserSession session, String chatId) {
+    /** Hides the one-to-one chats among {@code targets} of people added by @username, so they are left out at once. */
+    private static void hidePendingTargets(String account, List<?> targets) {
+        if (!HiddenChatsPref.hasPendingPeople(account)) return;
+        for (Object target : targets) hideIfPending(account, keyOf(target));
+    }
+
+    /** Hides {@code key}'s chat when it is the one-to-one chat of someone added by @username; true when it did. */
+    static boolean hideIfPending(String account, DirectThreadKey key) {
+        String person = key == null ? null : pendingPerson(key, account, HiddenChatsPref.hiddenUsers(account));
+        return person != null && HiddenChatsPref.hidePendingChat(account, String.valueOf(key), key.A00, person);
+    }
+
+    /** The person added by @username whose one-to-one chat {@code key} is, or null. */
+    static String pendingPerson(DirectThreadKey key, String account, Map<String, String> users) {
+        if (key.A00 == null) return null;
+        String person = otherUser(key.A02, account);
+        return HiddenChatsPref.isPendingPerson(users, person) ? person : null;
+    }
+
+    static Object cachedThread(UserSession session, String chatId) {
         // Replaced at patch time with Instagram's chat store lookup by chat id.
         return null;
     }

@@ -429,13 +429,24 @@ public final class HiddenChats {
             if (threadId == null || !Pref.hiddenChats() || !Pref.hiddenChatsMute() || !(session instanceof UserSession)) {
                 return false;
             }
+            UserSession user = (UserSession) session;
+            String account = user.getUserId();
             String quoted = quotedId(threadId);
-            for (String chat : HiddenChatsPref.get(((UserSession) session).getUserId())) {
+            boolean hidden = false;
+            for (String chat : HiddenChatsPref.get(account)) {
                 if (!chat.contains(quoted)) continue;
-                // The caller expects its callback once the notification is handled.
-                if (done != null) done.run();
-                return true;
+                hidden = true;
+                break;
             }
+            // A chat of someone added by @username can message before the inbox has listed it.
+            if (!hidden && HiddenChatsPref.hasPendingPeople(account)) {
+                hidden = HiddenChatsShare.hideIfPending(account,
+                        HiddenChatsShare.keyOf(HiddenChatsShare.cachedThread(user, chatIdOf(threadId))));
+            }
+            if (!hidden) return false;
+            // The caller expects its callback once the notification is handled.
+            if (done != null) done.run();
+            return true;
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChats.shouldMuteNotification failed", t);
         }
@@ -463,8 +474,13 @@ public final class HiddenChats {
 
     /** The id of a chat between quotes, as it is written in a saved key; a push gives it as "<user id>;thread_id:<chat id>". */
     private static String quotedId(String threadId) {
+        return "'" + chatIdOf(threadId) + "'";
+    }
+
+    /** The chat id of a push's thread id, given as "<user id>;thread_id:<chat id>" or as the chat id alone. */
+    static String chatIdOf(String threadId) {
         int marker = threadId.indexOf(THREAD_MARKER);
-        return "'" + (marker < 0 ? threadId : threadId.substring(marker + THREAD_MARKER.length())) + "'";
+        return marker < 0 ? threadId : threadId.substring(marker + THREAD_MARKER.length());
     }
 
     /**
@@ -671,12 +687,18 @@ public final class HiddenChats {
         if (!HiddenChatsPref.hasPendingPeople(userId)) return;
         for (Object thread : threads) {
             Object key = threadKeyOf(thread);
-            if (!(key instanceof DirectThreadKey)) continue;
-            DirectThreadKey threadKey = (DirectThreadKey) key;
-            String person = HiddenChatsShare.otherUser(threadKey.A02, userId);
-            if (threadKey.A00 != null && person != null) {
-                HiddenChatsPref.hidePendingChat(userId, String.valueOf(key), threadKey.A00, person);
-            }
+            if (key instanceof DirectThreadKey) HiddenChatsShare.hideIfPending(userId, (DirectThreadKey) key);
+        }
+    }
+
+    /** Main thread, right after someone was added by @username: hides their chat if the inbox last listed it. */
+    static void hidePendingInLastInbox(String userId) {
+        try {
+            Account account = accounts.get(userId);
+            List<Object> listed = account == null ? null : account.original;
+            if (listed != null) hidePendingChats(userId, listed);
+        } catch (Throwable t) {
+            Logger.printException(() -> "HiddenChats.hidePendingInLastInbox failed", t);
         }
     }
 
