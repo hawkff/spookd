@@ -6,11 +6,13 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
-import app.spookd.patches.instagram.misc.distractionFree.doubleTap.PostOnDoubleTapFingerprint
+import app.spookd.patches.instagram.misc.distractionFree.doubleTap.PostOnSingleTapConfirmedFingerprint
 import app.spookd.patches.instagram.misc.distractionFree.doubleTap.ReelOnDoubleTapFingerprint
 import app.spookd.patches.instagram.misc.settings.settingsPatch
+import app.spookd.patches.instagram.misc.story.uniqueMatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
@@ -56,11 +58,14 @@ val confirmDoubleTapLikePatch =
         dependsOn(settingsPatch)
 
         execute {
-            // The same gestures Disable double tap like blocks; a blocked one is not asked.
-            val added = listOf(
-                PostOnDoubleTapFingerprint to "allowPostDoubleTap",
-                ReelOnDoubleTapFingerprint to "allowReelDoubleTap",
-            ).count { (fingerprint, entry) -> fingerprint.matchOrNull()?.method?.addDoubleTapGate(entry) == true }
+            // The same gestures Disable double tap like blocks, each only when it is the one match; a blocked one is not asked.
+            val post = PostOnSingleTapConfirmedFingerprint.uniqueMatch()?.originalClassDef?.type?.let {
+                Fingerprint(definingClass = it, name = "onDoubleTap", parameters = listOf(MOTION_EVENT), returnType = "Z")
+                    .uniqueMatch()?.method
+            }
+            val reel = ReelOnDoubleTapFingerprint.uniqueMatch()?.method
+            val added = listOf(post to "allowPostDoubleTap", reel to "allowReelDoubleTap")
+                .count { (method, entry) -> method?.addDoubleTapGate(entry) == true }
             if (added > 0) enableSettings("confirmDoubleTapLike")
         }
     }
