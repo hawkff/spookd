@@ -40,7 +40,7 @@ import app.morphe.extension.shared.Utils;
 
 /**
  * Asks before a like, follow, unfollow, repost, comment, reaction, call, follow request approval, pull to
- * refresh, disappearing messages switch, chat reaction, voice message or Instant video goes through. Every entry point runs on the main thread from
+ * refresh, disappearing messages switch, chat reaction, voice message, new group chat, chat message or Instant video goes through. Every entry point runs on the main thread from
  * Instagram's own click, gesture and refresh handlers and returns true, letting the action run, on any
  * failure.
  */
@@ -62,6 +62,8 @@ public final class ActionConfirm {
     static final String VOICE = "voice";
     // Values of the chat actions selection; it also lists REACTION and VOICE.
     static final String VANISH = "vanish";
+    static final String GROUP = "group";
+    static final String MESSAGE = "message";
     // Double tap like surfaces, as stored in confirm_double_tap_like.
     static final String POSTS = "posts";
     static final String REELS = "reels";
@@ -687,6 +689,57 @@ public final class ActionConfirm {
             Logger.printException(() -> "allowVoiceSend failure", t);
             return true;
         }
+    }
+
+    /**
+     * From New message's static create of a group chat, on the main thread, which its Chat button calls with two or
+     * more people and no chat yet; {@code refs} holds the entry point, the chat type, the screen and the people.
+     */
+    public static boolean allowGroupChatCreate(Object[] refs, Class<?> owner, String name) {
+        try {
+            Object screen = refs[2];
+            List<Object> state = Arrays.asList(refs[3]);
+            Boolean replay = replayVerdict(screen, state);
+            if (replay != null) return replay;
+            if (screen == null || refs[3] == null || !Pref.confirmDmActionsOn().contains(GROUP)) return true;
+            return !ask(null, GROUP, str("spookd_confirm_group_title"), screen, state, invoker(owner, name, null, refs));
+        } catch (Throwable t) {
+            Logger.printException(() -> "allowGroupChatCreate failure", t);
+            return true;
+        }
+    }
+
+    /**
+     * From a chat composer's static send, on the main thread, which its send button and the keyboard's send key
+     * call. {@code edit} is set while a sent message is edited, which is not asked. The composer's text is read
+     * through its {@code textField} and that field's {@code textGetter}.
+     */
+    public static boolean allowMessageSend(Object composer, boolean edit, String textField, String textGetter, String name) {
+        try {
+            // While nothing can be asked, the composer is not touched.
+            if (composer == null || (composer != pendingToken
+                    && (edit || !Pref.confirmDmActionsOn().contains(MESSAGE)))) return true;
+            String text = composerText(composer, textField, textGetter);
+            List<Object> state = Arrays.asList(text, edit);
+            Boolean replay = replayVerdict(composer, state);
+            if (replay != null) return replay;
+            if (isBlank(text)) return true;
+            return !ask(null, MESSAGE, str("spookd_confirm_message_title"), composer, state,
+                    invoker(composer.getClass(), name, null, new Object[]{composer, false}));
+        } catch (Throwable t) {
+            Logger.printException(() -> "allowMessageSend failure", t);
+            return true;
+        }
+    }
+
+    /** What {@code composer}'s {@code field} returns from its no-argument {@code getter}, when that is a String. */
+    static String composerText(Object composer, String field, String getter) throws ReflectiveOperationException {
+        Field input = composer.getClass().getDeclaredField(field);
+        input.setAccessible(true);
+        Method read = input.getType().getMethod(getter);
+        read.setAccessible(true);
+        Object text = read.invoke(input.get(composer));
+        return text instanceof String ? (String) text : null;
     }
 
     private static boolean calledFromAudioFileSheet() {

@@ -774,7 +774,7 @@ public class Pref {
     private static final Cached<Set<String>> CONFIRM_DM_ACTIONS_ON = new Cached<>(
             Pref::loadConfirmDmActionsOn, Settings.CONFIRM_DM_ACTIONS_ON.key, Settings.CONFIRM_DM_ACTIONS.key);
 
-    /** The chat actions asked before: "vanish", "reaction", "voice" (confirm_dm_actions_on). */
+    /** The chat actions asked before: "vanish", "reaction", "voice", "group", "message" (confirm_dm_actions_on). */
     public static Set<String> confirmDmActionsOn() {
         Set<String> actions = CONFIRM_DM_ACTIONS_ON.get();
         return SafeStartup.featuresOff() ? Collections.emptySet() : actions;
