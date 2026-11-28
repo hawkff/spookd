@@ -79,7 +79,8 @@ public final class AccountSettings {
             "inbox_lock_notifications",
             "hidden_chats",
             "hidden_chats_taps",
-            "hidden_chats_mute"
+            "hidden_chats_mute",
+            "hidden_chats_hide_again"
     ));
 
     enum Action { NONE, ADOPT, SWAP }
