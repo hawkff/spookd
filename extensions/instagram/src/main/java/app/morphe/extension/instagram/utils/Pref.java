@@ -574,8 +574,12 @@ public class Pref {
         return on(Settings.UNLIMITED_REPLAYS) && SettingsStatus.unlimitedReplaysOnEphemeralMedia;
     }
 
+    private static final Cached<Boolean> HIDE_LIKES =
+            new Cached<>(() -> SharedPref.getBooleanPref(Settings.HIDE_LIKES), Settings.HIDE_LIKES.key);
+
+    /** Read on every feed, Reels and story like button bind. */
     public static boolean hideLikes() {
-        return on(Settings.HIDE_LIKES) && SettingsStatus.hideLikes;
+        return SettingsStatus.hideLikes && !SafeStartup.featuresOff() && HIDE_LIKES.get();
     }
 
     public static boolean showLikeButton(boolean visible) {
