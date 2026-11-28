@@ -40,7 +40,7 @@ import app.morphe.extension.shared.Utils;
 
 /**
  * Asks before a like, follow, unfollow, repost, comment, reaction, call, follow request approval, pull to
- * refresh, disappearing messages switch, chat reaction, voice message or Instant video goes through. Every entry point runs on the main thread from
+ * refresh, disappearing messages switch, chat reaction, voice message, new group chat or Instant video goes through. Every entry point runs on the main thread from
  * Instagram's own click, gesture and refresh handlers and returns true, letting the action run, on any
  * failure.
  */
@@ -62,6 +62,7 @@ public final class ActionConfirm {
     static final String VOICE = "voice";
     // Values of the chat actions selection; it also lists REACTION and VOICE.
     static final String VANISH = "vanish";
+    static final String GROUP = "group";
     // Double tap like surfaces, as stored in confirm_double_tap_like.
     static final String POSTS = "posts";
     static final String REELS = "reels";
@@ -685,6 +686,24 @@ public final class ActionConfirm {
                     invoker(owner, name, null, new Object[]{controller, recording}));
         } catch (Throwable t) {
             Logger.printException(() -> "allowVoiceSend failure", t);
+            return true;
+        }
+    }
+
+    /**
+     * From New message's static create of a group chat, on the main thread, which its Chat button calls with two or
+     * more people and no chat yet; {@code refs} holds the entry point, the chat type, the screen and the people.
+     */
+    public static boolean allowGroupChatCreate(Object[] refs, Class<?> owner, String name) {
+        try {
+            Object screen = refs[2];
+            List<Object> state = Arrays.asList(refs[3]);
+            Boolean replay = replayVerdict(screen, state);
+            if (replay != null) return replay;
+            if (screen == null || refs[3] == null || !Pref.confirmDmActionsOn().contains(GROUP)) return true;
+            return !ask(null, GROUP, str("spookd_confirm_group_title"), screen, state, invoker(owner, name, null, refs));
+        } catch (Throwable t) {
+            Logger.printException(() -> "allowGroupChatCreate failure", t);
             return true;
         }
     }

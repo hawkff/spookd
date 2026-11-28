@@ -353,8 +353,10 @@ public class SettingsStatus {
     public static void confirmDmReactions() { confirmDmReactions = true; }
     public static boolean confirmVoiceMessages = false;
     public static void confirmVoiceMessages() { confirmVoiceMessages = true; }
+    public static boolean confirmGroupChats = false;
+    public static void confirmGroupChats() { confirmGroupChats = true; }
     public static boolean confirmDmActionsSection() {
-        return confirmDisappearingMessages || confirmDmReactions || confirmVoiceMessages;
+        return confirmDisappearingMessages || confirmDmReactions || confirmVoiceMessages || confirmGroupChats;
     }
     public static boolean confirmDoubleTapLike = false;
     public static void confirmDoubleTapLike() { confirmDoubleTapLike = true; }
@@ -562,6 +564,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_patch_confirm_disappearing"), SettingsStatus.confirmDisappearingMessages);
         FLAGS.put(str("spookd_patch_confirm_dm_reactions"), SettingsStatus.confirmDmReactions);
         FLAGS.put(str("spookd_patch_confirm_voice_messages"), SettingsStatus.confirmVoiceMessages);
+        FLAGS.put(str("spookd_patch_confirm_group_chats"), SettingsStatus.confirmGroupChats);
         FLAGS.put(str("spookd_patch_refresh_controls"), SettingsStatus.refreshControls);
         FLAGS.put(str("spookd_disable_discover_people"),SettingsStatus.disableDiscoverPeople);
         FLAGS.put(str("spookd_customise_story_ring_size"),SettingsStatus.customiseStoryRingSize);
