@@ -107,6 +107,8 @@ public class SettingsStatus {
     public static void inboxLock() { inboxLock = true; }
     public static boolean hiddenChats = false;
     public static void hiddenChats() { hiddenChats = true; }
+    public static boolean hiddenChatsShare = false;
+    public static void hiddenChatsShare() { hiddenChatsShare = true; }
     public static boolean pinRecipients = false;
     public static void pinRecipients() { pinRecipients = true; }
     public static boolean sendKeyboardGifs = false;

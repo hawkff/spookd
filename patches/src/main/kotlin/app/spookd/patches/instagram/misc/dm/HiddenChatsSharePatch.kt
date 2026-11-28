@@ -9,6 +9,7 @@ package app.spookd.patches.instagram.misc.dm
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
@@ -145,5 +146,8 @@ val hiddenChatsSharePatch =
                     ExternalLabel("spookd_recipient", getInstruction(0)),
                 )
             }
+
+            // Hiding a chat by @username needs the chat store lookup installed above.
+            enableSettings("hiddenChatsShare")
         }
     }

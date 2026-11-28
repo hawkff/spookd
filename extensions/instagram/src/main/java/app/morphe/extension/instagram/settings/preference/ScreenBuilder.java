@@ -442,7 +442,8 @@ public class ScreenBuilder {
             hideAgain.setKey(Settings.HIDDEN_CHATS_HIDE_AGAIN.key);
             hideAgain.setDefaultValue(Settings.HIDDEN_CHATS_HIDE_AGAIN.defaultValue);
             addPreference(helper.availableWhen(hideAgain, () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)));
-            if (SettingsStatus.addByLink) {
+            // The chat of someone added by @username is found through the share patch's chat store lookup.
+            if (SettingsStatus.addByLink && SettingsStatus.hiddenChatsShare) {
                 Preference addChat = helper.buttonPreference(
                         str("spookd_hidden_chats_add"),
                         str("spookd_hidden_chats_add_desc"),
