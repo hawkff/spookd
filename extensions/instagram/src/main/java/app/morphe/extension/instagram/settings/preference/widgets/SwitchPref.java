@@ -15,7 +15,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
 import app.morphe.extension.instagram.settings.preference.Helper;
-import app.morphe.extension.shared.Logger;
 
 public class SwitchPref extends SwitchPreference {
     private final Helper helper;
@@ -50,7 +49,6 @@ public class SwitchPref extends SwitchPreference {
         setOnPreferenceChangeListener(new OnPreferenceChangeListener() {
             @Override
             public boolean onPreferenceChange(Preference preference, Object newValue) {
-                Logger.printInfo(() -> "Switch row: change " + preference.getKey() + " to " + newValue);
                 return helper.setValue(preference,newValue);
             }
         });
@@ -111,10 +109,8 @@ public class SwitchPref extends SwitchPreference {
 
     @Override
     protected void onClick() {
-        boolean consumed = InstagramPreferenceStyle.consumeSwitchClickAllowed(rowView);
-        Logger.printInfo(() -> "Switch row: click " + getKey() + ", allowed " + consumed + ", interaction "
-                + switchInteractionEnabled + ", enabled " + isEnabled() + ", checked " + isChecked());
-        if (!consumed || !switchInteractionEnabled) {
+        if (!InstagramPreferenceStyle.consumeSwitchClickAllowed(rowView)
+                || !switchInteractionEnabled) {
             return;
         }
 
@@ -128,7 +124,6 @@ public class SwitchPref extends SwitchPreference {
             clickInProgress = false;
         }
 
-        Logger.printInfo(() -> "Switch row: " + getKey() + " was " + wasChecked + ", is " + isChecked());
         if (wasChecked == isChecked()) {
             return;
         }

@@ -10,7 +10,6 @@ package app.morphe.extension.instagram.settings.preference;
 import android.app.Activity;
 import android.content.Context;
 import android.preference.Preference;
-import android.preference.PreferenceManager;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
 import java.util.Set;
@@ -205,11 +204,6 @@ public class Helper {
 
     public boolean setValue(Preference preference, Object newValue) {
         String key = preference.getKey();
-        if (Settings.SETTINGS_LOCK.key.equals(key)) {
-            PreferenceManager manager = preference.getPreferenceManager();
-            Logger.printInfo(() -> "Settings lock: setValue " + newValue + " on a row stored in "
-                    + (manager == null ? "no file" : manager.getSharedPreferencesName()));
-        }
         try {
             if (newValue != null) {
                 Object previousValue = getValue(preference);
@@ -249,10 +243,6 @@ public class Helper {
                     saved = SharedPref.setSetPref(key, (Set) newValue);
                 }
 
-                if (Settings.SETTINGS_LOCK.key.equals(key)) {
-                    boolean result = saved;
-                    Logger.printInfo(() -> "Settings lock: setValue saved " + result);
-                }
                 if (saved) {
                     if (Settings.RESUME_REELS_AFTER_SCROLLING.key.equals(key)) {
                         ReelsPlayback.onSettingChanged();

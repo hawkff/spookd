@@ -11,7 +11,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
@@ -21,7 +20,6 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
-import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.shared.Logger;
@@ -53,18 +51,13 @@ public final class SettingsLock {
 
     /** The switch as its row stored it: the settings file, read through the screen's own context. */
     static boolean storedSwitch(Context context) {
-        SharedPreferences file = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
-        boolean value = file.getBoolean(Settings.SETTINGS_LOCK.key, false);
-        Logger.printInfo(() -> "Settings lock: stored " + value + ", shared " + SharedPref.getBooleanPref(Settings.SETTINGS_LOCK)
-                + ", in file " + file.getAll().containsKey(Settings.SETTINGS_LOCK.key));
-        return value;
+        return context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE)
+                .getBoolean(Settings.SETTINGS_LOCK.key, false);
     }
 
     /** From the settings switch: false, with a toast, when there is no secure screen lock to ask for. */
     public static boolean allowTurningOn(Context context) {
-        boolean allowed = InboxLock.canConfirmCredential(context);
-        Logger.printInfo(() -> "Settings lock: turning on " + (allowed ? "allowed" : "refused, no secure lock"));
-        if (!allowed) {
+        if (!InboxLock.canConfirmCredential(context)) {
             Utils.showToastShort(str("spookd_settings_lock_no_lock"));
             return false;
         }
@@ -99,7 +92,7 @@ public final class SettingsLock {
             public void onActivityStopped(Activity activity) {
                 started.remove(activity);
                 // A rotation stops and restarts the activity; only really leaving the app locks again.
-                if (started.isEmpty() && !activity.isChangingConfigurations()) lock(activity, "app left with " + activity.getClass().getSimpleName());
+                if (started.isEmpty() && !activity.isChangingConfigurations()) lock(activity);
             }
 
             @Override public void onActivityCreated(Activity a, Bundle b) { }
@@ -110,8 +103,7 @@ public final class SettingsLock {
         });
     }
 
-    private static void lock(Context context, String reason) {
-        Logger.printInfo(() -> "Settings lock: lock, " + reason);
+    private static void lock(Context context) {
         unlocked = false;
         try {
             if (!enabled(context)) return;
@@ -129,9 +121,7 @@ public final class SettingsLock {
      */
     static void open(Activity activity, Runnable setup, Runnable resumedInit) {
         watch(activity);
-        String decision = decide(activity);
-        Logger.printInfo(() -> "Settings lock: " + decision);
-        if (!"asked".equals(decision)) {
+        if (!"asked".equals(decide(activity))) {
             show(activity, setup, resumedInit);
             return;
         }
@@ -193,12 +183,12 @@ public final class SettingsLock {
         if (resumed.contains(activity)) resumedInit.run();
     }
 
-    // The recents preview is taken after the app is left, too late for closing the screens to keep it out.
     /** Main thread: whether this settings screen's recents preview is the lock's to keep hidden. */
     public static boolean owns(Activity activity) {
         return hiddenFromRecents.contains(activity);
     }
 
+    // The recents preview is taken after the app is left, too late for closing the screens to keep it out.
     private static void hideFromRecents(Activity activity) {
         try {
             if (!stored.test(activity)) return;
