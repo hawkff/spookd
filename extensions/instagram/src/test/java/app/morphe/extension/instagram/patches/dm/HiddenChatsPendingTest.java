@@ -42,6 +42,16 @@ public final class HiddenChatsPendingTest {
     }
 
     @Test
+    public void aWaitingPersonCanBeRemovedAndAddedAgain() {
+        Map<String, String> removed = HiddenChatsPref.withoutPerson(WAITING, "42");
+        assertEquals(Collections.emptyMap(), removed);
+        assertNull(HiddenChatsPref.withoutPerson(removed, "42"));
+        assertEquals(WAITING, HiddenChatsPref.withPerson(removed, "42"));
+        // A person whose chat was already seen is not waited for, so unhiding stays in that chat's menu.
+        assertNull(HiddenChatsPref.withoutPerson(Collections.singletonMap("chat", "42"), "42"));
+    }
+
+    @Test
     public void aPushNamesItsChatWithOrWithoutTheAccount() {
         assertEquals("chat", HiddenChats.chatIdOf("me;thread_id:chat"));
         assertEquals("chat", HiddenChats.chatIdOf("chat"));

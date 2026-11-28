@@ -160,6 +160,22 @@ public class HiddenChatsPref extends BaseSharedPref {
         return added;
     }
 
+    /** Stops waiting for {@code person}'s chat; false when that person was not waited for. */
+    public static synchronized boolean removePerson(String userId, String person) {
+        Map<String, String> users = withoutPerson(hiddenUsers(userId), person);
+        if (users == null) return false;
+        saveUsers(userId, users);
+        return true;
+    }
+
+    /** The people without the waited-for {@code person}, or null when that person was not waited for. */
+    static Map<String, String> withoutPerson(Map<String, String> users, String person) {
+        if (!isPendingPerson(users, person)) return null;
+        Map<String, String> removed = new HashMap<>(users);
+        removed.remove(PERSON_PREFIX + person);
+        return removed;
+    }
+
     /** The people with a waited-for person moved to the chat now seen, or null when that person was not waited for. */
     static Map<String, String> withSeenChat(Map<String, String> users, String chatId, String person) {
         String pending = PERSON_PREFIX + person;

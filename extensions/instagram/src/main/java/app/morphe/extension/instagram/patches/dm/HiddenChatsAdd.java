@@ -50,7 +50,7 @@ public final class HiddenChatsAdd {
             // Set after show so an entry that cannot be added keeps the dialog open.
             dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
                 try {
-                    if (add(input.getText())) dialog.dismiss();
+                    if (add(context, input.getText())) dialog.dismiss();
                 } catch (Throwable t) {
                     Logger.printException(() -> "HiddenChatsAdd.add failed", t);
                 }
@@ -61,8 +61,8 @@ public final class HiddenChatsAdd {
         }
     }
 
-    /** True when the entry was handled and the dialog can close; a toast says what happened. */
-    private static boolean add(CharSequence text) {
+    /** True when the entry was handled and the dialog can close; a toast or a question says what happened. */
+    private static boolean add(Context context, CharSequence text) {
         String username = username(text);
         if (username == null) {
             Utils.showToastShort(str("spookd_hidden_chats_add_invalid"));
@@ -79,12 +79,32 @@ public final class HiddenChatsAdd {
             return false;
         }
         boolean added = HiddenChatsPref.addPerson(account, person);
+        if (!added && HiddenChatsPref.isPendingPerson(HiddenChatsPref.hiddenUsers(account), person)) {
+            offerRemoval(context, account, person, username);
+            return true;
+        }
         if (added) {
             HiddenChats.hidePendingInLastInbox(account);
             HiddenChats.refresh(account);
         }
         Utils.showToastShort(str(added ? "spookd_hidden_chats_add_added" : "spookd_hidden_chats_add_already", username));
         return true;
+    }
+
+    /** Asks whether to stop hiding the chat of someone added by @username whose chat has not shown up yet. */
+    private static void offerRemoval(Context context, String account, String person, String username) {
+        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(context))
+                .setMessage(str("spookd_hidden_chats_add_pending", username))
+                .setNegativeButton(str("spookd_cancel"), null)
+                .setPositiveButton(str("spookd_hidden_chats_add_stop"), (shown, which) -> {
+                    try {
+                        HiddenChatsPref.removePerson(account, person);
+                        Utils.showToastShort(str("spookd_hidden_chats_add_removed", username));
+                    } catch (Throwable t) {
+                        Logger.printException(() -> "HiddenChatsAdd.offerRemoval failed", t);
+                    }
+                })
+                .show();
     }
 
     /** The lowercased username of an @username or a bare username; null for anything else. */
