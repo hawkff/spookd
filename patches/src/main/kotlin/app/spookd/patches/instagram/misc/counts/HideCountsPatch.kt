@@ -114,8 +114,7 @@ private fun hideFeedLikedBy() {
         instructions[it].opcode == Opcode.IGET_OBJECT && instructions[it + 1].opcode == Opcode.CONST_16
     } ?: return
     val at = read + 2
-    val scratch = method.findFreeRegister(at)
-    if (scratch > 255) return
+    val scratch = runCatching { method.findFreeRegister(at) }.getOrNull()?.takeIf { it <= 255 } ?: return
     method.addInstructionsWithLabels(
         at,
         """
