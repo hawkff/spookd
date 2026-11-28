@@ -39,7 +39,7 @@ private object FollowRequestAcceptFingerprint : Fingerprint(
     parameters = listOf("Landroidx/fragment/app/FragmentActivity;", "L", USER_SESSION_CLASS, "L", "L", "Z"),
 )
 
-// Click of a row in the follow requests list, which updates the row right after the accept call.
+// Click of a row in the follow requests list, which updates the row right after the accept call and deletes on Delete.
 private object FollowRequestRowClickFingerprint : Fingerprint(
     name = "onClick",
     returnType = "V",
@@ -126,7 +126,8 @@ private fun MutableMethod.gateAcceptCase(): Boolean {
 val confirmFollowRequestPatch =
     patch(
         name = "Confirm accepting follow requests",
-        description = "Adds an option to ask before a follow request is accepted in Activity or the follow requests list.",
+        description = "Adds an option to ask before a follow request is accepted in Activity or the follow requests list, " +
+            "or deleted in the follow requests list.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
         dependsOn(settingsPatch)

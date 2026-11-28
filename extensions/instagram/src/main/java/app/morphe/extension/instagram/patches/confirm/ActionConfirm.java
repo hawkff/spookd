@@ -51,6 +51,7 @@ public final class ActionConfirm {
     static final String REACTION = "reaction";
     static final String CALL = "call";
     static final String FOLLOW_REQUEST = "follow_request";
+    static final String FOLLOW_REQUEST_DELETE = "follow_request_delete";
     static final String REFRESH = "refresh";
     static final String DISAPPEARING = "disappearing";
     static final String INSTANT_VIDEO = "instant_video";
@@ -72,6 +73,7 @@ public final class ActionConfirm {
     private static int repostsUfiId;
     private static int storyLikeId;
     private static int followRequestAcceptId;
+    private static int followRequestDeleteId;
     // The story heart's presenter, and the item that presenter was last bound to.
     private static final WeakHashMap<View, Object> storyLikePresenters = new WeakHashMap<>();
     private static final WeakHashMap<Object, Object> storyModels = new WeakHashMap<>();
@@ -364,22 +366,30 @@ public final class ActionConfirm {
     }
 
     /**
-     * From the follow requests list's row click; only its Accept button is asked. Each bind installs a
-     * new {@code listener} holding its requester, so a recycled row no longer matches the prompt.
+     * From the follow requests list's row click; only its Accept and Delete buttons are asked. Each bind installs
+     * a new {@code listener} holding its requester, so a recycled row no longer matches the prompt.
      */
     public static boolean allowFollowRequestClick(View button, Object listener) {
         try {
             if (followRequestAcceptId == 0) followRequestAcceptId = idOf(button, "row_requested_user_accept");
-            if (button.getId() != followRequestAcceptId) return true;
+            if (followRequestDeleteId == 0) followRequestDeleteId = idOf(button, "row_requested_user_ignore");
+            String action = followRequestAction(button.getId(), followRequestAcceptId, followRequestDeleteId);
+            if (action == null) return true;
             List<Object> state = Arrays.asList(listener);
             Boolean replay = replayVerdict(button, state);
             if (replay != null) return replay;
             if (!Pref.confirmFollowRequest()) return true;
-            return !ask(button, FOLLOW_REQUEST, str("spookd_confirm_follow_request_title"), button, state, button::performClick);
+            return !ask(button, action, str("spookd_confirm_" + action + "_title"), button, state, button::performClick);
         } catch (Throwable t) {
             Logger.printException(() -> "allowFollowRequestClick failure", t);
             return true;
         }
+    }
+
+    /** What a follow requests list button asks, or null for its other buttons. */
+    static String followRequestAction(int id, int acceptId, int deleteId) {
+        if (id == acceptId) return FOLLOW_REQUEST;
+        return id == deleteId ? FOLLOW_REQUEST_DELETE : null;
     }
 
     /**

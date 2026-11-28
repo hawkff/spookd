@@ -316,8 +316,8 @@
     <string name="spookd_confirm_story_like_desc">Asks before you like a story with the heart or send a quick reaction from the reply bar. Unliking is not asked.</string>
     <string name="spookd_confirm_call">Confirm calls</string>
     <string name="spookd_confirm_call_desc">Asks before the audio or video call button at the top of a chat starts a call</string>
-    <string name="spookd_confirm_follow_request">Confirm accepting follow requests</string>
-    <string name="spookd_confirm_follow_request_desc">Asks before you accept a follow request in Activity or the follow requests list</string>
+    <string name="spookd_confirm_follow_request">Confirm follow requests</string>
+    <string name="spookd_confirm_follow_request_desc">Asks before you accept a follow request in Activity or the follow requests list, and before you delete one in the follow requests list. Deleting from Activity is not asked.</string>
     <string name="spookd_patch_confirm_feed_repost">Confirm reposts in the feed</string>
     <string name="spookd_patch_confirm_story_like">Confirm story likes</string>
     <string name="spookd_patch_confirm_story_reaction">Confirm story quick reactions</string>
@@ -342,6 +342,8 @@
     <string name="spookd_confirm_call_action">Call</string>
     <string name="spookd_confirm_follow_request_title">Accept this follow request?</string>
     <string name="spookd_confirm_follow_request_action">Accept</string>
+    <string name="spookd_confirm_follow_request_delete_title">Delete this follow request?</string>
+    <string name="spookd_confirm_follow_request_delete_action">Delete</string>
     <string name="spookd_confirm_not_done">Nothing was done: it changed while you were deciding. Try again.</string>
     <string name="spookd_confirm_refresh">Confirm refresh</string>
     <string name="spookd_confirm_refresh_desc">Asks before pulling down reloads Home, Reels or your inbox. Cancel stops the spinner and keeps what is shown. Pressing back at the top of Reels also asks, since it refreshes the same way.</string>
