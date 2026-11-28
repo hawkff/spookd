@@ -291,13 +291,15 @@ public class SettingsStatus {
     public static void hideMuse() { hideMuse = true; }
     public static boolean hideMetaPromotions = false;
     public static void hideMetaPromotions() { hideMetaPromotions = true; }
+    public static boolean hideAudioUnavailableToast = false;
+    public static void hideAudioUnavailableToast() { hideAudioUnavailableToast = true; }
     public static boolean hideCounts = false;
     public static void hideCounts() { hideCounts = true; }
     public static boolean distractionFreeSection() {
         return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
                 || hideCommentEmojiBar || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
                 || hideRecentSearches || squareExploreGrid || hideReelsCommentBar || hideChatBlendButton || hideInboxInstants || hideReelsTabHeader
-                || restoreAccountSearch || hideMuse || hideCounts || hideMetaPromotions);
+                || restoreAccountSearch || hideMuse || hideCounts || hideMetaPromotions || hideAudioUnavailableToast);
     }
 
     //Misc section.
@@ -596,6 +598,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_restore_account_search"), SettingsStatus.restoreAccountSearch);
         FLAGS.put(str("spookd_hide_muse"), SettingsStatus.hideMuse);
         FLAGS.put(str("spookd_hide_meta_promotions"), SettingsStatus.hideMetaPromotions);
+        FLAGS.put(str("spookd_hide_audio_unavailable_toast"), SettingsStatus.hideAudioUnavailableToast);
         FLAGS.put(str("spookd_square_explore_grid"), SettingsStatus.squareExploreGrid);
         FLAGS.put(str("spookd_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         FLAGS.put(str("spookd_hide_chat_blend_button"), SettingsStatus.hideChatBlendButton);
