@@ -377,6 +377,10 @@
     <string name="spookd_patch_confirm_group_chats">Confirm new group chats</string>
     <string name="spookd_confirm_group_title">Create this group chat?</string>
     <string name="spookd_confirm_group_action">Create</string>
+    <string name="spookd_confirm_dm_actions_message">Messages: typed text sent with the send button or the keyboard\'s send key, with anything attached to it in the composer. Cancel keeps the text. Edits, scheduled messages, quick replies and anything sent without typed text are not asked.</string>
+    <string name="spookd_patch_confirm_chat_messages">Confirm chat messages</string>
+    <string name="spookd_confirm_message_title">Send this message?</string>
+    <string name="spookd_confirm_message_action">Send</string>
     <string name="spookd_category_refresh">Refresh</string>
     <string name="spookd_patch_refresh_controls">Refresh controls</string>
     <string name="spookd_disable_home_tab_refresh">Don\'t refresh Home on tab tap</string>

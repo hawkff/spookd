@@ -40,7 +40,7 @@ import app.morphe.extension.shared.Utils;
 
 /**
  * Asks before a like, follow, unfollow, repost, comment, reaction, call, follow request approval, pull to
- * refresh, disappearing messages switch, chat reaction, voice message, new group chat or Instant video goes through. Every entry point runs on the main thread from
+ * refresh, disappearing messages switch, chat reaction, voice message, new group chat, chat message or Instant video goes through. Every entry point runs on the main thread from
  * Instagram's own click, gesture and refresh handlers and returns true, letting the action run, on any
  * failure.
  */
@@ -63,6 +63,7 @@ public final class ActionConfirm {
     // Values of the chat actions selection; it also lists REACTION and VOICE.
     static final String VANISH = "vanish";
     static final String GROUP = "group";
+    static final String MESSAGE = "message";
     // Double tap like surfaces, as stored in confirm_double_tap_like.
     static final String POSTS = "posts";
     static final String REELS = "reels";
@@ -704,6 +705,24 @@ public final class ActionConfirm {
             return !ask(null, GROUP, str("spookd_confirm_group_title"), screen, state, invoker(owner, name, null, refs));
         } catch (Throwable t) {
             Logger.printException(() -> "allowGroupChatCreate failure", t);
+            return true;
+        }
+    }
+
+    /**
+     * From a chat composer's static send, on the main thread, which its send button and the keyboard's send key
+     * call with the composer's {@code text}. {@code edit} is set while a sent message is edited, which is not asked.
+     */
+    public static boolean allowMessageSend(Object composer, String text, boolean edit, Class<?> owner, String name) {
+        try {
+            List<Object> state = Arrays.asList(text, edit);
+            Boolean replay = replayVerdict(composer, state);
+            if (replay != null) return replay;
+            if (composer == null || edit || isBlank(text) || !Pref.confirmDmActionsOn().contains(MESSAGE)) return true;
+            return !ask(null, MESSAGE, str("spookd_confirm_message_title"), composer, state,
+                    invoker(owner, name, null, new Object[]{composer, false}));
+        } catch (Throwable t) {
+            Logger.printException(() -> "allowMessageSend failure", t);
             return true;
         }
     }

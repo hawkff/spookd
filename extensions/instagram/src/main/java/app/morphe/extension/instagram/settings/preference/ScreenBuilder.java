@@ -1438,6 +1438,10 @@ public class ScreenBuilder {
                     entries.add(str("spookd_confirm_dm_actions_group"));
                     values.add("group");
                 }
+                if (SettingsStatus.confirmChatMessages) {
+                    entries.add(str("spookd_confirm_dm_actions_message"));
+                    values.add("message");
+                }
                 dmActions.setEntries(entries.toArray(new CharSequence[0]));
                 dmActions.setEntryValues(values.toArray(new CharSequence[0]));
                 addPreference(confirmations, dmActions);
