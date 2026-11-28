@@ -911,6 +911,22 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.hideCounts) {
+            MultiSelectListPref hideCounts = (MultiSelectListPref) helper.multiSelectListPref(
+                    str("spookd_hide_counts"),
+                    str("spookd_hide_counts_desc"),
+                    Settings.HIDE_COUNTS
+            );
+            hideCounts.setEntries(new CharSequence[]{
+                    str("spookd_hide_counts_likes"),
+                    str("spookd_hide_counts_comments"),
+                    str("spookd_hide_counts_reposts"),
+                    str("spookd_hide_counts_shares"),
+                    str("spookd_hide_counts_saves")
+            });
+            hideCounts.setEntryValues(new CharSequence[]{"likes", "comments", "reposts", "shares", "saves"});
+            addPreference(hideCounts);
+        }
         if (SettingsStatus.hideShareButton) {
             addPreference(
                     helper.switchPreference(

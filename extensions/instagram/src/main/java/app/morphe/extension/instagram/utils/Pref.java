@@ -590,6 +590,14 @@ public class Pref {
         return on(Settings.HIDE_SHARE_BUTTON) && SettingsStatus.hideShareButton;
     }
 
+    private static final Cached<Set<String>> HIDE_COUNTS =
+            new Cached<>(() -> SharedPref.getSetPref(Settings.HIDE_COUNTS), Settings.HIDE_COUNTS.key);
+
+    /** The counts hidden next to feed and Reels buttons (hide_counts); read on every feed and Reels bind. */
+    public static Set<String> hideCounts() {
+        return SettingsStatus.hideCounts && !SafeStartup.featuresOff() ? HIDE_COUNTS.get() : Collections.emptySet();
+    }
+
     private static final Cached<Set<String>> HIDE_SAVE_BUTTON_SURFACES = new Cached<>(
             Pref::loadHideSaveButtonSurfaces,
             Settings.HIDE_SAVE_BUTTON_SURFACES.key, Settings.HIDE_SAVE_BUTTONS_LEGACY.key);

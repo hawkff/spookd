@@ -124,6 +124,8 @@ public class Settings {
     // Pre-per-surface key; migrated once to the surfaces selection in Pref.
     public static final BooleanSetting HIDE_SAVE_BUTTONS_LEGACY = new BooleanSetting("hide_save_buttons", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_RESHARE_BUTTON = new BooleanSetting("hide_reshare_button", false, NOT_REQUIRED);
+    // "likes", "comments", "reposts", "shares", "saves"; Instagram keeps liked-by text it built until restart.
+    public static final StringSetting HIDE_COUNTS = new StringSetting("hide_counts", "", REQUIRED);
     public static final BooleanSetting INBOX_LOCK = new BooleanSetting("inbox_lock", false, REQUIRED);
     public static final BooleanSetting INBOX_LOCK_NOTIFICATIONS = new BooleanSetting("inbox_lock_notifications", false, NOT_REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
@@ -283,6 +285,7 @@ public class Settings {
             RESTORE_ACCOUNT_SEARCH.key,
             REELS_HOLD_TO_PAUSE.key,
             HIDE_MUSE.key,
+            HIDE_COUNTS.key,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"
