@@ -131,6 +131,8 @@ public class Settings {
     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
     public static final StringSetting HIDDEN_CHATS_TAPS = new StringSetting("hidden_chats_taps", "3", NOT_REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS_MUTE = new BooleanSetting("hidden_chats_mute", true, NOT_REQUIRED);
+    // "background", "inbox" or "manual"; read each time the hidden chats are opened.
+    public static final StringSetting HIDDEN_CHATS_HIDE_AGAIN = new StringSetting("hidden_chats_hide_again", "background", NOT_REQUIRED);
     public static final BooleanSetting PIN_RECIPIENTS = new BooleanSetting("pin_recipients", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON = new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
     public static final BooleanSetting IMPROVE_IMAGE_VIEWING = new BooleanSetting("improve_image_viewing", false, REQUIRED);

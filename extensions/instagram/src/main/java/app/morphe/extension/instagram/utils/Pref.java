@@ -1148,6 +1148,11 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.HIDDEN_CHATS_MUTE);
     }
 
+    /** "background", "inbox" or "manual": when opened hidden chats are hidden again (hidden_chats_hide_again). */
+    public static String hiddenChatsHideAgain() {
+        return value(Settings.HIDDEN_CHATS_HIDE_AGAIN);
+    }
+
     public static int hiddenChatsTaps() {
         try {
             return Integer.parseInt(SharedPref.getStringPref(Settings.HIDDEN_CHATS_TAPS));

@@ -425,6 +425,21 @@ public class ScreenBuilder {
                             () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)
                     )
             );
+            ListPref hideAgain = new ListPref(context) {
+                @Override
+                protected void onSetInitialValue(boolean restoreValue, Object defaultValue) {
+                    super.onSetInitialValue(restoreValue, defaultValue);
+                    setEntries(new CharSequence[]{str("spookd_hidden_chats_hide_again_background"),
+                            str("spookd_hidden_chats_hide_again_inbox"), str("spookd_hidden_chats_hide_again_manual")});
+                    setEntryValues(new CharSequence[]{"background", "inbox", "manual"});
+                }
+            };
+            hideAgain.setTitle(str("spookd_hidden_chats_hide_again"));
+            hideAgain.setDialogTitle(str("spookd_hidden_chats_hide_again"));
+            hideAgain.setSummary(str("spookd_hidden_chats_hide_again_desc"));
+            hideAgain.setKey(Settings.HIDDEN_CHATS_HIDE_AGAIN.key);
+            hideAgain.setDefaultValue(Settings.HIDDEN_CHATS_HIDE_AGAIN.defaultValue);
+            addPreference(helper.availableWhen(hideAgain, () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)));
         }
 
         if (SettingsStatus.pinRecipients) {
