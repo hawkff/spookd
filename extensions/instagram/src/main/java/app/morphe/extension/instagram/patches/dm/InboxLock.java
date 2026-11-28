@@ -43,6 +43,7 @@ import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.settings.SettingsLock;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.instagram.utils.Pref;
@@ -141,12 +142,16 @@ public final class InboxLock {
             if (listContainerId == 0) listContainerId = ResourceUtils.getIdentifier(ResourceType.ID, LIST_CONTAINER_ID);
             if (threadId == 0) threadId = ResourceUtils.getIdentifier(ResourceType.ID, THREAD_ID);
             if (threadContainerId == 0) threadContainerId = ResourceUtils.getIdentifier(ResourceType.ID, THREAD_CONTAINER_ID);
+            // Settings lock keeps a locked settings screen out of recents; turning that back on here would undo it.
+            boolean settingsOwned = SettingsLock.owns(activity);
             if (unlocked || !Pref.inboxLock()) {
                 removeCovers();
-                hideFromRecents(activity, unlocked && (viewers.contains(activity) || isVisible(decor, listId) || isVisible(decor, threadId)));
+                if (!settingsOwned) {
+                    hideFromRecents(activity, unlocked && (viewers.contains(activity) || isVisible(decor, listId) || isVisible(decor, threadId)));
+                }
                 return;
             }
-            hideFromRecents(activity, false);
+            if (!settingsOwned) hideFromRecents(activity, false);
             cover(activity, decor, listId, listContainerId);
             cover(activity, decor, threadId, threadContainerId);
 

@@ -41,6 +41,7 @@ public final class SettingsLock {
     static final Set<Activity> started = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Set<Activity> screens = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Set<Activity> resumed = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Activity> hiddenFromRecents = Collections.newSetFromMap(new WeakHashMap<>());
 
     private SettingsLock() {
     }
@@ -193,9 +194,15 @@ public final class SettingsLock {
     }
 
     // The recents preview is taken after the app is left, too late for closing the screens to keep it out.
+    /** Main thread: whether this settings screen's recents preview is the lock's to keep hidden. */
+    public static boolean owns(Activity activity) {
+        return hiddenFromRecents.contains(activity);
+    }
+
     private static void hideFromRecents(Activity activity) {
         try {
             if (!stored.test(activity)) return;
+            hiddenFromRecents.add(activity);
             // Android 13 and newer keep ordinary screenshots working; older ones can only mark the window secure.
             if (Build.VERSION.SDK_INT >= 33) {
                 activity.setRecentsScreenshotEnabled(false);
