@@ -27,7 +27,7 @@ import com.instagram.model.direct.DirectThreadKey;
 /**
  * Leaves the hidden chats out of the recipients the share sheet suggests before anything is typed, and out of the
  * suggestions of the new message screen. Search results are left alone, and nothing is left out while the hidden
- * chats are open. A group is known by its chat id; a person is known by the other person of a hidden one-to-one chat.
+ * chats are open, until the app is left. A group is known by its chat id; a person is known by the other person of a hidden one-to-one chat.
  */
 @SuppressWarnings("unused")
 public final class HiddenChatsShare {

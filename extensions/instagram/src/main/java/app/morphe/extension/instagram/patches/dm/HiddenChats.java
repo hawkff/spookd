@@ -136,11 +136,7 @@ public final class HiddenChats {
                 @Override public void onActivityStopped(Activity activity) {
                     // A rotation stops and restarts the activity; only really leaving the app closes the hidden chats.
                     startedActivities--;
-                    if (startedActivities <= 0 && !activity.isChangingConfigurations() && hiddenMode
-                            && hidesOnBackground(hideAgainMode, Pref.inboxLock())) {
-                        closeHiddenMode();
-                        refresh(modeUser);
-                    }
+                    if (startedActivities <= 0 && !activity.isChangingConfigurations()) onAppBackground(Pref.inboxLock());
                 }
 
                 @Override public void onActivityResumed(Activity activity) {
@@ -169,6 +165,18 @@ public final class HiddenChats {
             if (hiddenMode && HIDE_AGAIN_INBOX.equals(hideAgainMode)) checkLeftInbox(decor);
             return true;
         });
+    }
+
+    /**
+     * Main thread, when the app goes to the background. Share sheets and pinned recipients stop showing the hidden
+     * chats whatever the mode; the inbox keeps showing them only while the mode allows it.
+     */
+    static void onAppBackground(boolean inboxLock) {
+        openFor = null;
+        if (hiddenMode && hidesOnBackground(hideAgainMode, inboxLock)) {
+            closeHiddenMode();
+            refresh(modeUser);
+        }
     }
 
     /** Whether going to the background hides the open hidden chats again: always with Inbox lock, else unless only manually. */
@@ -720,7 +728,7 @@ public final class HiddenChats {
         }
     }
 
-    /** True while the hidden chats of the account are open, so they are shown everywhere like in the inbox. */
+    /** True while the hidden chats of the account are open and the app was not left since, so they are shown everywhere like in the inbox. */
     static boolean isOpenFor(String userId) {
         return userId.equals(openFor);
     }
