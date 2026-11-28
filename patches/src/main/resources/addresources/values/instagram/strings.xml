@@ -441,6 +441,12 @@
     <string name="spookd_hidden_chats_hide_again_inbox">When you leave the inbox and its chats</string>
     <string name="spookd_hidden_chats_hide_again_manual">Only manually</string>
     <string name="spookd_hidden_chats_hide_again_now">Hide again</string>
+    <string name="spookd_hidden_chats_add">Hide a chat by @username</string>
+    <string name="spookd_hidden_chats_add_desc">Hides your one-to-one chat with someone for this account. With no chat yet, it is hidden once it shows up in your inbox. Uses the profiles Instagram has loaded, so nothing is requested; if theirs is not found, open it once and try again.</string>
+    <string name="spookd_hidden_chats_add_hint">@username</string>
+    <string name="spookd_hidden_chats_add_invalid">That is not someone else\'s @username</string>
+    <string name="spookd_hidden_chats_add_added">Your chat with @%1$s will be hidden</string>
+    <string name="spookd_hidden_chats_add_already">Your chat with @%1$s is already hidden</string>
     <string name="spookd_pin_recipients">Pin recipients</string>
     <string name="spookd_pin_recipients_desc">Adds Pin to the menu you get by holding a chat in your inbox. Pinned chats move to the top of the share sheet before you type, and the people of pinned one-to-one chats to the top of your recent searches, when Instagram lists them. One Instagram listed there stays on top for 30 minutes after it last did, even when Instagram leaves it out, like after clearing recents; a hidden chat is not brought back while your hidden chats are closed. Each account has its own pins.</string>
     <string name="spookd_pin_recipients_pin">Pin in share sheet and search</string>

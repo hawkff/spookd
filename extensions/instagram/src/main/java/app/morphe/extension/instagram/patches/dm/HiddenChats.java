@@ -475,6 +475,7 @@ public final class HiddenChats {
     public static List filterThreads(List threads, Object session) {
         try {
             if (!Pref.hiddenChats() || threads == null || threads.isEmpty() || !(session instanceof UserSession)) return threads;
+            hidePendingChats(((UserSession) session).getUserId(), threads);
             Set<String> hidden = HiddenChatsPref.ids(((UserSession) session).getUserId());
             if (hidden.isEmpty()) return threads;
             List kept = new ArrayList(threads.size());
@@ -647,6 +648,7 @@ public final class HiddenChats {
             if (hiddenMode && !userId.equals(modeUser)) closeHiddenMode();
             boolean onlyHidden = hiddenMode;
 
+            hidePendingChats(userId, list);
             Set<String> hidden = HiddenChatsPref.ids(userId);
             if (hidden.isEmpty() && !onlyHidden) return;
             List<Object> kept = new ArrayList<>();
@@ -661,6 +663,20 @@ public final class HiddenChats {
             listField.set(task, kept);
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChats.filterRows failed", t);
+        }
+    }
+
+    /** Hides the listed one-to-one chats of people added by @username, before the list is filtered. */
+    private static void hidePendingChats(String userId, List<?> threads) {
+        if (!HiddenChatsPref.hasPendingPeople(userId)) return;
+        for (Object thread : threads) {
+            Object key = threadKeyOf(thread);
+            if (!(key instanceof DirectThreadKey)) continue;
+            DirectThreadKey threadKey = (DirectThreadKey) key;
+            String person = HiddenChatsShare.otherUser(threadKey.A02, userId);
+            if (threadKey.A00 != null && person != null) {
+                HiddenChatsPref.hidePendingChat(userId, String.valueOf(key), threadKey.A00, person);
+            }
         }
     }
 

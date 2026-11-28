@@ -96,7 +96,9 @@ public final class HiddenChatsShare {
     private static String accountToFilter(Object session) {
         if (!Pref.hiddenChats() || !(session instanceof UserSession)) return null;
         String account = ((UserSession) session).getUserId();
-        if (account == null || HiddenChats.isOpenFor(account) || HiddenChatsPref.ids(account).isEmpty()) return null;
+        // People added by @username are left out before any chat of theirs is hidden.
+        if (account == null || HiddenChats.isOpenFor(account)
+                || (HiddenChatsPref.ids(account).isEmpty() && HiddenChatsPref.hiddenUsers(account).isEmpty())) return null;
         UserSession user = (UserSession) session;
         requestBackfill(account, HiddenChatsPref.ids(account), HiddenChatsPref.hiddenUsers(account),
                 chatId -> cachedThread(user, chatId), found -> HiddenChatsPref.addUsers(account, found));

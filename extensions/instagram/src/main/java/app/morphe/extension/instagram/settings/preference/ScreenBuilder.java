@@ -41,6 +41,7 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLockTargets;
 import app.morphe.extension.instagram.patches.story.StoryAutoSave;
 import app.morphe.extension.instagram.patches.story.StoryGhostList;
 import app.morphe.extension.instagram.patches.dm.DmGhostChats;
+import app.morphe.extension.instagram.patches.dm.HiddenChatsAdd;
 import app.morphe.extension.instagram.patches.dm.presence.ActivityAlerts;
 import app.morphe.extension.instagram.patches.instants.InstantsMenu;
 import app.morphe.extension.instagram.patches.location.FakeLocationScreen;
@@ -440,6 +441,18 @@ public class ScreenBuilder {
             hideAgain.setKey(Settings.HIDDEN_CHATS_HIDE_AGAIN.key);
             hideAgain.setDefaultValue(Settings.HIDDEN_CHATS_HIDE_AGAIN.defaultValue);
             addPreference(helper.availableWhen(hideAgain, () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)));
+            if (SettingsStatus.addByLink) {
+                Preference addChat = helper.buttonPreference(
+                        str("spookd_hidden_chats_add"),
+                        str("spookd_hidden_chats_add_desc"),
+                        "spookd_hidden_chats_add"
+                );
+                addChat.setOnPreferenceClickListener(preference -> {
+                    HiddenChatsAdd.show(preference.getContext());
+                    return true;
+                });
+                addPreference(helper.availableWhen(addChat, () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)));
+            }
         }
 
         if (SettingsStatus.pinRecipients) {

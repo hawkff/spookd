@@ -141,6 +141,52 @@ public class HiddenChatsPref extends BaseSharedPref {
         if (users != null) saveUsers(userId, users);
     }
 
+    // A person added by @username before their chat was seen, kept with the other people under this key prefix.
+    private static final String PERSON_PREFIX = "person:";
+
+    /** Hides the one-to-one chat with {@code person} once it is seen; false when that chat is known to be hidden already. */
+    public static synchronized boolean addPerson(String userId, String person) {
+        Map<String, String> users = withPerson(hiddenUsers(userId), person);
+        if (users == null) return false;
+        saveUsers(userId, users);
+        return true;
+    }
+
+    /** The people with {@code person} waiting for their chat, or null when that person's chat is hidden or waited for. */
+    static Map<String, String> withPerson(Map<String, String> users, String person) {
+        if (users.containsValue(person)) return null;
+        Map<String, String> added = new HashMap<>(users);
+        added.put(PERSON_PREFIX + person, person);
+        return added;
+    }
+
+    /** The people with a waited-for person moved to the chat now seen, or null when that person was not waited for. */
+    static Map<String, String> withSeenChat(Map<String, String> users, String chatId, String person) {
+        String pending = PERSON_PREFIX + person;
+        if (!users.containsKey(pending)) return null;
+        Map<String, String> seen = new HashMap<>(users);
+        seen.remove(pending);
+        seen.put(chatId, person);
+        return seen;
+    }
+
+    /** Whether someone was added by @username and their chat has not been seen since. */
+    static synchronized boolean hasPendingPeople(String userId) {
+        for (String chat : hiddenUsers(userId).keySet()) {
+            if (chat.startsWith(PERSON_PREFIX)) return true;
+        }
+        return false;
+    }
+
+    /** Hides a seen one-to-one chat whose person was added by @username; false when that person was not. */
+    static synchronized boolean hidePendingChat(String userId, String chat, String chatId, String person) {
+        Map<String, String> users = withSeenChat(hiddenUsers(userId), chatId, person);
+        if (users == null) return false;
+        add(userId, chat);
+        saveUsers(userId, users);
+        return true;
+    }
+
     private static void saveUsers(String userId, Map<String, String> users) {
         INSTANCE.setString(USERS_PREFIX + userId, new JSONObject(users).toString());
         usersByAccount.put(userId, Collections.unmodifiableMap(users));
