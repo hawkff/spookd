@@ -208,6 +208,10 @@
     <string name="spookd_restore_account_search_desc">While you type in search, shows accounts you follow or searched before above search suggestions, and keeps recent accounts as accounts instead of turning them into suggestions</string>
     <string name="spookd_hide_muse">Hide Muse</string>
     <string name="spookd_hide_muse_desc">Removes Muse from the share sheet and the Muse banner from profiles</string>
+    <string name="spookd_hide_meta_promotions">Hide Meta promotions</string>
+    <string name="spookd_hide_meta_promotions_desc">Stops Instagram\'s prompts to also share your posts, stories and reels to Facebook and to add accounts to Accounts Center, and removes the Meta Verified prompt and menu row on your own profile. Facebook sharing you turned on keeps working, and Meta Verified stays in Settings and Accounts Center</string>
+    <string name="spookd_hide_audio_unavailable_toast">Hide audio unavailable toast</string>
+    <string name="spookd_hide_audio_unavailable_toast_desc">Stops the message that a reel\'s audio is unavailable when you tap its sound button. The audio stays muted</string>
     <string name="spookd_square_explore_grid">Classic Explore grid</string>
     <string name="spookd_square_explore_grid_desc">Uses Instagram\'s older, mostly square Explore layout instead of the tall 3:4 grid. Some sections can still be tall, tablets keep the tall grid, and the topic pills above it can go away</string>
     <string name="spookd_hide_reels_comment_bar">Hide Reels comment bar</string>

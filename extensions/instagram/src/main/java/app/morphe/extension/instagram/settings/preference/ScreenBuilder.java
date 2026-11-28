@@ -1058,6 +1058,12 @@ public class ScreenBuilder {
         if (SettingsStatus.hideMuse) {
             addPreference(helper.switchPreference(str("spookd_hide_muse"), str("spookd_hide_muse_desc"), Settings.HIDE_MUSE));
         }
+        if (SettingsStatus.hideMetaPromotions) {
+            addPreference(helper.switchPreference(str("spookd_hide_meta_promotions"), str("spookd_hide_meta_promotions_desc"), Settings.HIDE_META_PROMOTIONS));
+        }
+        if (SettingsStatus.hideAudioUnavailableToast) {
+            addPreference(helper.switchPreference(str("spookd_hide_audio_unavailable_toast"), str("spookd_hide_audio_unavailable_toast_desc"), Settings.HIDE_AUDIO_UNAVAILABLE_TOAST));
+        }
     }
 
     /** Adds a Distraction free switch, shown forced on while Focus Lock holds it. */

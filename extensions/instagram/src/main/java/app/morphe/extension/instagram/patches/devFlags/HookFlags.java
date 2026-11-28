@@ -257,6 +257,15 @@ public class HookFlags {
         }
     }
 
+    private static void hideMetaPromotionsFlags() {
+        if (Pref.hideMetaPromotions()) {
+            BOOL_FLAGS.put("55361::0", true); //ig_xpost_upsell_holdout::disable_all_upsells (Share to Facebook prompts)
+            BOOL_FLAGS.put("55361::2", true); //ig_xpost_upsell_holdout::disable_non_creational_upsells
+            BOOL_FLAGS.put("74824::18", false); //nme_ig_dev_igfbidv2::nme_ig_self_profile_not_verified_badge_android_ks (Meta Verified prompt on your own profile)
+            BOOL_FLAGS.put("64797::2", false); //nme_cross_support_dev::enable_slideout_menu_entrypoint (Meta Verified row in your profile menu)
+        }
+    }
+
     private static void reelsHoldToPauseFlags() {
         if (Pref.reelsHoldToPause()) {
             BOOL_FLAGS.put("118405::3", false); //ig_android_reels_video_controls::long_press_overflow_enabled (Reels long-press menu)
