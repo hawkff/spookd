@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.utils.Pref;
@@ -71,6 +72,20 @@ public final class HiddenChats {
     private static final String TITLE_ID = "igds_action_bar_title";
     private static final Map<View, Boolean> watchedWindows = new WeakHashMap<>();
     private static boolean iconShown;
+
+    // When the open hidden chats are hidden again (hidden_chats_hide_again), as read when they were opened.
+    static final String HIDE_AGAIN_BACKGROUND = "background";
+    static final String HIDE_AGAIN_INBOX = "inbox";
+    static final String HIDE_AGAIN_MANUAL = "manual";
+    private static String hideAgainMode = HIDE_AGAIN_BACKGROUND;
+    private static final String INBOX_LIST_ID = "inbox_refreshable_thread_list_recyclerview";
+    private static final String CHAT_VIEW_ID = "thread_view_root";
+    // A screen change can show neither the inbox nor a chat for a moment, so leaving counts only once it lasts this long.
+    private static final long LEAVE_SETTLE_MS = 1000;
+    private static int inboxListId, chatViewId;
+    private static boolean leaveCheckPending;
+    private static WeakReference<Activity> resumedActivity = new WeakReference<>(null);
+    private static final Rect shownRect = new Rect();
 
     // The button added to the menu of the chat last opened, and whether it hides the chat or shows it again.
     private static String menuButton;
@@ -122,13 +137,11 @@ public final class HiddenChats {
                 @Override public void onActivityStopped(Activity activity) {
                     // A rotation stops and restarts the activity; only really leaving the app closes the hidden chats.
                     startedActivities--;
-                    if (startedActivities <= 0 && !activity.isChangingConfigurations() && hiddenMode) {
-                        closeHiddenMode();
-                        refresh(modeUser);
-                    }
+                    if (startedActivities <= 0 && !activity.isChangingConfigurations()) onAppBackground(Pref.inboxLock());
                 }
 
                 @Override public void onActivityResumed(Activity activity) {
+                    resumedActivity = new WeakReference<>(activity);
                     watchTouches(activity);
                     watchHeader(activity);
                 }
@@ -150,8 +163,60 @@ public final class HiddenChats {
         int titleId = ResourceUtils.getIdentifier(ResourceType.ID, TITLE_ID);
         decor.getViewTreeObserver().addOnPreDrawListener(() -> {
             if (hiddenMode || iconShown) syncIcon(decor, boxId, titleId);
+            if (hiddenMode && HIDE_AGAIN_INBOX.equals(hideAgainMode)) checkLeftInbox(decor);
             return true;
         });
+    }
+
+    /**
+     * Main thread, when the app goes to the background. Share sheets and pinned recipients stop showing the hidden
+     * chats whatever the mode; the inbox keeps showing them only while the mode allows it.
+     */
+    static void onAppBackground(boolean inboxLock) {
+        openFor = null;
+        if (hiddenMode && hidesOnBackground(hideAgainMode, inboxLock)) {
+            closeHiddenMode();
+            refresh(modeUser);
+        }
+    }
+
+    /** Whether going to the background hides the open hidden chats again: always with Inbox lock, else unless only manually. */
+    static boolean hidesOnBackground(String mode, boolean inboxLock) {
+        return inboxLock || !HIDE_AGAIN_MANUAL.equals(mode);
+    }
+
+    // Main thread, before a frame while the hidden chats are open: hides them again once neither the inbox nor a chat stays shown.
+    private static void checkLeftInbox(View decor) {
+        try {
+            if (leaveCheckPending || inboxOrChatShown(decor)) return;
+            leaveCheckPending = true;
+            // Not posted on the decor, which would hold the check until a closed screen is attached again.
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                leaveCheckPending = false;
+                try {
+                    Activity activity = resumedActivity.get();
+                    if (!hiddenMode || !HIDE_AGAIN_INBOX.equals(hideAgainMode) || activity == null
+                            || inboxOrChatShown(activity.getWindow().getDecorView())) return;
+                    closeHiddenMode();
+                    refresh(modeUser);
+                } catch (Throwable t) {
+                    Logger.printException(() -> "HiddenChats leave check failed", t);
+                }
+            }, LEAVE_SETTLE_MS);
+        } catch (Throwable t) {
+            Logger.printException(() -> "HiddenChats checkLeftInbox failed", t);
+        }
+    }
+
+    private static boolean inboxOrChatShown(View decor) {
+        if (inboxListId == 0) inboxListId = ResourceUtils.getIdentifier(ResourceType.ID, INBOX_LIST_ID);
+        if (chatViewId == 0) chatViewId = ResourceUtils.getIdentifier(ResourceType.ID, CHAT_VIEW_ID);
+        return partlyShown(decor.findViewById(inboxListId)) || partlyShown(decor.findViewById(chatViewId));
+    }
+
+    // Tab pages stay attached and visible while swiped away, so only a page with pixels on screen counts.
+    private static boolean partlyShown(View view) {
+        return view != null && view.isShown() && view.getGlobalVisibleRect(shownRect);
     }
 
     private static void syncIcon(View decor, int boxId, int titleId) {
@@ -172,6 +237,16 @@ public final class HiddenChats {
             ImageView view = new ImageView(row.getContext());
             view.setTag(ICON_TAG);
             view.setImageDrawable(new IncognitoIcon(name.getCurrentTextColor()));
+            if (HIDE_AGAIN_MANUAL.equals(hideAgainMode)) {
+                view.setContentDescription(str("spookd_hidden_chats_hide_again_now"));
+                view.setOnClickListener(tapped -> {
+                    try {
+                        if (hiddenMode) hideAgain();
+                    } catch (Throwable t) {
+                        Logger.printException(() -> "HiddenChats hide again failed", t);
+                    }
+                });
+            }
             int size = Math.round(name.getTextSize() * 1.2f);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
             params.gravity = Gravity.CENTER_VERTICAL;
@@ -217,15 +292,20 @@ public final class HiddenChats {
         }
     }
 
+    private static void hideAgain() {
+        closeHiddenMode();
+        PikoUtils.toast(str("spookd_hidden_chats_closed"));
+        refresh(modeUser);
+    }
+
     private static void toggleHiddenMode(Activity activity) {
         if (hiddenMode) {
-            closeHiddenMode();
-            PikoUtils.toast(str("spookd_hidden_chats_closed"));
-            refresh(modeUser);
+            hideAgain();
             return;
         }
         Runnable open = () -> {
             if (lastUser == null) return;
+            hideAgainMode = Pref.hiddenChatsHideAgain();
             modeUser = lastUser;
             hiddenMode = true;
             openFor = modeUser;
@@ -238,7 +318,7 @@ public final class HiddenChats {
     }
 
     /** Makes the inbox and the badge of an account build themselves again, after the mode or its hidden chats changed. */
-    private static void refresh(String userId) {
+    static void refresh(String userId) {
         try {
             Account account = userId == null ? null : accounts.get(userId);
             if (account == null) return;
@@ -358,15 +438,35 @@ public final class HiddenChats {
             if (threadId == null || !Pref.hiddenChats() || !Pref.hiddenChatsMute() || !(session instanceof UserSession)) {
                 return false;
             }
-            String quoted = quotedId(threadId);
-            for (String chat : HiddenChatsPref.get(((UserSession) session).getUserId())) {
-                if (!chat.contains(quoted)) continue;
-                // The caller expects its callback once the notification is handled.
-                if (done != null) done.run();
-                return true;
-            }
+            UserSession user = (UserSession) session;
+            String account = user.getUserId();
+            // A chat of someone added by @username can message before the inbox has listed it.
+            Runnable resolvePending = () -> {
+                if (HiddenChatsPref.hasPendingPeople(account)) HiddenChatsShare.hideIfPending(account,
+                        HiddenChatsShare.keyOf(HiddenChatsShare.cachedThread(user, chatIdOf(threadId))));
+            };
+            return muteIfHidden(quotedId(threadId), resolvePending, () -> HiddenChatsPref.get(account), done);
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChats.shouldMuteNotification failed", t);
+        }
+        return false;
+    }
+
+    /**
+     * Resolves people added by @username first, then decides only from the saved chats as they are now, so a chat
+     * another thread hides meanwhile is muted too. Runs {@code done}, which the caller expects once, when muted.
+     */
+    static boolean muteIfHidden(String quoted, Runnable resolvePending, Supplier<? extends Iterable<String>> savedChats,
+                                Runnable done) {
+        try {
+            resolvePending.run();
+        } catch (Throwable t) {
+            Logger.printException(() -> "HiddenChats pending lookup failed", t);
+        }
+        for (String chat : savedChats.get()) {
+            if (!chat.contains(quoted)) continue;
+            if (done != null) done.run();
+            return true;
         }
         return false;
     }
@@ -392,8 +492,13 @@ public final class HiddenChats {
 
     /** The id of a chat between quotes, as it is written in a saved key; a push gives it as "<user id>;thread_id:<chat id>". */
     private static String quotedId(String threadId) {
+        return "'" + chatIdOf(threadId) + "'";
+    }
+
+    /** The chat id of a push's thread id, given as "<user id>;thread_id:<chat id>" or as the chat id alone. */
+    static String chatIdOf(String threadId) {
         int marker = threadId.indexOf(THREAD_MARKER);
-        return "'" + (marker < 0 ? threadId : threadId.substring(marker + THREAD_MARKER.length())) + "'";
+        return marker < 0 ? threadId : threadId.substring(marker + THREAD_MARKER.length());
     }
 
     /**
@@ -404,6 +509,7 @@ public final class HiddenChats {
     public static List filterThreads(List threads, Object session) {
         try {
             if (!Pref.hiddenChats() || threads == null || threads.isEmpty() || !(session instanceof UserSession)) return threads;
+            hidePendingChats(((UserSession) session).getUserId(), threads);
             Set<String> hidden = HiddenChatsPref.ids(((UserSession) session).getUserId());
             if (hidden.isEmpty()) return threads;
             List kept = new ArrayList(threads.size());
@@ -576,6 +682,7 @@ public final class HiddenChats {
             if (hiddenMode && !userId.equals(modeUser)) closeHiddenMode();
             boolean onlyHidden = hiddenMode;
 
+            hidePendingChats(userId, list);
             Set<String> hidden = HiddenChatsPref.ids(userId);
             if (hidden.isEmpty() && !onlyHidden) return;
             List<Object> kept = new ArrayList<>();
@@ -590,6 +697,26 @@ public final class HiddenChats {
             listField.set(task, kept);
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChats.filterRows failed", t);
+        }
+    }
+
+    /** Hides the listed one-to-one chats of people added by @username, before the list is filtered. */
+    private static void hidePendingChats(String userId, List<?> threads) {
+        if (!HiddenChatsPref.hasPendingPeople(userId)) return;
+        for (Object thread : threads) {
+            Object key = threadKeyOf(thread);
+            if (key instanceof DirectThreadKey) HiddenChatsShare.hideIfPending(userId, (DirectThreadKey) key);
+        }
+    }
+
+    /** Main thread, right after someone was added by @username: hides their chat if the inbox last listed it. */
+    static void hidePendingInLastInbox(String userId) {
+        try {
+            Account account = accounts.get(userId);
+            List<Object> listed = account == null ? null : account.original;
+            if (listed != null) hidePendingChats(userId, listed);
+        } catch (Throwable t) {
+            Logger.printException(() -> "HiddenChats.hidePendingInLastInbox failed", t);
         }
     }
 
@@ -611,7 +738,7 @@ public final class HiddenChats {
         }
     }
 
-    /** True while the hidden chats of the account are open, so they are shown everywhere like in the inbox. */
+    /** True while the hidden chats of the account are open and the app was not left since, so they are shown everywhere like in the inbox. */
     static boolean isOpenFor(String userId) {
         return userId.equals(openFor);
     }

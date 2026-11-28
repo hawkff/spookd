@@ -21,6 +21,7 @@ import android.preference.PreferenceCategory;
 import java.util.TreeMap;
 import java.util.Map;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
@@ -41,6 +42,7 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLockTargets;
 import app.morphe.extension.instagram.patches.story.StoryAutoSave;
 import app.morphe.extension.instagram.patches.story.StoryGhostList;
 import app.morphe.extension.instagram.patches.dm.DmGhostChats;
+import app.morphe.extension.instagram.patches.dm.HiddenChatsAdd;
 import app.morphe.extension.instagram.patches.dm.presence.ActivityAlerts;
 import app.morphe.extension.instagram.patches.instants.InstantsMenu;
 import app.morphe.extension.instagram.patches.location.FakeLocationScreen;
@@ -425,6 +427,34 @@ public class ScreenBuilder {
                             () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)
                     )
             );
+            ListPref hideAgain = new ListPref(context) {
+                @Override
+                protected void onSetInitialValue(boolean restoreValue, Object defaultValue) {
+                    super.onSetInitialValue(restoreValue, defaultValue);
+                    setEntries(new CharSequence[]{str("spookd_hidden_chats_hide_again_background"),
+                            str("spookd_hidden_chats_hide_again_inbox"), str("spookd_hidden_chats_hide_again_manual")});
+                    setEntryValues(new CharSequence[]{"background", "inbox", "manual"});
+                }
+            };
+            hideAgain.setTitle(str("spookd_hidden_chats_hide_again"));
+            hideAgain.setDialogTitle(str("spookd_hidden_chats_hide_again"));
+            hideAgain.setSummary(str("spookd_hidden_chats_hide_again_desc"));
+            hideAgain.setKey(Settings.HIDDEN_CHATS_HIDE_AGAIN.key);
+            hideAgain.setDefaultValue(Settings.HIDDEN_CHATS_HIDE_AGAIN.defaultValue);
+            addPreference(helper.availableWhen(hideAgain, () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)));
+            // The chat of someone added by @username is found through the share patch's chat store lookup.
+            if (SettingsStatus.addByLink && SettingsStatus.hiddenChatsShare) {
+                Preference addChat = helper.buttonPreference(
+                        str("spookd_hidden_chats_add"),
+                        str("spookd_hidden_chats_add_desc"),
+                        "spookd_hidden_chats_add"
+                );
+                addChat.setOnPreferenceClickListener(preference -> {
+                    HiddenChatsAdd.show(preference.getContext());
+                    return true;
+                });
+                addPreference(helper.availableWhen(addChat, () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)));
+            }
         }
 
         if (SettingsStatus.pinRecipients) {
@@ -1385,9 +1415,28 @@ public class ScreenBuilder {
                 doubleTap.setEntryValues(new CharSequence[]{"posts", "reels"});
                 addPreference(confirmations, doubleTap);
             }
-            if (SettingsStatus.confirmDisappearingMessages) {
-                addPreference(confirmations, helper.switchPreference(
-                        str("spookd_confirm_dm_actions"), str("spookd_confirm_dm_actions_desc"), Settings.CONFIRM_DM_ACTIONS));
+            if (SettingsStatus.confirmDmActionsSection()) {
+                // Migrates the old switch before the row reads the saved selection.
+                Pref.confirmDmActionsOn();
+                MultiSelectListPref dmActions = (MultiSelectListPref) helper.multiSelectListPref(
+                        str("spookd_confirm_dm_actions"), str("spookd_confirm_dm_actions_desc"), Settings.CONFIRM_DM_ACTIONS_ON);
+                List<CharSequence> entries = new ArrayList<>();
+                List<CharSequence> values = new ArrayList<>();
+                if (SettingsStatus.confirmDisappearingMessages) {
+                    entries.add(str("spookd_confirm_dm_actions_vanish"));
+                    values.add("vanish");
+                }
+                if (SettingsStatus.confirmDmReactions) {
+                    entries.add(str("spookd_confirm_dm_actions_reaction"));
+                    values.add("reaction");
+                }
+                if (SettingsStatus.confirmVoiceMessages) {
+                    entries.add(str("spookd_confirm_dm_actions_voice"));
+                    values.add("voice");
+                }
+                dmActions.setEntries(entries.toArray(new CharSequence[0]));
+                dmActions.setEntryValues(values.toArray(new CharSequence[0]));
+                addPreference(confirmations, dmActions);
             }
         }
         if (SettingsStatus.refreshControls) {

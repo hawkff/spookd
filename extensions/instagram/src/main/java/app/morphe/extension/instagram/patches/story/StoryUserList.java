@@ -229,7 +229,7 @@ public final class StoryUserList {
     }
 
     /** Main thread. The user id from Instagram's in-memory user cache; null when it has not loaded that profile. */
-    private static String cachedUserId(String username) {
+    public static String cachedUserId(String username) {
         try {
             UserSession session = currentSession.get();
             Object user = session == null ? null : cachedUserNamed(session, username);

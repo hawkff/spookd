@@ -6,15 +6,18 @@
 
 package app.morphe.extension.instagram.patches.dm;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -26,7 +29,7 @@ import com.instagram.model.direct.DirectThreadKey;
 /**
  * Leaves the hidden chats out of the recipients the share sheet suggests before anything is typed, and out of the
  * suggestions of the new message screen. Search results are left alone, and nothing is left out while the hidden
- * chats are open. A group is known by its chat id; a person is known by the other person of a hidden one-to-one chat.
+ * chats are open, until the app is left. A group is known by its chat id; a person is known by the other person of a hidden one-to-one chat.
  */
 @SuppressWarnings("unused")
 public final class HiddenChatsShare {
@@ -39,6 +42,9 @@ public final class HiddenChatsShare {
     // Replaced in tests.
     static long backfillCooldownMs = 30_000;
     static Executor backfillExecutor = task -> new Thread(task, "spookd-hidden-chats-share").start();
+    static BiFunction<UserSession, String, Object> threadLookup = HiddenChatsShare::cachedThread;
+    // The session of the last share sheet list that was filtered, for the lists that only name their account.
+    private static volatile WeakReference<UserSession> filterSession = new WeakReference<>(null);
 
     private HiddenChatsShare() { }
 
@@ -60,6 +66,8 @@ public final class HiddenChatsShare {
     public static List filterTargets(List targets, String account) {
         try {
             if (account == null || targets == null || targets.isEmpty()) return targets;
+            UserSession session = filterSession.get();
+            hidePendingTargets(account, session != null && account.equals(session.getUserId()) ? session : null, targets);
             return keep(targets, HiddenChatsPref.ids(account), HiddenChatsPref.hiddenUsers(account));
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChatsShare.filterTargets failed", t);
@@ -72,6 +80,7 @@ public final class HiddenChatsShare {
         try {
             if (!suggested) return false;
             String account = accountToFilter(session);
+            if (account != null) hidePendingTargets(account, (UserSession) session, Collections.singletonList(target));
             return account != null
                     && isHidden(target, HiddenChatsPref.ids(account), HiddenChatsPref.hiddenUsers(account));
         } catch (Throwable t) {
@@ -96,8 +105,11 @@ public final class HiddenChatsShare {
     private static String accountToFilter(Object session) {
         if (!Pref.hiddenChats() || !(session instanceof UserSession)) return null;
         String account = ((UserSession) session).getUserId();
-        if (account == null || HiddenChats.isOpenFor(account) || HiddenChatsPref.ids(account).isEmpty()) return null;
+        // People added by @username are left out before any chat of theirs is hidden.
+        if (account == null || HiddenChats.isOpenFor(account)
+                || (HiddenChatsPref.ids(account).isEmpty() && HiddenChatsPref.hiddenUsers(account).isEmpty())) return null;
         UserSession user = (UserSession) session;
+        filterSession = new WeakReference<>(user);
         requestBackfill(account, HiddenChatsPref.ids(account), HiddenChatsPref.hiddenUsers(account),
                 chatId -> cachedThread(user, chatId), found -> HiddenChatsPref.addUsers(account, found));
         return account;
@@ -156,7 +168,37 @@ public final class HiddenChatsShare {
         }
     }
 
-    private static Object cachedThread(UserSession session, String chatId) {
+    /** Hides the one-to-one chats among {@code targets} of people added by @username, so they are left out at once. */
+    private static void hidePendingTargets(String account, UserSession session, List<?> targets) {
+        if (!HiddenChatsPref.hasPendingPeople(account)) return;
+        for (Object target : targets) {
+            DirectThreadKey key = keyOf(target);
+            if (key != null) hideIfPending(account, withPeople(key, session));
+        }
+    }
+
+    /** {@code key}, or the chat store's key of its chat when it names only the chat, as the share sheet's chats do. */
+    static DirectThreadKey withPeople(DirectThreadKey key, UserSession session) {
+        if (key.A00 == null || session == null || (key.A02 != null && !key.A02.isEmpty())) return key;
+        // Read each time from the session's own store: people are relative to the account and change with the chat.
+        DirectThreadKey stored = keyOf(lookUp(chatId -> threadLookup.apply(session, chatId), key.A00));
+        return stored == null || stored.A02 == null || stored.A02.isEmpty() ? key : stored;
+    }
+
+    /** Hides {@code key}'s chat when it is the one-to-one chat of someone added by @username; true when it did. */
+    static boolean hideIfPending(String account, DirectThreadKey key) {
+        String person = key == null ? null : pendingPerson(key, account, HiddenChatsPref.hiddenUsers(account));
+        return person != null && HiddenChatsPref.hidePendingChat(account, String.valueOf(key), key.A00, person);
+    }
+
+    /** The person added by @username whose one-to-one chat {@code key} is, or null. */
+    static String pendingPerson(DirectThreadKey key, String account, Map<String, String> users) {
+        if (key.A00 == null) return null;
+        String person = otherUser(key.A02, account);
+        return HiddenChatsPref.isPendingPerson(users, person) ? person : null;
+    }
+
+    static Object cachedThread(UserSession session, String chatId) {
         // Replaced at patch time with Instagram's chat store lookup by chat id.
         return null;
     }

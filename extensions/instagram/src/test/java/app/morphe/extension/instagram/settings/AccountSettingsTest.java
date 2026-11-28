@@ -187,6 +187,13 @@ public class AccountSettingsTest {
     }
 
     @Test
+    public void everyHiddenChatsControlStaysWithTheDevice() {
+        for (String key : Arrays.asList("hidden_chats", "hidden_chats_taps", "hidden_chats_mute", "hidden_chats_hide_again")) {
+            assertTrue(key, AccountSettings.isGlobal(key));
+        }
+    }
+
+    @Test
     public void keysTheIncomingAccountLacksAreRemoved() {
         Map<String, Object> outgoing = map(OWNER, "1", "disable_ads", false, "hide_meta_ai", true,
                 "floating_tab_bar", true);

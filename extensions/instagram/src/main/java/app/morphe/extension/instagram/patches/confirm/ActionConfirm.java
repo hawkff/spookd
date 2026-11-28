@@ -29,6 +29,7 @@ import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
+import app.morphe.extension.instagram.patches.dm.voice.VoiceUpload;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.utils.Pref;
@@ -39,7 +40,7 @@ import app.morphe.extension.shared.Utils;
 
 /**
  * Asks before a like, follow, unfollow, repost, comment, reaction, call, follow request approval, pull to
- * refresh, disappearing messages switch or Instant video goes through. Every entry point runs on the main thread from
+ * refresh, disappearing messages switch, chat reaction, voice message or Instant video goes through. Every entry point runs on the main thread from
  * Instagram's own click, gesture and refresh handlers and returns true, letting the action run, on any
  * failure.
  */
@@ -54,10 +55,13 @@ public final class ActionConfirm {
     static final String REACTION = "reaction";
     static final String CALL = "call";
     static final String FOLLOW_REQUEST = "follow_request";
+    static final String FOLLOW_REQUEST_DELETE = "follow_request_delete";
     static final String REFRESH = "refresh";
     static final String DISAPPEARING = "disappearing";
     static final String INSTANT_VIDEO = "instant_video";
     static final String VOICE = "voice";
+    // Values of the chat actions selection; it also lists REACTION and VOICE.
+    static final String VANISH = "vanish";
     // Double tap like surfaces, as stored in confirm_double_tap_like.
     static final String POSTS = "posts";
     static final String REELS = "reels";
@@ -76,6 +80,7 @@ public final class ActionConfirm {
     private static int repostsUfiId;
     private static int storyLikeId;
     private static int followRequestAcceptId;
+    private static int followRequestDeleteId;
     // The story heart's presenter, and the item that presenter was last bound to.
     private static final WeakHashMap<View, Object> storyLikePresenters = new WeakHashMap<>();
     private static final WeakHashMap<Object, Object> storyModels = new WeakHashMap<>();
@@ -368,22 +373,30 @@ public final class ActionConfirm {
     }
 
     /**
-     * From the follow requests list's row click; only its Accept button is asked. Each bind installs a
-     * new {@code listener} holding its requester, so a recycled row no longer matches the prompt.
+     * From the follow requests list's row click; only its Accept and Delete buttons are asked. Each bind installs
+     * a new {@code listener} holding its requester, so a recycled row no longer matches the prompt.
      */
     public static boolean allowFollowRequestClick(View button, Object listener) {
         try {
             if (followRequestAcceptId == 0) followRequestAcceptId = idOf(button, "row_requested_user_accept");
-            if (button.getId() != followRequestAcceptId) return true;
+            if (followRequestDeleteId == 0) followRequestDeleteId = idOf(button, "row_requested_user_ignore");
+            String action = followRequestAction(button.getId(), followRequestAcceptId, followRequestDeleteId);
+            if (action == null) return true;
             List<Object> state = Arrays.asList(listener);
             Boolean replay = replayVerdict(button, state);
             if (replay != null) return replay;
             if (!Pref.confirmFollowRequest()) return true;
-            return !ask(button, FOLLOW_REQUEST, str("spookd_confirm_follow_request_title"), button, state, button::performClick);
+            return !ask(button, action, str("spookd_confirm_" + action + "_title"), button, state, button::performClick);
         } catch (Throwable t) {
             Logger.printException(() -> "allowFollowRequestClick failure", t);
             return true;
         }
+    }
+
+    /** What a follow requests list button asks, or null for its other buttons. */
+    static String followRequestAction(int id, int acceptId, int deleteId) {
+        if (id == acceptId) return FOLLOW_REQUEST;
+        return id == deleteId ? FOLLOW_REQUEST_DELETE : null;
     }
 
     /**
@@ -624,13 +637,64 @@ public final class ActionConfirm {
             List<Object> state = Collections.emptyList();
             Boolean replay = replayVerdict(chat, state);
             if (replay != null) return replay;
-            if (chat == null || !Pref.confirmDmActions()) return true;
+            if (chat == null || !Pref.confirmDmActionsOn().contains(VANISH)) return true;
             return !ask(null, DISAPPEARING, str("spookd_confirm_disappearing_title"), chat, state,
                     invoker(chat.getClass(), name, chat, new Object[0]));
         } catch (Throwable t) {
             Logger.printException(() -> "allowDisappearingMessagesSwitch failure", t);
             return true;
         }
+    }
+
+    /**
+     * From a chat's reaction send, on the main thread, which the double-tap heart and the long-press emoji bar
+     * reach; {@code refs} holds the chat's reaction handler, the message, its two ids, the emoji at 4 and three
+     * more Strings. {@code remove} takes a reaction back, which is not asked; nothing is sent unless {@code go}.
+     */
+    public static boolean allowDmReaction(Object[] refs, boolean remove, boolean go, Class<?> owner, String name) {
+        try {
+            Object emoji = refs[4];
+            List<Object> state = Arrays.asList(refs[2], refs[3], emoji, remove);
+            Boolean replay = replayVerdict(refs[0], state);
+            if (replay != null) return replay;
+            if (refs[0] == null || remove || !go || !(emoji instanceof String) || ((String) emoji).isEmpty()
+                    || !Pref.confirmDmActionsOn().contains(REACTION)) return true;
+            Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
+            args[args.length - 2] = remove;
+            args[args.length - 1] = go;
+            return !ask(null, REACTION, str("spookd_confirm_reaction_title", emoji), refs[0], state,
+                    invoker(owner, name, refs[0], args));
+        } catch (Throwable t) {
+            Logger.printException(() -> "allowDmReaction failure", t);
+            return true;
+        }
+    }
+
+    /**
+     * From a chat voice controller's static send of a finished recording, on the main thread, which a released
+     * mic, the recording's send button and its preview's send reach. The audio file sheet asked already.
+     */
+    public static boolean allowVoiceSend(Object controller, Object recording, Class<?> owner, String name) {
+        try {
+            List<Object> state = Collections.emptyList();
+            Boolean replay = replayVerdict(recording, state);
+            if (replay != null) return replay;
+            if (controller == null || recording == null || !Pref.confirmDmActionsOn().contains(VOICE)
+                    || calledFromAudioFileSheet()) return true;
+            return !ask(null, VOICE, str("spookd_confirm_voice_message_title"), recording, state,
+                    invoker(owner, name, null, new Object[]{controller, recording}));
+        } catch (Throwable t) {
+            Logger.printException(() -> "allowVoiceSend failure", t);
+            return true;
+        }
+    }
+
+    private static boolean calledFromAudioFileSheet() {
+        String sheet = VoiceUpload.class.getName();
+        for (StackTraceElement frame : new Throwable().getStackTrace()) {
+            if (sheet.equals(frame.getClassName()) && "sendRecording".equals(frame.getMethodName())) return true;
+        }
+        return false;
     }
 
     /**

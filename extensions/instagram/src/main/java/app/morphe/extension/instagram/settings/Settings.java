@@ -98,7 +98,9 @@ public class Settings {
     public static final BooleanSetting CONFIRM_COMMENT_LIKE = new BooleanSetting("confirm_comment_like", false, NOT_REQUIRED);
     // "posts", "reels".
     public static final StringSetting CONFIRM_DOUBLE_TAP_LIKE = new StringSetting("confirm_double_tap_like", "", NOT_REQUIRED);
+    // Pre-selection key; migrated once to CONFIRM_DM_ACTIONS_ON in Pref.
     public static final BooleanSetting CONFIRM_DM_ACTIONS = new BooleanSetting("confirm_dm_actions", false, NOT_REQUIRED);
+    public static final StringSetting CONFIRM_DM_ACTIONS_ON = new StringSetting("confirm_dm_actions_on", "", NOT_REQUIRED);
     public static final BooleanSetting DISABLE_HOME_TAB_REFRESH = new BooleanSetting("disable_home_tab_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_HOME_BACKGROUND_REFRESH = new BooleanSetting("disable_home_background_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_REELS_TAB_REFRESH = new BooleanSetting("disable_reels_tab_refresh", false, NOT_REQUIRED);
@@ -133,6 +135,8 @@ public class Settings {
     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
     public static final StringSetting HIDDEN_CHATS_TAPS = new StringSetting("hidden_chats_taps", "3", NOT_REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS_MUTE = new BooleanSetting("hidden_chats_mute", true, NOT_REQUIRED);
+    // "background", "inbox" or "manual"; read each time the hidden chats are opened.
+    public static final StringSetting HIDDEN_CHATS_HIDE_AGAIN = new StringSetting("hidden_chats_hide_again", "background", NOT_REQUIRED);
     public static final BooleanSetting PIN_RECIPIENTS = new BooleanSetting("pin_recipients", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON = new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
     public static final BooleanSetting IMPROVE_IMAGE_VIEWING = new BooleanSetting("improve_image_viewing", false, REQUIRED);

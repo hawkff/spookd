@@ -107,6 +107,8 @@ public class SettingsStatus {
     public static void inboxLock() { inboxLock = true; }
     public static boolean hiddenChats = false;
     public static void hiddenChats() { hiddenChats = true; }
+    public static boolean hiddenChatsShare = false;
+    public static void hiddenChatsShare() { hiddenChatsShare = true; }
     public static boolean pinRecipients = false;
     public static void pinRecipients() { pinRecipients = true; }
     public static boolean sendKeyboardGifs = false;
@@ -347,6 +349,13 @@ public class SettingsStatus {
     public static void confirmCommentLike() { confirmCommentLike = true; }
     public static boolean confirmDisappearingMessages = false;
     public static void confirmDisappearingMessages() { confirmDisappearingMessages = true; }
+    public static boolean confirmDmReactions = false;
+    public static void confirmDmReactions() { confirmDmReactions = true; }
+    public static boolean confirmVoiceMessages = false;
+    public static void confirmVoiceMessages() { confirmVoiceMessages = true; }
+    public static boolean confirmDmActionsSection() {
+        return confirmDisappearingMessages || confirmDmReactions || confirmVoiceMessages;
+    }
     public static boolean confirmDoubleTapLike = false;
     public static void confirmDoubleTapLike() { confirmDoubleTapLike = true; }
     public static boolean refreshControls = false;
@@ -354,7 +363,7 @@ public class SettingsStatus {
     public static boolean confirmationsSection() {
         return confirmFollow || confirmFeedLike || confirmReelLike || confirmReelRepost || confirmComment || confirmCommentSheet
                 || confirmUnfollow || confirmFeedRepost || confirmStoryLike || confirmStoryReaction || confirmCall || confirmFollowRequest
-                || confirmRefresh || confirmCommentLike || confirmDisappearingMessages || confirmDoubleTapLike;
+                || confirmRefresh || confirmCommentLike || confirmDmActionsSection() || confirmDoubleTapLike;
     }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
@@ -551,6 +560,8 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_confirm_comment_like"), SettingsStatus.confirmCommentLike);
         FLAGS.put(str("spookd_confirm_double_tap_like"), SettingsStatus.confirmDoubleTapLike);
         FLAGS.put(str("spookd_patch_confirm_disappearing"), SettingsStatus.confirmDisappearingMessages);
+        FLAGS.put(str("spookd_patch_confirm_dm_reactions"), SettingsStatus.confirmDmReactions);
+        FLAGS.put(str("spookd_patch_confirm_voice_messages"), SettingsStatus.confirmVoiceMessages);
         FLAGS.put(str("spookd_patch_refresh_controls"), SettingsStatus.refreshControls);
         FLAGS.put(str("spookd_disable_discover_people"),SettingsStatus.disableDiscoverPeople);
         FLAGS.put(str("spookd_customise_story_ring_size"),SettingsStatus.customiseStoryRingSize);
