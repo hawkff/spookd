@@ -35,6 +35,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
@@ -359,7 +360,7 @@ public class DownloadUtils {
             requests.add(buildMediaRequest(root, child, group.carouselParent == null ? 0 : index, index, MediaType.ANY, child.getMediaLink(),
                     subFolder, username + "_" + child.getDownloadFilename(MediaType.ANY), null, hint));
         }
-        getDownloadAllDownloader(context).enqueueBatch(requests);
+        DownloadDuplicates.enqueue(getDownloadAllDownloader(context), requests);
     }
 
     // Position is set to -1 if we want to download all medias from the media info object.
@@ -384,8 +385,9 @@ public class DownloadUtils {
             AudioMediaInterface audioMedia = mediaInfo.getMediaAt(position).getAudioMedia();
             String audioUrl = audioMedia.getAudioUrl();
             String fileName = audioMedia.getDownloadName() + AudioPageDownload.audioExtension(audioUrl);
-            downloader.enqueue(createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER, fileName,
-                    galleryItem(mediaInfo, mediaInfo.getMediaAt(position), position, hint, GalleryItem.AUDIO)));
+            DownloadDuplicates.enqueue(downloader, Collections.singletonList(createDownloadRequest(audioUrl,
+                    Constants.DEFAULT_AUDIO_FOLDER, fileName,
+                    galleryItem(mediaInfo, mediaInfo.getMediaAt(position), position, hint, GalleryItem.AUDIO))));
 
         } else if (position != -1) {
             MediaData mediaData = mediaInfo.getMediaAt(position);
@@ -410,7 +412,7 @@ public class DownloadUtils {
             );
             if (!mediaType.equals(MediaType.IMAGE) || !mediaData.isVideo()
                     || !(request.privateTarget != null || StorageUtils.checkStoragePermissions())) {
-                downloader.enqueue(request);
+                DownloadDuplicates.enqueue(downloader, Collections.singletonList(request));
                 return;
             }
             MediaInterface cover = mediaData.getBestImage();
@@ -451,7 +453,7 @@ public class DownloadUtils {
                         }
                         request.url = picture.url;
                     }
-                    coverDownloader.enqueue(request);
+                    DownloadDuplicates.enqueue(coverDownloader, Collections.singletonList(request));
                 });
             });
 
@@ -1051,7 +1053,7 @@ public class DownloadUtils {
         String policy = SharedPref.getStringPref(Settings.DOWNLOAD_CONFLICT_POLICY);
         if (conflictPolicy != null) {
             request.conflictPolicy = conflictPolicy;
-        } else if ("skip".equals(policy)) {
+        } else if ("skip".equals(policy) || DownloadDuplicates.SKIP_DOWNLOADED.equals(policy)) {
             request.conflictPolicy = DownloadRequest.ConflictPolicy.SKIP;
         } else if ("overwrite".equals(policy)) {
             request.conflictPolicy = DownloadRequest.ConflictPolicy.OVERWRITE;
@@ -1093,8 +1095,7 @@ public class DownloadUtils {
             Utils.showToastShort(str("spookd_no_internet"));
             return;
         }
-        MediaDownloader downloader = new CancellableDownloader(context);
-        downloader.enqueue(request);
+        DownloadDuplicates.enqueue(new CancellableDownloader(context), Collections.singletonList(request));
     }
 
     public static void externalDownloader(Object mediaObject, int currentMediaIndex){

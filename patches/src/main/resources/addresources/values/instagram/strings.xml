@@ -645,6 +645,11 @@
     <string name="spookd_download_conflict_rename">Save with a new name</string>
     <string name="spookd_download_conflict_skip">Skip already-downloaded media</string>
     <string name="spookd_download_conflict_overwrite">Overwrite the existing file</string>
+    <string name="spookd_download_conflict_skip_same_name">Skip if the file name is taken</string>
+    <string name="spookd_download_conflict_skip_downloaded">Skip if already downloaded</string>
+    <string name="spookd_download_conflict_policy_media_desc">Skip if already downloaded finds the same photo, video or audio of a post in the download history and the private gallery, whatever its file name. The other choices compare file names.</string>
+    <string name="spookd_download_already_downloaded">Already downloaded</string>
+    <string name="spookd_download_open">Open</string>
     <string name="spookd_download_media_exists">Media already exists</string>
     <string name="spookd_download_media_in_progress">Media is already downloading</string>
     <string name="spookd_download_file_name_template">Filename format</string>

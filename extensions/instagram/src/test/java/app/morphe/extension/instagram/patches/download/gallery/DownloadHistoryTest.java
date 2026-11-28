@@ -197,6 +197,30 @@ public final class DownloadHistoryTest {
     }
 
     @Test
+    public void theNewestSavedDocumentIsFoundByMediaIdAndKindWhateverItsName() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        request.fileName = "renamed.jpg";
+        row.ended(true, Uri.parse("content://tree/document/a"), null);
+        long failed = history.start(GalleryItem.PHOTO, "alice", "b.jpg", "22");
+        history.failed(failed, "IOException");
+        long later = history.start(GalleryItem.PHOTO, "alice", "c.jpg", "22");
+        history.saved(later, "c.jpg", null, "content://tree/document/c");
+        long inGallery = history.start(GalleryItem.PHOTO, "alice", "d.jpg", "22");
+        history.saved(inGallery, "d.jpg", null, null);
+
+        assertEquals("content://tree/document/c", history.savedDocument("22", GalleryItem.PHOTO));
+        assertNull(history.savedDocument("22", GalleryItem.VIDEO));
+        assertNull(history.savedDocument("23", GalleryItem.PHOTO));
+
+        history.clear();
+        DownloadHistory.Row again = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
+        again.ended(true, Uri.parse("content://tree/document/e"), null);
+        assertEquals("content://tree/document/e", history.savedDocument("22", GalleryItem.PHOTO));
+    }
+
+    @Test
     public void aDuplicateRejectedWhileAnotherSavesTheFileAddsNoRow() {
         DownloadHistory.Row row = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
 

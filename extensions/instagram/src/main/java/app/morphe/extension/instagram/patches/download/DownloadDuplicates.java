@@ -1,0 +1,124 @@
+/*
+ * Copyright (C) 2026 piko <https://github.com/crimera/piko>
+ *
+ * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
+ */
+
+package app.morphe.extension.instagram.patches.download;
+
+import static app.morphe.extension.instagram.utils.IgStr.str;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.PopupWindow;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
+import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
+import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.patches.download.gallery.DownloadHistory;
+import app.morphe.extension.instagram.settings.ActivityHook;
+import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
+
+/** The "Skip if already downloaded" conflict policy: media saved before is found by media id and kind, not by name. */
+final class DownloadDuplicates {
+    static final String SKIP_DOWNLOADED = "skip_downloaded";
+
+    private DownloadDuplicates() {
+    }
+
+    /**
+     * Main thread: enqueues {@code requests} on {@code downloader}. Under this policy a background thread first
+     * drops those saved before, then the rest are enqueued on the main thread and a skip shows a message with Open.
+     */
+    static void enqueue(MediaDownloader downloader, List<DownloadRequest> requests) {
+        if (!SKIP_DOWNLOADED.equals(SharedPref.getStringPref(Settings.DOWNLOAD_CONFLICT_POLICY))) {
+            downloader.enqueueBatch(requests);
+            return;
+        }
+        Utils.runOnBackgroundThread(() -> {
+            List<DownloadRequest> fresh = new ArrayList<>();
+            DownloadHistory.Saved firstSkipped = null;
+            for (DownloadRequest request : requests) {
+                DownloadHistory.Saved saved = DownloadHistory.savedBefore(request);
+                if (saved == null) fresh.add(request);
+                else if (firstSkipped == null) firstSkipped = saved;
+            }
+            DownloadHistory.Saved skipped = firstSkipped;
+            Utils.runOnMainThread(() -> {
+                if (!fresh.isEmpty()) downloader.enqueueBatch(fresh);
+                if (skipped != null) showSkipped(skipped);
+            });
+        });
+    }
+
+    /** Main thread: a short message with Open over the current screen, or a plain toast when no screen shows. */
+    private static void showSkipped(DownloadHistory.Saved saved) {
+        String message = str("spookd_download_already_downloaded");
+        Activity activity = Utils.getActivity();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            Utils.showToastShort(message);
+            return;
+        }
+        try {
+            float density = activity.getResources().getDisplayMetrics().density;
+            LinearLayout bar = new LinearLayout(activity);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setPadding((int) (16 * density), 0, (int) (4 * density), 0);
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(0xE6212121);
+            background.setCornerRadius(8 * density);
+            bar.setBackground(background);
+            TextView text = new TextView(activity);
+            text.setText(message);
+            text.setTextColor(Color.WHITE);
+            text.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            TextView open = new TextView(activity);
+            open.setText(str("spookd_download_open"));
+            open.setTextColor(Color.WHITE);
+            open.setTypeface(Typeface.DEFAULT_BOLD);
+            open.setGravity(Gravity.CENTER);
+            open.setMinHeight((int) (48 * density));
+            open.setPadding((int) (16 * density), 0, (int) (12 * density), 0);
+            bar.addView(text);
+            bar.addView(open);
+            PopupWindow popup = new PopupWindow(bar, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            open.setOnClickListener(v -> {
+                popup.dismiss();
+                try {
+                    if (saved.document != null) {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(saved.document, saved.mimeType)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                    } else {
+                        ActivityHook.startPrivateGalleryActivity(activity);
+                    }
+                } catch (Exception e) {
+                    Logger.printException(() -> "Could not open the earlier download", e);
+                    Utils.showToastShort(str("spookd_gallery_action_failed"));
+                }
+            });
+            popup.showAtLocation(activity.getWindow().getDecorView(), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
+                    0, (int) (96 * density));
+            Utils.runOnMainThreadDelayed(() -> {
+                if (popup.isShowing()) popup.dismiss();
+            }, 3500);
+        } catch (Exception e) {
+            Logger.printException(() -> "Could not show the already downloaded message", e);
+            Utils.showToastShort(message);
+        }
+    }
+}

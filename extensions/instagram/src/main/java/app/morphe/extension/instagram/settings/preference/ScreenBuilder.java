@@ -1605,13 +1605,22 @@ public class ScreenBuilder {
                 )
         );
 
-        addPreference(
-                helper.listPreference(
-                        str("spookd_download_conflict_policy"),
-                        str("spookd_download_conflict_policy_desc"),
-                        Settings.DOWNLOAD_CONFLICT_POLICY
-                )
-        );
+        ListPref conflictPolicy = new ListPref(context) {
+            @Override
+            protected void onSetInitialValue(boolean restoreValue, Object defaultValue) {
+                super.onSetInitialValue(restoreValue, defaultValue);
+                setEntries(new CharSequence[]{str("spookd_download_conflict_rename"),
+                        str("spookd_download_conflict_skip_same_name"), str("spookd_download_conflict_overwrite"),
+                        str("spookd_download_conflict_skip_downloaded")});
+                setEntryValues(new CharSequence[]{"rename", "skip", "overwrite", "skip_downloaded"});
+            }
+        };
+        conflictPolicy.setTitle(str("spookd_download_conflict_policy"));
+        conflictPolicy.setDialogTitle(str("spookd_download_conflict_policy"));
+        conflictPolicy.setSummary(str("spookd_download_conflict_policy_media_desc"));
+        conflictPolicy.setKey(Settings.DOWNLOAD_CONFLICT_POLICY.key);
+        conflictPolicy.setDefaultValue(Settings.DOWNLOAD_CONFLICT_POLICY.defaultValue);
+        addPreference(conflictPolicy);
 
         addPreference(
                 helper.downloadFileNameTemplatePreference(
