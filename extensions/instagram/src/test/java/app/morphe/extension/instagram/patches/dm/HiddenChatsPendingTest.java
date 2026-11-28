@@ -72,6 +72,39 @@ public final class HiddenChatsPendingTest {
         }
     }
 
+    private static DirectThreadKey idOnly(String chatId) {
+        DirectThreadKey key = key(chatId);
+        key.A02 = null;
+        return key;
+    }
+
+    @Test
+    public void aGroupSharedByTwoAccountsIsReadForEachAccountAndAfterItsPeopleChange() {
+        UserSession a = new UserSession();
+        UserSession b = new UserSession();
+        Map<String, String> bWaitsForP = Collections.singletonMap("person:P", "P");
+        DirectThreadKey[] groupForB = {key("group", "A", "P")};
+        BiFunction<UserSession, String, Object> original = HiddenChatsShare.threadLookup;
+        HiddenChatsShare.threadLookup = (session, chatId) -> {
+            if ("direct".equals(chatId)) return new Keyed(key("direct", "P"));
+            if (!"group".equals(chatId)) return null;
+            return new Keyed(session == a ? key("group", "B", "P") : groupForB[0]);
+        };
+        try {
+            // A's view of the group names B and P; read for B it must name A and P, so it is not P's chat.
+            assertEquals("P", HiddenChatsShare.otherUser(HiddenChatsShare.withPeople(idOnly("group"), a).A02, "B"));
+            assertNull(HiddenChatsShare.pendingPerson(HiddenChatsShare.withPeople(idOnly("group"), b), "B", bWaitsForP));
+            assertEquals("P", HiddenChatsShare.pendingPerson(HiddenChatsShare.withPeople(idOnly("direct"), b), "B", bWaitsForP));
+
+            // A group that shrinks to B and P reads as their chat only once its people change.
+            assertNull(HiddenChatsShare.pendingPerson(HiddenChatsShare.withPeople(idOnly("group"), b), "B", bWaitsForP));
+            groupForB[0] = key("group", "P");
+            assertEquals("P", HiddenChatsShare.pendingPerson(HiddenChatsShare.withPeople(idOnly("group"), b), "B", bWaitsForP));
+        } finally {
+            HiddenChatsShare.threadLookup = original;
+        }
+    }
+
     @Test
     public void groupsUnknownPeopleAndKeysWithoutAChatAreNot() {
         assertNull(HiddenChatsShare.pendingPerson(key("group", "me", "42", "7"), "me", WAITING));

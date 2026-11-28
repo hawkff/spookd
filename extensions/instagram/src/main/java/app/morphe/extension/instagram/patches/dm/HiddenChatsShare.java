@@ -45,8 +45,6 @@ public final class HiddenChatsShare {
     static BiFunction<UserSession, String, Object> threadLookup = HiddenChatsShare::cachedThread;
     // The session of the last share sheet list that was filtered, for the lists that only name their account.
     private static volatile WeakReference<UserSession> filterSession = new WeakReference<>(null);
-    // Chat store keys of chats whose share targets name no people, by chat id; a chat's people do not change.
-    private static final Map<String, DirectThreadKey> storedKeys = new ConcurrentHashMap<>();
 
     private HiddenChatsShare() { }
 
@@ -182,13 +180,9 @@ public final class HiddenChatsShare {
     /** {@code key}, or the chat store's key of its chat when it names only the chat, as the share sheet's chats do. */
     static DirectThreadKey withPeople(DirectThreadKey key, UserSession session) {
         if (key.A00 == null || session == null || (key.A02 != null && !key.A02.isEmpty())) return key;
-        DirectThreadKey stored = storedKeys.get(key.A00);
-        if (stored == null) {
-            stored = keyOf(lookUp(chatId -> threadLookup.apply(session, chatId), key.A00));
-            if (stored == null || stored.A02 == null || stored.A02.isEmpty()) return key;
-            storedKeys.put(key.A00, stored);
-        }
-        return stored;
+        // Read each time from the session's own store: people are relative to the account and change with the chat.
+        DirectThreadKey stored = keyOf(lookUp(chatId -> threadLookup.apply(session, chatId), key.A00));
+        return stored == null || stored.A02 == null || stored.A02.isEmpty() ? key : stored;
     }
 
     /** Hides {@code key}'s chat when it is the one-to-one chat of someone added by @username; true when it did. */
