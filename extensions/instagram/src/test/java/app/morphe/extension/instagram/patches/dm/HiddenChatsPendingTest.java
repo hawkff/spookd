@@ -2,12 +2,15 @@ package app.morphe.extension.instagram.patches.dm;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
+import com.instagram.common.session.UserSession;
 import com.instagram.model.direct.DirectThreadKey;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
+import java.util.function.BiFunction;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -30,6 +33,43 @@ public final class HiddenChatsPendingTest {
     public void aChatIdTargetOrPushedChatOfAWaitingPersonIsTheirChat() {
         assertEquals("42", HiddenChatsShare.pendingPerson(key("chat", "me", "42"), "me", WAITING));
         assertEquals("42", HiddenChatsShare.pendingPerson(key("chat", "42"), "me", WAITING));
+    }
+
+    /** A share target or a stored chat, which makes its key on demand like Instagram's. */
+    public static final class Keyed {
+        private final DirectThreadKey key;
+
+        Keyed(DirectThreadKey key) {
+            this.key = key;
+        }
+
+        public DirectThreadKey key() {
+            return key;
+        }
+    }
+
+    @Test
+    public void aShareTargetNamingOnlyItsChatIsLookedUpInTheChatStore() {
+        DirectThreadKey stored = key("pending chat", "me", "42");
+        BiFunction<UserSession, String, Object> original = HiddenChatsShare.threadLookup;
+        HiddenChatsShare.threadLookup = (session, chatId) -> "pending chat".equals(chatId) ? new Keyed(stored) : null;
+        try {
+            // Instagram's thread share targets make DirectThreadKey(chatId, null, null).
+            DirectThreadKey idOnly = key("pending chat");
+            idOnly.A02 = null;
+            DirectThreadKey shared = HiddenChatsShare.keyOf(new Keyed(idOnly));
+            DirectThreadKey resolved = HiddenChatsShare.withPeople(shared, new UserSession());
+
+            assertSame(stored, resolved);
+            assertEquals("42", HiddenChatsShare.pendingPerson(resolved, "me", WAITING));
+            // Without the lookup the shared key names nobody, which used to let the chat through.
+            assertNull(HiddenChatsShare.pendingPerson(shared, "me", WAITING));
+            DirectThreadKey unknown = key("unknown chat");
+            unknown.A02 = null;
+            assertSame(unknown, HiddenChatsShare.withPeople(unknown, new UserSession()));
+        } finally {
+            HiddenChatsShare.threadLookup = original;
+        }
     }
 
     @Test
