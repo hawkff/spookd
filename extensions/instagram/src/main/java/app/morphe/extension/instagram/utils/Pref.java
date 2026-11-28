@@ -978,6 +978,14 @@ public class Pref {
         return on(Settings.COMMENT_COPY_BUTTON) && SettingsStatus.copyCommentButton;
     }
 
+    private static final Cached<Boolean> COPY_TEXT_ON_LONG_PRESS =
+            new Cached<>(() -> on(Settings.COPY_TEXT_ON_LONG_PRESS), Settings.COPY_TEXT_ON_LONG_PRESS.key);
+
+    /** Read on every touch down on Instagram's text layout views. */
+    public static boolean copyTextOnLongPress() {
+        return SettingsStatus.copyTextOnLongPress && COPY_TEXT_ON_LONG_PRESS.get();
+    }
+
     public static boolean commentSaveMediaButton() {
         return on(Settings.COMMENT_SAVE_MEDIA_BUTTON) && SettingsStatus.saveMediaCommentButton;
     }

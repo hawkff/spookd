@@ -155,6 +155,7 @@ public class Settings {
     public static final BooleanSetting KEEP_OTHER_AUDIO = new BooleanSetting("keep_other_audio", true, NOT_REQUIRED);
     public static final BooleanSetting COMMENT_COPY_BUTTON = new BooleanSetting("comment_copy_button", true, NOT_REQUIRED);
     public static final BooleanSetting COMMENT_SAVE_MEDIA_BUTTON = new BooleanSetting("comment_save_media_button", true, NOT_REQUIRED);
+    public static final BooleanSetting COPY_TEXT_ON_LONG_PRESS = new BooleanSetting("copy_text_on_long_press", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET = new BooleanSetting("hide_group_creation_button_on_sharesheet", true, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_REELS_SCROLLING = new BooleanSetting("disable_reels_scrolling", false, REQUIRED);
     public static final BooleanSetting DISABLE_SWIPE_TO_CREATE = new BooleanSetting("disable_swipe_to_create", false, NOT_REQUIRED);
@@ -302,6 +303,7 @@ public class Settings {
             CONFIRM_DOUBLE_TAP_LIKE.key,
             SETTINGS_LOCK.key,
             DOWNLOAD_HISTORY_LIMIT.key,
+            COPY_TEXT_ON_LONG_PRESS.key,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"

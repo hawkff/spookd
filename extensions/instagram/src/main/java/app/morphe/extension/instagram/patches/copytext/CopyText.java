@@ -1,0 +1,219 @@
+package app.morphe.extension.instagram.patches.copytext;
+
+import static app.morphe.extension.instagram.utils.IgStr.str;
+
+import android.os.Build;
+import android.text.Layout;
+import android.text.Spanned;
+import android.text.style.ClickableSpan;
+import android.text.style.ReplacementSpan;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.widget.TextView;
+
+import java.lang.ref.WeakReference;
+
+import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.ResourceType;
+import app.morphe.extension.shared.ResourceUtils;
+import app.morphe.extension.shared.Utils;
+
+/** Copies a post caption, or the name in a profile header, when it is long-pressed. */
+@SuppressWarnings("unused")
+public final class CopyText {
+    private static final String[] CAPTION_SPANS = captionSpanClasses().split(",");
+    private static final View.OnLongClickListener COPY_TEXT_VIEW = CopyText::copyTextView;
+    // The caption press being held; touches arrive one stream at a time on the main thread.
+    private static CaptionPress press;
+    private static int fullNameId;
+
+    private CopyText() {
+    }
+
+    /** Rewritten at patch time to the comma-separated class names of the span over a caption's text, in stub order. */
+    static String captionSpanClasses() {
+        return "captionSpanClasses";
+    }
+
+    // The patch replaces these bodies with reads of the caption text from the first and second span class.
+    static String firstCaptionTextNative(Object span) {
+        return null;
+    }
+
+    static String secondCaptionTextNative(Object span) {
+        return null;
+    }
+
+    /**
+     * Called on the main thread at the start of IgTextLayoutView.onTouchEvent.
+     *
+     * @return true to consume the event, once a long press has copied the caption.
+     */
+    public static boolean onTextTouch(View view, MotionEvent event, Layout layout) {
+        try {
+            boolean down = event.getActionMasked() == MotionEvent.ACTION_DOWN;
+            return onTextTouch(view, event, layout, CAPTION_SPANS, down && Pref.copyTextOnLongPress());
+        } catch (Throwable t) {
+            press = null;
+            Logger.printException(() -> "CopyText.onTextTouch failed", t);
+            return false;
+        }
+    }
+
+    static boolean onTextTouch(View view, MotionEvent event, Layout layout, String[] captionSpans, boolean enabled) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            cancelPress();
+            ClickableSpan span = enabled && layout != null && !view.isLongClickable()
+                    ? captionSpanAt(view, layout, event.getX(), event.getY(), captionSpans) : null;
+            if (span != null) {
+                CaptionPress started = new CaptionPress(view, span, event.getX(), event.getY());
+                press = started;
+                view.postDelayed(started, ViewConfiguration.getLongPressTimeout());
+            }
+            return false;
+        }
+        CaptionPress current = press;
+        if (current == null || current.view.get() != view) return false;
+        boolean copied = current.copied;
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                || (!copied && (action != MotionEvent.ACTION_MOVE || current.movedAway(event)))) {
+            cancelPress();
+        }
+        // After the copy, the release must not also tap the caption.
+        return copied;
+    }
+
+    /**
+     * The caption span under a touch, found the way Instagram finds the span it taps, so a press starts
+     * only where Instagram keeps the rest of the touch stream.
+     */
+    private static ClickableSpan captionSpanAt(View view, Layout layout, float x, float y, String[] captionSpans) {
+        CharSequence text = layout.getText();
+        if (!(text instanceof Spanned) || layout.getLineCount() == 0) return null;
+        int line = layout.getLineForVertical((int) y - view.getPaddingTop() + view.getScrollY());
+        int offset = layout.getOffsetForHorizontal(line, (int) x - view.getPaddingLeft() + view.getScrollX());
+        return captionSpanAt((Spanned) text, offset, captionSpans);
+    }
+
+    static ClickableSpan captionSpanAt(Spanned text, int offset, String[] captionSpans) {
+        for (ClickableSpan span : text.getSpans(offset, offset, ClickableSpan.class)) {
+            String name = span.getClass().getName();
+            for (String captionSpan : captionSpans) {
+                if (captionSpan.equals(name)) return span;
+            }
+        }
+        return null;
+    }
+
+    private static String captionText(ClickableSpan span) {
+        String name = span.getClass().getName();
+        if (name.equals(CAPTION_SPANS[0])) return firstCaptionTextNative(span);
+        if (CAPTION_SPANS.length > 1 && name.equals(CAPTION_SPANS[1])) return secondCaptionTextNative(span);
+        return null;
+    }
+
+    private static void cancelPress() {
+        CaptionPress current = press;
+        press = null;
+        View view = current == null ? null : current.view.get();
+        if (view != null) view.removeCallbacks(current);
+    }
+
+    private static final class CaptionPress implements Runnable {
+        final WeakReference<View> view;
+        final ClickableSpan span;
+        final float downX;
+        final float downY;
+        final int touchSlop;
+        boolean copied;
+
+        CaptionPress(View view, ClickableSpan span, float downX, float downY) {
+            this.view = new WeakReference<>(view);
+            this.span = span;
+            this.downX = downX;
+            this.downY = downY;
+            this.touchSlop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
+        }
+
+        boolean movedAway(MotionEvent event) {
+            return Math.abs(event.getX() - downX) > touchSlop || Math.abs(event.getY() - downY) > touchSlop;
+        }
+
+        /** Runs on the main thread when the caption has been held for the long-press time. */
+        @Override
+        public void run() {
+            try {
+                View target = view.get();
+                if (press != this || target == null) return;
+                String caption = captionText(span);
+                if (caption == null || caption.trim().isEmpty()) {
+                    press = null;
+                    return;
+                }
+                copied = true;
+                target.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                copy(caption);
+            } catch (Throwable t) {
+                press = null;
+                Logger.printException(() -> "Copying the caption failed", t);
+            }
+        }
+    }
+
+    /** Called on the main thread with the header view ProfileUserInfoViewBinder.newView returns. */
+    public static void onProfileHeaderView(View header) {
+        try {
+            if (header == null || !Pref.copyTextOnLongPress()) return;
+            if (fullNameId == 0) {
+                fullNameId = ResourceUtils.getIdentifier(ResourceType.ID, "profile_header_full_name_above_vanity");
+            }
+            View name = fullNameId == 0 ? null : header.findViewById(fullNameId);
+            if (name instanceof TextView && !hasLongPress(name)) name.setOnLongClickListener(COPY_TEXT_VIEW);
+        } catch (Throwable t) {
+            Logger.printException(() -> "CopyText.onProfileHeaderView failed", t);
+        }
+    }
+
+    private static boolean hasLongPress(View view) {
+        return view.isLongClickable() || (Build.VERSION.SDK_INT >= 30 && view.hasOnLongClickListeners());
+    }
+
+    /** Main thread, from a long press on a text view this class set up. */
+    private static boolean copyTextView(View view) {
+        try {
+            if (!Pref.copyTextOnLongPress()) return false;
+            String text = plainText(((TextView) view).getText());
+            if (text.isEmpty()) return false;
+            copy(text);
+            return true;
+        } catch (Throwable t) {
+            Logger.printException(() -> "Copying the text failed", t);
+            return false;
+        }
+    }
+
+    /** The text without the characters drawn as images, such as a verified badge. */
+    static String plainText(CharSequence text) {
+        if (text == null) return "";
+        if (!(text instanceof Spanned)) return text.toString().trim();
+        Spanned spanned = (Spanned) text;
+        boolean[] drawn = new boolean[text.length()];
+        for (ReplacementSpan span : spanned.getSpans(0, text.length(), ReplacementSpan.class)) {
+            for (int i = spanned.getSpanStart(span); i < spanned.getSpanEnd(span); i++) drawn[i] = true;
+        }
+        StringBuilder plain = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            if (!drawn[i]) plain.append(text.charAt(i));
+        }
+        return plain.toString().trim();
+    }
+
+    private static void copy(String text) {
+        Utils.setClipboard(text);
+        Utils.showToastShort(str("spookd_copied"));
+    }
+}
