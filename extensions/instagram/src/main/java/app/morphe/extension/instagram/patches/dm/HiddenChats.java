@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.utils.Pref;
@@ -439,24 +440,33 @@ public final class HiddenChats {
             }
             UserSession user = (UserSession) session;
             String account = user.getUserId();
-            String quoted = quotedId(threadId);
-            boolean hidden = false;
-            for (String chat : HiddenChatsPref.get(account)) {
-                if (!chat.contains(quoted)) continue;
-                hidden = true;
-                break;
-            }
             // A chat of someone added by @username can message before the inbox has listed it.
-            if (!hidden && HiddenChatsPref.hasPendingPeople(account)) {
-                hidden = HiddenChatsShare.hideIfPending(account,
+            Runnable resolvePending = () -> {
+                if (HiddenChatsPref.hasPendingPeople(account)) HiddenChatsShare.hideIfPending(account,
                         HiddenChatsShare.keyOf(HiddenChatsShare.cachedThread(user, chatIdOf(threadId))));
-            }
-            if (!hidden) return false;
-            // The caller expects its callback once the notification is handled.
-            if (done != null) done.run();
-            return true;
+            };
+            return muteIfHidden(quotedId(threadId), resolvePending, () -> HiddenChatsPref.get(account), done);
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChats.shouldMuteNotification failed", t);
+        }
+        return false;
+    }
+
+    /**
+     * Resolves people added by @username first, then decides only from the saved chats as they are now, so a chat
+     * another thread hides meanwhile is muted too. Runs {@code done}, which the caller expects once, when muted.
+     */
+    static boolean muteIfHidden(String quoted, Runnable resolvePending, Supplier<? extends Iterable<String>> savedChats,
+                                Runnable done) {
+        try {
+            resolvePending.run();
+        } catch (Throwable t) {
+            Logger.printException(() -> "HiddenChats pending lookup failed", t);
+        }
+        for (String chat : savedChats.get()) {
+            if (!chat.contains(quoted)) continue;
+            if (done != null) done.run();
+            return true;
         }
         return false;
     }
