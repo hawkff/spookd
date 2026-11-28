@@ -347,12 +347,14 @@ public class SettingsStatus {
     public static void confirmCommentLike() { confirmCommentLike = true; }
     public static boolean confirmDisappearingMessages = false;
     public static void confirmDisappearingMessages() { confirmDisappearingMessages = true; }
+    public static boolean confirmDoubleTapLike = false;
+    public static void confirmDoubleTapLike() { confirmDoubleTapLike = true; }
     public static boolean refreshControls = false;
     public static void refreshControls() { refreshControls = true; }
     public static boolean confirmationsSection() {
         return confirmFollow || confirmFeedLike || confirmReelLike || confirmReelRepost || confirmComment || confirmCommentSheet
                 || confirmUnfollow || confirmFeedRepost || confirmStoryLike || confirmStoryReaction || confirmCall || confirmFollowRequest
-                || confirmRefresh || confirmCommentLike || confirmDisappearingMessages;
+                || confirmRefresh || confirmCommentLike || confirmDisappearingMessages || confirmDoubleTapLike;
     }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
@@ -547,6 +549,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_confirm_follow_request"), SettingsStatus.confirmFollowRequest);
         FLAGS.put(str("spookd_confirm_refresh"), SettingsStatus.confirmRefresh);
         FLAGS.put(str("spookd_confirm_comment_like"), SettingsStatus.confirmCommentLike);
+        FLAGS.put(str("spookd_confirm_double_tap_like"), SettingsStatus.confirmDoubleTapLike);
         FLAGS.put(str("spookd_patch_confirm_disappearing"), SettingsStatus.confirmDisappearingMessages);
         FLAGS.put(str("spookd_patch_refresh_controls"), SettingsStatus.refreshControls);
         FLAGS.put(str("spookd_disable_discover_people"),SettingsStatus.disableDiscoverPeople);

@@ -96,6 +96,8 @@ public class Settings {
     public static final BooleanSetting CONFIRM_FOLLOW_REQUEST = new BooleanSetting("confirm_follow_request", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_REFRESH = new BooleanSetting("confirm_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_COMMENT_LIKE = new BooleanSetting("confirm_comment_like", false, NOT_REQUIRED);
+    // "posts", "reels", "messages".
+    public static final StringSetting CONFIRM_DOUBLE_TAP_LIKE = new StringSetting("confirm_double_tap_like", "", NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_DM_ACTIONS = new BooleanSetting("confirm_dm_actions", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_HOME_TAB_REFRESH = new BooleanSetting("disable_home_tab_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_HOME_BACKGROUND_REFRESH = new BooleanSetting("disable_home_background_refresh", false, NOT_REQUIRED);
@@ -286,6 +288,7 @@ public class Settings {
             REELS_HOLD_TO_PAUSE.key,
             HIDE_MUSE.key,
             HIDE_COUNTS.key,
+            CONFIRM_DOUBLE_TAP_LIKE.key,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"

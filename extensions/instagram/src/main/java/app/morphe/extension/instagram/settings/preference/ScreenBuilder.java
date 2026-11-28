@@ -1376,6 +1376,14 @@ public class ScreenBuilder {
                 addPreference(confirmations, helper.switchPreference(
                         str("spookd_confirm_comment_like"), str("spookd_confirm_comment_like_desc"), Settings.CONFIRM_COMMENT_LIKE));
             }
+            if (SettingsStatus.confirmDoubleTapLike) {
+                MultiSelectListPref doubleTap = (MultiSelectListPref) helper.multiSelectListPref(
+                        str("spookd_confirm_double_tap_like"), str("spookd_confirm_double_tap_like_desc"), Settings.CONFIRM_DOUBLE_TAP_LIKE);
+                doubleTap.setEntries(new CharSequence[]{
+                        str("spookd_gallery_tab_posts"), str("spookd_navigation_tab_reels"), str("spookd_navigation_tab_messages")});
+                doubleTap.setEntryValues(new CharSequence[]{"posts", "reels", "messages"});
+                addPreference(confirmations, doubleTap);
+            }
             if (SettingsStatus.confirmDisappearingMessages) {
                 addPreference(confirmations, helper.switchPreference(
                         str("spookd_confirm_dm_actions"), str("spookd_confirm_dm_actions_desc"), Settings.CONFIRM_DM_ACTIONS));
