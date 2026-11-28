@@ -351,8 +351,14 @@
     <string name="spookd_confirm_comment_like_desc">Asks before you like a comment. Unliking is not asked.</string>
     <string name="spookd_confirm_comment_like_title">Like this comment?</string>
     <string name="spookd_confirm_dm_actions">Confirm chat actions</string>
-    <string name="spookd_confirm_dm_actions_desc">Asks before swiping up in a chat turns disappearing messages on or off</string>
+    <string name="spookd_confirm_dm_actions_desc">Asks before the chosen actions go through in a chat. Cancel sends nothing; a cancelled voice message is discarded.</string>
+    <string name="spookd_confirm_dm_actions_vanish">Vanish mode: swiping up turns disappearing messages on or off</string>
+    <string name="spookd_confirm_dm_actions_reaction">Reactions: a double-tap heart or an emoji from a message\'s long-press bar. Taking a reaction back is not asked.</string>
+    <string name="spookd_confirm_dm_actions_voice">Voice messages: a recording from the mic, sent on release, with its send button or from its preview. Audio files always ask.</string>
+    <string name="spookd_confirm_voice_message_title">Send this voice message?</string>
     <string name="spookd_patch_confirm_disappearing">Confirm disappearing messages</string>
+    <string name="spookd_patch_confirm_dm_reactions">Confirm chat reactions</string>
+    <string name="spookd_patch_confirm_voice_messages">Confirm voice messages</string>
     <string name="spookd_confirm_disappearing_title">Turn disappearing messages on or off for this chat?</string>
     <string name="spookd_confirm_disappearing_action">Continue</string>
     <string name="spookd_category_refresh">Refresh</string>

@@ -753,8 +753,29 @@ public class Pref {
         return on(Settings.CONFIRM_COMMENT_LIKE);
     }
 
-    public static boolean confirmDmActions() {
-        return on(Settings.CONFIRM_DM_ACTIONS);
+    private static final Cached<Set<String>> CONFIRM_DM_ACTIONS_ON = new Cached<>(
+            Pref::loadConfirmDmActionsOn, Settings.CONFIRM_DM_ACTIONS_ON.key, Settings.CONFIRM_DM_ACTIONS.key);
+
+    /** The chat actions asked before: "vanish", "reaction", "voice" (confirm_dm_actions_on). */
+    public static Set<String> confirmDmActionsOn() {
+        Set<String> actions = CONFIRM_DM_ACTIONS_ON.get();
+        return SafeStartup.featuresOff() ? Collections.emptySet() : actions;
+    }
+
+    private static Set<String> loadConfirmDmActionsOn() {
+        Set<String> actions = SharedPref.getSetPref(Settings.CONFIRM_DM_ACTIONS_ON);
+        Context context = Utils.getContext();
+        var preferences = context == null ? null
+                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+        if (preferences == null || preferences.contains(Settings.CONFIRM_DM_ACTIONS_ON.key)) return actions;
+        actions = migratedConfirmDmActionsOn(SharedPref.getBooleanPref(Settings.CONFIRM_DM_ACTIONS));
+        if (!actions.isEmpty()) SharedPref.setSetPref(Settings.CONFIRM_DM_ACTIONS_ON.key, actions);
+        return actions;
+    }
+
+    /** The old switch only asked before the vanish mode swipe. */
+    static Set<String> migratedConfirmDmActionsOn(boolean confirmDmActions) {
+        return confirmDmActions ? new HashSet<>(Collections.singletonList("vanish")) : new HashSet<>();
     }
 
     public static boolean disableHomeTabRefresh() {

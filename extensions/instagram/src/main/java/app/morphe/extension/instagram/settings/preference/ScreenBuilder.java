@@ -21,6 +21,7 @@ import android.preference.PreferenceCategory;
 import java.util.TreeMap;
 import java.util.Map;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
@@ -1360,9 +1361,28 @@ public class ScreenBuilder {
                 addPreference(confirmations, helper.switchPreference(
                         str("spookd_confirm_comment_like"), str("spookd_confirm_comment_like_desc"), Settings.CONFIRM_COMMENT_LIKE));
             }
-            if (SettingsStatus.confirmDisappearingMessages) {
-                addPreference(confirmations, helper.switchPreference(
-                        str("spookd_confirm_dm_actions"), str("spookd_confirm_dm_actions_desc"), Settings.CONFIRM_DM_ACTIONS));
+            if (SettingsStatus.confirmDmActionsSection()) {
+                // Migrates the old switch before the row reads the saved selection.
+                Pref.confirmDmActionsOn();
+                MultiSelectListPref dmActions = (MultiSelectListPref) helper.multiSelectListPref(
+                        str("spookd_confirm_dm_actions"), str("spookd_confirm_dm_actions_desc"), Settings.CONFIRM_DM_ACTIONS_ON);
+                List<CharSequence> entries = new ArrayList<>();
+                List<CharSequence> values = new ArrayList<>();
+                if (SettingsStatus.confirmDisappearingMessages) {
+                    entries.add(str("spookd_confirm_dm_actions_vanish"));
+                    values.add("vanish");
+                }
+                if (SettingsStatus.confirmDmReactions) {
+                    entries.add(str("spookd_confirm_dm_actions_reaction"));
+                    values.add("reaction");
+                }
+                if (SettingsStatus.confirmVoiceMessages) {
+                    entries.add(str("spookd_confirm_dm_actions_voice"));
+                    values.add("voice");
+                }
+                dmActions.setEntries(entries.toArray(new CharSequence[0]));
+                dmActions.setEntryValues(values.toArray(new CharSequence[0]));
+                addPreference(confirmations, dmActions);
             }
         }
         if (SettingsStatus.refreshControls) {
