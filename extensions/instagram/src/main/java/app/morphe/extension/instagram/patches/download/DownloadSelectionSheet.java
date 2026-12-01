@@ -51,6 +51,7 @@ final class DownloadSelectionSheet {
     private final List<CheckBox> checks = new ArrayList<>();
     private final DownloadThumbnailLoader thumbnails = new DownloadThumbnailLoader();
     private final Button selectAll;
+    private final Button copyAll;
     private final Button download;
     private final SheetBottomDialog.SlideDialog dialog;
 
@@ -128,7 +129,7 @@ final class DownloadSelectionSheet {
         actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         actions.setPadding(dp(8), 0, dp(8), 0);
 
-        Button copyAll = textButton();
+        copyAll = textButton();
         copyAll.setText(str("spookd_download_copy_all_links"));
         copyAll.setOnClickListener(v -> copySelectedLinks(media));
         actions.addView(copyAll, new LinearLayout.LayoutParams(-2, dp(48)));
@@ -255,12 +256,8 @@ final class DownloadSelectionSheet {
 
     private void copySelectedLinks(DownloadMediaGroup media) {
         try {
-            // With nothing selected it copies every item's link.
-            List<Integer> indexes = selectedIndexes();
             List<String> urls = new ArrayList<>();
-            for (int index = 0; index < checks.size(); index++) {
-                if (indexes.isEmpty() || indexes.contains(index)) urls.add(media.itemAt(index).getMediaLink());
-            }
+            for (int index : selectedIndexes()) urls.add(media.itemAt(index).getMediaLink());
             String links = linkLines(urls);
             if (links.isEmpty()) throw new IllegalStateException("Missing media links");
             Utils.setClipboard(links);
@@ -294,6 +291,8 @@ final class DownloadSelectionSheet {
         download.setText(str("spookd_download_selected_count", count));
         download.setEnabled(count > 0);
         download.setAlpha(count > 0 ? 1f : 0.45f);
+        copyAll.setEnabled(count > 0);
+        copyAll.setAlpha(count > 0 ? 1f : 0.45f);
     }
 
     private void show() {
