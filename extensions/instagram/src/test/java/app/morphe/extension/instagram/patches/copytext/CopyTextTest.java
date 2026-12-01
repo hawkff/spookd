@@ -5,25 +5,32 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.app.Activity;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.os.SystemClock;
+import android.os.Looper;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ClickableSpan;
 import android.text.style.ReplacementSpan;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import java.lang.reflect.Field;
+import java.time.Duration;
 
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -160,19 +167,66 @@ public class CopyTextTest {
         assertEquals("", CopyText.plainText(null));
     }
 
-    @Test
-    public void touchesPassThroughWhenNoPressIsHeld() {
-        View view = new View(RuntimeEnvironment.getApplication());
-        long now = SystemClock.uptimeMillis();
-        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1f, 1f, 0);
-        MotionEvent up = MotionEvent.obtain(now, now + 50, MotionEvent.ACTION_UP, 1f, 1f, 0);
+    private static MotionEvent event(int action, long time) {
+        return MotionEvent.obtain(0, time, action, 1f, 1f, 0);
+    }
 
-        // Off, or no layout to read: Instagram handles the whole stream.
-        assertFalse(CopyText.onTextTouch(view, down, null, CAPTION_SPANS, true));
-        assertFalse(CopyText.onTextTouch(view, up, null, CAPTION_SPANS, true));
-        assertFalse(CopyText.onTextTouch(view, down, null, CAPTION_SPANS, false));
-        assertFalse(CopyText.onTextTouch(view, up, null, CAPTION_SPANS, false));
-        down.recycle();
-        up.recycle();
+    private static View attachedView() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        View view = new View(activity);
+        root.addView(view);
+        activity.setContentView(root);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(view.isAttachedToWindow());
+        return view;
+    }
+
+    private static void holdFor(long millis) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis));
+    }
+
+    private static final long HELD = ViewConfiguration.getLongPressTimeout() + 50;
+
+    @Test
+    public void touchesPassThroughWithoutACaption() {
+        View view = new View(RuntimeEnvironment.getApplication());
+        assertFalse(CopyText.onTextTouch(view, event(MotionEvent.ACTION_DOWN, 0), (String) null));
+        assertFalse(CopyText.hasPendingPress());
+        assertFalse(CopyText.onTextTouch(view, event(MotionEvent.ACTION_UP, 50), (String) null));
+    }
+
+    @Test
+    public void aHeldCaptionIsCopiedAndItsReleaseIsConsumed() throws Exception {
+        switchOn();
+        View view = attachedView();
+        assertFalse(CopyText.onTextTouch(view, event(MotionEvent.ACTION_DOWN, 0), "the whole caption"));
+        holdFor(HELD);
+        assertEquals("the whole caption", copiedText());
+        assertTrue(CopyText.onTextTouch(view, event(MotionEvent.ACTION_UP, HELD), (String) null));
+        assertFalse(CopyText.hasPendingPress());
+    }
+
+    @Test
+    public void aShortTapIsLeftToInstagram() throws Exception {
+        switchOn();
+        View view = attachedView();
+        CopyText.onTextTouch(view, event(MotionEvent.ACTION_DOWN, 0), "caption");
+        assertFalse(CopyText.onTextTouch(view, event(MotionEvent.ACTION_UP, 50), (String) null));
+        assertFalse(CopyText.hasPendingPress());
+        holdFor(HELD);
+        assertNull(copiedText());
+    }
+
+    @Test
+    public void aViewThatLeavesTheScreenMidPressEndsThePress() throws Exception {
+        switchOn();
+        View view = attachedView();
+        CopyText.onTextTouch(view, event(MotionEvent.ACTION_DOWN, 0), "caption");
+        assertTrue(CopyText.hasPendingPress());
+        ((ViewGroup) view.getParent()).removeView(view);
+        assertFalse(CopyText.hasPendingPress());
+        holdFor(HELD);
+        assertNull(copiedText());
     }
 }

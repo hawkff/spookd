@@ -26,7 +26,7 @@ import app.morphe.extension.shared.Utils;
 public final class CopyText {
     private static final String[] CAPTION_SPANS = captionSpanClasses().split(",");
     private static final View.OnLongClickListener COPY_TEXT_VIEW = CopyText::copyTextView;
-    // The caption press being held; touches arrive one stream at a time on the main thread.
+    // The caption press being held, with only its text and a weak view; touches arrive one stream at a time on the main thread.
     private static CaptionPress press;
     private static int fullNameId;
 
@@ -54,24 +54,29 @@ public final class CopyText {
      */
     public static boolean onTextTouch(View view, MotionEvent event, Layout layout) {
         try {
-            boolean down = event.getActionMasked() == MotionEvent.ACTION_DOWN;
-            return onTextTouch(view, event, layout, CAPTION_SPANS, down && Pref.copyTextOnLongPress());
+            String caption = null;
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN && layout != null && !view.isLongClickable()
+                    && Pref.copyTextOnLongPress()) {
+                ClickableSpan span = captionSpanAt(view, layout, event.getX(), event.getY(), CAPTION_SPANS);
+                if (span != null) caption = captionText(span);
+            }
+            return onTextTouch(view, event, caption);
         } catch (Throwable t) {
-            press = null;
+            cancelPress();
             Logger.printException(() -> "CopyText.onTextTouch failed", t);
             return false;
         }
     }
 
-    static boolean onTextTouch(View view, MotionEvent event, Layout layout, String[] captionSpans, boolean enabled) {
+    /** {@code caption} is the text a touch down would copy, or null to leave the press to Instagram. */
+    static boolean onTextTouch(View view, MotionEvent event, String caption) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             cancelPress();
-            ClickableSpan span = enabled && layout != null && !view.isLongClickable()
-                    ? captionSpanAt(view, layout, event.getX(), event.getY(), captionSpans) : null;
-            if (span != null) {
-                CaptionPress started = new CaptionPress(view, span, event.getX(), event.getY());
+            if (caption != null && !caption.trim().isEmpty()) {
+                CaptionPress started = new CaptionPress(view, caption, event.getX(), event.getY());
                 press = started;
+                view.addOnAttachStateChangeListener(started);
                 view.postDelayed(started, ViewConfiguration.getLongPressTimeout());
             }
             return false;
@@ -116,24 +121,31 @@ public final class CopyText {
         return null;
     }
 
+    static boolean hasPendingPress() {
+        return press != null;
+    }
+
     private static void cancelPress() {
         CaptionPress current = press;
         press = null;
         View view = current == null ? null : current.view.get();
-        if (view != null) view.removeCallbacks(current);
+        if (view != null) {
+            view.removeCallbacks(current);
+            view.removeOnAttachStateChangeListener(current);
+        }
     }
 
-    private static final class CaptionPress implements Runnable {
+    private static final class CaptionPress implements Runnable, View.OnAttachStateChangeListener {
         final WeakReference<View> view;
-        final ClickableSpan span;
+        final String caption;
         final float downX;
         final float downY;
         final int touchSlop;
         boolean copied;
 
-        CaptionPress(View view, ClickableSpan span, float downX, float downY) {
+        CaptionPress(View view, String caption, float downX, float downY) {
             this.view = new WeakReference<>(view);
-            this.span = span;
+            this.caption = caption;
             this.downX = downX;
             this.downY = downY;
             this.touchSlop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
@@ -147,20 +159,29 @@ public final class CopyText {
         @Override
         public void run() {
             try {
+                if (press != this) return;
                 View target = view.get();
-                if (press != this || target == null) return;
-                String caption = captionText(span);
-                if (caption == null || caption.trim().isEmpty()) {
+                if (target == null) {
                     press = null;
                     return;
                 }
+                copy(caption);
                 copied = true;
                 target.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                copy(caption);
             } catch (Throwable t) {
-                press = null;
+                if (!copied) cancelPress();
                 Logger.printException(() -> "Copying the caption failed", t);
             }
+        }
+
+        @Override
+        public void onViewAttachedToWindow(View v) {
+        }
+
+        // A view that leaves the screen mid-press gets no release, so the press ends here.
+        @Override
+        public void onViewDetachedFromWindow(View v) {
+            if (press == this) cancelPress();
         }
     }
 
