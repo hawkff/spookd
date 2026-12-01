@@ -15,6 +15,7 @@ import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 
+import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -189,21 +190,24 @@ public final class CopyText {
      * Called on the main thread with the header view ProfileUserInfoViewBinder.newView returns.
      * Set up whatever the switch says, so turning it on works on headers already shown.
      */
-    public static void onProfileHeaderView(View header) {
+    public static void onProfileHeaderView(View header, Object profile) {
         try {
             if (header == null) return;
             if (fullNameId == 0) {
                 fullNameId = ResourceUtils.getIdentifier(ResourceType.ID, "profile_header_full_name_above_vanity");
             }
             View name = fullNameId == 0 ? null : header.findViewById(fullNameId);
-            if (name instanceof TextView) installNameCopy((TextView) name);
+            if (name instanceof TextView) installNameCopy((TextView) name, profile);
         } catch (Throwable t) {
             Logger.printException(() -> "CopyText.onProfileHeaderView failed", t);
         }
     }
 
-    static void installNameCopy(TextView name) {
-        if (!hasLongPress(name)) name.setOnLongClickListener(COPY_TEXT_VIEW);
+    /** The name view keeps its profile model under its own id, so the listener holds nothing. */
+    static void installNameCopy(TextView name, Object profile) {
+        if (hasLongPress(name)) return;
+        if (profile != null) name.setTag(name.getId(), profile);
+        name.setOnLongClickListener(COPY_TEXT_VIEW);
     }
 
     private static boolean hasLongPress(View view) {
@@ -214,7 +218,7 @@ public final class CopyText {
     private static boolean copyTextView(View view) {
         try {
             if (!Pref.copyTextOnLongPress()) return false;
-            String text = plainText(((TextView) view).getText());
+            String text = nameToCopy(fullName(view.getTag(view.getId())), ((TextView) view).getText());
             if (text.isEmpty()) return false;
             copy(text);
             return true;
@@ -222,6 +226,23 @@ public final class CopyText {
             Logger.printException(() -> "Copying the text failed", t);
             return false;
         }
+    }
+
+    private static String fullName(Object profile) {
+        if (profile == null) return null;
+        try {
+            return new ProfileInfo(profile).getUserData().getFullName();
+        } catch (Throwable t) {
+            Logger.printException(() -> "Reading the profile's full name failed", t);
+            return null;
+        }
+    }
+
+    /** The model's full name, else the shown text unless Instagram cut it with an ellipsis to fit. */
+    static String nameToCopy(String fullName, CharSequence shown) {
+        if (fullName != null && !fullName.trim().isEmpty()) return fullName.trim();
+        String text = plainText(shown);
+        return text.endsWith("\u2026") ? "" : text;
     }
 
     /** The text without the characters drawn as images, such as a verified badge. */

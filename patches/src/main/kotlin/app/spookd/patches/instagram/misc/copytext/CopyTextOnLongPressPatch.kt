@@ -3,6 +3,8 @@ package app.spookd.patches.instagram.misc.copytext
 import app.crimera.utils.changeFirstString
 import app.spookd.patches.instagram.entity.mediadata.CommentToStringFingerprint
 import app.spookd.patches.instagram.entity.profileinfo.ProfileUserInfoViewBinderFingerprint
+import app.spookd.patches.instagram.entity.profileinfo.profileInfoEntity
+import app.spookd.patches.instagram.entity.userdata.userDataEntity
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -102,17 +104,22 @@ val copyTextOnLongPressPatch =
         description = "Adds an option to copy a post caption, or the name in a profile header, by long-pressing it.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch)
+        dependsOn(settingsPatch, profileInfoEntity, userDataEntity)
 
         execute {
             ProfileUserInfoViewBinderFingerprint.method.apply {
                 instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_OBJECT }.reversed().forEach {
                     val register = (it.value as OneRegisterInstruction).registerA
+                    if (register > 15) return@forEach
+                    // Every register but the returned view is dead here; p2 is the profile model ProfileInfo reads.
+                    val profile = if (register == 0) 1 else 0
                     // At the label, so the branch that skips the trace end also passes through.
                     addInstructionsAtControlFlowLabel(
                         it.index,
-                        "invoke-static/range { v$register .. v$register }, $COPY_TEXT_CLASS->" +
-                            "onProfileHeaderView(Landroid/view/View;)V",
+                        """
+                        move-object/from16 v$profile, p2
+                        invoke-static { v$register, v$profile }, $COPY_TEXT_CLASS->onProfileHeaderView(Landroid/view/View;Ljava/lang/Object;)V
+                        """.trimIndent(),
                     )
                 }
             }

@@ -89,9 +89,11 @@ public class CopyTextTest {
     @Test
     public void aNameSetUpWhileTheSwitchIsOffCopiesOnceItIsOn() throws Exception {
         TextView name = new TextView(RuntimeEnvironment.getApplication());
+        name.setId(0x7f0b0001);
         name.setText("Jane Doe");
 
-        CopyText.installNameCopy(name);
+        // A model whose fields cannot be read falls back to the shown name.
+        CopyText.installNameCopy(name, new Object());
         assertTrue(name.isLongClickable());
         assertFalse(name.performLongClick());
         assertNull(copiedText());
@@ -107,7 +109,7 @@ public class CopyTextTest {
         boolean[] own = {false};
         name.setOnLongClickListener(v -> own[0] = true);
 
-        CopyText.installNameCopy(name);
+        CopyText.installNameCopy(name, null);
         name.performLongClick();
         assertTrue(own[0]);
     }
@@ -155,6 +157,13 @@ public class CopyTextTest {
 
         assertNull(CopyText.captionSpanAt(text, 17, CAPTION_SPANS));
         assertNull(CopyText.captionSpanAt(new SpannableString("plain"), 2, CAPTION_SPANS));
+    }
+
+    @Test
+    public void theModelNameWinsOverTheShownTextAndACutNameIsNotCopied() {
+        assertEquals("Jane Alexandra Doe", CopyText.nameToCopy(" Jane Alexandra Doe ", "Jane Alex\u2026"));
+        assertEquals("", CopyText.nameToCopy(null, "Jane Alex\u2026"));
+        assertEquals("Jane Doe", CopyText.nameToCopy("", "Jane Doe"));
     }
 
     @Test
