@@ -1362,6 +1362,13 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.copyTextOnLongPress) {
+            addPreference(helper.switchPreference(
+                    str("spookd_copy_text_on_long_press"),
+                    str("spookd_copy_text_on_long_press_desc"),
+                    Settings.COPY_TEXT_ON_LONG_PRESS
+            ));
+        }
         if (SettingsStatus.removeEmptyBottomSpace) {
             addPreference(
                     helper.switchPreference(

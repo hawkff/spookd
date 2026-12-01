@@ -400,6 +400,8 @@ public class SettingsStatus {
     public static void copyCommentButton() {
         copyCommentButton = true;
     }
+    public static boolean copyTextOnLongPress = false;
+    public static void copyTextOnLongPress() { copyTextOnLongPress = true; }
     public static boolean removeEmptyBottomSpace = false;
     public static void removeEmptyBottomSpace() {
         removeEmptyBottomSpace = true;
@@ -410,7 +412,7 @@ public class SettingsStatus {
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean disableAppHaptics = false;
     public static void disableAppHaptics() { disableAppHaptics = true; }
-    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || customFont || keepOtherAudio);}
+    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || customFont || keepOtherAudio);}
 
     //Font section.
     public static boolean customFont = false;
@@ -510,6 +512,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_remove_empty_bottom_space"),SettingsStatus.removeEmptyBottomSpace);
         FLAGS.put(str("spookd_save_media_comment"),SettingsStatus.saveMediaCommentButton);
         FLAGS.put(str("spookd_copy_comment"),SettingsStatus.copyCommentButton);
+        FLAGS.put(str("spookd_copy_text_on_long_press"), SettingsStatus.copyTextOnLongPress);
         FLAGS.put(str("spookd_hide_reshare_button"),SettingsStatus.hideReshareButton);
         FLAGS.put(str("spookd_hide_save_buttons"), SettingsStatus.hideSaveButtons);
         FLAGS.put(str("spookd_hide_likes"), SettingsStatus.hideLikes);
