@@ -6,8 +6,6 @@
 
 package app.spookd.patches.instagram.misc.ghostMode
 
-import app.spookd.patches.instagram.misc.actionBar.chatActionBarButton.chatActionBarButtonPatch
-import app.spookd.patches.instagram.misc.actionBar.inboxActionBarButton.inboxActionBarButtonPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -26,7 +24,7 @@ val viewDmAnonymouslyPatch =
         name = "View DMs anonymously",
         default = true,
     ) {
-        dependsOn(settingsPatch, chatActionBarButtonPatch, inboxActionBarButtonPatch)
+        dependsOn(settingsPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
