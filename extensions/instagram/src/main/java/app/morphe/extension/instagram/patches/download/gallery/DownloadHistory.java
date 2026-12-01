@@ -256,15 +256,19 @@ public final class DownloadHistory {
 
     /**
      * The saved copies of media {@code mediaId} as {@code kind} and {@code variant}, newest first: a download folder
-     * URI, or null for an item still in the private gallery with that media.
+     * URI, or null for an item still in the private gallery with that media. A copy a later saved download
+     * overwrote, in the same file or gallery item, is left out.
      */
     synchronized List<String> savedCopies(String mediaId, String kind, String variant) {
         List<String> copies = new ArrayList<>();
         try (Cursor c = db.rawQuery("SELECT h.document, g.id FROM " + TABLE + " h"
                 + " LEFT JOIN gallery_items g ON g.id = h.gallery_id AND g.media_id = h.media_id AND g.kind = h.kind"
                 + " WHERE h.media_id = ? AND h.kind = ? AND COALESCE(h.variant, '') = ? AND h.status = ?"
-                + " AND (g.id IS NOT NULL OR h.document IS NOT NULL) ORDER BY h.id DESC",
-                new String[]{mediaId, kind, variant == null ? "" : variant, SAVED})) {
+                + " AND (g.id IS NOT NULL OR h.document IS NOT NULL)"
+                + " AND NOT EXISTS (SELECT 1 FROM " + TABLE + " n WHERE n.id > h.id AND n.status = ?"
+                + " AND (n.document = h.document OR n.gallery_id = h.gallery_id))"
+                + " ORDER BY h.id DESC",
+                new String[]{mediaId, kind, variant == null ? "" : variant, SAVED, SAVED})) {
             while (c.moveToNext()) copies.add(c.isNull(1) ? c.getString(0) : null);
         }
         return copies;

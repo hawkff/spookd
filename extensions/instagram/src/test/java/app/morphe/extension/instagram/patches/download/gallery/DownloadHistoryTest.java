@@ -219,6 +219,24 @@ public final class DownloadHistoryTest {
     }
 
     @Test
+    public void aCopyOverwrittenByOtherMediaNoLongerCountsAsTheOldMedia() throws Exception {
+        long a = history.start(GalleryItem.PHOTO, "alice", "same.jpg", "22", null);
+        history.saved(a, "same.jpg", null, "content://tree/document/same");
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId, null);
+        assertEquals(Arrays.asList(null, "content://tree/document/same"), history.savedCopies("22", GalleryItem.PHOTO, null));
+
+        long b = history.start(GalleryItem.PHOTO, "alice", "same.jpg", "44", null);
+        history.saved(b, "same.jpg", null, "content://tree/document/same");
+        long c = history.start(GalleryItem.PHOTO, "alice", "g.jpg", "44", null);
+        history.saved(c, "g.jpg", galleryId, null);
+
+        assertTrue(history.savedCopies("22", GalleryItem.PHOTO, null).isEmpty());
+        assertEquals(Collections.singletonList("content://tree/document/same"),
+                history.savedCopies("44", GalleryItem.PHOTO, null));
+    }
+
+    @Test
     public void aChosenVariantIsItsOwnMediaAndARepeatedChoiceMatches() {
         DownloadRequest request = new DownloadRequest("https://cdn.example/a.mp4", null, "a.mp4");
         DownloadHistory.Row row = DownloadHistory.track(request, POST, "720p");
