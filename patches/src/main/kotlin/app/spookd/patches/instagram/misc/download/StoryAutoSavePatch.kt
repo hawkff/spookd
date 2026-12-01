@@ -6,7 +6,8 @@
 
 package app.spookd.patches.instagram.misc.download
 
-import app.spookd.patches.instagram.links.privacy.ConsumedStoryFingerprint
+import app.spookd.patches.instagram.links.privacy.StorySeenUriBuilderFingerprint
+import app.spookd.patches.instagram.links.privacy.consumedStoryFingerprint
 import app.spookd.patches.instagram.links.privacy.REEL_ITEM_CLASS
 import app.spookd.patches.instagram.links.privacy.ReelTypeFingerprint
 import app.spookd.patches.instagram.misc.extension.sharedExtensionPatch
@@ -37,11 +38,12 @@ val storyAutoSavePatch = patch {
     dependsOn(sharedExtensionPatch, settingsPatch)
 
     execute {
-        if (ConsumedStoryFingerprint.matchOrNull() == null) return@execute
-        val consumed = ConsumedStoryFingerprint.instructionMatches
-        val loggerClass = ConsumedStoryFingerprint.originalClassDef
+        val pendingSeenClass = StorySeenUriBuilderFingerprint.matchOrNull()?.originalClassDef?.type ?: return@execute
+        val consumption = consumedStoryFingerprint(pendingSeenClass).matchOrNull() ?: return@execute
+        val consumed = consumption.instructionMatches
+        val loggerClass = consumption.originalClassDef
         val loggerSessionField = loggerClass.fields.single { it.type == USER_SESSION_CLASS }
-        val reelParentClass = ConsumedStoryFingerprint.originalMethod.parameterTypes[1].toString()
+        val reelParentClass = consumption.originalMethod.parameterTypes[1].toString()
         val reelModelField = consumed[6].fieldReference
         // Ads come as their own reel type, which the extension tells apart from user stories.
         if (ReelTypeFingerprint.matchOrNull() == null) return@execute
@@ -61,7 +63,7 @@ val storyAutoSavePatch = patch {
             0,
             """
             check-cast p0, $REEL_ITEM_CLASS
-            iget-object p0, p0, ${consumed[17].fieldReference}
+            iget-object p0, p0, ${consumed[14].fieldReference}
             return-object p0
             """.trimIndent(),
         )
@@ -75,8 +77,8 @@ val storyAutoSavePatch = patch {
             """.trimIndent(),
         )
         // Before Instagram queues the item for its receipt; the story ghost list hooks here too.
-        ConsumedStoryFingerprint.method.addInstruction(
-            consumed[24].index,
+        consumption.method.addInstruction(
+            consumed[19].index,
             "invoke-static/range {p0 .. p2}, $STORY_AUTO_SAVE_DESCRIPTOR->" +
                 "onStoryViewed(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
         )

@@ -1,7 +1,6 @@
 package app.spookd.patches.instagram.misc.copytext
 
 import app.crimera.utils.changeFirstString
-import app.spookd.patches.instagram.entity.mediadata.CommentToStringFingerprint
 import app.spookd.patches.instagram.entity.profileinfo.ProfileUserInfoViewBinderFingerprint
 import app.spookd.patches.instagram.entity.profileinfo.profileInfoEntity
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
@@ -10,13 +9,17 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.string
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.util.addInstructionsAtControlFlowLabel
 import com.android.tools.smali.dexlib2.Opcode
@@ -25,6 +28,16 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val COPY_TEXT_CLASS = "$PATCHES_DESCRIPTOR/copytext/CopyText;"
 private const val IG_TEXT_LAYOUT_VIEW = "Lcom/instagram/ui/widget/textview/IgTextLayoutView;"
+
+// The comment model's text field, which caption spans read.
+private object CommentToStringFingerprint : Fingerprint(
+    name = "toString",
+    filters = listOf(
+        fieldAccess(definingClass = "this", type = "Ljava/lang/String;", opcode = Opcode.IGET_OBJECT),
+        opcode(Opcode.FILLED_NEW_ARRAY, location = MatchAfterWithin(1)),
+        string("Comment{mCreatedAtSeconds=%d, mUser=@%s, mText=\'%s\'}"),
+    ),
+)
 
 private object IgTextLayoutViewOnTouchEventFingerprint : Fingerprint(
     definingClass = IG_TEXT_LAYOUT_VIEW,
