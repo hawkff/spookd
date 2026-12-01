@@ -11,6 +11,7 @@ import app.spookd.patches.instagram.entity.dialogbox.instagramDialogBoxEntity
 import app.spookd.patches.instagram.entity.instagramButton.instagramButtonEntity
 import app.spookd.patches.instagram.entity.profileinfo.profileInfoEntity
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
+import app.spookd.patches.instagram.links.validateLinks.validateLinksPatch
 import app.spookd.patches.instagram.misc.actionBar.chatActionBarButton.chatActionBarButtonPatch
 import app.spookd.patches.instagram.misc.actionBar.inboxActionBarButton.inboxActionBarButtonPatch
 import app.spookd.patches.instagram.misc.actionBar.mainFeedActionBarButton.hideHomeActionButtonsPatch
@@ -50,6 +51,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstruction
+import app.morphe.patches.all.misc.fix.spoofsignature.spoofSignaturePatch
 import app.morphe.patches.all.misc.resources.addAppResources
 import app.morphe.patches.all.misc.resources.addResourcesPatch
 import app.morphe.util.indexOfFirstInstructionOrThrow
@@ -118,6 +120,8 @@ val settingsPatch =
             hookFlagsPatch,
             fixNotificationRegistrationCrashPatch,
             fixDirectNotificationActionCrashPatch,
+            validateLinksPatch,
+            spoofSignaturePatch,
             removeBuildExpiredPopupPatch,
             preserveUnknownFriendshipStatusPatch,
             profileInfoEntity,
