@@ -4,7 +4,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.SystemClock;
@@ -14,16 +17,93 @@ import android.text.style.ClickableSpan;
 import android.text.style.ReplacementSpan;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.TextView;
 
+import java.lang.reflect.Field;
+
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.settings.SafeStartup;
+import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsStatus;
+import app.morphe.extension.instagram.utils.Pref;
+
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE)
 public class CopyTextTest {
+    private final boolean savedStatus = SettingsStatus.copyTextOnLongPress;
+    private boolean switched;
+    private Object savedFeaturesOff;
+    private Object savedContext;
+
+    @After
+    public void restore() throws Exception {
+        SettingsStatus.copyTextOnLongPress = savedStatus;
+        if (!switched) return;
+        SharedPref.setBooleanPref(Settings.COPY_TEXT_ON_LONG_PRESS.key, false);
+        Pref.invalidateCaches();
+        field(SafeStartup.class, "featuresOff").set(null, savedFeaturesOff);
+        field(Class.forName("app.morphe.extension.shared.Utils"), "context").set(null, savedContext);
+    }
+
+    private static Field field(Class<?> type, String name) throws NoSuchFieldException {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    /** The patch applied and the switch on, with features not turned off. */
+    private void switchOn() throws Exception {
+        Field featuresOff = field(SafeStartup.class, "featuresOff");
+        Field context = field(Class.forName("app.morphe.extension.shared.Utils"), "context");
+        savedFeaturesOff = featuresOff.get(null);
+        savedContext = context.get(null);
+        switched = true;
+        featuresOff.set(null, Boolean.FALSE);
+        context.set(null, RuntimeEnvironment.getApplication());
+        SettingsStatus.copyTextOnLongPress = true;
+        SharedPref.setBooleanPref(Settings.COPY_TEXT_ON_LONG_PRESS.key, true);
+        Pref.invalidateCaches();
+        assertTrue(Pref.copyTextOnLongPress());
+    }
+
+    private static String copiedText() {
+        ClipboardManager clipboard = (ClipboardManager) RuntimeEnvironment.getApplication()
+                .getSystemService(Context.CLIPBOARD_SERVICE);
+        return clipboard.hasPrimaryClip() ? clipboard.getPrimaryClip().getItemAt(0).getText().toString() : null;
+    }
+
+    @Test
+    public void aNameSetUpWhileTheSwitchIsOffCopiesOnceItIsOn() throws Exception {
+        TextView name = new TextView(RuntimeEnvironment.getApplication());
+        name.setText("Jane Doe");
+
+        CopyText.installNameCopy(name);
+        assertTrue(name.isLongClickable());
+        assertFalse(name.performLongClick());
+        assertNull(copiedText());
+
+        switchOn();
+        assertTrue(name.performLongClick());
+        assertEquals("Jane Doe", copiedText());
+    }
+
+    @Test
+    public void aNameWithItsOwnLongPressKeepsIt() {
+        TextView name = new TextView(RuntimeEnvironment.getApplication());
+        boolean[] own = {false};
+        name.setOnLongClickListener(v -> own[0] = true);
+
+        CopyText.installNameCopy(name);
+        name.performLongClick();
+        assertTrue(own[0]);
+    }
 
     static final class CaptionSpan extends ClickableSpan {
         @Override

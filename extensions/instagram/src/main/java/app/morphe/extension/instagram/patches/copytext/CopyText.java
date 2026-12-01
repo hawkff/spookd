@@ -164,18 +164,25 @@ public final class CopyText {
         }
     }
 
-    /** Called on the main thread with the header view ProfileUserInfoViewBinder.newView returns. */
+    /**
+     * Called on the main thread with the header view ProfileUserInfoViewBinder.newView returns.
+     * Set up whatever the switch says, so turning it on works on headers already shown.
+     */
     public static void onProfileHeaderView(View header) {
         try {
-            if (header == null || !Pref.copyTextOnLongPress()) return;
+            if (header == null) return;
             if (fullNameId == 0) {
                 fullNameId = ResourceUtils.getIdentifier(ResourceType.ID, "profile_header_full_name_above_vanity");
             }
             View name = fullNameId == 0 ? null : header.findViewById(fullNameId);
-            if (name instanceof TextView && !hasLongPress(name)) name.setOnLongClickListener(COPY_TEXT_VIEW);
+            if (name instanceof TextView) installNameCopy((TextView) name);
         } catch (Throwable t) {
             Logger.printException(() -> "CopyText.onProfileHeaderView failed", t);
         }
+    }
+
+    static void installNameCopy(TextView name) {
+        if (!hasLongPress(name)) name.setOnLongClickListener(COPY_TEXT_VIEW);
     }
 
     private static boolean hasLongPress(View view) {
