@@ -44,7 +44,7 @@ internal fun syncPausedReelSeek(
         pauseSetter.definingClass == stateStore.type && pauseSetter.parameterTypes == listOf(itemType, pausedField.type))
 
     // Seeking while paused updates the custom start, but leaves the original pause time in the snapshot.
-    val sync = addReelMethod(eligible.definingClass, "pikoUpdatePausedSeek", listOf(playerItem.definingClass, "I"),
+    val sync = addReelMethod(eligible.definingClass, "spookdUpdatePausedSeek", listOf(playerItem.definingClass, "I"),
         "V", registers = 6, instructions = """
             $PREF_CALL_DESCRIPTOR->resumeReelsAfterScrolling()Z
             move-result v2

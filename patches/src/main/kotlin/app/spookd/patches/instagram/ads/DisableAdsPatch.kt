@@ -73,10 +73,10 @@ val disableAdsPatch =
                     """
                     ${Constants.PREF_CALL_DESCRIPTOR}->disableAds()Z
                     move-result v$scratch
-                    if-eqz v$scratch, :piko_original
+                    if-eqz v$scratch, :spookd_original
                     return v$scratch
                     """.trimIndent(),
-                    ExternalLabel("piko_original", getInstruction(0)),
+                    ExternalLabel("spookd_original", getInstruction(0)),
                 )
             }
 

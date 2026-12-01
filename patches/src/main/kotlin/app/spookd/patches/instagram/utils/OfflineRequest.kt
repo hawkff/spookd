@@ -60,13 +60,13 @@ internal fun MutableMethod.returnOfflineRequestIf(index: Int, predicateCall: Str
         """
         $predicateCall
         move-result v$scratch
-        if-eqz v$scratch, :piko_original
+        if-eqz v$scratch, :spookd_original
         sget-object v0, $taskFactory
         sget-object v1, $UTILS_DESCRIPTOR/OfflineRequest;->REQUEST:$CALLABLE
         invoke-static {v0, v1}, $factory
         move-result-object v0
         return-object v0
-        :piko_original
+        :spookd_original
         nop
         """.trimIndent(),
     )

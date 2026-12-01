@@ -141,7 +141,7 @@ private fun Match.addStoryBuilder(body: MethodImplementation): MutableMethod {
     val original = originalMethod
     val method = MutableMethod(
         ImmutableMethod(
-            original.definingClass, "pikoBuildStoryRead", emptyList(), original.returnType,
+            original.definingClass, "spookdBuildStoryRead", emptyList(), original.returnType,
             AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, emptySet(), emptySet(), body,
         ),
     )

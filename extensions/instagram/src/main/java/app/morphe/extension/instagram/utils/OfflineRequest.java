@@ -13,6 +13,6 @@ public final class OfflineRequest {
     private OfflineRequest() {}
 
     public static final Callable<Void> REQUEST = () -> {
-        throw new IOException("Content disabled in Piko settings");
+        throw new IOException("Content disabled in spookd settings");
     };
 }
