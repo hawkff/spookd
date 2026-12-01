@@ -46,8 +46,7 @@ internal fun instantItemConstructorFingerprint(itemType: String) = Fingerprint(
 
 /** The per-instant item's constructor; p1 is that instant's Media. */
 internal fun instantItemConstructor(): MutableMethod {
-    val itemType = (InstantItemFingerprint.matchOrNull()
-        ?: InstantMediaItemFingerprint.match()).originalClassDef.type
+    val itemType = InstantItemFingerprint.originalClassDef.type
     val constructor = instantItemConstructorFingerprint(itemType).method
     if (constructor.parameterTypes.firstOrNull() != MEDIA_CLASS_NAME) {
         throw PatchException("Expected the instant item's first constructor parameter to be Media")
