@@ -62,6 +62,8 @@ public class MediaDownloader {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     // The running request's quiet flag; requests on one downloader run one at a time.
     private volatile boolean quiet;
+    // The connection the running request reads from, so another thread can abort it.
+    private volatile HttpURLConnection connection;
 
     private static ExecutorService idleEndingExecutor() {
         ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
@@ -180,9 +182,11 @@ public class MediaDownloader {
                 // Finish all network and conversion work before touching the saved file.
                 replacement = File.createTempFile("piko-replacement-", ".tmp", context.getCacheDir());
                 downloadSources(request, Uri.fromFile(replacement), builder, notificationId);
+                throwIfCancelled();
                 replaceDocument(replacement, outputDocumentUri);
             } else {
                 downloadSources(request, outputDocumentUri, builder, notificationId);
+                throwIfCancelled();
             }
             downloadCompleted = true;
 
@@ -210,7 +214,8 @@ public class MediaDownloader {
                 } catch (Exception ignored) {}
             });
         } catch (Exception | LinkageError e) {
-            failure = e;
+            IOException cancelled = cancelled();
+            failure = cancelled != null ? cancelled : e;
             if (!downloadCompleted && !replacing && outputDocumentUri != null) {
                 try {
                     DocumentsContract.deleteDocument(context.getContentResolver(), outputDocumentUri);
@@ -218,7 +223,7 @@ public class MediaDownloader {
             }
             PikoUtils.logger(e);
             try {
-                showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
+                if (cancelled == null) showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
                 notificationManager.cancel(notificationId);
             } catch (Exception notificationException) {
                 PikoUtils.logger(notificationException);
@@ -253,6 +258,7 @@ public class MediaDownloader {
         boolean published;
         try {
             downloadSources(request, Uri.fromFile(part), builder, notificationId);
+            throwIfCancelled();
             published = target.publish(part);
         } finally {
             // Published parts were already renamed away.
@@ -331,6 +337,7 @@ public class MediaDownloader {
                 downloadSource(sources.get(i), request, outputUri, builder, notificationId, i > 0);
                 return;
             } catch (Exception | LinkageError e) {
+                throwIfCancelled();
                 if (i == sources.size() - 1) throw e;
                 PikoUtils.logger(e);
             }
@@ -339,6 +346,7 @@ public class MediaDownloader {
 
     private void downloadSource(DownloadRequest.Source source, DownloadRequest request, Uri outputUri,
                                 Notification.Builder builder, int notificationId, boolean retry) throws Exception {
+        throwIfCancelled();
         if (source.audioUrl == null && request.metadata == null) {
             // Plain downloads also support providers offering write-only streams, not seekable files.
             OutputStream stream = retry
@@ -359,11 +367,14 @@ public class MediaDownloader {
             if (source.audioUrl != null) {
                 downloadToCache(source.audioUrl, cacheFiles, builder, notificationId);
                 File audio = cacheFiles.get(cacheFiles.size() - 1);
+                throwIfCancelled();
                 inputs.add(request.audioToAacLc ? toAacLc(audio, cacheFiles) : audio);
             }
             downloadedToCache = true;
+            throwIfCancelled();
             Mp4Remuxer.write(inputs, openOutput(outputUri), request.metadata);
         } catch (Exception | LinkageError e) {
+            throwIfCancelled();
             if (source.audioUrl != null || !downloadedToCache
                     || !Mp4Remuxer.isReadableVideo(cacheFiles.get(0))) throw e;
             // Keep a readable original without metadata when rewriting it failed.
@@ -390,6 +401,7 @@ public class MediaDownloader {
         int count;
         long lastUpdateTime = 0;
         while ((count = input.read(buffer)) != -1) {
+            throwIfCancelled();
             total += count;
             output.write(buffer, 0, count);
 
@@ -411,17 +423,49 @@ public class MediaDownloader {
     /** Fetches {@code url} into {@code output}, reporting progress on the notification. */
     protected void download(String url, OutputStream output, Notification.Builder builder, int notificationId)
             throws IOException {
+        throwIfCancelled();
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        connection = conn;
         try {
+            // A cancel before the connection was published finds nothing to abort, so it is seen here.
+            throwIfCancelled();
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.connect();
             try (InputStream input = new BufferedInputStream(conn.getInputStream())) {
                 copyDownload(input, output, conn.getContentLength(), builder, notificationId);
             }
+        } catch (IOException e) {
+            throwIfCancelled();
+            throw e;
         } finally {
+            connection = null;
             conn.disconnect();
         }
+    }
+
+    /**
+     * The error the running request ends with once it was cancelled; null while it was not. Checked on the
+     * download thread between reads and before converting, merging or saving the file.
+     */
+    protected IOException cancelled() {
+        return null;
+    }
+
+    /** Any thread: disconnects the running transfer, so a stalled read ends now instead of at its timeout. */
+    protected final void abortTransfer() {
+        HttpURLConnection current = connection;
+        if (current == null) return;
+        try {
+            current.disconnect();
+        } catch (Exception e) {
+            PikoUtils.logger(e);
+        }
+    }
+
+    private void throwIfCancelled() throws IOException {
+        IOException cancelled = cancelled();
+        if (cancelled != null) throw cancelled;
     }
 
     /** Fetches {@code url} into a new cache file, added to {@code cacheFiles} first so a failed fetch is cleaned up too. */

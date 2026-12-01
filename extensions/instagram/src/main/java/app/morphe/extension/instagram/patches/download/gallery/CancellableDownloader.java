@@ -12,7 +12,6 @@ import android.content.IntentFilter;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 
-import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -22,12 +21,17 @@ import app.morphe.extension.shared.Logger;
 
 /**
  * A downloader whose history rows can be cancelled from the history screen or the progress notification.
- * A cancelled transfer fails at its next write, so the downloader deletes its partial file.
+ * A cancel disconnects the running transfer and stops the request before it converts or saves its file,
+ * so the downloader deletes the partial file and the row reads Cancelled.
  */
 public class CancellableDownloader extends MediaDownloader {
     private static final String ACTION_CANCEL = "app.morphe.extension.instagram.CANCEL_DOWNLOAD";
     private static final String EXTRA_ROW = "row";
     private static boolean receiverRegistered;
+
+    private final Object transferLock = new Object();
+    // The row whose network transfer runs now, so an abort never reaches the next request's connection.
+    private DownloadHistory.Row transferRow;
 
     /** Why a cancelled request ended. */
     static final class Cancelled extends IOException {
@@ -41,34 +45,37 @@ public class CancellableDownloader extends MediaDownloader {
     }
 
     @Override
+    protected IOException cancelled() {
+        DownloadHistory.Row row = DownloadHistory.Row.current();
+        return row != null && row.cancelRequested() ? new Cancelled() : null;
+    }
+
+    @Override
     protected void download(String url, OutputStream output, Notification.Builder builder, int notificationId)
             throws IOException {
         DownloadHistory.Row row = DownloadHistory.Row.current();
-        if (row == null || !DownloadHistory.cancellable(row)) {
+        if (row == null || !DownloadHistory.cancellable(row, () -> abort(row))) {
             super.download(url, output, builder, notificationId);
             return;
         }
-        // Fallback sources after a cancel fail here without connecting.
-        row.checkCancelled();
         showCancelAction(row, builder, notificationId);
-        // shortcut: a read stalled on the network sees the cancel only at its read timeout, disconnect instead once the downloader exposes its connection.
+        synchronized (transferLock) {
+            transferRow = row;
+        }
         try {
-            super.download(url, new FilterOutputStream(output) {
-                @Override
-                public void write(int b) throws IOException {
-                    row.checkCancelled();
-                    out.write(b);
-                }
-
-                @Override
-                public void write(byte[] b, int off, int len) throws IOException {
-                    row.checkCancelled();
-                    out.write(b, off, len);
-                }
-            }, builder, notificationId);
+            super.download(url, output, builder, notificationId);
         } finally {
+            synchronized (transferLock) {
+                transferRow = null;
+            }
             // The finished notification is built from this builder.
             builder.setActions();
+        }
+    }
+
+    private void abort(DownloadHistory.Row row) {
+        synchronized (transferLock) {
+            if (transferRow == row) abortTransfer();
         }
     }
 

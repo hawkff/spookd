@@ -24,6 +24,7 @@ import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
 
 /**
  * The newest downloads, as many as the history size setting keeps, with their status, one row each in
@@ -345,8 +346,9 @@ public final class DownloadHistory {
     }
 
     /** Download thread: {@code row}'s transfer can be cancelled from now on; false when it has no row id. */
-    static boolean cancellable(Row row) {
+    static boolean cancellable(Row row, Runnable abort) {
         if (row.id < 0) return false;
+        row.abort = abort;
         if (transferring.putIfAbsent(row.id, row) == null) changed();
         return true;
     }
@@ -357,10 +359,14 @@ public final class DownloadHistory {
         return row != null && !row.cancelRequested;
     }
 
-    /** Any thread: stops row {@code id}'s transfer at its next write; nothing happens when it is not transferring. */
+    /** Any thread: disconnects row {@code id}'s transfer and stops its request; nothing happens when it is not transferring. */
     static void cancel(long id) {
         Row row = transferring.get(id);
-        if (row != null) row.cancelRequested = true;
+        if (row == null) return;
+        row.cancelRequested = true;
+        Runnable abort = row.abort;
+        // Disconnecting can touch the network, so it never runs on the caller's main thread.
+        if (abort != null) Utils.runOnBackgroundThread(abort);
     }
 
     /** When row {@code id}'s retry link expires, in epoch ms; 0 when it has none or cannot be retried. */
@@ -395,6 +401,8 @@ public final class DownloadHistory {
         private volatile long id = -1;
         private volatile long galleryId = -1;
         private volatile boolean cancelRequested;
+        // Disconnects this row's running transfer; set by the downloader running it.
+        private volatile Runnable abort;
 
         private Row(DownloadRequest request, GalleryItem item) {
             this.request = request;
@@ -414,8 +422,8 @@ public final class DownloadHistory {
             return request.quiet;
         }
 
-        void checkCancelled() throws CancellableDownloader.Cancelled {
-            if (cancelRequested) throw new CancellableDownloader.Cancelled();
+        boolean cancelRequested() {
+            return cancelRequested;
         }
 
         @Override

@@ -166,19 +166,13 @@ public final class DownloadHistoryTest {
         assertSame(row, DownloadHistory.Row.current());
         long id = only().id;
         assertFalse(DownloadHistory.canCancel(id));
-        assertTrue(DownloadHistory.cancellable(row));
+        assertTrue(DownloadHistory.cancellable(row, () -> { }));
         assertTrue(DownloadHistory.canCancel(id));
 
         DownloadHistory.cancel(id);
         assertFalse(DownloadHistory.canCancel(id));
-        CancellableDownloader.Cancelled cancelled = null;
-        try {
-            row.checkCancelled();
-        } catch (CancellableDownloader.Cancelled e) {
-            cancelled = e;
-        }
-        assertTrue(cancelled != null);
-        row.ended(false, null, cancelled);
+        assertTrue(row.cancelRequested());
+        row.ended(false, null, new CancellableDownloader.Cancelled());
 
         DownloadHistory.Entry entry = only();
         assertEquals(DownloadHistory.CANCELLED, entry.status);
@@ -190,7 +184,8 @@ public final class DownloadHistoryTest {
 
         // A retry starts uncancelled.
         row.started();
-        assertTrue(DownloadHistory.cancellable(row));
+        assertFalse(row.cancelRequested());
+        assertTrue(DownloadHistory.cancellable(row, () -> { }));
         assertTrue(DownloadHistory.canCancel(id));
         row.ended(true, null, null);
         assertFalse(DownloadHistory.canCancel(id));
