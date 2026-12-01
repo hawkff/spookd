@@ -219,6 +219,21 @@ public final class DownloadHistoryTest {
     }
 
     @Test
+    public void aRowOnADownloaderThatCannotCancelOffersNoCancel() {
+        // Story auto-save runs on a plain downloader: its row starts but never becomes cancellable.
+        DownloadHistory.Row row = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
+        row.started();
+        long id = only().id;
+
+        DownloadHistory.cancel(id);
+
+        assertFalse(DownloadHistory.canCancel(id));
+        assertFalse(row.cancelRequested());
+        row.ended(true, Uri.parse("content://tree/document/a"), null);
+        assertEquals(DownloadHistory.SAVED, only().status);
+    }
+
+    @Test
     public void aCopyOverwrittenByOtherMediaNoLongerCountsAsTheOldMedia() throws Exception {
         long a = history.start(GalleryItem.PHOTO, "alice", "same.jpg", "22", null);
         history.saved(a, "same.jpg", null, "content://tree/document/same");
