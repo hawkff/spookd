@@ -40,6 +40,20 @@ final class DownloadDuplicates {
     }
 
     /**
+     * What a taken file name does under {@code setting}. Under this policy only media without a known id is
+     * skipped by name; media with one was already checked by id, so a taken name gets a new one.
+     */
+    static DownloadRequest.ConflictPolicy namePolicy(String setting, String mediaId) {
+        if (SKIP_DOWNLOADED.equals(setting)) {
+            return mediaId == null || mediaId.isEmpty()
+                    ? DownloadRequest.ConflictPolicy.SKIP : DownloadRequest.ConflictPolicy.RENAME;
+        }
+        if ("skip".equals(setting)) return DownloadRequest.ConflictPolicy.SKIP;
+        if ("overwrite".equals(setting)) return DownloadRequest.ConflictPolicy.OVERWRITE;
+        return DownloadRequest.ConflictPolicy.RENAME;
+    }
+
+    /**
      * Main thread: enqueues {@code requests} on {@code downloader}. Under this policy a background thread first
      * drops those saved before, then the rest are enqueued on the main thread and a skip shows a message with Open.
      */

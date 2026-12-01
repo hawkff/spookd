@@ -1051,13 +1051,8 @@ public class DownloadUtils {
                                                          DownloadRequest.ConflictPolicy conflictPolicy) {
         DownloadRequest request = new DownloadRequest(url, subFolder, fileName);
         String policy = SharedPref.getStringPref(Settings.DOWNLOAD_CONFLICT_POLICY);
-        if (conflictPolicy != null) {
-            request.conflictPolicy = conflictPolicy;
-        } else if ("skip".equals(policy) || DownloadDuplicates.SKIP_DOWNLOADED.equals(policy)) {
-            request.conflictPolicy = DownloadRequest.ConflictPolicy.SKIP;
-        } else if ("overwrite".equals(policy)) {
-            request.conflictPolicy = DownloadRequest.ConflictPolicy.OVERWRITE;
-        }
+        request.conflictPolicy = conflictPolicy != null ? conflictPolicy
+                : DownloadDuplicates.namePolicy(policy, item == null ? null : item.mediaId);
         if (item != null) {
             DownloadHistory.Row history = DownloadHistory.track(request, item);
             if (Gallery.enabled()) {
