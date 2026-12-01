@@ -228,7 +228,11 @@ public class CopyTextTest {
     }
 
     private static MotionEvent event(int action, long time) {
-        return MotionEvent.obtain(0, time, action, 1f, 1f, 0);
+        return event(action, time, 1f);
+    }
+
+    private static MotionEvent event(int action, long time, float x) {
+        return MotionEvent.obtain(0, time, action, x, 1f, 0);
     }
 
     private static View attachedView() {
@@ -288,5 +292,49 @@ public class CopyTextTest {
         assertFalse(CopyText.hasPendingPress());
         holdFor(HELD);
         assertNull(copiedText());
+    }
+
+    private static int touchSlop(View view) {
+        return ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
+    }
+
+    /** A press interrupted by an {@code action} event at {@code x} copies nothing, and its events stay Instagram's. */
+    private void assertInterruptedPressCopiesNothing(int action, float x) throws Exception {
+        switchOn();
+        View view = attachedView();
+        CopyText.onTextTouch(view, event(MotionEvent.ACTION_DOWN, 0), "caption");
+        assertFalse(CopyText.onTextTouch(view, event(action, 100, x), (String) null));
+        assertFalse(CopyText.hasPendingPress());
+        holdFor(HELD);
+        assertNull(copiedText());
+        assertFalse(CopyText.onTextTouch(view, event(MotionEvent.ACTION_UP, HELD), (String) null));
+    }
+
+    @Test
+    public void aMoveBeyondTheTouchSlopEndsThePress() throws Exception {
+        assertInterruptedPressCopiesNothing(MotionEvent.ACTION_MOVE,
+                1f + touchSlop(new View(RuntimeEnvironment.getApplication())) + 10f);
+    }
+
+    @Test
+    public void aCancelEndsThePress() throws Exception {
+        assertInterruptedPressCopiesNothing(MotionEvent.ACTION_CANCEL, 1f);
+    }
+
+    @Test
+    public void aSecondPointerEndsThePress() throws Exception {
+        assertInterruptedPressCopiesNothing(MotionEvent.ACTION_POINTER_DOWN, 1f);
+    }
+
+    @Test
+    public void aMoveWithinTheTouchSlopKeepsThePress() throws Exception {
+        switchOn();
+        View view = attachedView();
+        CopyText.onTextTouch(view, event(MotionEvent.ACTION_DOWN, 0), "caption");
+        assertFalse(CopyText.onTextTouch(view, event(MotionEvent.ACTION_MOVE, 100, 1f + touchSlop(view) / 2f), (String) null));
+        assertTrue(CopyText.hasPendingPress());
+        holdFor(HELD);
+        assertEquals("caption", copiedText());
+        assertTrue(CopyText.onTextTouch(view, event(MotionEvent.ACTION_UP, HELD), (String) null));
     }
 }
