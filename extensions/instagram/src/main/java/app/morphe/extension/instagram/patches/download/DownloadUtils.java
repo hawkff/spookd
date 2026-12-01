@@ -615,7 +615,7 @@ public class DownloadUtils {
         }
 
         DownloadRequest request = createDownloadRequest(mediaUrl, subFolder, fileName, galleryItem(rootMediaData,
-                childMediaData, postPosition, hint, isVideo ? GalleryItem.VIDEO : GalleryItem.PHOTO), conflictPolicy);
+                childMediaData, postPosition, hint, isVideo ? GalleryItem.VIDEO : GalleryItem.PHOTO), conflictPolicy, variantTag);
         if (variant instanceof VideoResolution) {
             List<VideoVariant> candidates = ((VideoResolution) variant).getCandidates();
             for (int i = 1; i < candidates.size(); i++) {
@@ -1043,18 +1043,21 @@ public class DownloadUtils {
      * a null one saves to the download folder without a history row.
      */
     public static DownloadRequest createDownloadRequest(String url, String subFolder, String fileName, GalleryItem item) {
-        return createDownloadRequest(url, subFolder, fileName, item, null);
+        return createDownloadRequest(url, subFolder, fileName, item, null, null);
     }
 
-    /** {@link #createDownloadRequest(String, String, String, GalleryItem)} with {@code conflictPolicy}; null applies the user's setting. */
+    /**
+     * {@link #createDownloadRequest(String, String, String, GalleryItem)} with {@code conflictPolicy}, null applies the
+     * user's setting, of the {@code variant} the user chose, null for the automatic one.
+     */
     private static DownloadRequest createDownloadRequest(String url, String subFolder, String fileName, GalleryItem item,
-                                                         DownloadRequest.ConflictPolicy conflictPolicy) {
+                                                         DownloadRequest.ConflictPolicy conflictPolicy, String variant) {
         DownloadRequest request = new DownloadRequest(url, subFolder, fileName);
         String policy = SharedPref.getStringPref(Settings.DOWNLOAD_CONFLICT_POLICY);
         request.conflictPolicy = conflictPolicy != null ? conflictPolicy
                 : DownloadDuplicates.namePolicy(policy, item == null ? null : item.mediaId);
         if (item != null) {
-            DownloadHistory.Row history = DownloadHistory.track(request, item);
+            DownloadHistory.Row history = DownloadHistory.track(request, item, variant);
             if (Gallery.enabled()) {
                 request.privateTarget = Gallery.target(item, subFolder, fileName, request.conflictPolicy,
                         history::savedToGallery);

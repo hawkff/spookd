@@ -192,27 +192,48 @@ public final class DownloadHistoryTest {
     }
 
     @Test
-    public void theNewestSavedDocumentIsFoundByMediaIdAndKindWhateverItsName() {
+    public void savedCopiesAreFoundByMediaIdAndKindNewestFirstWhateverTheirName() throws Exception {
         DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
         DownloadHistory.Row row = DownloadHistory.track(request, POST);
         row.started();
         request.fileName = "renamed.jpg";
         row.ended(true, Uri.parse("content://tree/document/a"), null);
-        long failed = history.start(GalleryItem.PHOTO, "alice", "b.jpg", "22");
+        long failed = history.start(GalleryItem.PHOTO, "alice", "b.jpg", "22", null);
         history.failed(failed, "IOException");
-        long later = history.start(GalleryItem.PHOTO, "alice", "c.jpg", "22");
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId, null);
+        long later = history.start(GalleryItem.PHOTO, "alice", "c.jpg", "22", null);
         history.saved(later, "c.jpg", null, "content://tree/document/c");
-        long inGallery = history.start(GalleryItem.PHOTO, "alice", "d.jpg", "22");
-        history.saved(inGallery, "d.jpg", null, null);
+        long nowhere = history.start(GalleryItem.PHOTO, "alice", "d.jpg", "22", null);
+        history.saved(nowhere, "d.jpg", null, null);
 
-        assertEquals("content://tree/document/c", history.savedDocument("22", GalleryItem.PHOTO));
-        assertNull(history.savedDocument("22", GalleryItem.VIDEO));
-        assertNull(history.savedDocument("23", GalleryItem.PHOTO));
+        // The newest first, then older copies in case it is gone; null is the gallery item.
+        assertEquals(Arrays.asList("content://tree/document/c", null, "content://tree/document/a"),
+                history.savedCopies("22", GalleryItem.PHOTO, null));
+        assertTrue(history.savedCopies("22", GalleryItem.VIDEO, null).isEmpty());
+        assertTrue(history.savedCopies("23", GalleryItem.PHOTO, null).isEmpty());
 
-        history.clear();
-        DownloadHistory.Row again = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
-        again.ended(true, Uri.parse("content://tree/document/e"), null);
-        assertEquals("content://tree/document/e", history.savedDocument("22", GalleryItem.PHOTO));
+        gallery.delete(galleryId);
+        assertEquals(Arrays.asList("content://tree/document/c", "content://tree/document/a"),
+                history.savedCopies("22", GalleryItem.PHOTO, null));
+    }
+
+    @Test
+    public void aChosenVariantIsItsOwnMediaAndARepeatedChoiceMatches() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.mp4", null, "a.mp4");
+        DownloadHistory.Row row = DownloadHistory.track(request, POST, "720p");
+        row.started();
+        row.ended(true, Uri.parse("content://tree/document/720"), null);
+
+        assertEquals(Collections.singletonList("content://tree/document/720"),
+                history.savedCopies("22", GalleryItem.PHOTO, "720p"));
+        assertTrue(history.savedCopies("22", GalleryItem.PHOTO, "1080p").isEmpty());
+        assertTrue(history.savedCopies("22", GalleryItem.PHOTO, null).isEmpty());
+        // A blank variant is the automatic one.
+        DownloadHistory.Row automatic = DownloadHistory.track(new DownloadRequest("https://cdn.example/b.jpg", null, "b.jpg"), POST, " ");
+        automatic.ended(true, Uri.parse("content://tree/document/auto"), null);
+        assertEquals(Collections.singletonList("content://tree/document/auto"),
+                history.savedCopies("22", GalleryItem.PHOTO, null));
     }
 
     @Test

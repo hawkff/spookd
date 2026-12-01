@@ -46,14 +46,14 @@ public final class GalleryDb extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX idx_gallery_name ON gallery_items(sub_folder, file_name)");
         DownloadHistory.createTable(db);
         createBrowsing(db);
-        DownloadHistory.addMediaId(db);
+        DownloadHistory.addIdentity(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) DownloadHistory.createTable(db);
         if (oldVersion < 3) createBrowsing(db);
-        if (oldVersion < 4) DownloadHistory.addMediaId(db);
+        if (oldVersion < 4) DownloadHistory.addIdentity(db);
     }
 
     /** Version 3: stars of downloads ({@code vault} 0) and of stored DM items (1), and indexes for each sort. */

@@ -122,9 +122,10 @@ public final class DownloadHistory {
                 + ")");
     }
 
-    /** Version 4: each row's media id, so the same media is found whatever its file name. */
-    static void addMediaId(SQLiteDatabase db) {
+    /** Version 4: each row's media id and chosen variant, so the same media is found whatever its file name. */
+    static void addIdentity(SQLiteDatabase db) {
         db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN media_id TEXT");
+        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN variant TEXT");
     }
 
     /** The process-wide store; opens the database. Throws when the app context is not set yet. */
@@ -147,13 +148,17 @@ public final class DownloadHistory {
 
     /** Adds a downloading row and drops rows beyond the newest the history size keeps; returns its id. */
     synchronized long start(String kind, String ownerUsername, String fileName) {
-        return start(kind, ownerUsername, fileName, null);
+        return start(kind, ownerUsername, fileName, null, null);
     }
 
-    /** {@link #start(String, String, String)} of media {@code mediaId}; null when unknown. */
-    synchronized long start(String kind, String ownerUsername, String fileName, String mediaId) {
+    /**
+     * {@link #start(String, String, String)} of media {@code mediaId}, null when unknown, as the {@code variant}
+     * the user chose, null for the automatic one.
+     */
+    synchronized long start(String kind, String ownerUsername, String fileName, String mediaId, String variant) {
         ContentValues values = new ContentValues();
         values.put("media_id", mediaId);
+        values.put("variant", variant);
         values.put("kind", kind);
         values.put("owner_username", ownerUsername);
         values.put("file_name", fileName);
@@ -249,12 +254,20 @@ public final class DownloadHistory {
         return (int) DatabaseUtils.queryNumEntries(db, TABLE);
     }
 
-    /** The download folder file of the newest saved row of media {@code mediaId} as {@code kind}; null when none. */
-    synchronized String savedDocument(String mediaId, String kind) {
-        try (Cursor c = db.rawQuery("SELECT document FROM " + TABLE + " WHERE media_id = ? AND kind = ? AND status = ?"
-                + " AND document IS NOT NULL ORDER BY id DESC LIMIT 1", new String[]{mediaId, kind, SAVED})) {
-            return c.moveToFirst() ? c.getString(0) : null;
+    /**
+     * The saved copies of media {@code mediaId} as {@code kind} and {@code variant}, newest first: a download folder
+     * URI, or null for an item still in the private gallery with that media.
+     */
+    synchronized List<String> savedCopies(String mediaId, String kind, String variant) {
+        List<String> copies = new ArrayList<>();
+        try (Cursor c = db.rawQuery("SELECT h.document, g.id FROM " + TABLE + " h"
+                + " LEFT JOIN gallery_items g ON g.id = h.gallery_id AND g.media_id = h.media_id AND g.kind = h.kind"
+                + " WHERE h.media_id = ? AND h.kind = ? AND COALESCE(h.variant, '') = ? AND h.status = ?"
+                + " AND (g.id IS NOT NULL OR h.document IS NOT NULL) ORDER BY h.id DESC",
+                new String[]{mediaId, kind, variant == null ? "" : variant, SAVED})) {
+            while (c.moveToNext()) copies.add(c.isNull(1) ? c.getString(0) : null);
         }
+        return copies;
     }
 
     /** Deletes every row; saved files stay where they are. */
@@ -306,35 +319,48 @@ public final class DownloadHistory {
     }
 
     /**
-     * Background thread: where the media {@code request} saves was saved before, matched by media id and kind
-     * in the private gallery and the history; null when it was not, it has no history row or media id, or the
-     * lookup fails. Never throws.
+     * Background thread: where the media {@code request} saves was saved before, matched by media id, kind and
+     * chosen variant through the history's saved rows, newest surviving copy first; null when it was not, it has
+     * no history row or media id, or the lookup fails. Never throws.
      */
     public static Saved savedBefore(DownloadRequest request) {
         try {
             if (!(request.tracker instanceof Row)) return null;
-            GalleryItem item = ((Row) request.tracker).item;
+            Row row = (Row) request.tracker;
+            GalleryItem item = row.item;
             if (item.mediaId == null || item.mediaId.isEmpty() || item.kind == null) return null;
-            if (GalleryStore.get().hasMedia(item.mediaId, item.kind)) return new Saved(null, null);
-            String document = get().savedDocument(item.mediaId, item.kind);
-            if (document == null) return null;
-            Uri uri = Uri.parse(document);
-            try (Cursor c = PikoUtils.getContext().getContentResolver().query(uri, null, null, null, null)) {
-                if (c == null || !c.moveToFirst()) return null;
-            } catch (Exception gone) {
-                // Deleted, or the folder grant was revoked: download it again.
-                return null;
+            for (String document : get().savedCopies(item.mediaId, item.kind, row.variant)) {
+                if (document == null) return new Saved(null, null);
+                Uri uri = Uri.parse(document);
+                if (exists(uri)) {
+                    return new Saved(uri, GalleryActions.mimeType(request.fileName == null ? "" : request.fileName,
+                            item.kind));
+                }
             }
-            return new Saved(uri, GalleryActions.mimeType(request.fileName == null ? "" : request.fileName, item.kind));
+            return null;
         } catch (Exception e) {
             Logger.printException(() -> "Download history: cannot look up an earlier download", e);
             return null;
         }
     }
 
+    // Deleted, or the folder grant was revoked: download it again.
+    private static boolean exists(Uri document) {
+        try (Cursor c = PikoUtils.getContext().getContentResolver().query(document, null, null, null, null)) {
+            return c != null && c.moveToFirst();
+        } catch (Exception gone) {
+            return false;
+        }
+    }
+
     /** Records {@code request} from its start through its end; {@code item} supplies owner and kind. */
     public static Row track(DownloadRequest request, GalleryItem item) {
-        Row row = new Row(request, item);
+        return track(request, item, null);
+    }
+
+    /** {@link #track(DownloadRequest, GalleryItem)} of the {@code variant} the user chose; null for the automatic one. */
+    public static Row track(DownloadRequest request, GalleryItem item, String variant) {
+        Row row = new Row(request, item, variant == null || variant.trim().isEmpty() ? null : variant);
         request.tracker = row;
         return row;
     }
@@ -398,15 +424,18 @@ public final class DownloadHistory {
     public static final class Row implements DownloadRequest.Tracker {
         private final DownloadRequest request;
         private final GalleryItem item;
+        // The variant the user chose, part of the media's identity; null for the automatic one.
+        private final String variant;
         private volatile long id = -1;
         private volatile long galleryId = -1;
         private volatile boolean cancelRequested;
         // Disconnects this row's running transfer; set by the downloader running it.
         private volatile Runnable abort;
 
-        private Row(DownloadRequest request, GalleryItem item) {
+        private Row(DownloadRequest request, GalleryItem item, String variant) {
             this.request = request;
             this.item = item;
+            this.variant = variant;
         }
 
         /** The row the calling download thread is saving; null when none. */
@@ -433,7 +462,7 @@ public final class DownloadHistory {
             try {
                 galleryId = -1;
                 if (id < 0) {
-                    id = get().start(item.kind, item.ownerUsername, request.fileName, item.mediaId);
+                    id = get().start(item.kind, item.ownerUsername, request.fileName, item.mediaId, variant);
                 } else {
                     retryable.remove(id);
                     get().restart(id);
@@ -454,7 +483,7 @@ public final class DownloadHistory {
             transferring.remove(id);
             try {
                 // Ended before it started: it failed or was skipped while claiming its file.
-                if (id < 0) id = get().start(item.kind, item.ownerUsername, request.fileName, item.mediaId);
+                if (id < 0) id = get().start(item.kind, item.ownerUsername, request.fileName, item.mediaId, variant);
                 if (saved) {
                     get().saved(id, request.fileName, galleryId < 0 ? null : galleryId,
                             document == null ? null : document.toString());
