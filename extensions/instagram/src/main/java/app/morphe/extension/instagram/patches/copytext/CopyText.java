@@ -188,11 +188,11 @@ public final class CopyText {
 
     /**
      * Called on the main thread with the header view ProfileUserInfoViewBinder.newView returns.
-     * Set up whatever the switch says, so turning it on works on headers already shown.
+     * While the switch is off the name is left as Instagram made it; turning it on takes a restart.
      */
     public static void onProfileHeaderView(View header, Object profile) {
         try {
-            if (header == null) return;
+            if (header == null || !Pref.copyTextOnLongPress()) return;
             if (fullNameId == 0) {
                 fullNameId = ResourceUtils.getIdentifier(ResourceType.ID, "profile_header_full_name_above_vanity");
             }
@@ -231,7 +231,7 @@ public final class CopyText {
     private static String fullName(Object profile) {
         if (profile == null) return null;
         try {
-            return new ProfileInfo(profile).getUserData().getFullName();
+            return new ProfileInfo(profile).getUserData().getRawFullName();
         } catch (Throwable t) {
             Logger.printException(() -> "Reading the profile's full name failed", t);
             return null;

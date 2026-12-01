@@ -52,6 +52,7 @@ public class CopyTextTest {
     @After
     public void restore() throws Exception {
         SettingsStatus.copyTextOnLongPress = savedStatus;
+        field(CopyText.class, "fullNameId").set(null, 0);
         if (!switched) return;
         SharedPref.setBooleanPref(Settings.COPY_TEXT_ON_LONG_PRESS.key, false);
         Pref.invalidateCaches();
@@ -65,8 +66,12 @@ public class CopyTextTest {
         return field;
     }
 
-    /** The patch applied and the switch on, with features not turned off. */
     private void switchOn() throws Exception {
+        setSwitch(true);
+    }
+
+    /** The patch applied and the switch set, with features not turned off. */
+    private void setSwitch(boolean on) throws Exception {
         Field featuresOff = field(SafeStartup.class, "featuresOff");
         Field context = field(Class.forName("app.morphe.extension.shared.Utils"), "context");
         savedFeaturesOff = featuresOff.get(null);
@@ -75,9 +80,9 @@ public class CopyTextTest {
         featuresOff.set(null, Boolean.FALSE);
         context.set(null, RuntimeEnvironment.getApplication());
         SettingsStatus.copyTextOnLongPress = true;
-        SharedPref.setBooleanPref(Settings.COPY_TEXT_ON_LONG_PRESS.key, true);
+        SharedPref.setBooleanPref(Settings.COPY_TEXT_ON_LONG_PRESS.key, on);
         Pref.invalidateCaches();
-        assertTrue(Pref.copyTextOnLongPress());
+        assertEquals(on, Pref.copyTextOnLongPress());
     }
 
     private static String copiedText() {
@@ -86,19 +91,65 @@ public class CopyTextTest {
         return clipboard.hasPrimaryClip() ? clipboard.getPrimaryClip().getItemAt(0).getText().toString() : null;
     }
 
-    @Test
-    public void aNameSetUpWhileTheSwitchIsOffCopiesOnceItIsOn() throws Exception {
+    // Stand-ins for the profile model with the field and method names ProfileInfo and UserData read before patching.
+    static final class Info {
+        final String name;
+
+        Info(String name) {
+            this.name = name;
+        }
+
+        String methodName() {
+            return name;
+        }
+    }
+
+    static final class Holder {
+        final Object fieldName;
+
+        Holder(Object fieldName) {
+            this.fieldName = fieldName;
+        }
+    }
+
+    private static Object profileWithFullName(String fullName) {
+        return new Holder(new Holder(new Holder(new Info(fullName))));
+    }
+
+    private static final int NAME_ID = 0x7f0b0001;
+
+    /** A header with its name view, set up by the patch's hook. */
+    private static TextView header(String shown, Object profile) throws Exception {
+        field(CopyText.class, "fullNameId").set(null, NAME_ID);
+        FrameLayout header = new FrameLayout(RuntimeEnvironment.getApplication());
         TextView name = new TextView(RuntimeEnvironment.getApplication());
-        name.setId(0x7f0b0001);
-        name.setText("Jane Doe");
+        name.setId(NAME_ID);
+        name.setText(shown);
+        header.addView(name);
+        CopyText.onProfileHeaderView(header, profile);
+        return name;
+    }
 
-        // A model whose fields cannot be read falls back to the shown name.
-        CopyText.installNameCopy(name, new Object());
-        assertTrue(name.isLongClickable());
-        assertFalse(name.performLongClick());
-        assertNull(copiedText());
+    @Test
+    public void offLeavesTheNameUntouched() throws Exception {
+        setSwitch(false);
+        TextView name = header("Jane Doe", profileWithFullName("Jane Doe"));
+        assertFalse(name.isLongClickable());
+        assertNull(name.getTag(NAME_ID));
+    }
 
+    @Test
+    public void onCopiesTheFullNameFromTheProfile() throws Exception {
         switchOn();
+        TextView name = header("Jane Alex\u2026", profileWithFullName("Jane Alexandra Doe"));
+        assertTrue(name.performLongClick());
+        assertEquals("Jane Alexandra Doe", copiedText());
+    }
+
+    @Test
+    public void withoutAFullNameTheShownNameIsCopied() throws Exception {
+        switchOn();
+        TextView name = header("Jane Doe", profileWithFullName(""));
         assertTrue(name.performLongClick());
         assertEquals("Jane Doe", copiedText());
     }
