@@ -38,8 +38,8 @@ import com.android.tools.smali.dexlib2.iface.reference.Reference
 internal const val PROFILE_EXTRAS = "$PATCHES_DESCRIPTOR/userprofile/ProfileExtras;"
 
 private const val MAP_GET = "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;"
-private const val PROFILE_GRID_COUNT_REPAIR_FLAG = 36327675203179765L
-private const val PROFILE_GRID_PIN_SYNC_FLAG = 2324164360445916084L
+private const val PROFILE_GRID_COUNT_REPAIR_FLAG = 36327069612791055L
+private const val PROFILE_GRID_PIN_SYNC_FLAG = 2324163643186379008L
 
 // Profile grid filter over posts (older grid store): Instagram's own checks, then public visibility only.
 internal object ProfileGridMediaFilterFingerprint : Fingerprint(
