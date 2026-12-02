@@ -277,6 +277,18 @@ public class ActionConfirmTest {
     }
 
     @Test
+    public void reelsRefreshReplayRequiresBothOriginalFlagsInOrder() {
+        Object refresh = new Object();
+        List<Object> asked = Arrays.asList(true, false);
+        assertTrue(ActionConfirm.runConfirmed(refresh, asked, () ->
+                assertTrue(ActionConfirm.allowReelsRefresh(refresh, true, false, null, "refresh"))));
+        assertFalse(ActionConfirm.runConfirmed(refresh, asked, () ->
+                assertFalse(ActionConfirm.allowReelsRefresh(refresh, false, true, null, "refresh"))));
+        assertFalse(ActionConfirm.runConfirmed(refresh, asked, () ->
+                assertFalse(ActionConfirm.allowReelsRefresh(refresh, true, true, null, "refresh"))));
+    }
+
+    @Test
     public void replayEndsWhenItFails() {
         Object target = new Object();
         List<Object> asked = Arrays.asList("nice");

@@ -469,14 +469,14 @@ public final class ActionConfirm {
      * From Reels' refresh, on the main thread; {@code pull} is true for a pull to refresh, the only one
      * asked. On cancel {@code stopSpinner}, which Instagram runs itself when refreshes come too fast, runs.
      */
-    public static boolean allowReelsRefresh(Object refresh, boolean pull, Object stopSpinner, String name) {
+    public static boolean allowReelsRefresh(Object refresh, boolean pull, boolean refreshOption, Object stopSpinner, String name) {
         try {
-            List<Object> state = Arrays.asList(pull);
+            List<Object> state = Arrays.asList(pull, refreshOption);
             Boolean replay = replayVerdict(refresh, state);
             if (replay != null) return replay;
             if (refresh == null || !pull || !Pref.confirmRefresh()) return true;
             return !ask(null, REFRESH, str("spookd_confirm_refresh_title"), refresh, state,
-                    invoker(refresh.getClass(), name, refresh, new Object[]{true}),
+                    invoker(refresh.getClass(), name, refresh, state.toArray()),
                     publicCall(stopSpinner, "invoke", new Class<?>[0]));
         } catch (Throwable t) {
             Logger.printException(() -> "allowReelsRefresh failure", t);
