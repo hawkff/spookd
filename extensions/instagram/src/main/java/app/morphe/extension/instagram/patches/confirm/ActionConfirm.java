@@ -21,6 +21,7 @@ import android.view.View;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -648,28 +649,65 @@ public final class ActionConfirm {
         }
     }
 
-    /**
-     * From a chat's reaction send, on the main thread, which the double-tap heart and the long-press emoji bar
-     * reach; {@code refs} holds the chat's reaction handler, the message, its two ids, the emoji at 4 and three
-     * more Strings. {@code remove} takes a reaction back, which is not asked; nothing is sent unless {@code go}.
-     */
-    public static boolean allowDmReaction(Object[] refs, boolean remove, boolean go, Class<?> owner, String name) {
+    /** From the common double-tap and emoji-picker dispatcher, before Instagram changes the message. */
+    public static boolean allowDmReaction(Object[] refs, boolean remove, boolean go, Class<?> messageType, String name) {
+        Object requester = refs[0];
+        boolean replaying = requester != null && requester == pendingToken;
+        boolean checking = replaying;
         try {
-            Object emoji = refs[4];
-            List<Object> state = Arrays.asList(refs[2], refs[3], emoji, remove);
-            Boolean replay = replayVerdict(refs[0], state);
-            if (replay != null) return replay;
-            if (refs[0] == null || remove || !go || !(emoji instanceof String) || ((String) emoji).isEmpty()
-                    || !Pref.confirmDmActionsOn().contains(REACTION)) return true;
-            Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
-            args[args.length - 2] = remove;
-            args[args.length - 1] = go;
-            return !ask(null, REACTION, str("spookd_confirm_reaction_title", emoji), refs[0], state,
-                    invoker(owner, name, refs[0], args));
+            if (!replaying && (remove || !go || refs[2] == null || !Pref.confirmDmActionsOn().contains(REACTION))) {
+                return true;
+            }
+            checking = true;
+            Class<?> owner = requester.getClass();
+            Object[] binding = (Object[]) owner.getMethod("spookdDmReactionBinding", String.class)
+                    .invoke(requester, refs[2]);
+            List<Object> state = dmReactionState(refs, remove, go, binding);
+            if (replaying) return Boolean.TRUE.equals(replayVerdict(requester, state));
+            if (state == null) return false;
+            View anchor = (View) binding[0];
+            if (activityOf(anchor.getContext()) != binding[3]) return false;
+
+            Class<?>[] types = {messageType, String.class, String.class, String.class, String.class, String.class,
+                    String.class, String.class, String.class, boolean.class, boolean.class};
+            Runnable send = call(owner.getDeclaredMethod(name, types), requester, dmReactionArguments(refs, remove, go));
+            return !ask(anchor, REACTION, str("spookd_confirm_reaction_title", dmReactionEmoji(refs)),
+                    requester, state, dmReactionOnce(send));
         } catch (Throwable t) {
             Logger.printException(() -> "allowDmReaction failure", t);
-            return true;
+            if (replaying) pendingDropped = true;
+            return !checking;
         }
+    }
+
+    static String dmReactionEmoji(Object[] refs) {
+        // The native "like" request omits emoji for a default heart; only the dialog supplies a label.
+        return refs[4] == null ? "\u2764" : (String) refs[4];
+    }
+
+    static Object[] dmReactionArguments(Object[] refs, boolean remove, boolean go) {
+        Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
+        args[args.length - 2] = remove;
+        args[args.length - 1] = go;
+        return args;
+    }
+
+    static List<Object> dmReactionState(Object[] refs, boolean remove, boolean go, Object[] binding) {
+        if (binding == null) return null;
+        List<Object> state = new ArrayList<>(Arrays.asList(binding));
+        state.addAll(Arrays.asList(refs));
+        state.add(remove);
+        state.add(go);
+        return state;
+    }
+
+    static Runnable dmReactionOnce(Runnable send) {
+        boolean[] used = {false};
+        return () -> {
+            if (used[0]) return;
+            used[0] = true;
+            send.run();
+        };
     }
 
     /**
