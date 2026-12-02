@@ -13,17 +13,14 @@ import android.net.Uri;
 import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
-import java.util.List;
 import java.util.regex.Pattern;
 
-import app.morphe.extension.instagram.entity.Entity;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
 import android.util.Log;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ShareLinkSanitizer;
-import app.morphe.extension.shared.Utils;
 import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.story.StorySeenRequestScope;
@@ -36,22 +33,6 @@ public class Links {
     private static final Pattern VALID_DOMAIN =
             Pattern.compile("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*(:\\d{1,5})?");
     private static final boolean DISABLE_ADS;
-    private static final List<String> META_PACKAGES = Arrays.asList(
-            "com.instagram.android",      // Instagram
-            "com.instagram.lite",         // Instagram Lite
-            "com.instagram.barcelona",    // Threads
-            "com.instagram.basel",        // Edits
-            "com.instagram.moonshot",     // Instants
-            "com.whatsapp",               // WhatsApp
-            "com.whatsapp.w4b",           // WhatsApp Business
-            "com.facebook.katana",        // Facebook
-            "com.facebook.lite",          // Facebook Lite
-            "com.facebook.orca",          // Messenger
-            "com.facebook.mlite",         // Messenger Lite
-            "com.facebook.pages.app",     // Meta Business Suite
-            "com.facebook.adsmanager",    // Meta Ads Manager
-            "com.facebook.messengerkids"  // Messenger Kids
-    );
     private static final ShareLinkSanitizer SHARE_LINK_SANITIZER = new ShareLinkSanitizer(
             "instagram.com",
             Arrays.asList("comment_id", "img_index", "open_comments", "story_media_id"),
@@ -190,28 +171,6 @@ public class Links {
 
         domain = host + port;
         return VALID_DOMAIN.matcher(domain).matches() ? domain : "";
-    }
-
-    public static boolean signatureCheck(Object appIdentityObject){
-        try{
-            Entity entity = new Entity(appIdentityObject);
-            List<String> packageNames = (List) entity.getField("A02");
-            if(packageNames!=null && packageNames.size() == 1){
-                // Just in case the packagename is changed by the user.
-                String currentAppPackageName = Utils.getContext().getPackageName();
-
-                // The idea behind here is when the package name lists of app identity object
-                // contains only one package name and that is similar to the application's package name (or any of meta app's),
-                // we need to return true else false
-                String appIdentifierPackageName = packageNames.get(0);
-                if(appIdentifierPackageName.equals(currentAppPackageName) || META_PACKAGES.contains(appIdentifierPackageName)){
-                    return true;
-                }
-            }
-        } catch (Exception e) {
-            Logger.printException(() -> "Handle signature failed: ", e);
-        }
-        return false;
     }
 
     public static String generatePostLink(Object mediaObject, int position) throws Exception {
