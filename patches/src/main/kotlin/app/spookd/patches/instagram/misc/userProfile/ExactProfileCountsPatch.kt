@@ -42,7 +42,7 @@ internal object ProfileMetricBinderFingerprint : Fingerprint(
         methodCall(returnType = STRING, parameters = listOf(RESOURCES, INTEGER)),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         // Count formatter of the default branch, which abbreviates from 10,000.
-        methodCall(returnType = STRING, parameters = listOf(RESOURCES, INTEGER, "I", "Z", "Z", "Z")),
+        methodCall(returnType = STRING, parameters = listOf(RESOURCES, INTEGER, "Ljava/util/Locale;", "I", "Z", "Z", "Z")),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         string("UserMetricsBinderHelper.shrinkVanityMetrics"),
     ),
@@ -58,7 +58,7 @@ val exactProfileCountsPatch =
         dependsOn(settingsPatch)
 
         execute {
-            ProfileMetricBinderFingerprint.let {
+            ProfileMetricBinderFingerprint.matchAll(1..1).single().let {
                 val matches = it.instructionMatches
                 // Later call first, so the earlier index stays valid.
                 for ((call, result) in listOf(matches[2] to matches[3], matches[0] to matches[1])) {
