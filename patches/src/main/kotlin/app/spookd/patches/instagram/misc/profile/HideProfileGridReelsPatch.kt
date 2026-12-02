@@ -7,6 +7,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
@@ -15,11 +16,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
@@ -41,14 +42,14 @@ private const val MAP_GET = "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/
 private const val PROFILE_GRID_COUNT_REPAIR_FLAG = 36327069612791055L
 private const val PROFILE_GRID_PIN_SYNC_FLAG = 2324163643186379008L
 
-// Profile grid filter over posts (older grid store): Instagram's own checks, then public visibility only.
+// Older grid store: native checks on the wrapped post, then public visibility only.
 internal object ProfileGridMediaFilterFingerprint : Fingerprint(
+    definingClass = "LX/0IiY;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Z",
-    parameters = listOf(MEDIA_CLASS_NAME),
+    parameters = listOf("L"),
     filters = listOf(
         literal(-1091052443),
-        string("ig4a-instagram-schema"),
         methodCall(opcode = Opcode.INVOKE_SUPER, returnType = "Z"),
         // Visibility field of the post.
         literal(1941332754),
@@ -58,6 +59,7 @@ internal object ProfileGridMediaFilterFingerprint : Fingerprint(
 
 // Profile grid filter over grid items (newer grid store): the same checks on the item's post.
 internal object ProfileGridItemFilterFingerprint : Fingerprint(
+    definingClass = "LX/0IiZ;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf("L"),
@@ -113,24 +115,49 @@ val hideProfileGridReelsPatch =
         dependsOn(settingsPatch, mediaDataEntity)
 
         execute {
-            listOf(ProfileGridMediaFilterFingerprint, ProfileGridItemFilterFingerprint).forEach { filter ->
-                val method = filter.method
-                val returns = method.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN }
-                if (returns.size != 1 || method.p0Register < 1) throw PatchException("Unexpected profile grid filter")
-                val returnIndex = returns.single().index
-                val keep = method.getInstruction<OneRegisterInstruction>(returnIndex).registerA
-                // p1 is read by the hook, so it is never scratch.
-                val media = if (filter == ProfileGridItemFilterFingerprint) {
-                    "v" + method.findFreeRegister(returnIndex, listOf(keep, method.p0Register, method.p0Register + 1))
-                } else {
-                    "p1"
-                }
-                val readMedia = if (media == "p1") "" else "iget-object $media, p1, ${filter.instructionMatches[1].fieldReference}"
-                method.addInstructionsAtControlFlowLabel(
+            val wrappedFilter = ProfileGridMediaFilterFingerprint.matchAll(1..1).single()
+            val superFilter = wrappedFilter.instructionMatches[1].methodReference
+            val bridge = Fingerprint(
+                definingClass = superFilter.definingClass,
+                name = "Hot",
+                returnType = "Z",
+                parameters = listOf("Ljava/lang/Object;"),
+                filters = listOf(
+                    methodCall(returnType = superFilter.parameterTypes.single().toString(), parameters = listOf(MEDIA_CLASS_NAME)),
+                    methodCall(smali = superFilter.toString(), opcode = Opcode.INVOKE_VIRTUAL),
+                    opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+                    opcode(Opcode.RETURN, location = MatchAfterImmediately()),
+                ),
+            ).matchAll(1..1).single()
+            // The bridge still has the original Media in p1. Do not change the other filters sharing this bridge.
+            bridge.method.apply {
+                val returnIndex = bridge.instructionMatches.last().index
+                val keep = getInstruction<OneRegisterInstruction>(returnIndex).registerA
+                if (p0Register !in 1..14 || keep >= p0Register) throw PatchException("Unexpected profile grid filter bridge")
+                addInstructionsWithLabels(
                     returnIndex,
                     """
-                    $readMedia
-                    invoke-static {v$keep, $media}, $PROFILE_EXTRAS->keepInProfileGrid(ZLjava/lang/Object;)Z
+                    instance-of p0, p0, ${wrappedFilter.originalClassDef.type}
+                    if-eqz p0, :spookd_grid_keep
+                    invoke-static {v$keep, p1}, $PROFILE_EXTRAS->keepInProfileGrid(ZLjava/lang/Object;)Z
+                    move-result v$keep
+                    """.trimIndent(),
+                    ExternalLabel("spookd_grid_keep", getInstruction(returnIndex)),
+                )
+            }
+
+            val itemFilter = ProfileGridItemFilterFingerprint.matchAll(1..1).single()
+            itemFilter.method.apply {
+                val returnIndex = instructions.indices.singleOrNull { instructions[it].opcode == Opcode.RETURN }
+                    ?: throw PatchException("Unexpected profile grid item filter")
+                val keep = getInstruction<OneRegisterInstruction>(returnIndex).registerA
+                if (p0Register !in 1..14 || keep >= p0Register) throw PatchException("Unexpected profile grid item filter registers")
+                val media = findFreeRegister(returnIndex, listOf(keep, p0Register, p0Register + 1))
+                addInstructionsAtControlFlowLabel(
+                    returnIndex,
+                    """
+                    iget-object v$media, p1, ${itemFilter.instructionMatches[1].fieldReference}
+                    invoke-static {v$keep, v$media}, $PROFILE_EXTRAS->keepInProfileGrid(ZLjava/lang/Object;)Z
                     move-result v$keep
                     """.trimIndent(),
                 )
@@ -157,14 +184,14 @@ val hideProfileGridReelsPatch =
                 ).getReference<MethodReference>()!!
                 // Failed: what Instagram's load-more row checks right after loading, to show Retry.
                 val failed = Fingerprint(
-                    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
-                    returnType = "Ljava/lang/Integer;",
-                    parameters = listOf(loader),
+                    definingClass = "LX/0IPM;",
+                    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+                    returnType = "LX/02LY;",
                     filters = listOf(
                         methodCall(smali = isLoading.toString()),
                         methodCall(definingClass = loader, returnType = "Z"),
                     ),
-                ).match().instructionMatches.last().methodReference
+                ).matchAll(1..1).single().instructionMatches.last().methodReference
                 val loadMore = classDefBy(loader).methods.single { it.returnType == "V" && it.parameterTypes.isEmpty() }
                 val loaderField = classDefBy(PROFILE_MEDIA_TAB).fields.single { it.type == loader }
 
@@ -191,7 +218,7 @@ val hideProfileGridReelsPatch =
                     field.type.startsWith("L") && classDefByOrNull(field.type)?.fields?.any { it.type == USER_DETAIL } == true
                 }
                 val userDetailField = classDefBy(holderField.type).fields.single { it.type == USER_DETAIL }
-                if (cursors.size != 3 || hasMore.returnType != "Z" || p0Register < 10 ||
+                if (cursors.size != 3 || hasMore.returnType != "Z" || p0Register !in 9..15 ||
                     parameterTypes.map { it.toString() } != listOf(PROFILE_MEDIA_TAB)
                 ) {
                     throw PatchException("Unexpected profile grid loader")
@@ -203,21 +230,21 @@ val hideProfileGridReelsPatch =
                     """
                     iget-object v0, p0, $PROFILE_MEDIA_TAB->${loaderField.name}:$loader
                     if-eqz v0, :spookd_grid_changed
-                    iget-object v9, p0, $PROFILE_MEDIA_TAB->${holderField.name}:${holderField.type}
-                    if-eqz v9, :spookd_grid_changed
-                    iget-object v9, v9, ${holderField.type}->${userDetailField.name}:$USER_DETAIL
-                    if-eqz v9, :spookd_grid_changed
-                    invoke-static {v9}, $feedSource
-                    move-result-object v9
-                    if-eqz v9, :spookd_grid_changed
+                    iget-object v1, p0, $PROFILE_MEDIA_TAB->${holderField.name}:${holderField.type}
+                    if-eqz v1, :spookd_grid_changed
+                    iget-object v1, v1, ${holderField.type}->${userDetailField.name}:$USER_DETAIL
+                    if-eqz v1, :spookd_grid_changed
+                    invoke-static {v1}, $feedSource
+                    move-result-object v1
+                    if-eqz v1, :spookd_grid_changed
                     iget-object v8, p0, $tabField
                     if-eqz v8, :spookd_grid_changed
                     iget-object v8, v8, $tabKeyField
-                    invoke-interface {v9, v8}, ${cursors[0]}
+                    invoke-interface {v1, v8}, ${cursors[0]}
                     move-result-object v6
-                    invoke-interface {v9, v8}, ${cursors[1]}
+                    invoke-interface {v1, v8}, ${cursors[1]}
                     move-result-object v7
-                    invoke-interface {v9, v8}, ${cursors[2]}
+                    invoke-interface {v1, v8}, ${cursors[2]}
                     move-result-object v8
                     move-object v1, p0
                     iget-object v2, p0, $PROFILE_MEDIA_TAB->recyclerView:Landroidx/recyclerview/widget/RecyclerView;
