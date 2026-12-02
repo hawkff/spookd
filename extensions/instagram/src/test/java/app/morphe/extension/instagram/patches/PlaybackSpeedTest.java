@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.ref.Reference;
+
 import org.junit.Test;
 
 public class PlaybackSpeedTest {
@@ -76,5 +78,6 @@ public class PlaybackSpeedTest {
         assertEquals(Float.valueOf(1.25f), PlaybackSpeed.resolveMediaSpeed(1f, otherMedia, 1.5f));
         assertEquals(0f, PlaybackSpeed.resolvePreparedSpeed(new Object(), 1f), 0f);
         assertEquals(1.5f, PlaybackSpeed.resolvePreparedSpeed(new Object(), 1.5f), 0f);
+        Reference.reachabilityFence(replayMedia);
     }
 }
