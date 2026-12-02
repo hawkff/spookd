@@ -11,7 +11,6 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.literal
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -21,11 +20,8 @@ private object InboxInstantsVisibilityFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Landroid/view/View;", "Z"),
-    filters = listOf(
-        // A quicksnap config read on first show, specifier 0x810cb5001a464d.
-        literal(36324243526010445L),
-        string("recreated"),
-    ),
+    // Only this method marks the stack "recreated".
+    filters = listOf(string("recreated")),
 )
 
 @Suppress("unused")

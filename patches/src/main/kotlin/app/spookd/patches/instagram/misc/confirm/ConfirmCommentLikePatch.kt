@@ -35,7 +35,7 @@ private object CommentLikeActionFingerprint : Fingerprint(
     definingClass = COMMENT_LIST,
     returnType = "V",
     parameters = listOf("L", "L", STRING, STRING, "Z"),
-    filters = listOf(literal(0x81102a000756f2L)),
+    filters = listOf(literal(0x810f9c00075728L)),
 )
 
 // A lambda whose case 0 is the like button's tap: it updates the post's cached comment previews, then calls the like action.

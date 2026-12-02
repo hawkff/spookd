@@ -11,7 +11,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.util.insertLiteralOverride
 
 // Instagram's switch for reordering highlights: the Reorder entry in the highlight menu and dragging in the tray.
-private const val HIGHLIGHTS_REORDER_FLAG = 36333623732891201L
+private const val HIGHLIGHTS_REORDER_FLAG = 36332880703549839L
 
 // Long-press menu of a profile highlight; both its menu styles read the switch.
 internal object HighlightMenuFingerprint : Fingerprint(
