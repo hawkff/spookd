@@ -230,9 +230,13 @@ val defaultPlaybackSpeedPatch =
             val ownerMethods = classDefBy(owner).methods
             val intGetters = ownerMethods.filter { it.parameterTypes.isEmpty() && it.returnType == "I" }
             fun Method.has(predicate: (Instruction) -> Boolean) = implementation?.instructions?.any(predicate) == true
-            // The position getter ignores values above one day; the duration getter narrows a long.
+            // Both getters narrow a long; only duration reads the service player's duration field directly.
             val position = intGetters.single { m -> m.has { (it as? WideLiteralInstruction)?.wideLiteral == 86_400_000L } }
-            val duration = intGetters.single { m -> m.has { it.opcode == Opcode.LONG_TO_INT } }
+            val duration = intGetters.single { method ->
+                method.has { it.opcode == Opcode.LONG_TO_INT } && method.has {
+                    it.opcode == Opcode.IGET_WIDE && it.getReference<FieldReference>()?.toString() == "LX/03Li;->A1C:J"
+                }
+            }
             require(position != duration) { "Unexpected video player getters" }
             val seek = ownerMethods.single { it.parameters() == listOf("I", "Z", "Z") && it.returnType == "V" }
             val reels = reelsListener.definingClass
