@@ -40,8 +40,8 @@ private const val STORY_LINK_CLASS = "$PATCHES_DESCRIPTOR/story/StoryLink;"
 private const val CHAR_SEQUENCE = "Ljava/lang/CharSequence;"
 private const val DISMISS_LISTENER = "Landroid/content/DialogInterface\$OnDismissListener;"
 
-// Anchors of the two story menu click handlers handleStoryButtonPatch already hooks.
-private val HOOKED_STORY_MENU_CLICK_STRINGS = setOf("explore_viewer", "story_interactions/bulk_story_like/")
+// Anchor of the self-story click handler handleStoryButtonPatch already hooks; the other one is excluded by name.
+private const val SELF_STORY_MENU_CLICK_STRING = "story_interactions/bulk_story_like/"
 
 private fun storyLinkStub(name: String) = Fingerprint(definingClass = STORY_LINK_CLASS, name = name)
 
@@ -52,6 +52,7 @@ private fun storyLinkStub(name: String) = Fingerprint(definingClass = STORY_LINK
 private fun addOwnerHighlightMenuHooks(reelType: String) {
     val menuClass = OnCLickStoryButtonFingerprint.originalClassDef
     val menuType = menuClass.type
+    val hookedClick = OnCLickStoryButtonFingerprint.originalMethod
     // The class's only methods returning an ArrayList: with a reel group (A05) or without (A04).
     val entryLists = listOf(listOf(menuType), listOf(menuType, "L")).map { parameters ->
         Fingerprint(definingClass = menuType, returnType = "Ljava/util/ArrayList;", parameters = parameters)
@@ -62,9 +63,11 @@ private fun addOwnerHighlightMenuHooks(reelType: String) {
         returnType = "V",
         strings = listOf("user_paused_video", "[INTERNAL] Resume Playback"),
         custom = { method, _ ->
-            AccessFlags.STATIC.isSet(method.accessFlags) && method.implementation?.instructions?.none {
-                it.getReference<StringReference>()?.string in HOOKED_STORY_MENU_CLICK_STRINGS
-            } == true
+            AccessFlags.STATIC.isSet(method.accessFlags) &&
+                !(method.name == hookedClick.name && method.parameterTypes.map { it.toString() } == hookedClick.parameterTypes.map { it.toString() }) &&
+                method.implementation?.instructions?.none {
+                    it.getReference<StringReference>()?.string == SELF_STORY_MENU_CLICK_STRING
+                } == true
         },
     ).matchOrNull()?.method ?: return
 

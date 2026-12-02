@@ -251,6 +251,12 @@ private fun storyAudioSoundEdits(managers: List<String>): List<Edit>? {
 
 // A Speed and seek row tap opens the panel for the viewer's player and keeps the story paused until it closes.
 private fun hookStoryMenu() {
+    // Both menus use the current story. Only the self-story handler still reads its media directly.
+    val mediaField = SelfStoryOnCLickStoryButtonFingerprint.method.instructions
+        .mapNotNull { it.getReference<FieldReference>() }
+        .filter { it.definingClass == REEL_ITEM && it.type == MEDIA_CLASS_NAME }
+        .distinctBy { it.toString() }
+        .singleOrNull() ?: throw PatchException("Expected one story menu media field")
     listOf(SelfStoryOnCLickStoryButtonFingerprint, OnCLickStoryButtonFingerprint).forEach { fingerprint ->
         fingerprint.method.apply {
             val fields = fingerprint.classDef.fields
@@ -258,10 +264,6 @@ private fun hookStoryMenu() {
             val fragmentField = fields.single { it.type == FRAGMENT }
             val itemField = fields.single { it.type == REEL_ITEM }
             val dismissField = fields.single { it.type == DISMISS_LISTENER }
-            val mediaField = instructions.mapNotNull { it.getReference<FieldReference>() }
-                .filter { it.definingClass == REEL_ITEM && it.type == MEDIA_CLASS_NAME }
-                .distinctBy { it.toString() }
-                .singleOrNull() ?: throw PatchException("Expected one story menu media field")
             val text = parameters.indexOfLast { it.type == CHAR_SEQUENCE }
             val menu = parameters.indexOfLast { it.type == fingerprint.classDef.type }
             val dismiss = parameters.indices.singleOrNull { parameters[it].type == DISMISS_LISTENER }
