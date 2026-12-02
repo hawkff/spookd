@@ -531,12 +531,12 @@ public final class ActionConfirm {
 
     /**
      * From the comment like button's tap lambda, before it updates the post's cached comment previews and
-     * calls the like action. It runs for every {@code callCase} of its class; case 0 is the like tap.
+     * calls the like action. It runs for every {@code callCase} of its class; case 1 is the like tap.
      * {@code reaction} is the comment's reaction when its row was bound, and the lambda holds the comment
      * id, so a replay reaches only the comment that was asked about.
      */
     public static boolean allowCommentLikeTap(Object tap, int callCase, Object reaction, Object post, String name) {
-        if (callCase != 0) return true;
+        if (callCase != 1) return true;
         try {
             Runnable rerun = () -> {
                 try {
