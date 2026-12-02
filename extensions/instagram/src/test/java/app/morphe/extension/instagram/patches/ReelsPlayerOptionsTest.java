@@ -29,51 +29,52 @@ public class ReelsPlayerOptionsTest {
     }
 
     @Test
-    public void tapRestartsOnlyTheEndedReelOnce() {
-        Object ended = new Object();
-        ReelsPlayerOptions.markEnded(ended);
+    public void tapRestartsOnlyTheEndedRequestOnce() {
+        Object player = new Object();
+        Object ended = new String("same Reel");
+        ReelsPlayerOptions.markEnded(player, ended);
 
-        assertFalse(ReelsPlayerOptions.takeEndedReel(new Object(), true));
+        assertFalse(ReelsPlayerOptions.takeEndedReel(new String("same Reel"), true));
         assertFalse(ReelsPlayerOptions.takeEndedReel(null, true));
         assertTrue(ReelsPlayerOptions.takeEndedReel(ended, true));
         assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
     }
 
     @Test
-    public void playingTheEndedReelAgainClearsIt() {
+    public void onlyStartingThePlayerThatEndedClearsItsRequest() {
+        Object player = new Object();
         Object ended = new Object();
-        ReelsPlayerOptions.markEnded(ended);
+        ReelsPlayerOptions.markEnded(player, ended);
 
-        ReelsPlayerOptions.clearIfStarted(new Object());
-        ReelsPlayerOptions.clearIfStarted(null);
+        ReelsPlayerOptions.onReelStarted(new Object());
+        ReelsPlayerOptions.onReelStarted(null);
         assertTrue(ReelsPlayerOptions.takeEndedReel(ended, true));
 
-        ReelsPlayerOptions.markEnded(ended);
-        ReelsPlayerOptions.clearIfStarted(ended);
+        ReelsPlayerOptions.markEnded(player, ended);
+        ReelsPlayerOptions.onReelStarted(player);
         assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
     }
 
     @Test
     public void aLaterEndReplacesTheEarlierOne() {
+        Object player = new Object();
         Object first = new Object();
         Object second = new Object();
-        ReelsPlayerOptions.markEnded(first);
-        ReelsPlayerOptions.markEnded(second);
-        ReelsPlayerOptions.markEnded(null);
+        ReelsPlayerOptions.markEnded(player, first);
+        ReelsPlayerOptions.markEnded(player, second);
+        ReelsPlayerOptions.markEnded(player, null);
 
         assertFalse(ReelsPlayerOptions.takeEndedReel(first, true));
         assertTrue(ReelsPlayerOptions.takeEndedReel(second, true));
     }
 
     @Test
-    public void turningStopLoopingOffDropsTheEndedReel() {
+    public void turningStopLoopingOffDropsTheEndedRequest() {
+        Object player = new Object();
         Object ended = new Object();
-        ReelsPlayerOptions.markEnded(ended);
+        ReelsPlayerOptions.markEnded(player, ended);
 
-        assertTrue(ReelsPlayerOptions.hasEndedReel(true));
         assertFalse(ReelsPlayerOptions.takeEndedReel(ended, false));
-        // Turning it back on does not revive the dropped Reel.
-        assertFalse(ReelsPlayerOptions.hasEndedReel(true));
         assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
     }
 }
