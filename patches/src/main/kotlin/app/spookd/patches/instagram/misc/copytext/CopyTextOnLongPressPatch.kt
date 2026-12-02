@@ -1,43 +1,31 @@
 package app.spookd.patches.instagram.misc.copytext
 
-import app.crimera.utils.changeFirstString
+import app.spookd.patches.instagram.entity.mediadata.MediaCaptionGetterFingerprint
+import app.spookd.patches.instagram.entity.mediadata.captionTextGetterFingerprint
 import app.spookd.patches.instagram.entity.profileinfo.ProfileUserInfoViewBinderFingerprint
 import app.spookd.patches.instagram.entity.profileinfo.profileInfoEntity
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
+import app.spookd.patches.instagram.links.feedCaptionTapSpansPatch
+import app.spookd.patches.instagram.links.hookFeedCaptionLayouts
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.fieldAccess
-import app.morphe.patcher.opcode
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.string
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.util.addInstructionsAtControlFlowLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val COPY_TEXT_CLASS = "$PATCHES_DESCRIPTOR/copytext/CopyText;"
 private const val IG_TEXT_LAYOUT_VIEW = "Lcom/instagram/ui/widget/textview/IgTextLayoutView;"
-
-// The comment model's text field, which caption spans read.
-private object CommentToStringFingerprint : Fingerprint(
-    name = "toString",
-    filters = listOf(
-        fieldAccess(definingClass = "this", type = "Ljava/lang/String;", opcode = Opcode.IGET_OBJECT),
-        opcode(Opcode.FILLED_NEW_ARRAY, location = MatchAfterWithin(1)),
-        string("Comment{mCreatedAtSeconds=%d, mUser=@%s, mText=\'%s\'}"),
-    ),
-)
 
 private object IgTextLayoutViewOnTouchEventFingerprint : Fingerprint(
     definingClass = IG_TEXT_LAYOUT_VIEW,
@@ -46,55 +34,38 @@ private object IgTextLayoutViewOnTouchEventFingerprint : Fingerprint(
     parameters = listOf("Landroid/view/MotionEvent;"),
 )
 
-// The caption builder's span over the caption text logs its taps as the text area; two classes implement it.
-private object CaptionTextAreaSpanFingerprint : Fingerprint(
-    name = "onClick",
-    returnType = "V",
-    parameters = listOf("Landroid/view/View;"),
-    strings = listOf("tap_area", "text_area"),
-    custom = { _, classDef ->
-        classDef.methods.any { method ->
-            method.name == "<init>" &&
-                method.parameterTypes.any { it.toString() == "Lcom/instagram/search/common/analytics/SearchContext;" }
-        }
-    },
+private object CaptionTextExtensionFingerprint : Fingerprint(
+    definingClass = COPY_TEXT_CLASS,
+    name = "originalCaption",
 )
 
-private fun copyTextStub(name: String) = Fingerprint(definingClass = COPY_TEXT_CLASS, name = name)
-
-/** Reads span, its caption model, the caption comment, then the comment text; null unless each step is one field. */
-private fun captionTextReads(spanType: String, textField: FieldReference): String? {
-    val (modelField, commentField) = classDefBy(spanType).instanceFields.mapNotNull { field ->
-        classDefByOrNull(field.type)?.instanceFields
-            ?.singleOrNull { it.type == textField.definingClass }
-            ?.let { field to it }
-    }.singleOrNull() ?: return null
-    return """
-        check-cast p0, $spanType
-        iget-object p0, p0, $modelField
-        iget-object p0, p0, $commentField
-        iget-object p0, p0, $textField
-        return-object p0
-    """.trimIndent()
-}
-
-/** Optional: when a part is not found, captions keep Instagram's touch handling. */
 private fun hookCaptionLongPress() {
-    val textField = CommentToStringFingerprint.matchOrNull()?.instructionMatches?.first()?.fieldReference ?: return
-    val spanTypes = CaptionTextAreaSpanFingerprint.matchAllOrNull()?.map { it.originalClassDef.type }?.distinct()
-    if (spanTypes == null || spanTypes.size !in 1..2) return
-    val reads = spanTypes.map { captionTextReads(it, textField) ?: return }
-    val touch = IgTextLayoutViewOnTouchEventFingerprint.matchOrNull()?.method ?: return
-    // p0 and p1 must fit invoke-static's 4-bit registers, with v0 free at entry.
-    val registers = touch.implementation?.registerCount ?: return
-    if (registers !in 3..16) return
-
-    listOf("firstCaptionTextNative", "secondCaptionTextNative").zip(reads).forEach { (stub, smali) ->
-        copyTextStub(stub).method.addInstructions(0, smali)
+    // Media's original caption model, not the laid-out text or its separately stored headline.
+    val caption = MediaCaptionGetterFingerprint.originalMethod
+    val textName = captionTextGetterFingerprint(MediaCaptionGetterFingerprint.instructionMatches.last().typeReference)
+        .originalMethod.name
+    val text = classDefBy(caption.returnType).methods.single {
+        it.name == textName && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
     }
-    copyTextStub("captionSpanClasses").changeFirstString(
-        spanTypes.joinToString(",") { it.substring(1, it.length - 1).replace('/', '.') },
+    CaptionTextExtensionFingerprint.method.addInstructionsWithLabels(
+        0,
+        """
+        check-cast p0, ${caption.definingClass}
+        invoke-virtual { p0 }, $caption
+        move-result-object p0
+        if-eqz p0, :done
+        invoke-interface { p0 }, $text
+        move-result-object p0
+        :done
+        return-object p0
+        """.trimIndent(),
     )
+    hookFeedCaptionLayouts("$COPY_TEXT_CLASS->onCaptionLayout")
+    val touch = IgTextLayoutViewOnTouchEventFingerprint.method
+    // p0 and p1 must fit invoke-static's 4-bit registers, with v0 free at entry.
+    if ((touch.implementation?.registerCount ?: 0) !in 3..16) {
+        throw PatchException("Unexpected feed caption touch register count")
+    }
     touch.addInstructionsWithLabels(
         0,
         """
@@ -117,7 +88,7 @@ val copyTextOnLongPressPatch =
         description = "Adds an option to copy a post caption, or the name in a profile header, by long-pressing it.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch, profileInfoEntity, userDataEntity)
+        dependsOn(settingsPatch, profileInfoEntity, userDataEntity, feedCaptionTapSpansPatch)
 
         execute {
             ProfileUserInfoViewBinderFingerprint.method.apply {

@@ -17,6 +17,7 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ClickableSpan;
 import android.text.style.ReplacementSpan;
+import android.text.style.URLSpan;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -241,26 +242,30 @@ public class CopyTextTest {
         }
     }
 
-    private static final String[] CAPTION_SPANS = {CaptionSpan.class.getName()};
-
     @Test
-    public void findsTheCaptionSpanUnderAMentionInIt() {
-        SpannableString text = new SpannableString("hello @friend and more");
+    public void nativeMentionsAndLinksWinOverTheCaption() {
+        SpannableString text = new SpannableString("hello @friend and https://example.com");
         CaptionSpan caption = new CaptionSpan();
+        MentionSpan mention = new MentionSpan();
+        URLSpan link = new URLSpan("https://example.com");
         text.setSpan(caption, 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new MentionSpan(), 6, 13, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(mention, 6, 13, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(link, 18, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
-        assertSame(caption, CopyText.captionSpanAt(text, 8, CAPTION_SPANS));
-        assertSame(caption, CopyText.captionSpanAt(text, text.length(), CAPTION_SPANS));
+        assertSame(caption, CopyText.shortestSpanAt(text, 2));
+        assertSame(mention, CopyText.shortestSpanAt(text, 8));
+        assertSame(link, CopyText.shortestSpanAt(text, 20));
     }
 
     @Test
-    public void ignoresTextWithoutTheCaptionSpan() {
-        SpannableString text = new SpannableString("a comment with @friend");
-        text.setSpan(new MentionSpan(), 15, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    public void equalRangesKeepTheNativeSpanOrder() {
+        SpannableString text = new SpannableString("@friend");
+        MentionSpan mention = new MentionSpan();
+        text.setSpan(mention, 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new CaptionSpan(), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
-        assertNull(CopyText.captionSpanAt(text, 17, CAPTION_SPANS));
-        assertNull(CopyText.captionSpanAt(new SpannableString("plain"), 2, CAPTION_SPANS));
+        assertSame(mention, CopyText.shortestSpanAt(text, 2));
+        assertNull(CopyText.shortestSpanAt(new SpannableString("plain"), 2));
     }
 
     @Test
