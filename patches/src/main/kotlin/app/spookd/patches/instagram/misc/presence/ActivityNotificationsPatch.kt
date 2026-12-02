@@ -21,6 +21,7 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionFilter
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
@@ -101,7 +102,13 @@ private object PresenceActiveNowRequestFingerprint : Fingerprint(
 
 private fun refreshDelayFilters(): List<InstructionFilter> = listOf(
     literal(PRESENCE_REFRESH_INTERVAL),
-    methodCall(smali = "Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;->Che(J)J"),
+    methodCall(
+        definingClass = "Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;",
+        parameters = listOf("J"),
+        returnType = "J",
+        opcode = Opcode.INVOKE_INTERFACE,
+        location = MatchAfterWithin(2),
+    ),
     opcode(Opcode.MOVE_RESULT_WIDE, location = MatchAfterImmediately()),
 )
 
