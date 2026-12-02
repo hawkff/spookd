@@ -115,8 +115,9 @@ public final class ReelsPlayerOptions {
         return request != null && hasEndedReel() && endedReel.request.get() == request;
     }
 
-    public static synchronized boolean takeEndedReel(Object request) {
-        return request != null && endedReel != null && takeEndedReel(request, stopLooping());
+    /** Consume only the request just rewound; a replacement or cleared marker must not resume. */
+    public static synchronized boolean finishEndedReelSeek(Object request, boolean seekSucceeded) {
+        return seekSucceeded && endedReel != null && finishEndedReelSeek(request, true, stopLooping());
     }
 
     private static boolean hasEndedReel(boolean stopLooping) {
@@ -126,8 +127,8 @@ public final class ReelsPlayerOptions {
         return endedReel != null;
     }
 
-    static synchronized boolean takeEndedReel(Object request, boolean stopLooping) {
-        if (request == null || !hasEndedReel(stopLooping) || endedReel.request.get() != request) return false;
+    static synchronized boolean finishEndedReelSeek(Object request, boolean seekSucceeded, boolean stopLooping) {
+        if (!seekSucceeded || request == null || !hasEndedReel(stopLooping) || endedReel.request.get() != request) return false;
         endedReel = null;
         return true;
     }

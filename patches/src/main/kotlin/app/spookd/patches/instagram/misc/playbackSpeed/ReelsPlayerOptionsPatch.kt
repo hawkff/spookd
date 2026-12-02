@@ -347,10 +347,11 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
         :done
         return v0
     """)
+    // A failed native seek falls through without consuming the request; never restore a stale marker.
     val restart = addReelMethod(controller, "spookdRestartEndedReel", listOf(item), "Z", registers = 9, flags = publicHelper, instructions = """
         invoke-direct {p0, p1}, $endedForTap
-        move-result-object v0
-        invoke-static {v0}, $OPTIONS->takeEndedReel($OBJECT)Z
+        move-result-object p1
+        invoke-static {p1}, $OPTIONS->isEndedReel($OBJECT)Z
         move-result v0
         if-eqz v0, :keep
         move-object v0, p0
@@ -360,13 +361,17 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
         const/4 v3, 0x1
         invoke-virtual {v0, v2, v2, v3}, $seek
         move-result v3
+        invoke-static {p1, v3}, $OPTIONS->finishEndedReelSeek(${OBJECT}Z)Z
+        move-result v4
         if-eqz v3, :keep
+        if-eqz v4, :handled
         const-string v1, "resume"
         const-wide/16 v2, 0x0
         const/4 v4, 0x0
         const/4 v5, 0x0
         const/4 v6, 0x0
         invoke-virtual/range {v0 .. v6}, $resume
+        :handled
         const/4 v0, 0x1
         return v0
         :keep

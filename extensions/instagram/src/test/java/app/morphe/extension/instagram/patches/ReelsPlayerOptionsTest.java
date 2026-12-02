@@ -29,15 +29,16 @@ public class ReelsPlayerOptionsTest {
     }
 
     @Test
-    public void tapRestartsOnlyTheEndedRequestOnce() {
+    public void failedSeekLeavesTheSameRequestEligibleForOneSuccessfulRetry() {
         Object player = new Object();
         Object ended = new String("same Reel");
         ReelsPlayerOptions.markEnded(player, ended);
 
-        assertFalse(ReelsPlayerOptions.takeEndedReel(new String("same Reel"), true));
-        assertFalse(ReelsPlayerOptions.takeEndedReel(null, true));
-        assertTrue(ReelsPlayerOptions.takeEndedReel(ended, true));
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, false, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(new String("same Reel"), true, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(null, true, true));
+        assertTrue(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
     }
 
     @Test
@@ -48,15 +49,16 @@ public class ReelsPlayerOptionsTest {
 
         ReelsPlayerOptions.onReelStarted(new Object());
         ReelsPlayerOptions.onReelStarted(null);
-        assertTrue(ReelsPlayerOptions.takeEndedReel(ended, true));
+        assertTrue(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
 
         ReelsPlayerOptions.markEnded(player, ended);
         ReelsPlayerOptions.onReelStarted(player);
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, false, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
     }
 
     @Test
-    public void aLaterEndReplacesTheEarlierOne() {
+    public void aFailedSeekCannotRestoreAnEarlierRequestOverALaterEnd() {
         Object player = new Object();
         Object first = new Object();
         Object second = new Object();
@@ -64,8 +66,9 @@ public class ReelsPlayerOptionsTest {
         ReelsPlayerOptions.markEnded(player, second);
         ReelsPlayerOptions.markEnded(player, null);
 
-        assertFalse(ReelsPlayerOptions.takeEndedReel(first, true));
-        assertTrue(ReelsPlayerOptions.takeEndedReel(second, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(first, false, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(first, true, true));
+        assertTrue(ReelsPlayerOptions.finishEndedReelSeek(second, true, true));
     }
 
     @Test
@@ -74,7 +77,7 @@ public class ReelsPlayerOptionsTest {
         Object ended = new Object();
         ReelsPlayerOptions.markEnded(player, ended);
 
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, false));
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, false));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
     }
 }
