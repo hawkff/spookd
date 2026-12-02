@@ -13,9 +13,7 @@ import android.text.TextPaint;
 import android.text.style.ClickableSpan;
 import android.view.View;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,33 +31,31 @@ public final class TextLinks {
                     + "(?:[/?#][^\\s<>\"]*)?",
             Pattern.CASE_INSENSITIVE);
     private static final String TRAILING = ".,;:!?'\"*\u2026";
-    private static final Set<String> CAPTION_TAP_SPANS = new HashSet<>(Arrays.asList(captionTapSpanClasses().split(",")));
-
     private TextLinks() {
     }
 
-    /** Rewritten at patch time to the comma-separated class names of the span Instagram puts over a caption's whole text area. */
-    static String captionTapSpanClasses() {
-        return "captionTapSpanClasses";
+    /** Rewritten at patch time to read the feed media from Instagram's enclosing caption spans. */
+    public static Object captionMedia(ClickableSpan span) {
+        return null;
     }
 
-    /** Called on the main thread at the start of IgTextLayoutView.setTextLayout. */
-    public static void onTextLayout(Layout layout) {
+    /** Called by the feed caption binders before handing the layout to IgTextLayoutView. */
+    public static void onCaptionLayout(Layout layout) {
         try {
             if (layout == null || !Pref.detectLinksInText()) return;
             CharSequence text = layout.getText();
             // The layout draws spans from its text, so spans added to it show without a rebuild.
             if (text instanceof Spannable) addLinks((Spannable) text);
         } catch (Throwable t) {
-            Logger.printException(() -> "TextLinks.onTextLayout failed", t);
+            Logger.printException(() -> "TextLinks.onCaptionLayout failed", t);
         }
     }
 
     static void addLinks(Spannable text) {
-        addLinks(text, CAPTION_TAP_SPANS);
+        addLinks(text, span -> captionMedia(span) != null);
     }
 
-    static void addLinks(Spannable text, Set<String> captionTapSpans) {
+    static void addLinks(Spannable text, Predicate<ClickableSpan> isCaptionTapSpan) {
         if (!mayContainLink(text)) return;
         Matcher matcher = LINK.matcher(text);
         while (matcher.find()) {
@@ -67,7 +63,7 @@ public final class TextLinks {
             int end = trimEnd(text, start, matcher.end());
             String port = matcher.group(2);
             if ((port != null && (Integer.parseInt(port) < 1 || Integer.parseInt(port) > 65535))
-                    || !isWholeAuthority(text, start, matcher.end(1)) || isCut(text, end) || isLinked(text, start, end, captionTapSpans)) {
+                    || !isWholeAuthority(text, start, matcher.end(1)) || isCut(text, end) || isLinked(text, start, end, isCaptionTapSpan)) {
                 continue;
             }
             String link = text.subSequence(start, end).toString();
@@ -131,17 +127,18 @@ public final class TextLinks {
 
     // A collapsed caption can cut a link before its ellipsis.
     private static boolean isCut(CharSequence text, int end) {
-        return end < text.length() && (text.charAt(end) == '\u2026' || regionMatches(text, end, "..."));
+        return end < text.length() && (text.charAt(end) == '\u2026' || regionMatches(text, end, "...")
+                || regionMatches(text, end, " \u2026") || regionMatches(text, end, " [...]"));
     }
 
     // Instagram's own links are not all URLSpans, so any tappable span over the range counts, except the caption text-area span around it.
-    private static boolean isLinked(Spanned text, int start, int end, Set<String> captionTapSpans) {
+    private static boolean isLinked(Spanned text, int start, int end, Predicate<ClickableSpan> isCaptionTapSpan) {
         for (ClickableSpan span : text.getSpans(start, end, ClickableSpan.class)) {
             int spanStart = text.getSpanStart(span);
             int spanEnd = text.getSpanEnd(span);
             // Instagram's tap handler picks the shortest span, so an equal-range caption span would win over the link.
             boolean around = spanStart <= start && spanEnd >= end && spanEnd - spanStart > end - start;
-            if (!around || !captionTapSpans.contains(span.getClass().getName())) return true;
+            if (!around || !isCaptionTapSpan.test(span)) return true;
         }
         return false;
     }
