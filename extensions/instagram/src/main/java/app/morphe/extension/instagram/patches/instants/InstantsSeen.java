@@ -58,7 +58,7 @@ public final class InstantsSeen {
      * From the per-instant item's constructor, on the thread that builds it, with its Media and its
      * author; items rebuilt from Instagram's cache carry the author only in {@code user}.
      */
-    public static void noteInstant(Object media, Object skipped1, Object skipped2, Object skipped3, Object user) {
+    public static void noteInstant(Object media, Object user) {
         try {
             if (media == null || SafeStartup.featuresOff()) return;
             MediaData data = new MediaData(media);

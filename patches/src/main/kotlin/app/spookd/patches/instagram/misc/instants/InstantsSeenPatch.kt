@@ -16,6 +16,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.smali.ExternalLabel
 
 private const val INSTANTS_SEEN_DESCRIPTOR = "$INSTANTS_DESCRIPTOR/InstantsSeen;"
@@ -33,16 +34,17 @@ val instantsSeenPatch =
 
         execute {
             // The seen report carries only media pks, so each Instant's sender is noted as its item is built.
-            // p1 is its Media and p5 its author; items rebuilt from the cache have the author only there.
+            // The constructor's author is needed when cached items have no user on their Media.
             val constructor = instantItemConstructor()
-            val leading = constructor.parameterTypes.take(5).map(CharSequence::toString)
-            if (leading.size < 5 || leading.any { !it.startsWith("L") } || leading[4] != USER_CLASS) {
-                throw PatchException("Expected the instant item's fifth constructor parameter to be its User")
+            val leading = constructor.parameterTypes.take(7).map(CharSequence::toString)
+            if (leading.getOrNull(6) != USER_CLASS || leading.any { !it.startsWith("L") } ||
+                constructor.p0Register + 7 > 15
+            ) {
+                throw PatchException("Expected the instant item's User in a low p7 register")
             }
             constructor.addInstruction(
                 0,
-                "invoke-static/range {p1 .. p5}, $INSTANTS_SEEN_DESCRIPTOR->noteInstant(" +
-                    "Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+                "invoke-static {p1, p7}, $INSTANTS_SEEN_DESCRIPTOR->noteInstant(Ljava/lang/Object;Ljava/lang/Object;)V",
             )
 
             // p1 is the media ids; Instagram passes null when it resumes the call, which goes on untouched.
