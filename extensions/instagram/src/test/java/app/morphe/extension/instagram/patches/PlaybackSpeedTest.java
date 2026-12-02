@@ -8,21 +8,6 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class PlaybackSpeedTest {
-    private static class Item {
-        private final Object media;
-        private final int index = 3;
-
-        Item(Object media) {
-            this.media = media;
-        }
-    }
-
-    private static class Wrapper extends Item {
-        Wrapper(Object media) {
-            super(media);
-        }
-    }
-
     @Test
     public void parsesStoredSpeedsAndFallsBackToNormal() {
         assertEquals(1.5f, PlaybackSpeed.parseSpeed("1.5"), 0f);
@@ -75,13 +60,21 @@ public class PlaybackSpeedTest {
     }
 
     @Test
-    public void findsTheMediaDirectlyOrInsideTheReelItem() throws Exception {
-        Object media = new Object();
-        assertTrue(PlaybackSpeed.holdsMedia(media, media));
-        assertTrue(PlaybackSpeed.holdsMedia(new Item(media), media));
-        assertTrue(PlaybackSpeed.holdsMedia(new Wrapper(media), media));
-        assertFalse(PlaybackSpeed.holdsMedia(new Item(new Object()), media));
-        assertFalse(PlaybackSpeed.holdsMedia(null, media));
-        assertFalse(PlaybackSpeed.holdsMedia(new Item(media), null));
+    public void menuReplacesOnlyTheMatchingMediaPanelPickEvenWhenNativeSpeedWasAlreadyOneX() {
+        String media = new String("reel-media");
+        String replayMedia = new String(media);
+        Object otherMedia = new Object();
+        PlaybackSpeed.rememberPanelPick(media, 2f);
+        PlaybackSpeed.rememberPanelPick(otherMedia, 1.25f);
+        assertEquals(2f, PlaybackSpeed.resolvePreparedSpeed(replayMedia, 1.5f), 0f);
+        assertEquals(Float.valueOf(2f), PlaybackSpeed.resolveMediaSpeed(1f, replayMedia, 1.5f));
+
+        assertTrue(PlaybackSpeed.rememberMenuPick(replayMedia));
+        assertFalse(PlaybackSpeed.rememberMenuPick(replayMedia));
+        assertEquals(Float.valueOf(1f), PlaybackSpeed.resolveMediaSpeed(1f, media, 1.5f));
+        assertEquals(0f, PlaybackSpeed.resolvePreparedSpeed(media, 1.5f), 0f);
+        assertEquals(Float.valueOf(1.25f), PlaybackSpeed.resolveMediaSpeed(1f, otherMedia, 1.5f));
+        assertEquals(0f, PlaybackSpeed.resolvePreparedSpeed(new Object(), 1f), 0f);
+        assertEquals(1.5f, PlaybackSpeed.resolvePreparedSpeed(new Object(), 1.5f), 0f);
     }
 }
