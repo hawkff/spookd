@@ -280,12 +280,14 @@ public class ActionConfirmTest {
     public void reelsRefreshReplayRequiresBothOriginalFlagsInOrder() {
         Object refresh = new Object();
         List<Object> asked = Arrays.asList(true, false);
+        List<Boolean> allowed = new ArrayList<>();
         assertTrue(ActionConfirm.runConfirmed(refresh, asked, () ->
-                assertTrue(ActionConfirm.allowReelsRefresh(refresh, true, false, null, "refresh"))));
+                allowed.add(ActionConfirm.allowReelsRefresh(refresh, true, false, null, "refresh"))));
         assertFalse(ActionConfirm.runConfirmed(refresh, asked, () ->
-                assertFalse(ActionConfirm.allowReelsRefresh(refresh, false, true, null, "refresh"))));
+                allowed.add(ActionConfirm.allowReelsRefresh(refresh, false, true, null, "refresh"))));
         assertFalse(ActionConfirm.runConfirmed(refresh, asked, () ->
-                assertFalse(ActionConfirm.allowReelsRefresh(refresh, true, true, null, "refresh"))));
+                allowed.add(ActionConfirm.allowReelsRefresh(refresh, true, true, null, "refresh"))));
+        assertEquals(Arrays.asList(true, false, false), allowed);
     }
 
     @Test
