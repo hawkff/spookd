@@ -12,8 +12,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.extension.sharedExtensionPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
@@ -22,6 +24,9 @@ import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 
 private const val TEXT_LINKS_CLASS = "$PATCHES_DESCRIPTOR/TextLinks;"
 
@@ -51,14 +56,23 @@ internal fun hookFeedCaptionLayouts(hook: String) {
 private object CaptionMediaExtensionFingerprint : Fingerprint(
     definingClass = TEXT_LINKS_CLASS,
     name = "captionMedia",
+    parameters = listOf("Landroid/text/style/ClickableSpan;"),
+    returnType = "Ljava/lang/Object;",
 )
 
 internal val feedCaptionTapSpansPatch = patch {
     dependsOn(sharedExtensionPatch)
 
     execute {
+        val stub = CaptionMediaExtensionFingerprint.method
+        // The compiled null stub may have no locals; keep the span in p0 and the tests in a separate v0.
+        val captionMedia = MutableMethod(ImmutableMethod(
+            stub.definingClass, stub.name, stub.parameters, stub.returnType,
+            stub.accessFlags, stub.annotations, stub.hiddenApiRestrictions,
+            ImmutableMethodImplementation(2, emptyList(), emptyList(), emptyList()),
+        ))
         // 09jh's other constructor (tag 1) is the separately appended More/translation suffix.
-        CaptionMediaExtensionFingerprint.method.addInstructionsWithLabels(
+        captionMedia.addInstructionsWithLabels(
             0,
             """
             instance-of v0, p0, LX/01Hl;
@@ -94,6 +108,17 @@ internal val feedCaptionTapSpansPatch = patch {
             return-object v0
             """.trimIndent(),
         )
+        val implementation = captionMedia.implementation
+        if (implementation == null || implementation.registerCount != 2 || implementation.instructions.any {
+                (it.opcode == Opcode.INSTANCE_OF || it.opcode == Opcode.IGET) &&
+                    (it as TwoRegisterInstruction).let { read -> read.registerA != 0 || read.registerB != 1 }
+            }) {
+            throw PatchException("captionMedia must keep p0 separate from the v0 scratch register")
+        }
+        mutableClassDefBy(stub.definingClass).methods.apply {
+            remove(stub)
+            add(captionMedia)
+        }
     }
 }
 
