@@ -29,51 +29,55 @@ public class ReelsPlayerOptionsTest {
     }
 
     @Test
-    public void tapRestartsOnlyTheEndedReelOnce() {
-        Object ended = new Object();
-        ReelsPlayerOptions.markEnded(ended);
+    public void failedSeekLeavesTheSameRequestEligibleForOneSuccessfulRetry() {
+        Object player = new Object();
+        Object ended = new String("same Reel");
+        ReelsPlayerOptions.markEnded(player, ended);
 
-        assertFalse(ReelsPlayerOptions.takeEndedReel(new Object(), true));
-        assertFalse(ReelsPlayerOptions.takeEndedReel(null, true));
-        assertTrue(ReelsPlayerOptions.takeEndedReel(ended, true));
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, false, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(new String("same Reel"), true, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(null, true, true));
+        assertTrue(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
     }
 
     @Test
-    public void playingTheEndedReelAgainClearsIt() {
+    public void onlyStartingThePlayerThatEndedClearsItsRequest() {
+        Object player = new Object();
         Object ended = new Object();
-        ReelsPlayerOptions.markEnded(ended);
+        ReelsPlayerOptions.markEnded(player, ended);
 
-        ReelsPlayerOptions.clearIfStarted(new Object());
-        ReelsPlayerOptions.clearIfStarted(null);
-        assertTrue(ReelsPlayerOptions.takeEndedReel(ended, true));
+        ReelsPlayerOptions.onReelStarted(new Object());
+        ReelsPlayerOptions.onReelStarted(null);
+        assertTrue(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
 
-        ReelsPlayerOptions.markEnded(ended);
-        ReelsPlayerOptions.clearIfStarted(ended);
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
+        ReelsPlayerOptions.markEnded(player, ended);
+        ReelsPlayerOptions.onReelStarted(player);
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, false, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
     }
 
     @Test
-    public void aLaterEndReplacesTheEarlierOne() {
+    public void aFailedSeekCannotRestoreAnEarlierRequestOverALaterEnd() {
+        Object player = new Object();
         Object first = new Object();
         Object second = new Object();
-        ReelsPlayerOptions.markEnded(first);
-        ReelsPlayerOptions.markEnded(second);
-        ReelsPlayerOptions.markEnded(null);
+        ReelsPlayerOptions.markEnded(player, first);
+        ReelsPlayerOptions.markEnded(player, second);
+        ReelsPlayerOptions.markEnded(player, null);
 
-        assertFalse(ReelsPlayerOptions.takeEndedReel(first, true));
-        assertTrue(ReelsPlayerOptions.takeEndedReel(second, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(first, false, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(first, true, true));
+        assertTrue(ReelsPlayerOptions.finishEndedReelSeek(second, true, true));
     }
 
     @Test
-    public void turningStopLoopingOffDropsTheEndedReel() {
+    public void turningStopLoopingOffDropsTheEndedRequest() {
+        Object player = new Object();
         Object ended = new Object();
-        ReelsPlayerOptions.markEnded(ended);
+        ReelsPlayerOptions.markEnded(player, ended);
 
-        assertTrue(ReelsPlayerOptions.hasEndedReel(true));
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, false));
-        // Turning it back on does not revive the dropped Reel.
-        assertFalse(ReelsPlayerOptions.hasEndedReel(true));
-        assertFalse(ReelsPlayerOptions.takeEndedReel(ended, true));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, false));
+        assertFalse(ReelsPlayerOptions.finishEndedReelSeek(ended, true, true));
     }
 }

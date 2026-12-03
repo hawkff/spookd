@@ -14,16 +14,16 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
-// Tap on the profile Reels tab, which opens its sort menu.
-internal object ClipsProfileTabClickFingerprint : Fingerprint(
-    returnType = "V",
-    parameters = listOf("Z"),
-    strings = listOf("android_purge_26_q2_ClipsProfileTabProvider_onTabClicked"),
+// The profile Reels tab provider passes the selected sort to the tab fragment.
+internal object ClipsProfileTabFragmentArgsFingerprint : Fingerprint(
+    returnType = "L",
+    parameters = listOf("Ljava/lang/Integer;", "Z", "Z"),
+    strings = listOf("sort_by_views", "is_watch_and_browse"),
 )
 
 // Whether the Reels tab offers the Most viewed sort; Instagram works it out once per profile.
 internal object ProfileReelsMostViewedFingerprint : Fingerprint(
-    classFingerprint = ClipsProfileTabClickFingerprint,
+    classFingerprint = ClipsProfileTabFragmentArgsFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf("L"),
@@ -41,7 +41,7 @@ val profileReelsSortPatch =
         dependsOn(settingsPatch)
 
         execute {
-            ProfileReelsMostViewedFingerprint.method.apply {
+            ProfileReelsMostViewedFingerprint.matchAll(1..1).single().method.apply {
                 val returnIndex = instructions.indexOfLast { it.opcode == Opcode.RETURN }
                 if (returnIndex < 0) throw PatchException("Most viewed sort check has no return")
                 val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA

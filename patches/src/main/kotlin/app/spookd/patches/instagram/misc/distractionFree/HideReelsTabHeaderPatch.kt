@@ -12,12 +12,10 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -27,16 +25,16 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val CLIPS_VIEWER_ACTION_BAR = "Linstagram/features/clips/viewer/actionbar/ClipsViewerActionBar;"
+private const val HEADER_MODEL = "LX/0AL8;"
 
 // Binds the Reels header to its viewer's model, which names the surface the viewer was opened from.
 private object ReelsHeaderBindFingerprint : Fingerprint(
     definingClass = CLIPS_VIEWER_ACTION_BAR,
     returnType = "V",
+    parameters = listOf("L", "Lcom/instagram/common/session/UserSession;", HEADER_MODEL),
     filters = listOf(
-        string("android_purge_26_q2_ClipsViewerActionBar_bindComponents"),
-        // The header's current model, read from the header.
-        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = CLIPS_VIEWER_ACTION_BAR),
-        fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Lcom/instagram/clips/intf/ClipsViewerSource;"),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = "this", type = HEADER_MODEL),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = HEADER_MODEL, type = "Lcom/instagram/clips/intf/ClipsViewerSource;"),
     ),
 )
 
@@ -51,8 +49,8 @@ val hideReelsTabHeaderPatch =
 
         execute {
             ReelsHeaderBindFingerprint.let {
-                val header = it.instructionMatches[1].getInstruction<TwoRegisterInstruction>().registerB
-                val sourceRead = it.instructionMatches[2]
+                val header = it.instructionMatches[0].getInstruction<TwoRegisterInstruction>().registerB
+                val sourceRead = it.instructionMatches[1]
                 val source = sourceRead.getInstruction<TwoRegisterInstruction>().registerA
                 if (header > 15 || source > 15) throw PatchException("Unexpected Reels header registers")
                 it.method.addInstruction(

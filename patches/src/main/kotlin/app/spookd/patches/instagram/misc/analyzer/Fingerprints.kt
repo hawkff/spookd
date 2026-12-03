@@ -75,13 +75,13 @@ internal object FollowListConverterFingerprint : Fingerprint(
     strings = listOf("Expected followers list to be available", "Expected following list to be available"),
 )
 
-/**
- * The session's GraphQL executor, looked up by its service id.
- */
+/** The session's GraphQL executor lookup called by the native follow-list screen. */
 internal fun graphQLExecutorFingerprint(executorType: String) = Fingerprint(
+    definingClass = "LX/0213;",
+    name = "A0J",
     returnType = executorType,
     parameters = listOf("L"),
-    filters = listOf(literal(0x2c05a)),
+    filters = listOf(literal(0x58006)),
 )
 
 /**

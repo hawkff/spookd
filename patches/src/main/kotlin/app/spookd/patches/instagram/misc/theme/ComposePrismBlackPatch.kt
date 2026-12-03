@@ -9,19 +9,21 @@ package app.spookd.patches.instagram.misc.theme
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
 import app.morphe.patcher.Match
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.string
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.registersUsed
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.util.findInstructionIndicesReversed
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -33,7 +35,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -50,7 +51,6 @@ private const val COMPOSE_PRISM_COLOR_BRIDGE_NAME = "applyComposePrismColor"
 private const val COMPOSE_PRISM_REFRESH_METHOD_NAME = "spookdRefreshPrismPalette"
 private const val COMPOSE_SEARCH_ROW_BACKGROUND_RESOLVER =
     "$MATERIAL_YOU_THEME_CLASS->resolveComposeSearchRowBackground(J)J"
-private const val PURE_BLACK_ARGB = 0xff000000L
 private const val EXPECTED_COMPOSE_PRISM_PALETTE_HOLDERS = 2
 private const val SEARCH_ROW_SEMANTICS_ID = "search_row"
 
@@ -79,9 +79,8 @@ internal object ComposeSearchRowFingerprint : Fingerprint(
         // Palette surface color.
         fieldAccess(type = "J", opcode = Opcode.IGET_WIDE),
         string(SEARCH_ROW_SEMANTICS_ID),
-        // Alternate surface color.
-        methodCall(returnType = "J", opcode = Opcode.INVOKE_STATIC),
-        opcode(Opcode.MOVE_RESULT_WIDE, InstructionLocation.MatchAfterImmediately()),
+        // Both native color branches feed the background modifier on this row.
+        methodCall(parameters = listOf("L", "J"), returnType = "L", opcode = Opcode.INVOKE_STATIC),
     ),
 )
 
@@ -100,11 +99,6 @@ internal object ComposePrismPaletteHolderFingerprint : Fingerprint(
         fieldAccess(definingClass = "this", opcode = Opcode.SPUT_OBJECT),
     ),
 )
-
-internal fun composePrismBlackLiteral(
-    legacyAmoled: Boolean,
-    nativeArgb: Long,
-): Long = if (legacyAmoled) PURE_BLACK_ARGB else nativeArgb
 
 internal fun composePrismBlackFieldAccessFlags(accessFlags: Int): Int =
     accessFlags and AccessFlags.FINAL.value.inv()
@@ -177,16 +171,36 @@ internal fun createComposePrismColorBridge(
 }
 
 internal fun installComposePrismBlackRuntime(legacyAmoled: Boolean) {
-    val method = ComposePrismBlackFingerprint.method
-    val constWideMatch = ComposePrismBlackFingerprint.instructionMatches[0]
-    val register = constWideMatch.getInstruction<OneRegisterInstruction>().registerA
-    val nativeArgb = constWideMatch.getInstruction<WideLiteralInstruction>().wideLiteral
-    val field = ComposePrismBlackFingerprint.instructionMatches.last().fieldReference
-    val legacyLiteral = composePrismBlackLiteral(legacyAmoled, nativeArgb)
-    if (legacyLiteral != nativeArgb) {
-        method.replaceInstruction(
-            constWideMatch.index,
-            "const-wide v$register, ${wideLiteral(legacyLiteral)}",
+    val (nativeColor, packColor, storeColor) = ComposePrismBlackFingerprint.instructionMatches
+    val field = storeColor.fieldReference
+    if (legacyAmoled) {
+        val method = ComposePrismBlackFingerprint.method
+        val code = method.implementation!!
+        val register = nativeColor.getInstruction<OneRegisterInstruction>().registerA
+        val high = register + 1
+        val shift = packColor.getInstruction<TwoRegisterInstruction>()
+        if (
+            register !in 0..14 || high >= code.registerCount ||
+            shift.registerA != register || shift.registerB in register..high ||
+            storeColor.getInstruction<OneRegisterInstruction>().registerA != register ||
+            code.tryBlocks.isNotEmpty() ||
+            (nativeColor.index..storeColor.index).any { code.instructions[it].location.labels.isNotEmpty() }
+        ) {
+            throw PatchException("Unexpected Compose GRAY_1600 initializer shape")
+        }
+
+        // The native const-wide kills both scratch registers before the shared packing shift.
+        method.addInstructionsWithLabels(
+            nativeColor.index,
+            """
+            sget v$register, Landroid/os/Build${'$'}VERSION;->SDK_INT:I
+            const/16 v$high, 0x1f
+            if-ge v$register, v$high, :stock_gray
+            const-wide v$register, 0xff000000L
+            goto :pack_gray
+            """.trimIndent(),
+            ExternalLabel("stock_gray", code.instructions[nativeColor.index]),
+            ExternalLabel("pack_gray", code.instructions[packColor.index]),
         )
     }
     val paletteRuntime = installComposePrismPaletteRuntime(field)
@@ -224,15 +238,13 @@ internal fun installComposePrismBlackRuntime(legacyAmoled: Boolean) {
 
 private fun installComposeSearchRowBackgroundOverride() {
     ComposeSearchRowFingerprint.matchAll(2..2).forEach {
-        val paletteRead = it.instructionMatches.first()
-        val alternateResult = it.instructionMatches.last()
-        val register = paletteRead.getInstruction<OneRegisterInstruction>().registerA
-        if (alternateResult.getInstruction<OneRegisterInstruction>().registerA != register) {
-            throw PatchException("Compose search-row surface colors use different registers")
+        val background = it.instructionMatches.last()
+        val registers = background.instruction.registersUsed
+        if (registers.size != 3 || registers[2] != registers[1] + 1 ||
+            background.methodReference.returnType != background.methodReference.parameterTypes[0].toString()) {
+            throw PatchException("Expected a Compose background modifier with a packed color")
         }
-        listOf(alternateResult.index, paletteRead.index).forEach { index ->
-            it.method.addInstructions(index + 1, composeSearchRowOverrideInstructions(register))
-        }
+        it.method.addInstructionsAtControlFlowLabel(background.index, composeSearchRowOverrideInstructions(registers[1]))
     }
 }
 
@@ -254,7 +266,7 @@ private fun installComposePrismPaletteRuntime(
     // Other Compose caches also read GRAY_1600 without constructing a Prism palette.
     val holderMatches = ComposePrismPaletteHolderFingerprint.matchAll().filter { match ->
         val constructor = match.instructionMatches[1].methodReference
-        constructor.parameterTypes.isNotEmpty() && constructor.parameterTypes.all { it.toString() == "J" } &&
+        constructor.isPrismPaletteConstructor() &&
             match.instructionMatches[2].fieldReference.type == constructor.definingClass
     }
     if (holderMatches.size != EXPECTED_COMPOSE_PRISM_PALETTE_HOLDERS) {
@@ -347,15 +359,10 @@ private fun installComposePrismPaletteRuntime(
         )
     }
     val paletteClass = mutableClassDefBy(paletteTypes.single())
-    val paletteConstructors =
-        paletteClass.methods.filter { method ->
-            method.name == "<init>" &&
-                method.parameterTypes.isNotEmpty() &&
-                method.parameterTypes.all { it.toString() == "J" }
-        }
+    val paletteConstructors = paletteClass.methods.filter { it.isPrismPaletteConstructor() }
     val primaryBackgroundField =
         paletteConstructors
-            .mapNotNull { method -> composePrismBackgroundField(method, parameterOrdinal = 0) }
+            .mapNotNull { method -> composePrismBackgroundField(method, method.firstPrismColorIndex()) }
             .distinct()
             .singleOrNull()
             ?: throw PatchException(
@@ -364,7 +371,7 @@ private fun installComposePrismPaletteRuntime(
     val bdsBackgroundField =
         paletteConstructors
             .mapNotNull { method ->
-                composePrismBackgroundField(method, parameterOrdinal = rootBackgroundParameterOrdinal)
+                composePrismBackgroundField(method, method.firstPrismColorIndex() + rootBackgroundParameterOrdinal)
             }
             .distinct()
             .singleOrNull()
@@ -409,6 +416,15 @@ private data class ComposePrismHolderColorOrdinals(
     val gray0100: Set<Int>,
 )
 
+// Newer palettes take a delegate before the packed color arguments.
+private fun MethodReference.firstPrismColorIndex() = if (parameterTypes.firstOrNull()?.startsWith("L") == true) 1 else 0
+
+private fun MethodReference.isPrismPaletteConstructor(): Boolean {
+    val firstColor = firstPrismColorIndex()
+    return name == "<init>" && parameterTypes.size > firstColor &&
+        parameterTypes.drop(firstColor).all { it.toString() == "J" }
+}
+
 /**
  * Constructor parameter of the root background, which the dark palette sets from GRAY_1600 and
  * the light palette from GRAY_0100.
@@ -418,9 +434,10 @@ private fun composePrismRootBackgroundParameterOrdinal(holderMatches: List<Match
         holderMatches.map { match ->
             val method = match.originalMethod
             val constructorCall = match.instructionMatches[1]
-            val constructorParameterCount = constructorCall.methodReference.parameterTypes.size
+            val firstColor = constructorCall.methodReference.firstPrismColorIndex()
+            val constructorParameterCount = constructorCall.methodReference.parameterTypes.size - firstColor
             val firstParameterRegister =
-                constructorCall.getInstruction<RegisterRangeInstruction>().startRegister + 1
+                constructorCall.getInstruction<RegisterRangeInstruction>().startRegister + 1 + firstColor
 
             fun sourceOrdinals(fieldName: String): Set<Int> =
                 method.findInstructionIndicesReversed(
@@ -485,6 +502,3 @@ private fun composePrismBackgroundField(
         .distinct()
         .singleOrNull()
 }
-
-private fun wideLiteral(value: Long): String =
-    "0x${value.toULong().toString(16)}L"

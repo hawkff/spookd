@@ -12,6 +12,7 @@ import app.spookd.patches.instagram.misc.overflowMenuButton.posts.debugOverflowB
 import app.spookd.patches.instagram.misc.overflowMenuButton.posts.hookOverflowMenuButton
 import app.spookd.patches.instagram.misc.overflowMenuButton.reels.hookReelOverflowMenuButton
 import app.spookd.patches.instagram.misc.settings.settingsPatch
+import app.spookd.patches.instagram.misc.stories.handleStoryButtonPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.patch.patch
@@ -24,7 +25,14 @@ val externalDownloaderPatch =
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch, mediaDataEntity, hookOverflowMenuButton, debugOverflowMenuButtonPatch, hookReelOverflowMenuButton)
+        dependsOn(
+            settingsPatch,
+            mediaDataEntity,
+            hookOverflowMenuButton,
+            debugOverflowMenuButtonPatch,
+            hookReelOverflowMenuButton,
+            handleStoryButtonPatch,
+        )
         execute {
 
             addOverflowMenuButtonAttributes("SPOOKD_EXTERNAL_DOWNLOADER", "externalDownloaderOverflowButton")

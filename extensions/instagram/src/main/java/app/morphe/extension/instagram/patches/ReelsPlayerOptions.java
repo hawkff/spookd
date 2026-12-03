@@ -17,10 +17,18 @@ import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 
 public final class ReelsPlayerOptions {
-    private static final WeakReference<Object> NONE = new WeakReference<>(null);
+    // A request belongs to one player and can wrap a carousel child instead of the tapped parent.
+    private static EndedReel endedReel;
 
-    // The Reel item whose video reached its end and has not played since.
-    private static volatile WeakReference<Object> endedItem = NONE;
+    private static final class EndedReel {
+        final WeakReference<Object> player;
+        final WeakReference<Object> request;
+
+        EndedReel(Object player, Object request) {
+            this.player = new WeakReference<>(player);
+            this.request = new WeakReference<>(request);
+        }
+    }
 
     // Reels viewers opened from the home feed whose sound was already turned off once.
     private static final Set<Object> mutedFeedViewers = Collections.newSetFromMap(new WeakHashMap<>());
@@ -83,61 +91,49 @@ public final class ReelsPlayerOptions {
         return Switches.isOn(Switches.STOP_LOOPING);
     }
 
-    /** Called on the main thread on a single tap on a Reel. Returns whether the tap pauses or resumes it. */
-    public static boolean tapPausesReel(boolean nativeTapPauses) {
-        return nativeTapPauses || Switches.isOn(Switches.TAP_TO_PAUSE);
+    /** Returns whether single taps should choose the native pause action over mute. */
+    public static boolean tapPausesReel() {
+        return Switches.isOn(Switches.TAP_TO_PAUSE);
     }
 
-    /** Called when a Reels player reaches the end of its video. */
-    public static void onReelEnded(Object player) {
-        try {
-            if (stopLooping()) markEnded(PlaybackSpeed.playingContent(player));
-        } catch (Throwable t) {
-            Logger.printException(() -> "Failed to note the end of a Reel", t);
-        }
+    /** Called when the attached Reels player reaches the end of its request. */
+    public static void onReelEnded(Object player, Object request) {
+        if (stopLooping()) markEnded(player, request);
     }
 
     /** Called when a Reels player starts playing. */
-    static void onReelStarted(Object player) {
-        try {
-            if (endedItem.get() != null) clearIfStarted(PlaybackSpeed.playingContent(player));
-        } catch (Throwable t) {
-            Logger.printException(() -> "Failed to note the start of a Reel", t);
+    static synchronized void onReelStarted(Object player) {
+        if (endedReel != null && endedReel.player.get() == player) endedReel = null;
+    }
+
+    /** Lets the caller avoid querying Instagram's active request when no Reel has ended. */
+    public static synchronized boolean hasEndedReel() {
+        return endedReel != null && hasEndedReel(stopLooping());
+    }
+
+    public static synchronized boolean isEndedReel(Object request) {
+        return request != null && hasEndedReel() && endedReel.request.get() == request;
+    }
+
+    /** Consume only the request just rewound; a replacement or cleared marker must not resume. */
+    public static synchronized boolean finishEndedReelSeek(Object request, boolean seekSucceeded) {
+        return seekSucceeded && endedReel != null && finishEndedReelSeek(request, true, stopLooping());
+    }
+
+    private static boolean hasEndedReel(boolean stopLooping) {
+        if (endedReel != null && (!stopLooping || endedReel.player.get() == null || endedReel.request.get() == null)) {
+            endedReel = null;
         }
+        return endedReel != null;
     }
 
-    /**
-     * Called on the main thread on a single tap on a Reel.
-     * Returns whether the Reel had ended, in which case the caller restarts it.
-     */
-    public static boolean takeEndedReel(Object item) {
-        return endedItem.get() != null && takeEndedReel(item, stopLooping());
-    }
-
-    /** Called on the main thread before Instagram's one-tap sound shortcut on a Reel. Returns whether to skip it. */
-    public static boolean skipsTapSoundShortcut() {
-        return tapPausesReel(false) || (endedItem.get() != null && hasEndedReel(stopLooping()));
-    }
-
-    // A Reel recorded while Stop looping was on is dropped once the switch is off.
-    static boolean takeEndedReel(Object item, boolean stopLooping) {
-        Object ended = hasEndedReel(stopLooping) ? endedItem.get() : null;
-        if (ended == null || !ended.equals(item)) return false;
-        endedItem = NONE;
+    static synchronized boolean finishEndedReelSeek(Object request, boolean seekSucceeded, boolean stopLooping) {
+        if (!seekSucceeded || request == null || !hasEndedReel(stopLooping) || endedReel.request.get() != request) return false;
+        endedReel = null;
         return true;
     }
 
-    static boolean hasEndedReel(boolean stopLooping) {
-        if (!stopLooping) endedItem = NONE;
-        return endedItem.get() != null;
-    }
-
-    static void markEnded(Object item) {
-        if (item != null) endedItem = new WeakReference<>(item);
-    }
-
-    static void clearIfStarted(Object item) {
-        Object ended = endedItem.get();
-        if (ended != null && ended.equals(item)) endedItem = NONE;
+    static synchronized void markEnded(Object player, Object request) {
+        if (player != null && request != null) endedReel = new EndedReel(player, request);
     }
 }

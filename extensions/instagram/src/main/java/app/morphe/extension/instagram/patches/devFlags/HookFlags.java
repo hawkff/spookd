@@ -46,7 +46,7 @@ public class HookFlags {
         BOOL_FLAGS.put("110800::0", false); //ig_android_controller_migration::use_v2_controller Removed in version 435.0.0.0.2
         BOOL_FLAGS.put("114983", false); //ig_stories_restyle_midcard
         BOOL_FLAGS.put("95150", false); //ig_stories_music_midcard
-        BOOL_FLAGS.put("84366::12", false); //ig_stories_ayt_midcard::enable_add_yours
+        BOOL_FLAGS.put("84366::12", false); //ig_stories_ayt_midcard::enable_add_yours Removed in version 456.0.0.53.78
         BOOL_FLAGS.put("120110", false); //ig_android_scroll_break
         BOOL_FLAGS.put("105778", false); //ig_android_restyle_post_cap_promo_dialog
     }

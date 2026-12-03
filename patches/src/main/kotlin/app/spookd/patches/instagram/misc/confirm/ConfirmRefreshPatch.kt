@@ -31,10 +31,11 @@ private const val FUNCTION0 = "Lkotlin/jvm/functions/Function0;"
 
 // Reels' refresh; true means a pull to refresh. When refreshes come too fast it only stops its spinner.
 private object ReelsRefreshFingerprint : Fingerprint(
+    definingClass = "LX/0A4H;",
     returnType = "V",
-    parameters = listOf("Z"),
+    parameters = listOf("Z", "Z"),
     filters = listOf(
-        string("rate_limited"),
+        string("pull_to_refresh"),
         string("validate_request_result"),
     ),
 )
@@ -109,9 +110,8 @@ val confirmRefreshPatch =
                 """
                 move-object/from16 v0, p0
                 iget-object v1, v0, ${stop.definingClass}->${stop.name}:${stop.type}
-                move/from16 v2, p1
-                const-string v3, "${reelsRefresh.name}"
-                invoke-static {v0, v2, v1, v3}, $ACTION_CONFIRM->allowReelsRefresh(Ljava/lang/Object;ZLjava/lang/Object;$STRING)Z
+                const-string v2, "${reelsRefresh.name}"
+                invoke-static {v0, p1, p2, v1, v2}, $ACTION_CONFIRM->allowReelsRefresh(Ljava/lang/Object;ZZLjava/lang/Object;$STRING)Z
                 move-result v0
                 """,
             )

@@ -55,7 +55,14 @@ private const val ATOMIC_BOOLEAN = "Ljava/util/concurrent/atomic/AtomicBoolean;"
 private object StoryPlayerCreatedFingerprint : Fingerprint(
     definingClass = REEL_VIEWER_FRAGMENT,
     name = "onViewCreated",
-    filters = listOf(fieldAccess(definingClass = "this", name = "mVideoPlayer", opcode = Opcode.IPUT_OBJECT)),
+    filters = listOf(
+        methodCall(opcode = Opcode.INVOKE_STATIC,
+            parameters = listOf("Landroid/content/Context;", "Lcom/instagram/common/session/UserSession;", "L", "L", "L"),
+            returnType = "L"),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        opcode(Opcode.MOVE_OBJECT_FROM16, MatchAfterImmediately()),
+        fieldAccess(definingClass = "this", name = "mVideoPlayer", opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),
+    ),
 )
 
 // The story player's sound decision: Instagram's session sound check, told whether the viewer asked for sound.
@@ -79,7 +86,8 @@ private fun Method.code() = implementation?.instructions?.toList().orEmpty()
 
 // The relative seek adds an offset to the position getter's source; the absolute seek is clamped by the duration field.
 private fun storyPlayerApi(player: String, api: Set<String>): StoryPlayerApi? {
-    val methods = classDefBy(player).methods.filter { it.name in api }
+    val classMethods = classDefBy(player).methods
+    val methods = classMethods.filter { it.name in api }
     val seeks = methods.filter { it.parameterList() == listOf("I") && it.returnType == "V" }
     val relative = seeks.singleOrNull { m -> m.code().any { it.opcode == Opcode.ADD_INT || it.opcode == Opcode.ADD_INT_2ADDR } }
         ?: return null
@@ -88,7 +96,13 @@ private fun storyPlayerApi(player: String, api: Set<String>): StoryPlayerApi? {
         .singleOrNull { it.parameterTypes.isEmpty() && it.returnType == "I" } ?: return null
     val getters = methods.filter { it.parameterTypes.isEmpty() && it.returnType == "I" }
     val position = getters.singleOrNull { m -> m.code().any { it.getReference<MethodReference>() == source } } ?: return null
-    val durationField = absolute.code().mapNotNull { it.getReference<FieldReference>() }.distinct()
+    val seekHelper = absolute.code().mapNotNull { it.getReference<MethodReference>() }.distinct()
+        .singleOrNull { it.definingClass == player && it.returnType == "V" && it.parameterTypes == listOf("I") }
+        ?: return null
+    if (relative.code().none { it.getReference<MethodReference>() == seekHelper }) return null
+    // One player clamps in the public seek method, the other in the helper it shares with relative seek.
+    val durationField = (absolute.code() + classMethods.single { it == seekHelper }.code())
+        .filter { it.opcode == Opcode.IGET }.mapNotNull { it.getReference<FieldReference>() }.distinct()
         .singleOrNull { it.definingClass == player && it.type == "I" } ?: return null
     val duration = getters.singleOrNull { m ->
         m.code().let { it.size == 2 && it[0].opcode == Opcode.IGET && it[0].getReference<FieldReference>() == durationField }
@@ -106,8 +120,9 @@ private fun replaceStoryStub(name: String, smali: String) =
 private fun hookStoryPlayer(playerField: FieldReference, players: List<String>) {
     val player = playerField.type
     val api = classDefBy(player).methods
-    val apis = players.mapNotNull { storyPlayerApi(it, api.map { method -> method.name }.toSet()) }
-    val found = apis.firstOrNull() ?: throw PatchException("Unexpected story player seek and position methods")
+    val names = api.map { it.name }.toSet()
+    val apis = players.map { storyPlayerApi(it, names) ?: throw PatchException("Unexpected story player seek and position methods: $it") }
+    val found = apis.first()
     if (apis.any { it.position != found.position || it.duration != found.duration || it.seek != found.seek }) {
         throw PatchException("Story players disagree on seek and position methods")
     }
@@ -251,6 +266,12 @@ private fun storyAudioSoundEdits(managers: List<String>): List<Edit>? {
 
 // A Speed and seek row tap opens the panel for the viewer's player and keeps the story paused until it closes.
 private fun hookStoryMenu() {
+    // Both menus use the current story. Only the self-story handler still reads its media directly.
+    val mediaField = SelfStoryOnCLickStoryButtonFingerprint.method.instructions
+        .mapNotNull { it.getReference<FieldReference>() }
+        .filter { it.definingClass == REEL_ITEM && it.type == MEDIA_CLASS_NAME }
+        .distinctBy { it.toString() }
+        .singleOrNull() ?: throw PatchException("Expected one story menu media field")
     listOf(SelfStoryOnCLickStoryButtonFingerprint, OnCLickStoryButtonFingerprint).forEach { fingerprint ->
         fingerprint.method.apply {
             val fields = fingerprint.classDef.fields
@@ -258,10 +279,6 @@ private fun hookStoryMenu() {
             val fragmentField = fields.single { it.type == FRAGMENT }
             val itemField = fields.single { it.type == REEL_ITEM }
             val dismissField = fields.single { it.type == DISMISS_LISTENER }
-            val mediaField = instructions.mapNotNull { it.getReference<FieldReference>() }
-                .filter { it.definingClass == REEL_ITEM && it.type == MEDIA_CLASS_NAME }
-                .distinctBy { it.toString() }
-                .singleOrNull() ?: throw PatchException("Expected one story menu media field")
             val text = parameters.indexOfLast { it.type == CHAR_SEQUENCE }
             val menu = parameters.indexOfLast { it.type == fingerprint.classDef.type }
             val dismiss = parameters.indices.singleOrNull { parameters[it].type == DISMISS_LISTENER }
@@ -303,28 +320,28 @@ val storyPlaybackPatch =
         dependsOn(settingsPatch, handleStoryButtonPatch, mediaDataEntity)
 
         execute {
-            val created = StoryPlayerCreatedFingerprint.instructionMatches.single().fieldReference
-            val viewerParts = StoryPlayerCreatedFingerprint.originalMethod.implementation!!.instructions
+            val init = StoryPlayerCreatedFingerprint.instructionMatches
+            val created = init.last().fieldReference
+            val factory = init.first().methodReference
+            if (factory.returnType != created.type) throw PatchException("Unexpected story player factory result")
+            fun implementations(method: Method, type: String) = method.code()
                 .mapNotNull { it.getReference<MethodReference>() }
                 .filter { it.name == "<init>" }
                 .map { it.definingClass }
                 .distinct()
-            fun implementations(type: String) = viewerParts.filter { classDefByOrNull(it)?.interfaces?.contains(type) == true }
-            val players = implementations(created.type)
+                .filter { classDefByOrNull(it)?.interfaces?.contains(type) == true }
+            val factoryMethod = classDefBy(factory.definingClass).methods.single { it == factory }
+            val players = implementations(factoryMethod, created.type)
             if (players.isEmpty()) throw PatchException("No story video player implementations")
-            val audioManager = classDefBy(REEL_VIEWER_FRAGMENT).fields.singleOrNull { it.name == "mStoryAudioManager" }?.type
-            // Mute stories is left out, with its switch hidden, unless every sound decision it needs was found.
-            val muteEdits = storySoundEdits(players)?.let { playerEdits ->
-                audioManager?.let { storyAudioSoundEdits(implementations(it)) }?.let { playerEdits + it }
-            }
+            val audioManager = classDefBy(REEL_VIEWER_FRAGMENT).fields.single { it.name == "mStoryAudioManager" }.type
+            val videoSound = storySoundEdits(players) ?: throw PatchException("Missing story video sound decisions")
+            val musicSound = storyAudioSoundEdits(implementations(StoryPlayerCreatedFingerprint.originalMethod, audioManager))
+                ?: throw PatchException("Missing story music sound decisions")
 
             hookStoryPlayer(created, players)
             hookStoryMenu()
+            (videoSound + musicSound).forEach { it() }
             enableSettings("storyPlayback")
-
-            if (muteEdits != null) {
-                muteEdits.forEach { it() }
-                enableSettings("storyMute")
-            }
+            enableSettings("storyMute")
         }
     }

@@ -25,16 +25,13 @@ private const val MEDIUM_CLASS = "Lcom/instagram/common/gallery/Medium;"
  */
 internal object InstantItemFingerprint : Fingerprint(
     name = "hashCode",
-    strings = listOf("NUX_VIDEO", "ONCE", "PERMANENT", "REPLAYABLE"),
-)
-
-internal object InstantMediaItemFingerprint : Fingerprint(
-    name = "hashCode",
     returnType = "I",
     parameters = emptyList(),
     filters = listOf(
         fieldAccess(definingClass = "this", type = MEDIA_CLASS_NAME, opcode = Opcode.IGET_OBJECT),
-        string("NUX_VIDEO"),
+        string("ONCE"),
+        string("PERMANENT"),
+        string("REPLAYABLE"),
     ),
 )
 
@@ -49,8 +46,7 @@ internal fun instantItemConstructorFingerprint(itemType: String) = Fingerprint(
 
 /** The per-instant item's constructor; p1 is that instant's Media. */
 internal fun instantItemConstructor(): MutableMethod {
-    val itemType = (InstantItemFingerprint.matchOrNull()
-        ?: InstantMediaItemFingerprint.match()).originalClassDef.type
+    val itemType = InstantItemFingerprint.originalClassDef.type
     val constructor = instantItemConstructorFingerprint(itemType).method
     if (constructor.parameterTypes.firstOrNull() != MEDIA_CLASS_NAME) {
         throw PatchException("Expected the instant item's first constructor parameter to be Media")

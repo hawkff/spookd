@@ -11,9 +11,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.content.Context;
 
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.util.Iterator;
 import java.util.Locale;
 import java.util.WeakHashMap;
 
@@ -30,9 +27,8 @@ public final class PlaybackSpeed {
     private static final float MAX_SPEED = 4f;
 
     private static volatile WeakReference<Object> startedReel = new WeakReference<>(null);
-    // Instagram's per-media playback state of Reels whose speed was picked in Instagram's menu.
+    // Both native restore paths and both kinds of picks use the Reel's Media, not its playback wrapper.
     private static final WeakHashMap<Object, Boolean> menuPicks = new WeakHashMap<>();
-    // Speeds picked in the panel, by the Reel item the player plays.
     private static final WeakHashMap<Object, Float> panelPicks = new WeakHashMap<>();
 
     // A holder, so the pure helpers below load without the settings classes.
@@ -61,55 +57,63 @@ public final class PlaybackSpeed {
     }
 
     /** Called on the main thread when a speed is picked in Instagram's Reels menu. */
-    public static void onMenuSpeedPicked(Object speedOption, Object menuHelper) {
+    public static void onMenuSpeedPicked(Object media, float speed) {
+        if (media == null) return;
         try {
-            Object state = menuMediaState(menuHelper);
-            Object media = menuMedia(menuHelper);
-            synchronized (PlaybackSpeed.class) {
-                if (state != null) menuPicks.put(state, Boolean.TRUE);
-                // The menu pick replaces an earlier panel pick for the same Reel.
-                for (Iterator<Object> items = panelPicks.keySet().iterator(); items.hasNext(); ) {
-                    if (holdsMedia(items.next(), media)) items.remove();
-                }
-            }
-            // Instagram skips a pick equal to its stored 1x, while the player runs at the default.
-            if (optionSpeed(speedOption) == 1f && defaultSpeed() != 1f) {
-                Object player = startedReel.get();
-                if (player != null && holdsMedia(playingContent(player), media)) setSpeed(player, 1f);
-            }
+            Object player = startedReel.get();
+            Object currentMedia = player == null ? null : reelMedia(player);
+            boolean current = currentMedia != null && matchesPlayingMedia(player, currentMedia, media);
+            boolean replacedPanelPick = rememberMenuPick(current ? currentMedia : media);
+            // A same-speed menu pick can short-circuit while the actual player runs at Spookd's speed.
+            if (current && (replacedPanelPick || (speed == 1f && defaultSpeed() != 1f))) setSpeed(player, speed);
         } catch (Throwable t) {
             Logger.printException(() -> "Failed to note a Reels menu speed", t);
         }
     }
 
+    static synchronized boolean rememberMenuPick(Object media) {
+        menuPicks.put(media, Boolean.TRUE);
+        return panelPicks.remove(media) != null;
+    }
+
     /** Called on the main thread when the panel sets a speed. */
     static void onPanelSpeedPicked(Object player, float speed) {
-        Object item = playingContent(player);
-        if (item == null) return;
-        synchronized (PlaybackSpeed.class) {
-            panelPicks.put(item, speed);
+        rememberPanelPick(reelMedia(player), speed);
+    }
+
+    static synchronized void rememberPanelPick(Object media, float speed) {
+        if (media != null) panelPicks.put(media, speed);
+    }
+
+    /** Zero keeps the current player's native rate. */
+    public static float reelPreparedSpeed(Object media) {
+        try {
+            return resolvePreparedSpeed(media, defaultSpeed());
+        } catch (Throwable t) {
+            Logger.printException(() -> "Failed to resolve a newly prepared Reel's speed", t);
+            return 0f;
         }
     }
 
-    /**
-     * Called on the main thread with the speed Instagram restores when a Reel starts or resumes.
-     * Returns the speed to apply instead.
-     */
-    public static Float reelResumeSpeed(Float nativeSpeed, Object item, Object itemState) {
+    static synchronized float resolvePreparedSpeed(Object media, float defaultSpeed) {
+        Float panelSpeed = panelPicks.get(media);
+        if (panelSpeed != null) return panelSpeed;
+        return defaultSpeed == 1f || menuPicks.containsKey(media) ? 0f : defaultSpeed;
+    }
+
+    /** Called with the speed Instagram restores for a pending or currently loaded Reel. */
+    public static Float reelResumeSpeed(Float nativeSpeed, Object item) {
         if (nativeSpeed == null) return null;
         try {
-            Float panelSpeed;
-            boolean menuPick;
-            synchronized (PlaybackSpeed.class) {
-                panelSpeed = panelPicks.get(item);
-                Object state = itemMediaState(itemState);
-                menuPick = state != null && menuPicks.containsKey(state);
-            }
-            return resolveReelSpeed(nativeSpeed, panelSpeed, menuPick, defaultSpeed());
+            return resolveMediaSpeed(nativeSpeed, itemMedia(item), defaultSpeed());
         } catch (Throwable t) {
             Logger.printException(() -> "Failed to resolve the Reel speed", t);
             return nativeSpeed;
         }
+    }
+
+    static synchronized Float resolveMediaSpeed(Float nativeSpeed, Object media, float defaultSpeed) {
+        return resolveReelSpeed(nativeSpeed, panelPicks.get(media), menuPicks.containsKey(media), defaultSpeed);
     }
 
     // The default replaces only Instagram's 1x for a Reel without a pick; other restored speeds are left alone.
@@ -124,7 +128,7 @@ public final class PlaybackSpeed {
     public static void openPanel(Context context, Object media) {
         try {
             Object player = startedReel.get();
-            if (player == null || !holdsMedia(playingContent(player), media)) {
+            if (player == null || media == null || !matchesPlayingMedia(player, reelMedia(player), media)) {
                 Utils.showToastShort(str("spookd_speed_panel_no_video"));
                 return;
             }
@@ -134,25 +138,27 @@ public final class PlaybackSpeed {
         }
     }
 
+    private static boolean matchesPlayingMedia(Object player, Object currentMedia, Object media) {
+        if (media.equals(currentMedia)) return true;
+        try {
+            // Carousel playback can wrap the selected child instead of the controller's parent Reel.
+            return media.equals(itemMedia(playingContent(player)));
+        } catch (ClassCastException ignored) {
+            return false;
+        }
+    }
+
     // The bodies below are replaced at patch time with calls into Instagram's video player.
     static Object playingContent(Object player) {
         return null;
     }
 
-    private static Object menuMediaState(Object menuHelper) {
+    private static Object reelMedia(Object player) {
         return null;
     }
 
-    private static Object itemMediaState(Object itemState) {
+    private static Object itemMedia(Object item) {
         return null;
-    }
-
-    private static Object menuMedia(Object menuHelper) {
-        return null;
-    }
-
-    private static float optionSpeed(Object speedOption) {
-        return 0f;
     }
 
     static int positionMs(Object player) {
@@ -194,20 +200,5 @@ public final class PlaybackSpeed {
     // Stops one millisecond short of the end so a skip forward does not count as finishing the video.
     static int seekTarget(int positionMs, int deltaMs, int durationMs) {
         return Math.max(0, Math.min(positionMs + deltaMs, durationMs - 1));
-    }
-
-    // The Reels player plays a wrapper item; the media sits in one of its fields.
-    static boolean holdsMedia(Object content, Object media) throws IllegalAccessException {
-        if (content == null || media == null) return false;
-        if (media.equals(content)) return true;
-        for (Class<?> type = content.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
-            for (Field field : type.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
-                field.setAccessible(true);
-                Object value = field.get(content);
-                if (value != null && media.equals(value)) return true;
-            }
-        }
-        return false;
     }
 }

@@ -17,11 +17,13 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.registersUsed
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -39,9 +41,8 @@ private object PresenceLabelFingerprint : Fingerprint(
         opcode(Opcode.CHECK_CAST, location = MatchAfterImmediately()),
         // Last activity time in milliseconds.
         fieldAccess(type = "J", opcode = Opcode.IGET_WIDE, location = MatchAfterImmediately()),
-        // Active now check.
-        methodCall(parameters = listOf("L", "J"), returnType = "Z", opcode = Opcode.INVOKE_STATIC),
-        methodCall(smali = "Ljava/util/concurrent/TimeUnit;->toMinutes(J)J"),
+        literal(0x7f1100b1L), // direct_digest_is_active_x_mins_ago
+        methodCall(smali = "Landroid/content/res/Resources;->getQuantityString(II[Ljava/lang/Object;)Ljava/lang/String;"),
     ),
 )
 
@@ -67,9 +68,18 @@ val exactLastActivePatch =
             val label = PresenceLabelFingerprint
             val lastActivity = label.instructionMatches[3].fieldReference
             val presence = lastActivity.definingClass
-            val activeNow = label.instructionMatches[4].methodReference
-            if (activeNow.parameterTypes.map { it.toString() } != listOf(presence, "J")) {
-                throw PatchException("Unexpected presence active check $activeNow")
+            // The one-to-one label inlines its active-now check; the formatter also keeps a standalone version.
+            val activeNow = label.originalClassDef.methods.singleOrNull { method ->
+                AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == "Z" &&
+                    method.parameterTypes.map(CharSequence::toString) == listOf(presence, "J")
+            } ?: throw PatchException("No unique active-now check on the presence formatter")
+
+            val header = chatHeaderPresenceLabelFingerprint(label.originalMethod)
+            val presences = header.instructionMatches[0].instruction.registersUsed.last()
+            val resultIndex = header.instructionMatches[1].index
+            val result = header.method.getInstruction<OneRegisterInstruction>(resultIndex).registerA
+            if (presences > 15 || result > 15 || presences == result) {
+                throw PatchException("The chat header does not preserve the presence list in a low register")
             }
 
             Fingerprint(definingClass = EXTENSION_CLASS, name = "presenceActive").method.apply {
@@ -96,22 +106,13 @@ val exactLastActivePatch =
                 )
             }
 
-            val header = chatHeaderPresenceLabelFingerprint(label.originalMethod)
-            header.method.apply {
-                // The list is the last argument whether the label method is static or not.
-                val presences = header.instructionMatches[0].instruction.registersUsed.last()
-                val resultIndex = header.instructionMatches[1].index
-                val result = getInstruction<OneRegisterInstruction>(resultIndex).registerA
-                // The label overwriting the list leaves no list to pass; the switch then stays hidden.
-                if (presences > 15 || result > 15 || presences == result) return@execute
-                addInstructions(
-                    resultIndex + 1,
-                    """
-                    invoke-static {v$result, v$presences}, $EXTENSION_CLASS->chatHeaderStatus(Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
-                    move-result-object v$result
-                    """.trimIndent(),
-                )
-            }
+            header.method.addInstructions(
+                resultIndex + 1,
+                """
+                invoke-static {v$result, v$presences}, $EXTENSION_CLASS->chatHeaderStatus(Ljava/lang/String;Ljava/util/List;)Ljava/lang/String;
+                move-result-object v$result
+                """.trimIndent(),
+            )
 
             enableSettings("exactLastActive")
         }

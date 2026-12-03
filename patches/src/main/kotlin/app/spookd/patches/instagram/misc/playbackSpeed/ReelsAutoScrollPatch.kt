@@ -16,17 +16,21 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.smali.ExternalLabel
+import com.android.tools.smali.dexlib2.AccessFlags
 
 // Instagram's final check whether Reels auto-scroll is available: the 83371::0 flag or a server text setting.
 private object ReelsAutoScrollAvailableFingerprint : Fingerprint(
+    definingClass = "LX/076m;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf(USER_SESSION_CLASS, "Z"),
-    filters = listOf(string("android_purge_26_q2_ClipsViewerExperimentUtil_isOptInAutoscrollEnabled")),
+    filters = listOf(literal(0x8108f000003316L), string("auto_scroll")),
 )
 
 @Suppress("unused")

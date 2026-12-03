@@ -9,8 +9,7 @@ import android.text.style.ClickableSpan;
 import android.text.style.URLSpan;
 import android.view.View;
 
-import java.util.Collections;
-import java.util.Set;
+import java.util.function.Predicate;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -48,6 +47,8 @@ public class TextLinksTest {
     public void ignoresLinksCutByEllipsis() {
         assertLinks("go to https://exam\u2026 more");
         assertLinks("go to https://example.com/abc... more");
+        assertLinks("go to https://exam \u2026 more");
+        assertLinks("go to https://exam [...]");
     }
 
     @Test
@@ -82,7 +83,7 @@ public class TextLinksTest {
 
     @Test
     public void linksInsideOnlyTheCaptionTextAreaSpan() {
-        Set<String> captionTapSpans = Collections.singleton(CaptionTap.class.getName());
+        Predicate<ClickableSpan> captionTapSpans = span -> span instanceof CaptionTap;
 
         SpannableStringBuilder text = new SpannableStringBuilder("user visit https://example.com now");
         text.setSpan(new CaptionTap(), 5, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -104,6 +105,21 @@ public class TextLinksTest {
         text.setSpan(new CaptionTap(), 0, 10, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         TextLinks.addLinks(text, captionTapSpans);
         assertEquals(0, text.getSpans(0, text.length(), TextLinks.LinkSpan.class).length);
+    }
+
+    @Test
+    public void linksInCaptionBodyButNotInASuffixUsingTheSameSpanClass() {
+        SpannableStringBuilder text = new SpannableStringBuilder("go https://example.com now https://suffix.org more");
+        CaptionTap body = new CaptionTap();
+        int suffixStart = text.toString().indexOf("https://suffix.org");
+        text.setSpan(body, 0, suffixStart, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new CaptionTap(), suffixStart, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+        TextLinks.addLinks(text, span -> span == body);
+
+        TextLinks.LinkSpan[] links = text.getSpans(0, text.length(), TextLinks.LinkSpan.class);
+        assertEquals(1, links.length);
+        assertEquals("https://example.com", links[0].url);
     }
 
     @Test

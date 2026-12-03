@@ -18,10 +18,10 @@ public class NewIssueUriTest {
 
     @Test
     public void aBugReportFillsTheBugFormWithTheDeviceAndVersions() {
-        Uri uri = ScreenBuilder.newIssueUri(true, "Google Pixel 8 & co", "15 (API 35)", "452.1.0.53.64", "1.0.0");
+        Uri uri = ScreenBuilder.newIssueUri(true, "Google Pixel 8 & co", "15 (API 35)", "456.0.0.53.78", "1.0.0");
         assertEquals("https://github.com/hawkff/spookd/issues/new", uri.buildUpon().clearQuery().build().toString());
         assertEquals("bug_instagram.yml", uri.getQueryParameter("template"));
-        assertEquals("452.1.0.53.64", uri.getQueryParameter("app-version"));
+        assertEquals("456.0.0.53.78", uri.getQueryParameter("app-version"));
         assertEquals("1.0.0", uri.getQueryParameter("patches-version"));
         String problem = uri.getQueryParameter("problem");
         assertTrue(problem.contains("Device: Google Pixel 8 & co\nAndroid: 15 (API 35)"));
@@ -31,9 +31,9 @@ public class NewIssueUriTest {
 
     @Test
     public void aFeatureRequestFillsTheFeatureForm() {
-        Uri uri = ScreenBuilder.newIssueUri(false, "Model", "14 (API 34)", "452", "1.0.0");
+        Uri uri = ScreenBuilder.newIssueUri(false, "Model", "14 (API 34)", "456", "1.0.0");
         assertEquals("feature_instagram.yml", uri.getQueryParameter("template"));
-        assertTrue(uri.getQueryParameter("feature").endsWith("Instagram: 452\nPatches: 1.0.0"));
+        assertTrue(uri.getQueryParameter("feature").endsWith("Instagram: 456\nPatches: 1.0.0"));
         assertNull(uri.getQueryParameter("problem"));
     }
 }

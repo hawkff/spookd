@@ -6,8 +6,8 @@
 
 package app.spookd.patches.instagram.misc.directMessage.markChatAsReadPatch
 
-import app.spookd.patches.instagram.entity.messageInfoEntity.messageInfoEntity
 import app.spookd.patches.instagram.misc.ghostMode.DMSeenFingerprint
+import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
@@ -32,7 +32,7 @@ val markChatAsReadPatch =
         description = "Adds option to mark a thread aka message as read manually",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(messageInfoEntity)
+        dependsOn(settingsPatch)
         execute {
 
             DMSeenFingerprint.apply {

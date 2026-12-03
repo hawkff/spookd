@@ -147,7 +147,7 @@ internal fun installStorySystemBarHooks() {
         parameters = storyBarApplyParameters,
         returnType = "V",
         filters = listOf(
-            resourceLiteral(ResourceType.ATTR, "igds_color_primary_background"),
+            resourceLiteral(ResourceType.ATTR, "igds_color_background_primary"),
             methodCall(
                 parameters = listOf("Landroid/content/Context;", "I"),
                 returnType = "I",

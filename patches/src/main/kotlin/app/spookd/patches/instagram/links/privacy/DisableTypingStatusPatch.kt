@@ -6,8 +6,6 @@
 
 package app.spookd.patches.instagram.links.privacy
 
-import app.spookd.patches.instagram.misc.actionBar.chatActionBarButton.chatActionBarButtonPatch
-import app.spookd.patches.instagram.misc.actionBar.inboxActionBarButton.inboxActionBarButtonPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
@@ -48,7 +46,7 @@ val disableTypingStatusPatch =
     patch(
         name = "Disable typing status",
     ) {
-        dependsOn(settingsPatch, chatActionBarButtonPatch, inboxActionBarButtonPatch)
+        dependsOn(settingsPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {

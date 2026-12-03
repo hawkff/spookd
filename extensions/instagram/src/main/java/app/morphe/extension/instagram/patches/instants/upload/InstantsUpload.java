@@ -16,6 +16,7 @@ import android.graphics.Color;
 import android.graphics.BitmapRegionDecoder;
 import android.graphics.Matrix;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.media.ExifInterface;
 import android.media.MediaMetadataRetriever;
@@ -75,11 +76,11 @@ public final class InstantsUpload {
     private InstantsUpload() {
     }
 
-    /** End of the Instants camera's setup, with its preview and its shutter; any thread, never throws. */
-    public static void onCameraReady(View preview, Object cameraShutter) {
+    /** End of camera setup, with the preview, shutter and newly installed native tag; any thread. */
+    public static void onCameraReady(View preview, Object cameraShutter, Object tag) {
         try {
-            if (cameraShutter == null || !(preview instanceof ViewGroup) || !Pref.sendMediaAsInstants()) return;
-            preview.post(() -> attach((ViewGroup) preview, cameraShutter));
+            if (tag == null || cameraShutter == null || !(preview instanceof ViewGroup) || !Pref.sendMediaAsInstants()) return;
+            preview.post(() -> attach(preview, cameraShutter, tag));
         } catch (Throwable t) {
             Logger.printException(() -> "InstantsUpload: cannot watch the camera", t);
         }
@@ -90,12 +91,13 @@ public final class InstantsUpload {
      * hit-tests its own layers over the preview first, so the button sits outside the camera's Compose
      * view, as the last child of the frame that holds it.
      */
-    private static void attach(ViewGroup preview, Object cameraShutter) {
+    private static void attach(View preview, Object cameraShutter, Object tag) {
         try {
-            Camera known = cameras.get(preview);
-            if (known != null) {
-                // The same preview set up again: its picks go to the new shutter.
-                known.shutter = new WeakReference<>(cameraShutter);
+            if (preview.getTag() != tag || !Pref.sendMediaAsInstants() || releasedNative(cameraShutter)) return;
+            Camera camera = new Camera(preview, cameraShutter, tag);
+            if (cameras.containsKey(preview)) {
+                // Keep one button, but never redirect a pending pick to the new shutter.
+                cameras.put(preview, camera);
                 return;
             }
             FrameLayout host = hostOf(preview);
@@ -103,9 +105,10 @@ public final class InstantsUpload {
                 Logger.printInfo(() -> "InstantsUpload: no frame outside the camera's Compose view");
                 return;
             }
-            Camera camera = new Camera(preview, cameraShutter);
-            cameras.put(preview, camera);
             Context context = preview.getContext();
+            int coverId = ResourceUtils.getIdentifier(context, ResourceType.ID, "cover_frame");
+            View cover = coverId == 0 ? null : preview.findViewById(coverId);
+            if (cover == null) return;
             float density = context.getResources().getDisplayMetrics().density;
             ImageView button = new ImageView(context);
             int icon = ResourceUtils.getIdentifier(ResourceType.DRAWABLE, "instagram_photo_add_filled_24");
@@ -118,11 +121,12 @@ public final class InstantsUpload {
             circle.setColor(0x66000000);
             button.setBackground(circle);
             button.setContentDescription(str("spookd_instants_upload_button"));
-            button.setOnClickListener(v -> choose(v, camera));
+            button.setOnClickListener(v -> choose(v, cameras.get(preview)));
             // Above any raised sibling for drawing and touch, without a shadow.
             button.setOutlineProvider(null);
             button.setTranslationZ(100 * density);
-            new Overlay(preview, host, button, (int) (SpookdType.MIN_TOUCH * density));
+            new Overlay(preview, cover, host, button, (int) (SpookdType.MIN_TOUCH * density));
+            cameras.put(preview, camera);
         } catch (Throwable t) {
             Logger.printException(() -> "InstantsUpload: cannot add the button", t);
         }
@@ -140,7 +144,8 @@ public final class InstantsUpload {
 
     /** Main thread: on screen, not just attached; a swiped-out pager page stays attached and VISIBLE. */
     private static boolean onScreen(View view) {
-        return view.isShown() && view.getGlobalVisibleRect(visibleRect) && !visibleRect.isEmpty();
+        return view.isAttachedToWindow() && view.isShown()
+                && view.getGlobalVisibleRect(visibleRect) && !visibleRect.isEmpty();
     }
 
     /**
@@ -150,15 +155,18 @@ public final class InstantsUpload {
      */
     private static final class Overlay implements View.OnAttachStateChangeListener, ViewTreeObserver.OnPreDrawListener {
         private final View preview;
+        private final View cover;
         private final FrameLayout host;
         private final View button;
         private final int size;
-        private final int[] previewAt = new int[2];
+        private final RectF square = new RectF();
+        private final int[] coverAt = new int[2];
         private final int[] hostAt = new int[2];
         private ViewTreeObserver observer;
 
-        Overlay(View preview, FrameLayout host, View button, int size) {
+        Overlay(View preview, View cover, FrameLayout host, View button, int size) {
             this.preview = preview;
+            this.cover = cover;
             this.host = host;
             this.button = button;
             this.size = size;
@@ -209,18 +217,17 @@ public final class InstantsUpload {
         /** Each change asks for a draw, which calls this again with the same values. */
         private void place() {
             if (button.getParent() != host || !button.isEnabled()) return;
-            boolean shown = onScreen(preview);
+            boolean shown = onScreen(preview) && onScreen(cover) && readDisplayCropNative(cover, square)
+                    && !square.isEmpty();
             int visibility = shown ? View.VISIBLE : View.INVISIBLE;
             if (button.getVisibility() != visibility) button.setVisibility(visibility);
             if (!shown) return;
-            preview.getLocationInWindow(previewAt);
+            cover.getLocationInWindow(coverAt);
             host.getLocationInWindow(hostAt);
-            float margin = horizontalMarginNative(preview);
-            float top = verticalOffsetNative(preview);
             float inset = SpookdType.SPACE_M * preview.getResources().getDisplayMetrics().density;
-            float bottom = Math.min(top + preview.getWidth() - 2 * margin, preview.getHeight());
-            float x = previewAt[0] - hostAt[0] + margin + inset - button.getLeft();
-            float y = previewAt[1] - hostAt[1] + bottom - inset - size - button.getTop();
+            float bottom = Math.min(square.bottom, cover.getHeight());
+            float x = coverAt[0] - hostAt[0] + square.left + inset - button.getLeft();
+            float y = coverAt[1] - hostAt[1] + bottom - inset - size - button.getTop();
             if (button.getTranslationX() != x) button.setTranslationX(x);
             if (button.getTranslationY() != y) button.setTranslationY(y);
         }
@@ -234,6 +241,7 @@ public final class InstantsUpload {
                 button.setVisibility(View.GONE);
                 return;
             }
+            if (camera == null || camera.live() == null) return;
             Activity activity = HomeLongPress.activityOf(button.getContext());
             CharSequence phone = str("spookd_instants_upload_from_phone");
             // Same condition as the chat picker's entry; the gallery asks for the screen lock itself.
@@ -252,7 +260,7 @@ public final class InstantsUpload {
     private static void pick(Activity activity, boolean gallery, Camera camera) {
         try {
             FragmentManager fragments = activity.getFragmentManager();
-            if (activity.isFinishing() || fragments.findFragmentByTag(PICKER_TAG) != null) return;
+            if (activity.isFinishing() || camera.live() == null || fragments.findFragmentByTag(PICKER_TAG) != null) return;
             Picker picker = new Picker();
             picker.camera = camera;
             Bundle args = new Bundle();
@@ -369,30 +377,30 @@ public final class InstantsUpload {
         File dir = new File(app.getCacheDir(), VIDEO_DIR);
         clearOld(dir, System.currentTimeMillis());
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No folder " + dir);
-        File video = new File(dir, "instant_" + System.currentTimeMillis() + ".mp4");
-        boolean fits = true;
-        try (InputStream in = app.getContentResolver().openInputStream(uri);
-             OutputStream out = new FileOutputStream(video)) {
-            if (in == null) throw new IOException("Cannot read " + uri);
-            byte[] buffer = new byte[64 * 1024];
-            long copied = 0;
-            int read;
-            while (fits && (read = in.read(buffer)) != -1) {
-                copied += read;
-                fits = copyFits(copied, dir.getUsableSpace() - read);
-                if (fits) out.write(buffer, 0, read);
+        File video = File.createTempFile("instant_", ".mp4", dir);
+        boolean queued = false;
+        try {
+            try (InputStream in = app.getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(video)) {
+                if (in == null) throw new IOException("Cannot read " + uri);
+                byte[] buffer = new byte[64 * 1024];
+                long copied = 0;
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    copied += read;
+                    if (!copyFits(copied, dir.getUsableSpace() - read)) {
+                        Utils.showToastLong(str("spookd_instants_upload_too_large"));
+                        return;
+                    }
+                    out.write(buffer, 0, read);
+                }
             }
-        } catch (IOException e) {
-            video.delete();
-            throw e;
+            long[] info = videoInfo(video);
+            Utils.runOnMainThread(() -> sendVideo(video, info, camera));
+            queued = true;
+        } finally {
+            if (!queued) video.delete();
         }
-        if (!fits) {
-            video.delete();
-            Utils.showToastLong(str("spookd_instants_upload_too_large"));
-            return;
-        }
-        long[] info = videoInfo(video);
-        Utils.runOnMainThread(() -> sendVideo(video, info, camera));
     }
 
     /** Main thread: the copy is deleted unless Instagram's handler took it. */
@@ -406,16 +414,15 @@ public final class InstantsUpload {
                 return;
             }
             long maxMs = maxVideoMillisNative(live);
-            if (!durationAllowed(durationMs, maxMs)) {
-                Utils.showToastLong(durationMs <= 0 ? str("spookd_instants_upload_video_unreadable")
+            boolean unreadable = durationMs <= 0 || video.length() == 0;
+            if (unreadable || !durationAllowed(durationMs, maxMs)) {
+                Utils.showToastLong(unreadable ? str("spookd_instants_upload_video_unreadable")
                         : maxMs <= 0 ? str("spookd_instants_upload_failed")
                         : str("spookd_instants_upload_too_long", maxMs / 1000));
                 return;
             }
-            View preview = camera.preview.get();
-            // The camera crops a recording to its square at the preview's offset and never fills the square from a short video.
-            if (preview == null || !fitsCameraCrop((int) info[1], (int) info[2], (int) info[3], preview.getWidth(),
-                    horizontalMarginNative(preview), verticalOffsetNative(preview))) {
+            float[] crop = readVideoCropNative(live);
+            if (crop == null || !fitsCameraCrop(info[1], info[2], info[3], crop[0], crop[1], crop[2])) {
                 Utils.showToastLong(str("spookd_instants_upload_video_shape"));
                 return;
             }
@@ -476,17 +483,19 @@ public final class InstantsUpload {
     }
 
     /**
-     * Whether the camera's crop of a recording fills its square from this video: scaled to the preview's
-     * width, the upright video must reach from the top to the bottom of the square at its offset.
+     * Both the normalized video crop and its integer source-pixel thumbnail must fit without padding or zooming.
      */
-    static boolean fitsCameraCrop(int width, int height, int rotation, float previewWidth, float margin, float offset) {
+    static boolean fitsCameraCrop(long width, long height, long rotation, float cropWidth, float margin, float offset) {
+        if (width <= 0 || height <= 0 || width > Integer.MAX_VALUE || height > Integer.MAX_VALUE ||
+                (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270)) return false;
         boolean turned = rotation == 90 || rotation == 270;
-        float uprightWidth = turned ? height : width;
-        float uprightHeight = turned ? width : height;
-        float side = previewWidth - 2 * margin;
-        if (uprightWidth <= 0 || uprightHeight <= 0 || side <= 0 || offset < 0) return false;
-        // One pixel of rounding slack.
-        return uprightHeight * previewWidth / uprightWidth + 1 >= offset + side;
+        long uprightWidth = turned ? height : width;
+        long uprightHeight = turned ? width : height;
+        float side = cropWidth - 2 * margin;
+        if (!(side > 0) || !(margin >= 0) || !(offset >= 0) || !Float.isFinite(cropWidth)) return false;
+        if (!(uprightHeight * cropWidth / uprightWidth >= offset + side)) return false;
+        float sourceScale = (float) uprightWidth / cropWidth;
+        return uprightHeight >= uprightWidth - 2L * (int) (sourceScale * margin) + (int) (sourceScale * offset);
     }
 
     /** {x, y, side} of the centered square of a {@code width} by {@code height} image. */
@@ -548,7 +557,7 @@ public final class InstantsUpload {
         return matrix;
     }
 
-    // The patch replaces these bodies with calls into the Instants camera's preview and shutter.
+    // The patch replaces these bodies with calls into the Instants camera's cover and shutter.
 
     /** The camera's handler for a taken photo, with its arguments in Instagram's order. */
     public static void capturePhotoNative(Object camera, Bitmap photo, String caption, Object audience,
@@ -570,30 +579,39 @@ public final class InstantsUpload {
         return false;
     }
 
-    public static float horizontalMarginNative(View preview) {
-        return 0;
+    public static boolean readDisplayCropNative(View cover, RectF square) {
+        return false;
     }
 
-    public static float verticalOffsetNative(View preview) {
-        return 0;
+    /** {width, horizontal margin, vertical offset}, in the file callback's coordinate space. */
+    public static float[] readVideoCropNative(Object shutter) {
+        return null;
     }
 
-    /** One Instants camera preview and the shutter its latest setup built; set on the main thread. */
+    /** One preview setup and the shutter it built, even if the same view sets up another. */
     static final class Camera {
         private final WeakReference<View> preview;
-        volatile WeakReference<Object> shutter;
+        private final WeakReference<Object> shutter;
+        private final WeakReference<Object> tag;
 
-        Camera(View preview, Object shutter) {
+        Camera(View preview, Object shutter, Object tag) {
             this.preview = new WeakReference<>(preview);
             this.shutter = new WeakReference<>(shutter);
+            this.tag = new WeakReference<>(tag);
         }
 
-        /** This camera's shutter while it can still take a pick, else null. */
+        boolean isCurrent(View view, Camera current) {
+            Object origin = tag.get();
+            return current == this && origin != null && view.getTag() == origin;
+        }
+
+        /** Main thread: this setup's shutter while it can still take a pick, else null. */
         Object live() {
             View view = preview.get();
-            Object current = shutter.get();
-            boolean open = current != null && !releasedNative(current);
-            return accepts(view != null && onScreen(view), open, Pref.sendMediaAsInstants()) ? current : null;
+            if (view == null || !isCurrent(view, cameras.get(view))) return null;
+            Object original = shutter.get();
+            boolean open = original != null && !releasedNative(original);
+            return accepts(onScreen(view), open, Pref.sendMediaAsInstants()) ? original : null;
         }
     }
 

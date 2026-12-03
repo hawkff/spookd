@@ -79,10 +79,6 @@ public final class StorySeenRequestScope {
         REGISTRY.expire();
     }
 
-    public static boolean resolveSeenStatus(boolean seenStatus, boolean anonymousStories) {
-        return anonymousStories && !isActive() ? true : seenStatus;
-    }
-
     public interface Listener {
         void onComplete();
 

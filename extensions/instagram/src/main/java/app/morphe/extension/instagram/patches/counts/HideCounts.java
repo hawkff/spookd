@@ -69,7 +69,9 @@ public final class HideCounts {
     public static boolean hideReelCount(TextUtils.TruncateAt truncate, int viewId) {
         try {
             Set<String> hidden = Pref.hideCounts();
-            return !hidden.isEmpty() && hidden.contains(reelCountKind(reelCountIds(), viewId, truncate != null));
+            if (hidden.isEmpty()) return false;
+            String kind = reelCountKind(reelCountIds(), viewId, truncate != null);
+            return kind != null && hidden.contains(kind);
         } catch (Throwable t) {
             Logger.printException(() -> "hideReelCount failure", t);
             return false;
@@ -86,8 +88,9 @@ public final class HideCounts {
         if (viewId == 0) return null;
         for (int i = 0; i < ids.length; i++) {
             if (ids[i] != viewId) continue;
-            // The share count shares its view id with a label that Instagram truncates.
-            return SHARES.equals(REEL_COUNT_KINDS[i]) && truncated ? null : REEL_COUNT_KINDS[i];
+            String kind = REEL_COUNT_KINDS[i];
+            // Instagram also uses the like and share count ids for truncated non-count labels.
+            return truncated && (LIKES.equals(kind) || SHARES.equals(kind)) ? null : kind;
         }
         return null;
     }

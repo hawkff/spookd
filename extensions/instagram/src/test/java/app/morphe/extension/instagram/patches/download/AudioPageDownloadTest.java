@@ -15,62 +15,36 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE)
 public final class AudioPageDownloadTest {
 
-    interface Sound {
-    }
-
-    static final class SoundImpl implements Sound {
-    }
-
-    static final class Node {
-        Object value;
-        String name = "skipped";
-
-        Node(Object value) {
-            this.value = value;
-        }
-    }
-
-    static final class Pair {
-        final Object first;
-        final Object second;
-
-        Pair(Object first, Object second) {
-            this.first = first;
-            this.second = second;
-        }
-    }
-
     @Test
-    public void findsTheSoundThroughTheModelChain() throws Exception {
-        SoundImpl sound = new SoundImpl();
-        Object handler = new Node(new Node(new Node(sound)));
-        assertSame(sound, AudioPageDownload.findOriginalSound(handler, Sound.class));
-    }
-
-    @Test
-    public void prefersTheNearestSoundAndStopsAtTheDepthLimit() throws Exception {
-        Object tooDeep = new Node(new Node(new Node(new Node(new SoundImpl()))));
-        assertNull(AudioPageDownload.findOriginalSound(tooDeep, Sound.class));
-        SoundImpl near = new SoundImpl();
-        Pair handler = new Pair(new Node(new Node(new SoundImpl())), near);
-        assertSame(near, AudioPageDownload.findOriginalSound(handler, Sound.class));
-    }
-
-    @Test
-    public void aRetainedPageHidesAndShowsItsButtonWithTheSwitch() {
+    public void reconcileReplacesTheOldClickTargetWithoutDispatchingOnBind() {
         LinearLayout actionBar = new LinearLayout(RuntimeEnvironment.getApplication());
-        assertNull(AudioPageDownload.reconcile(actionBar, true));
+        List<String> tapped = new ArrayList<>();
+        View.OnClickListener firstPage = v -> tapped.add("first audio");
+        View.OnClickListener nextPage = v -> tapped.add("next audio");
+        assertNull(AudioPageDownload.reconcile(actionBar, firstPage));
         View button = new View(actionBar.getContext());
         button.setTag(AudioPageDownload.BUTTON_TAG);
         actionBar.addView(button);
 
-        assertSame(button, AudioPageDownload.reconcile(actionBar, false));
+        assertSame(button, AudioPageDownload.reconcile(actionBar, firstPage));
+        assertSame(button, AudioPageDownload.reconcile(actionBar, nextPage));
+        assertTrue(tapped.isEmpty());
+        assertTrue(button.performClick());
+        assertEquals(List.of("next audio"), tapped);
+
+        assertSame(button, AudioPageDownload.reconcile(actionBar, null));
         assertEquals(View.GONE, button.getVisibility());
-        assertSame(button, AudioPageDownload.reconcile(actionBar, true));
+        assertFalse(button.performClick());
+        assertEquals(List.of("next audio"), tapped);
+
+        assertSame(button, AudioPageDownload.reconcile(actionBar, firstPage));
         assertEquals(View.VISIBLE, button.getVisibility());
         assertEquals(1, actionBar.getChildCount());
     }
@@ -92,13 +66,5 @@ public final class AudioPageDownloadTest {
         assertTrue(AudioPageDownload.isAudioPageLink(link));
         assertFalse(AudioPageDownload.isAudioPageLink("https://www.instagram.com/p/ABC/"));
         assertNull(AudioPageDownload.audioPageLink(""));
-    }
-
-    @Test
-    public void cyclesEnd() throws Exception {
-        Node first = new Node(null);
-        Node second = new Node(first);
-        first.value = second;
-        assertNull(AudioPageDownload.findOriginalSound(first, Sound.class));
     }
 }

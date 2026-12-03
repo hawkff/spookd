@@ -17,6 +17,7 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ClickableSpan;
 import android.text.style.ReplacementSpan;
+import android.text.style.URLSpan;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -34,15 +35,22 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.entity.ProfileInfo;
+import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 29, manifest = Config.NONE)
+@Config(sdk = 29, manifest = Config.NONE,
+        instrumentedPackages = "app.morphe.extension.instagram.entity",
+        shadows = {CopyTextTest.ShadowProfileInfo.class, CopyTextTest.ShadowUserData.class})
 public class CopyTextTest {
     private final boolean savedStatus = SettingsStatus.copyTextOnLongPress;
     private boolean switched;
@@ -91,29 +99,67 @@ public class CopyTextTest {
         return clipboard.hasPrimaryClip() ? clipboard.getPrimaryClip().getItemAt(0).getText().toString() : null;
     }
 
-    // Stand-ins for the profile model with the field and method names ProfileInfo and UserData read before patching.
-    static final class Info {
-        final String name;
+    // 456's header model holds the view model; the active state holds the profile user.
+    static final class HeaderModel {
+        final ProfileViewModel fieldName;
 
-        Info(String name) {
-            this.name = name;
-        }
-
-        String methodName() {
-            return name;
+        HeaderModel(ProfileViewModel viewModel) {
+            this.fieldName = viewModel;
         }
     }
 
-    static final class Holder {
-        final Object fieldName;
+    static final class ProfileViewModel {
+        final ProfileState activeState;
 
-        Holder(Object fieldName) {
-            this.fieldName = fieldName;
+        ProfileViewModel(ProfileState activeState) {
+            this.activeState = activeState;
+        }
+    }
+
+    static final class ProfileState {
+        final UserFixture user;
+
+        ProfileState(UserFixture user) {
+            this.user = user;
+        }
+    }
+
+    static final class UserFixture {
+        // The unpatched UserData accessor still reads a field; the patched accessor returns the user itself.
+        final UserFixture fieldName = this;
+        final String fullName;
+        final String username = "jane_doename";
+
+        UserFixture(String fullName) {
+            this.fullName = fullName;
+        }
+
+        String methodName() {
+            return fullName;
+        }
+    }
+
+    @Implements(ProfileInfo.class)
+    public static class ShadowProfileInfo {
+        @Implementation
+        protected static Object getProfileUser(Object viewModel) {
+            ProfileState state = viewModel == null ? null : ((ProfileViewModel) viewModel).activeState;
+            return state == null ? null : state.user;
+        }
+    }
+
+    @Implements(UserData.class)
+    public static class ShadowUserData {
+        @RealObject private UserData data;
+
+        @Implementation
+        protected String getUsername() {
+            return ((UserFixture) data.getObject()).username;
         }
     }
 
     private static Object profileWithFullName(String fullName) {
-        return new Holder(new Holder(new Holder(new Info(fullName))));
+        return new HeaderModel(new ProfileViewModel(new ProfileState(new UserFixture(fullName))));
     }
 
     private static final int NAME_ID = 0x7f0b0001;
@@ -155,6 +201,14 @@ public class CopyTextTest {
     }
 
     @Test
+    public void withoutAnActiveProfileATruncatedNameIsNotCopied() throws Exception {
+        switchOn();
+        TextView name = header("Jane Alex\u2026", new HeaderModel(new ProfileViewModel(null)));
+        assertFalse(name.performLongClick());
+        assertNull(copiedText());
+    }
+
+    @Test
     public void aNameWithItsOwnLongPressKeepsIt() {
         TextView name = new TextView(RuntimeEnvironment.getApplication());
         boolean[] own = {false};
@@ -188,26 +242,30 @@ public class CopyTextTest {
         }
     }
 
-    private static final String[] CAPTION_SPANS = {CaptionSpan.class.getName()};
-
     @Test
-    public void findsTheCaptionSpanUnderAMentionInIt() {
-        SpannableString text = new SpannableString("hello @friend and more");
+    public void nativeMentionsAndLinksWinOverTheCaption() {
+        SpannableString text = new SpannableString("hello @friend and https://example.com");
         CaptionSpan caption = new CaptionSpan();
+        MentionSpan mention = new MentionSpan();
+        URLSpan link = new URLSpan("https://example.com");
         text.setSpan(caption, 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new MentionSpan(), 6, 13, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(mention, 6, 13, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(link, 18, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
-        assertSame(caption, CopyText.captionSpanAt(text, 8, CAPTION_SPANS));
-        assertSame(caption, CopyText.captionSpanAt(text, text.length(), CAPTION_SPANS));
+        assertSame(caption, CopyText.shortestSpanAt(text, 2));
+        assertSame(mention, CopyText.shortestSpanAt(text, 8));
+        assertSame(link, CopyText.shortestSpanAt(text, 20));
     }
 
     @Test
-    public void ignoresTextWithoutTheCaptionSpan() {
-        SpannableString text = new SpannableString("a comment with @friend");
-        text.setSpan(new MentionSpan(), 15, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    public void equalRangesKeepTheNativeSpanOrder() {
+        SpannableString text = new SpannableString("@friend");
+        MentionSpan mention = new MentionSpan();
+        text.setSpan(mention, 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new CaptionSpan(), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 
-        assertNull(CopyText.captionSpanAt(text, 17, CAPTION_SPANS));
-        assertNull(CopyText.captionSpanAt(new SpannableString("plain"), 2, CAPTION_SPANS));
+        assertSame(mention, CopyText.shortestSpanAt(text, 2));
+        assertNull(CopyText.shortestSpanAt(new SpannableString("plain"), 2));
     }
 
     @Test
