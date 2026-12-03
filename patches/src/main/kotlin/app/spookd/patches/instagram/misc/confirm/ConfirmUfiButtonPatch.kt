@@ -11,6 +11,7 @@ import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
@@ -18,6 +19,9 @@ import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableField.Companion.toMutable
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -28,6 +32,8 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableField
 
 // The feed repost button and the story heart share this view class, but not a listener.
 private const val UFI_BUTTON = "Lcom/instagram/ui/widget/bouncyufibutton/IgBouncyUfiButtonImageView;"
@@ -92,6 +98,43 @@ private fun hookStoryLikeClick(): Boolean {
         filters = listOf(fieldAccess(definingClass = STORY_ITEM_MODEL, type = REEL_ITEM, opcode = Opcode.IGET_OBJECT)),
     ).matchAllOrNull()?.singleOrNull()?.method ?: return false
 
+    val produce = Fingerprint(
+        name = "A0S", definingClass = STORY_HEART_PRESENTER, returnType = STORY_VIEW_MODEL, parameters = emptyList(),
+        filters = listOf(
+            opcode(Opcode.MOVE_OBJECT_FROM16),
+            fieldAccess(definingClass = STORY_PRESENTER_BASE, name = "A00", type = STORY_ITEM_MODEL,
+                opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+        ),
+    ).matchAllOrNull()?.singleOrNull() ?: return false
+    val modelEquals = Fingerprint(
+        name = "equals", definingClass = STORY_VIEW_MODEL, returnType = "Z", parameters = listOf(OBJECT),
+        filters = listOf(checkCast(STORY_VIEW_MODEL)),
+    ).matchAllOrNull()?.singleOrNull() ?: return false
+
+    val producer = produce.method
+    val producerCode = producer.implementation ?: return false
+    val receiverCopy = produce.instructionMatches[0].getInstruction<TwoRegisterInstruction>()
+    val sourceRead = produce.instructionMatches[1]
+    val sourceRegs = sourceRead.getInstruction<TwoRegisterInstruction>()
+    val modelReturns = producerCode.instructions.indices.filter { index ->
+        val insn = producerCode.instructions[index]
+        insn.opcode == Opcode.RETURN_OBJECT && (insn as OneRegisterInstruction).registerA == 6
+    }
+    val equalsCast = modelEquals.instructionMatches.single()
+    if (producerCode.registerCount != 19 || produce.instructionMatches[0].index != 0 ||
+        receiverCopy.registerA != 5 || receiverCopy.registerB != 18 || sourceRegs.registerA != 3 || sourceRegs.registerB != 5 ||
+        AccessFlags.STATIC.isSet(producer.accessFlags) || modelReturns.size != 3 ||
+        producerCode.instructions.drop(1).any { 18 in it.registersUsed } ||
+        producerCode.instructions.count { it.opcode == Opcode.RETURN_OBJECT } != 4 ||
+        modelReturns.any {
+            producerCode.instructions[it - 1].opcode != Opcode.INVOKE_DIRECT_RANGE ||
+            producerCode.instructions[it - 1].getReference<MethodReference>()?.toString() !=
+                "$STORY_VIEW_MODEL-><init>(Ljava/lang/String;ZZZZZZZ)V"
+        } || modelEquals.method.implementation?.registerCount != 6 ||
+        AccessFlags.STATIC.isSet(modelEquals.method.accessFlags) ||
+        equalsCast.getInstruction<OneRegisterInstruction>().registerA != 5
+    ) return false
+
     val clickMethod = click.method
     val implementation = clickMethod.implementation ?: return false
     val origin = click.instructionMatches[3].getInstruction<TwoRegisterInstruction>()
@@ -100,6 +143,29 @@ private fun hookStoryLikeClick(): Boolean {
         AccessFlags.STATIC.isSet(presenterBind.method.accessFlags) || AccessFlags.STATIC.isSet(clickMethod.accessFlags) ||
         AccessFlags.STATIC.isSet(liked.accessFlags) || !AccessFlags.PUBLIC.isSet(liked.accessFlags)
     ) return false
+
+    val sourceItem = ImmutableField(STORY_VIEW_MODEL, "spookdStorySourceItem", REEL_ITEM,
+        AccessFlags.PUBLIC.value or AccessFlags.SYNTHETIC.value, null, emptySet(), emptySet())
+    modelEquals.classDef.fields.add(sourceItem.toMutable())
+    // Both publishers call A0S; keep its first item-model read, not a second read at delivery.
+    for (index in modelReturns.asReversed()) {
+        producer.addInstructions(index, """
+            move-object/from16 v3, p0
+            iget-object v3, v3, $STORY_ITEM_MODEL->A05:$REEL_ITEM
+            iput-object v3, v6, $sourceItem
+        """.trimIndent())
+    }
+    producer.addInstruction(sourceRead.index + 1, "move-object/16 p0, v3")
+    // StateFlow must not keep the previous model when a different item produces the same visual state.
+    val equalsMethod = modelEquals.method
+    val equalsResume = equalsMethod.getInstruction(equalsCast.index + 1)
+    equalsMethod.addInstructionsWithLabels(equalsCast.index + 1, """
+        iget-object v0, p0, $sourceItem
+        iget-object v1, p1, $sourceItem
+        if-eq v0, v1, :story_model_equal
+        const/4 v0, 0x0
+        return v0
+    """.trimIndent(), ExternalLabel("story_model_equal", equalsResume))
 
     val start = click.instructionMatches.first().index
     val nativeStart = clickMethod.getInstruction(start)
@@ -122,28 +188,32 @@ private fun hookStoryLikeClick(): Boolean {
         const/4 v11, 0x0
         iget-object v7, v6, LX/0Lgt;->A00:$OBJECT
         instance-of v12, v7, $STORY_HEART_PRESENTER
-        if-eqz v12, :story_check
+        if-eqz v12, :story_unverified
         check-cast v7, $STORY_HEART_PRESENTER
         iget-object v8, v6, $STORY_HEART->A06:$USER_SESSION_CLASS
         iget-object v9, v6, $STORY_HEART->A00:$STORY_VIEW_MODEL
+        if-eqz v9, :story_unverified
         iget-object v12, v7, $STORY_HEART_PRESENTER->A02:$USER_SESSION_CLASS
-        if-ne v8, v12, :story_check
-        iget-object v12, v7, $STORY_PRESENTER_BASE->A00:$STORY_ITEM_MODEL
-        if-eqz v12, :story_check
-        iget-object v12, v12, $STORY_ITEM_MODEL->A05:$REEL_ITEM
-        if-eqz v12, :story_check
-        iget-object v13, v12, $REEL_ITEM->A1B:Lcom/instagram/feed/media/Media;
-        if-eqz v13, :story_check
-        iget-object v13, v12, $REEL_ITEM->A1I:Ljava/lang/Integer;
-        sget-object v14, LX/0007;->A01:Ljava/lang/Integer;
-        if-ne v13, v14, :story_check
+        if-ne v8, v12, :story_unverified
+        iget-object v13, v7, $STORY_PRESENTER_BASE->A00:$STORY_ITEM_MODEL
+        if-eqz v13, :story_unverified
+        iget-object v13, v13, $STORY_ITEM_MODEL->A05:$REEL_ITEM
+        if-eqz v13, :story_unverified
+        iget-object v14, v13, $REEL_ITEM->A1B:Lcom/instagram/feed/media/Media;
+        if-eqz v14, :story_unverified
+        iget-object v14, v13, $REEL_ITEM->A1I:Ljava/lang/Integer;
+        sget-object v12, LX/0007;->A01:Ljava/lang/Integer;
+        if-ne v14, v12, :story_unverified
+        iget-object v11, v9, $sourceItem
         invoke-virtual {v7}, $liked
-        move-result v11
-        move-object v10, v12
+        move-result v12
+        move-object v10, v13
         goto :story_check
         move-exception v13
+        :story_unverified
+        const/4 v12, 0x0
         :story_check
-        invoke-static/range {v4 .. v11}, $ACTION_CONFIRM->allowStoryLikeClick($VIEW$CLICK_LISTENER$OBJECT$OBJECT$OBJECT$OBJECT${OBJECT}Z)Z
+        invoke-static/range {v4 .. v12}, $ACTION_CONFIRM->allowStoryLikeClick($VIEW$CLICK_LISTENER$OBJECT$OBJECT$OBJECT$OBJECT$OBJECT${OBJECT}Z)Z
         move-result v4
         if-nez v4, :story_native
         return-void

@@ -117,27 +117,37 @@ public class ActionConfirmTest {
     @Test
     public void storyLikeClickUsesRepositoryStateNotSelectionToIdentifyUnlike() {
         StoryHeart heart = new StoryHeart();
-        assertEquals(LIKE, ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, heart.item));
-        assertEquals(UNLIKE, ActionConfirm.storyLikeAction(true, true, true, heart.session, heart.uiModel, heart.item));
-        assertEquals(UNKNOWN, ActionConfirm.storyLikeAction(true, false, true, heart.session, heart.uiModel, heart.item));
+        assertEquals(LIKE, ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, heart.item, heart.item));
+        assertEquals(UNLIKE, ActionConfirm.storyLikeAction(true, true, true, heart.session, heart.uiModel, heart.item, heart.item));
+        assertEquals(UNKNOWN, ActionConfirm.storyLikeAction(true, false, true, heart.session, heart.uiModel, heart.item, heart.item));
 
         List<String> calls = new ArrayList<>();
         assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> true,
-                () -> ActionConfirm.storyLikeAction(true, true, false, heart.session, heart.uiModel, heart.item),
+                () -> ActionConfirm.storyLikeAction(true, true, false, heart.session, heart.uiModel, heart.item, heart.item),
                 () -> calls.add("show prompt"), () -> calls.add("not done")));
         assertEquals(Arrays.asList("show prompt"), calls);
+    }
+
+    @Test
+    public void storyLikeClickRequiresItemIdentityNotValueEquality() {
+        StoryHeart heart = new StoryHeart();
+        Object displayedItem = new String("story");
+        Object presenterItem = new String("story");
+        assertEquals(UNKNOWN, ActionConfirm.storyLikeAction(true, true, true,
+                heart.session, heart.uiModel, presenterItem, displayedItem));
     }
 
     @Test
     public void storyLikeClickRejectsMissingSessionModelOrItemAndDetachedView() {
         StoryHeart heart = new StoryHeart();
         for (ActionConfirm.StoryLikeAction action : Arrays.asList(
-                ActionConfirm.storyLikeAction(true, false, false, null, heart.uiModel, heart.item),
-                ActionConfirm.storyLikeAction(true, false, false, heart.session, null, heart.item),
-                ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, null),
-                ActionConfirm.storyLikeAction(true, false, true, heart.session, heart.uiModel, heart.item),
-                ActionConfirm.storyLikeAction(false, false, false, heart.session, heart.uiModel, heart.item),
-                ActionConfirm.storyLikeAction(false, true, true, heart.session, heart.uiModel, heart.item))) {
+                ActionConfirm.storyLikeAction(true, false, false, null, heart.uiModel, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(true, false, false, heart.session, null, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, null, heart.item),
+                ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, heart.item, null),
+                ActionConfirm.storyLikeAction(true, false, true, heart.session, heart.uiModel, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(false, false, false, heart.session, heart.uiModel, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(false, true, true, heart.session, heart.uiModel, heart.item, heart.item))) {
             List<String> calls = new ArrayList<>();
             assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> true, () -> action,
                     () -> calls.add("show prompt"), () -> calls.add("not done")));
@@ -146,13 +156,12 @@ public class ActionConfirmTest {
     }
 
     @Test
-    public void storyLikeClickHoldsTheNativeActionWhenThePromptIsShownAndCancelled() {
+    public void storyLikeClickHoldsTheNativeActionWhenThePromptIsShown() {
         List<String> calls = new ArrayList<>();
         if (ActionConfirm.initialStoryLikeClickGoesOn(() -> true, () -> LIKE,
                 () -> calls.add("show prompt"), () -> calls.add("not done"))) {
             calls.add("native click");
         }
-        // Cancel never runs the positive callback.
         assertEquals(Arrays.asList("show prompt"), calls);
     }
 

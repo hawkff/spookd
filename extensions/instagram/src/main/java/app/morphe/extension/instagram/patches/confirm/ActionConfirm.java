@@ -453,9 +453,9 @@ public final class ActionConfirm {
     /** From the concrete heart listener, before it changes the button or calls its presenter. */
     public static boolean allowStoryLikeClick(View button, View.OnClickListener listener, Object component,
                                               Object presenter, Object session, Object viewModel, Object item,
-                                              boolean presenterLiked) {
+                                              Object displayedItem, boolean presenterLiked) {
         Supplier<StoryLikeAction> action = () -> storyLikeAction(button.isAttachedToWindow(), button.isSelected(),
-                presenterLiked, session, viewModel, item);
+                presenterLiked, session, viewModel, item, displayedItem);
         StoryLikePrompt replay = pendingToken instanceof StoryLikePrompt ? (StoryLikePrompt) pendingToken : null;
         if (replay == null || !replay.isOrigin(button, listener)) {
             return initialStoryLikeClickGoesOn(Pref::confirmStoryLike, action,
@@ -475,8 +475,10 @@ public final class ActionConfirm {
     enum StoryLikeAction { LIKE, UNLIKE, UNKNOWN }
 
     static StoryLikeAction storyLikeAction(boolean attached, boolean selected, boolean presenterLiked,
-                                           Object session, Object viewModel, Object item) {
-        if (!attached || session == null || viewModel == null || item == null) return StoryLikeAction.UNKNOWN;
+                                           Object session, Object viewModel, Object item, Object displayedItem) {
+        if (!attached || session == null || viewModel == null || item == null || item != displayedItem) {
+            return StoryLikeAction.UNKNOWN;
+        }
         if (!presenterLiked) return StoryLikeAction.LIKE;
         // An unselected heart can take the native like-only animation or callback path.
         return selected ? StoryLikeAction.UNLIKE : StoryLikeAction.UNKNOWN;
