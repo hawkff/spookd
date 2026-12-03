@@ -13,6 +13,7 @@ import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
@@ -173,25 +174,94 @@ public final class ActionConfirm {
         }
     }
 
-    /**
-     * From the Reels like handler; {@code refs} holds the handler and its first nine arguments. The
-     * eighth argument is a reaction its caller has already stored, so those calls are not asked.
-     */
+    /** From the Reel heart handler after the native guards, before any optimistic like or request. */
     public static boolean allowReelLike(Object[] refs, boolean enabled, boolean liked, Class<?> owner, String name) {
+        View view = (View) refs[1];
+        boolean replaying = view != null && pendingToken == view;
         try {
-            View view = (View) refs[1];
-            List<Object> state = Arrays.asList(liked);
-            Boolean replay = replayVerdict(view, state);
-            if (replay != null) return replay;
-            if (view == null || isReaction(refs) || !enabled || liked || !Pref.confirmLike()) return true;
+            if (!replaying && (!reelLikeNeedsConfirmation(refs, enabled, liked) || !Pref.confirmLike())) return true;
+            List<Object> state = reelLikeOrigin(view, refs, enabled, liked);
+            if (replaying) {
+                return Boolean.TRUE.equals(reelLikeReplay(view, state,
+                        () -> Pref.confirmLike() && reelLikeStillUnliked(owner, refs)));
+            }
+            if (state == null) return false;
             Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
             args[args.length - 2] = enabled;
             args[args.length - 1] = liked;
-            return !ask(view, LIKE, str("spookd_confirm_like_title"), view, state, invoker(owner, name, refs[0], args));
+            ask(view, LIKE, str("spookd_confirm_like_title"), view, state,
+                    once(invoker(owner, name, refs[0], args)));
+            return false;
         } catch (Throwable t) {
             Logger.printException(() -> "allowReelLike failure", t);
-            return true;
+            if (replaying) pendingDropped = true;
+            return false;
         }
+    }
+
+    static boolean reelLikeNeedsConfirmation(Object[] refs, boolean enabled, boolean liked) {
+        return enabled && !liked && !isReaction(refs);
+    }
+
+    static Boolean reelLikeReplay(Object view, List<Object> live, BooleanSupplier stillUnliked) {
+        Boolean replay = replayVerdict(view, live);
+        if (Boolean.TRUE.equals(replay) && !stillUnliked.getAsBoolean()) {
+            pendingDropped = true;
+            return false;
+        }
+        return replay;
+    }
+
+    private static boolean reelLikeStillUnliked(Class<?> owner, Object[] refs) {
+        try {
+            return Boolean.TRUE.equals(owner.getMethod("spookdReelLikeStillUnliked", refs[2].getClass())
+                    .invoke(refs[0], refs[2]));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Read the click delegate the mounted heart uses now; its memoized wrapper can keep its identity on rebind. */
+    private static List<Object> reelLikeOrigin(View view, Object[] refs, boolean enabled, boolean liked)
+            throws ReflectiveOperationException {
+        if (view == null || !view.isAttachedToWindow() || !view.getGlobalVisibleRect(new Rect())) return null;
+        Activity activity = activityFromContext(view.getContext());
+        Object window = view.getWindowToken();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || window == null) return null;
+
+        Object node = view.getTag(idOf(view, "component_node_info"));
+        Object event = reelStockField(reelStockField(node, "A04"), "A0H");
+        if (!reelStockType(event, "X.01Sf")) return null;
+        Object callback = reelStockField(event, "A00");
+        if (reelStockType(callback, "X.026V") && Integer.valueOf(0x42).equals(reelStockField(callback, "$t"))) {
+            callback = reelStockField(callback, "A00");
+        }
+        if (!reelStockType(callback, "X.01Pl")) return null;
+        Object tap = reelStockField(reelStockField(callback, "A00"), "A00");
+        if (!reelStockType(tap, "X.0JcX") || !Integer.valueOf(0x36).equals(reelStockField(tap, "$t"))) return null;
+
+        Object component = reelStockField(tap, "A00");
+        Object model = reelStockField(component, "A03");
+        Object clip = reelStockField(model, "A00");
+        Object media = reelStockField(clip, "A0g");
+        Object session = reelStockField(component, "A02");
+        Object handler = reelStockField(component, "A04");
+        if (reelStockType(handler, "X.0Bix")) handler = reelStockField(handler, "A00");
+        if (reelStockType(handler, "X.0Mfz")) handler = reelStockField(handler, "A00");
+        if (media == null || session == null || handler != refs[0] || clip != refs[2]
+                || reelStockField(model, "A01") != refs[3] || reelStockField(component, "A0A") != refs[9]
+                || reelStockField(handler, "A05") != session || !Boolean.valueOf(enabled).equals(reelStockField(model, "A03"))
+                || !Boolean.valueOf(liked).equals(reelStockField(model, "A04"))
+                || Boolean.TRUE.equals(session.getClass().getMethod("isStopped").invoke(session))) return null;
+        return Arrays.asList(activity, window, node, event, tap, handler, session, clip, media, model, enabled, liked);
+    }
+
+    private static boolean reelStockType(Object value, String name) {
+        return value != null && value.getClass().getName().equals(name);
+    }
+
+    private static Object reelStockField(Object value, String name) throws ReflectiveOperationException {
+        return value == null ? null : value.getClass().getField(name).get(value);
     }
 
     /** From the Reels repost handler, a static method; the sixth argument is set when undoing a repost. */
@@ -1037,12 +1107,17 @@ public final class ActionConfirm {
     }
 
     private static Activity activityOf(Context context) {
+        Activity activity = activityFromContext(context);
+        return activity != null ? activity : Utils.getActivity();
+    }
+
+    private static Activity activityFromContext(Context context) {
         while (context instanceof ContextWrapper) {
             if (context instanceof Activity) return (Activity) context;
             Context base = ((ContextWrapper) context).getBaseContext();
             if (base == context) break;
             context = base;
         }
-        return Utils.getActivity();
+        return null;
     }
 }
