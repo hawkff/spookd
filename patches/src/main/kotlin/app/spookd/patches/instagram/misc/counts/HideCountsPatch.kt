@@ -40,7 +40,7 @@ private val feedCountFlags = listOf(
     ", shouldShowRepostCount=" to "showFeedRepostCount",
 )
 
-// The feed summary row; the branch matched last is taken when the row shows likes.
+// The branch skips the likes-only text when the row has no likes to show.
 private object FeedLikesRowFingerprint : Fingerprint(
     parameters = listOf("L"),
     returnType = "L",
@@ -113,7 +113,7 @@ private fun hideFeedCounts() {
             name = "<init>",
             returnType = "V",
             filters = listOf(fieldAccess(reference = field, opcode = Opcode.IPUT_BOOLEAN)),
-        ).match()
+        ).matchAll(1..1).single()
         val index = write.instructionMatches.first().index
         val flag = write.method.getInstruction(index).registersUsed.first()
         // At the label, so other patches that branch to this store still pass through.
@@ -129,7 +129,7 @@ private fun hideFeedCounts() {
 
 /** Leaves out the feed's likes row, and the likers its views line appends. */
 private fun hideFeedLikedBy() {
-    val row = FeedLikesRowFingerprint.match()
+    val row = FeedLikesRowFingerprint.matchAll(1..1).single()
     val method = row.method
     val instructions = method.implementation!!.instructions
     val branch = row.instructionMatches.last()
@@ -162,7 +162,7 @@ private fun hideFeedLikedBy() {
         parameters = formatter.parameterTypes.map { it.toString() },
         returnType = formatter.returnType,
         filters = listOf(methodCall(smali = "Ljava/util/List;->isEmpty()Z")),
-    ).match()
+    ).matchAll(1..1).single()
     val isEmpty = likers.instructionMatches.first()
     val list = isEmpty.instruction.registersUsed.single()
     likers.method.addInstructionsAtControlFlowLabel(
@@ -176,16 +176,16 @@ private fun hideFeedLikedBy() {
 
 /** Omits an optional rail child without changing the separate button builders. */
 private fun hideReelCounts() {
-    val text = ReelLikeCountTextCallFingerprint.instructionMatches.last().methodReference
+    val text = ReelLikeCountTextCallFingerprint.matchAll(1..1).single().instructionMatches.last().methodReference
     val types = text.parameterTypes.map { it.toString() }
     val method = Fingerprint(
         definingClass = text.definingClass,
         name = text.name,
         parameters = types,
         returnType = text.returnType,
-    ).method
+    ).matchAll(1..1).single().method
     val viewIdParameter = 1 + types.indexOf("I")
-    val parameterRegisters = 1 + types.sumOf { if (it == "J") 2 else 1 }
+    val parameterRegisters = 1 + types.size + types.count { it == "J" || it == "D" }
     if (!AccessFlags.PRIVATE.isSet(method.accessFlags) || method.implementation!!.registerCount - parameterRegisters < 2) {
         throw PatchException("Unexpected Reel rail text builder")
     }
@@ -210,7 +210,7 @@ private fun hideReelCounts() {
  * like buttons also hooks, so either patch can run first.
  */
 private fun hideReelLikedBy() {
-    val likedBy = LikedByTypeFingerprint.instructionMatches.last().fieldReference
+    val likedBy = LikedByTypeFingerprint.matchAll(1..1).single().instructionMatches.last().fieldReference
     val selector = Fingerprint(
         parameters = listOf(USER_SESSION_CLASS, "Lcom/instagram/feed/media/Media;", "L", "Ljava/lang/String;", "Ljava/lang/String;"),
         returnType = "L",
@@ -221,7 +221,7 @@ private fun hideReelLikedBy() {
             fieldAccess(reference = likedBy, opcode = Opcode.SGET_OBJECT),
             opcode(Opcode.NEW_INSTANCE, location = MatchAfterImmediately()),
         ),
-    ).match()
+    ).matchAll(1..1).single()
     val method = selector.method
     val instructions = method.implementation!!.instructions
     val candidate = selector.instructionMatches[2]
