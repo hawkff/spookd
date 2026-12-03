@@ -14,6 +14,10 @@ public final class Logger {
     private Logger() {
     }
 
+    public static void printDebug(LogMessage message) {
+        print("DEBUG", null, message);
+    }
+
     public static void printInfo(LogMessage message) {
         print("INFO", null, message);
     }

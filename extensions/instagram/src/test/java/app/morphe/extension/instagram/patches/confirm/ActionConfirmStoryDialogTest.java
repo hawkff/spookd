@@ -8,7 +8,9 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.os.Looper;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 
 import org.junit.After;
@@ -19,16 +21,28 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 29, manifest = Config.NONE)
+@Config(sdk = 29, manifest = Config.NONE, shadows = ActionConfirmStoryDialogTest.PlatformDialogStyle.class)
 public class ActionConfirmStoryDialogTest {
+    // The app supplies IGDS theme classes. Keep the platform dialog and its callbacks real.
+    @Implements(value = InstagramPreferenceStyle.class, isInAndroidSdk = false)
+    public static class PlatformDialogStyle {
+        @Implementation
+        protected static Context dialogContext(Context base) {
+            return new ContextThemeWrapper(base, android.R.style.Theme_DeviceDefault_Light);
+        }
+    }
+
     private final Object component = new Object();
     private final Object presenter = new Object();
     private final Object session = new Object();
