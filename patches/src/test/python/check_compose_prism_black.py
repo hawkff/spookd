@@ -32,7 +32,9 @@ def check_compose_prism_black(base, opt_out, opt_in):
     assert cutoff == f"const/16 {high}, 0x1f"
     assert branch == f"if-ge {low}, {high}, {stock_label}", "API 31 must enter the stock literal"
     assert black == f"const-wide {low}, 0xff000000L", "API 30 must load black"
-    assert jump == f"goto {pack_label}", "API 30 must skip the stock literal"
+    assert jump in (f"goto {pack_label}", f"goto/16 {pack_label}", f"goto/32 {pack_label}"), (
+        "API 30 must jump to the shared packing shift"
+    )
     assert on[:native] + [stock_literal] + on[native + 8:] == stock, "Keep the native literal and continuation"
 
 
