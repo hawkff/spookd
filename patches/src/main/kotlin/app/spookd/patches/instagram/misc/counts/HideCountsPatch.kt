@@ -1,9 +1,9 @@
 package app.spookd.patches.instagram.misc.counts
 
 import app.spookd.patches.instagram.misc.settings.settingsPatch
-import app.spookd.patches.instagram.misc.story.uniqueMatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.spookd.patches.instagram.utils.feedUfiStateField
 import app.morphe.patcher.Fingerprint
@@ -13,9 +13,12 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.resource.ResourceType
+import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
+import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.util.addInstructionsAtControlFlowLabel
@@ -23,10 +26,11 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val HIDE_COUNTS = "$PATCHES_DESCRIPTOR/counts/HideCounts;"
 private const val TRUNCATE_AT = "Landroid/text/TextUtils\$TruncateAt;"
+private const val FUNCTION1 = "Lkotlin/jvm/functions/Function1;"
 
 // Feed action row state flags, by the label its toString() prints, and the HideCounts call that filters each.
 private val feedCountFlags = listOf(
@@ -54,10 +58,20 @@ private object FeedLikesRowFingerprint : Fingerprint(
     ),
 )
 
-// Builds every text of the Reels action rail; its int argument is the text's view id.
-private object ReelRailTextFingerprint : Fingerprint(
+// The like-count child calls the shared optional rail text builder; its int argument is the view id.
+private object ReelLikeCountTextCallFingerprint : Fingerprint(
+    parameters = listOf("L", "L", "L", FUNCTION1, "J", "J"),
     returnType = "L",
-    filters = listOf(string("android_purge_26_q2_ClipsUfiComponent_getUFITextComponent")),
+    filters = listOf(
+        string("ufi_count"),
+        resourceLiteral(ResourceType.ID, "like_count", location = MatchAfterImmediately()),
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT_RANGE,
+            parameters = listOf(TRUNCATE_AT, "L", "L", "L") + List(3) { "Ljava/lang/String;" } +
+                List(4) { FUNCTION1 } + listOf("F", "I", "J", "J", "J"),
+            returnType = "L",
+        ),
+    ),
 )
 
 // The social line type enum's liked-by constant.
@@ -82,57 +96,63 @@ val hideCountsPatch =
         dependsOn(settingsPatch)
 
         execute {
-            val feed = hideFeedCounts()
-            val reels = hideReelCounts()
-            // Liked-by lines only follow the counts they belong with.
-            if (feed) hideFeedLikedBy()
-            if (reels) hideReelLikedBy()
-            if (feed || reels) enableSettings("hideCounts")
+            hideFeedCounts()
+            hideReelCounts()
+            hideFeedLikedBy()
+            hideReelLikedBy()
+            enableSettings("hideCounts")
         }
     }
 
 /** Filters each count flag right before the feed action row state stores it. */
-private fun hideFeedCounts(): Boolean = feedCountFlags.count { (label, call) ->
-    val field = runCatching { feedUfiStateField(label) }.getOrNull() ?: return@count false
-    val write = Fingerprint(
-        returnType = field.definingClass,
-        filters = listOf(fieldAccess(reference = field, opcode = Opcode.IPUT_BOOLEAN)),
-    ).uniqueMatch() ?: return@count false
-    val index = write.instructionMatches.first().index
-    val flag = write.method.getInstruction(index).registersUsed.first()
-    // At the label, so other patches that branch to this store still pass through.
-    write.method.addInstructionsAtControlFlowLabel(
-        index,
-        """
-        invoke-static/range {v$flag .. v$flag}, $HIDE_COUNTS->$call(Z)Z
-        move-result v$flag
-        """.trimIndent(),
-    )
-    true
-} > 0
+private fun hideFeedCounts() {
+    feedCountFlags.forEach { (label, call) ->
+        val field = feedUfiStateField(label)
+        val write = Fingerprint(
+            definingClass = field.definingClass,
+            name = "<init>",
+            returnType = "V",
+            filters = listOf(fieldAccess(reference = field, opcode = Opcode.IPUT_BOOLEAN)),
+        ).match()
+        val index = write.instructionMatches.first().index
+        val flag = write.method.getInstruction(index).registersUsed.first()
+        // At the label, so other patches that branch to this store still pass through.
+        write.method.addInstructionsAtControlFlowLabel(
+            index,
+            """
+            invoke-static/range {v$flag .. v$flag}, $HIDE_COUNTS->$call(Z)Z
+            move-result v$flag
+            """.trimIndent(),
+        )
+    }
+}
 
 /** Leaves out the feed's likes row, and the likers its views line appends. */
 private fun hideFeedLikedBy() {
-    val row = FeedLikesRowFingerprint.uniqueMatch() ?: return
+    val row = FeedLikesRowFingerprint.match()
     val method = row.method
     val instructions = method.implementation!!.instructions
-    val branch = row.instructionMatches.last().index
-    // The likes branch starts by reading its state; Hide like buttons may have put its own check first.
-    val read = (branch + 1..minOf(branch + 8, instructions.size - 3)).firstOrNull {
+    val branch = row.instructionMatches.last()
+    // Keep the likes branch's opening instructions together for Hide like buttons in either patch order.
+    val read = (branch.index + 1..minOf(branch.index + 8, instructions.size - 3)).firstOrNull {
         instructions[it].opcode == Opcode.IGET_OBJECT && instructions[it + 1].opcode == Opcode.CONST_16
-    } ?: return
-    val at = read + 2
-    val scratch = runCatching { method.findFreeRegister(at) }.getOrNull()?.takeIf { it <= 255 } ?: return
+    } ?: throw PatchException("Feed likes text branch not found")
+    val emptyText = method.getInstruction(
+        method.getInstruction<BuilderOffsetInstruction>(branch.index).target.location.index,
+    )
+    if (emptyText.getReference<StringReference>()?.string != "") {
+        throw PatchException("Feed likes text branch does not fall back to empty text")
+    }
+    // The flag register is overwritten on both paths before its next read.
+    val flag = branch.instruction.registersUsed.single()
     method.addInstructionsWithLabels(
-        at,
+        read + 2,
         """
         invoke-static {}, $HIDE_COUNTS->hideLikedBy()Z
-        move-result v$scratch
-        if-eqz v$scratch, :keep_likes
-        const/16 v$scratch, 0x0
-        return-object v$scratch
+        move-result v$flag
+        if-nez v$flag, :empty_text
         """.trimIndent(),
-        ExternalLabel("keep_likes", method.getInstruction(at)),
+        ExternalLabel("empty_text", emptyText),
     )
 
     val formatter = row.instructionMatches[1].methodReference
@@ -142,7 +162,7 @@ private fun hideFeedLikedBy() {
         parameters = formatter.parameterTypes.map { it.toString() },
         returnType = formatter.returnType,
         filters = listOf(methodCall(smali = "Ljava/util/List;->isEmpty()Z")),
-    ).uniqueMatch() ?: return
+    ).match()
     val isEmpty = likers.instructionMatches.first()
     val list = isEmpty.instruction.registersUsed.single()
     likers.method.addInstructionsAtControlFlowLabel(
@@ -154,21 +174,26 @@ private fun hideFeedLikedBy() {
     )
 }
 
-/** Returns no text from the Reels rail text builder for a hidden count. */
-private fun hideReelCounts(): Boolean {
-    val method = ReelRailTextFingerprint.uniqueMatch()?.method ?: return false
-    val types = method.parameterTypes.map { it.toString() }
-    if (AccessFlags.STATIC.isSet(method.accessFlags) || types.firstOrNull() != TRUNCATE_AT || types.count { it == "I" } != 1) {
-        return false
+/** Omits an optional rail child without changing the separate button builders. */
+private fun hideReelCounts() {
+    val text = ReelLikeCountTextCallFingerprint.instructionMatches.last().methodReference
+    val types = text.parameterTypes.map { it.toString() }
+    val method = Fingerprint(
+        definingClass = text.definingClass,
+        name = text.name,
+        parameters = types,
+        returnType = text.returnType,
+    ).method
+    val viewIdParameter = 1 + types.indexOf("I")
+    val parameterRegisters = 1 + types.sumOf { if (it == "J") 2 else 1 }
+    if (!AccessFlags.PRIVATE.isSet(method.accessFlags) || method.implementation!!.registerCount - parameterRegisters < 2) {
+        throw PatchException("Unexpected Reel rail text builder")
     }
-    val viewId = 1 + types.takeWhile { it != "I" }.sumOf { if (it == "J" || it == "D") 2 else 1 }
-    val parameterRegisters = 1 + types.sumOf { if (it == "J" || it == "D") 2 else 1 }
-    if (method.implementation!!.registerCount - parameterRegisters < 2) return false
     method.addInstructionsWithLabels(
         0,
         """
         move-object/from16 v0, p1
-        move/from16 v1, p$viewId
+        move/from16 v1, p$viewIdParameter
         invoke-static {v0, v1}, $HIDE_COUNTS->hideReelCount(${TRUNCATE_AT}I)Z
         move-result v0
         if-eqz v0, :keep_count
@@ -177,7 +202,6 @@ private fun hideReelCounts(): Boolean {
         """.trimIndent(),
         ExternalLabel("keep_count", method.getInstruction(0)),
     )
-    return true
 }
 
 /**
@@ -186,32 +210,30 @@ private fun hideReelCounts(): Boolean {
  * like buttons also hooks, so either patch can run first.
  */
 private fun hideReelLikedBy() {
-    val likedBy = LikedByTypeFingerprint.uniqueMatch()?.instructionMatches?.last()?.fieldReference ?: return
+    val likedBy = LikedByTypeFingerprint.instructionMatches.last().fieldReference
     val selector = Fingerprint(
+        parameters = listOf(USER_SESSION_CLASS, "Lcom/instagram/feed/media/Media;", "L", "Ljava/lang/String;", "Ljava/lang/String;"),
         returnType = "L",
         filters = listOf(
-            string("android_purge_26_q3_MediaSocialContextViewUtil_getClipsViewerSocialContextModelFromMedia"),
+            string("mutual_follower"),
             fieldAccess(reference = likedBy, opcode = Opcode.SGET_OBJECT),
             opcode(Opcode.IF_NE, location = MatchAfterImmediately()),
+            fieldAccess(reference = likedBy, opcode = Opcode.SGET_OBJECT),
+            opcode(Opcode.NEW_INSTANCE, location = MatchAfterImmediately()),
         ),
-    ).uniqueMatch() ?: return
+    ).match()
     val method = selector.method
     val instructions = method.implementation!!.instructions
-    val candidate = selector.instructionMatches.last()
+    val candidate = selector.instructionMatches[2]
     val nextCandidate = method.getInstruction(
         method.getInstruction<BuilderOffsetInstruction>(candidate.index).target.location.index,
     )
-    val fallbackType = instructions.indices.firstOrNull {
-        it + 1 < instructions.size && instructions[it].opcode == Opcode.SGET_OBJECT &&
-            (instructions[it] as ReferenceInstruction).reference == likedBy &&
-            instructions[it + 1].opcode == Opcode.NEW_INSTANCE
-    } ?: return
+    val fallbackType = selector.instructionMatches[3].index
     // The fallback's eligibility check; Hide like buttons may have put its own check after it.
-    val eligible = (fallbackType - 1 downTo maxOf(1, fallbackType - 4)).firstOrNull {
+    val eligible = (fallbackType - 1 downTo maxOf(candidate.index + 1, fallbackType - 4)).firstOrNull {
         instructions[it].opcode == Opcode.IF_EQZ && instructions[it - 1].opcode == Opcode.MOVE_RESULT &&
             (instructions[it - 1] as OneRegisterInstruction).registerA == (instructions[it] as OneRegisterInstruction).registerA
-    } ?: return
-    if (eligible <= candidate.index) return
+    } ?: throw PatchException("Reel liked-by fallback gate not found")
     val eligibleRegister = (instructions[eligible] as OneRegisterInstruction).registerA
     val candidateRegister = candidate.instruction.registersUsed.first()
 
