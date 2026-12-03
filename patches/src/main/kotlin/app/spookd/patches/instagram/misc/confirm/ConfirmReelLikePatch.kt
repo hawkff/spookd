@@ -17,13 +17,39 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val STRING = "Ljava/lang/String;"
 private const val CLIP = "LX/04Dh;"
 private const val STILL_UNLIKED = "spookdReelLikeStillUnliked"
+
+private object ReelLikeMountFingerprint : Fingerprint(
+    definingClass = "LX/00YS;",
+    name = "A05",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("LX/00TX;", "LX/00YS;", "Ljava/lang/Object;"),
+)
+
+private object ReelLikeUnmountFingerprint : Fingerprint(
+    definingClass = "LX/00YS;",
+    name = "A02",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("Landroid/view/View;"),
+)
+
+private object ReelLikeDelegateEffectFingerprint : Fingerprint(
+    definingClass = "LX/07kC;",
+    name = "invoke",
+    returnType = "Ljava/lang/Object;",
+    parameters = emptyList(),
+)
 
 // The button's handler, not the gesture handler or the analytics method sharing these markers.
 private object ReelLikeTapFingerprint : Fingerprint(
@@ -53,6 +79,19 @@ val confirmReelLikePatch =
             if (AccessFlags.STATIC.isSet(method.accessFlags)) throw PatchException("Expected an instance Reel like tap")
             val handler = mutableClassDefBy(owner)
             if (handler.methods.any { it.name == STILL_UNLIKED }) throw PatchException("Duplicate Reel like state accessor")
+            val mount = ReelLikeMountFingerprint.matchAll(1..1).single().method
+            val unmount = ReelLikeUnmountFingerprint.matchAll(1..1).single().method
+            val effect = ReelLikeDelegateEffectFingerprint.matchAll(1..1).single().method
+            val code = effect.implementation!!.instructions
+            // useCallback1 replaces its delegate even when the mounted event handler is unchanged.
+            val store = code.indices.singleOrNull { index ->
+                index >= 3 && code[index].opcode == Opcode.IPUT_OBJECT &&
+                    (code[index] as ReferenceInstruction).reference.toString() == "LX/01Pk;->A00:LX/1Egl;" &&
+                    code[index - 3].opcode == Opcode.IGET_OBJECT &&
+                    (code[index - 3] as ReferenceInstruction).reference.toString() == "LX/01Pl;->A00:LX/01Pk;" &&
+                    (code[index - 3] as TwoRegisterInstruction).registerA == (code[index] as TwoRegisterInstruction).registerB
+            } ?: throw PatchException("Expected one Reel heart delegate replacement")
+            val delegate = code[store] as TwoRegisterInstruction
             // Read the same current repository state that ClipsLikeButtonUseCase uses when it binds.
             val stillUnliked = ImmutableMethod(
                 owner, STILL_UNLIKED, listOf(ImmutableMethodParameter(CLIP, emptySet(), null)), "Z",
@@ -99,6 +138,10 @@ val confirmReelLikePatch =
             )
             if (!added) throw PatchException("Reel like tap has too few registers")
             handler.methods.add(stillUnliked)
+            mount.addInstructions(0, "invoke-static/range {p2 .. p2}, $ACTION_CONFIRM->onReelLikeBindingChanged(Ljava/lang/Object;)V")
+            unmount.addInstructions(0, "invoke-static/range {p0 .. p0}, $ACTION_CONFIRM->onReelLikeBindingChanged(Ljava/lang/Object;)V")
+            effect.addInstructions(store, "invoke-static {v${delegate.registerB}, v${delegate.registerA}}, " +
+                "$ACTION_CONFIRM->onReelLikeDelegateChanged(Ljava/lang/Object;Ljava/lang/Object;)V")
             enableSettings("confirmReelLike")
         }
     }

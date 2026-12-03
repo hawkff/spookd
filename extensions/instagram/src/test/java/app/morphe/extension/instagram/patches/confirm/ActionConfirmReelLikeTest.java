@@ -49,4 +49,62 @@ public class ActionConfirmReelLikeTest {
                 ActionConfirm.reelLikeReplay(heart, asked, () -> false))));
         assertEquals(Arrays.asList(true, false, false, false, false), results);
     }
+
+    @Test
+    public void detachThenReattachCannotReviveAnApproval() {
+        Object view = new Object();
+        ActionConfirm.ReelLikeOrigin origin = new ActionConfirm.ReelLikeOrigin(view, new Object(), new Object(), List.of());
+        origin.onViewDetachedFromWindow(null);
+        origin.onViewAttachedToWindow(null);
+        assertDropped(origin);
+    }
+
+    @Test
+    public void nativeUnbindAndRemountInvalidateEvenWhenTheObjectsAreUnchanged() {
+        Object view = new Object();
+        ActionConfirm.ReelLikeOrigin origin = new ActionConfirm.ReelLikeOrigin(view, new Object(), new Object(), List.of());
+        origin.bindingChanged(new Object());
+        List<Object> sent = new ArrayList<>();
+        assertTrue(ActionConfirm.runConfirmed(view, origin.state, () -> origin.replay(() -> sent.add(view))));
+        assertEquals(List.of(view), sent);
+        origin.bindingChanged(view); // unmounted
+        origin.bindingChanged(view); // mounted with the exact same node and model
+        assertDropped(origin);
+    }
+
+    @Test
+    public void sameHolderReplacingXWithYThenXCannotReviveAnApproval() {
+        Object view = new Object();
+        Object holder = new Object();
+        Object tap = new Object();
+        ActionConfirm.ReelLikeOrigin origin = new ActionConfirm.ReelLikeOrigin(view, holder, tap, List.of(tap));
+        origin.delegateChanged(new Object(), new Object());
+        origin.delegateChanged(holder, tap);
+        List<Object> sent = new ArrayList<>();
+        assertTrue(ActionConfirm.runConfirmed(view, origin.state, () -> origin.replay(() -> sent.add(tap))));
+        assertEquals(List.of(tap), sent);
+        origin.delegateChanged(holder, new Object());
+        origin.delegateChanged(holder, tap);
+        assertDropped(origin);
+    }
+
+    @Test
+    public void aMissingBindingOrUnavailablePromptBlocksTheTapWithFeedback() {
+        List<String> feedback = new ArrayList<>();
+        Runnable notDone = () -> feedback.add("not done");
+        assertFalse(ActionConfirm.holdReelLike(null, () -> {
+            throw new AssertionError("Must not open a prompt for an unbound heart");
+        }, notDone));
+        ActionConfirm.ReelLikeOrigin origin = new ActionConfirm.ReelLikeOrigin(new Object(), new Object(), new Object(), List.of());
+        assertFalse(ActionConfirm.holdReelLike(origin, () -> false, notDone));
+        assertFalse(ActionConfirm.holdReelLike(origin, () -> { throw new IllegalStateException("cannot show"); }, notDone));
+        assertFalse(ActionConfirm.holdReelLike(origin, () -> true, notDone));
+        assertEquals(List.of("not done", "not done", "not done"), feedback);
+    }
+
+    private static void assertDropped(ActionConfirm.ReelLikeOrigin origin) {
+        List<Object> sent = new ArrayList<>();
+        assertFalse(ActionConfirm.runConfirmed(origin.view, origin.state, () -> origin.replay(() -> sent.add(origin.view))));
+        assertTrue(sent.isEmpty());
+    }
 }

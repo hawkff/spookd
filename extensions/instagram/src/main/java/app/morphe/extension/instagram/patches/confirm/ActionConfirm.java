@@ -28,6 +28,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -90,6 +92,7 @@ public final class ActionConfirm {
     private static final WeakHashMap<Object, Object> storyModels = new WeakHashMap<>();
     // The story-like switch as last read when a heart was created; binds only read this copy.
     private static boolean storyLikeTracking;
+    private static final List<ReelLikeOrigin> pendingReelLikes = new CopyOnWriteArrayList<>();
 
     private ActionConfirm() {
     }
@@ -180,22 +183,108 @@ public final class ActionConfirm {
         boolean replaying = view != null && pendingToken == view;
         try {
             if (!replaying && (!reelLikeNeedsConfirmation(refs, enabled, liked) || !Pref.confirmLike())) return true;
-            List<Object> state = reelLikeOrigin(view, refs, enabled, liked);
+            ReelLikeOrigin origin = reelLikeOrigin(view, refs, enabled, liked);
             if (replaying) {
-                return Boolean.TRUE.equals(reelLikeReplay(view, state,
+                return Boolean.TRUE.equals(reelLikeReplay(view, origin == null ? null : origin.state,
                         () -> Pref.confirmLike() && reelLikeStillUnliked(owner, refs)));
             }
-            if (state == null) return false;
-            Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
-            args[args.length - 2] = enabled;
-            args[args.length - 1] = liked;
-            ask(view, LIKE, str("spookd_confirm_like_title"), view, state,
-                    once(invoker(owner, name, refs[0], args)));
-            return false;
+            return holdReelLike(origin, () -> {
+                Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
+                args[args.length - 2] = enabled;
+                args[args.length - 1] = liked;
+                return askReelLike(view, origin, invoker(owner, name, refs[0], args));
+            }, ActionConfirm::reelLikeNotDone);
         } catch (Throwable t) {
             Logger.printException(() -> "allowReelLike failure", t);
             if (replaying) pendingDropped = true;
+            else reelLikeNotDone();
             return false;
+        }
+    }
+
+    static boolean holdReelLike(ReelLikeOrigin origin, Callable<Boolean> prompt, Runnable notDone) {
+        try {
+            if (origin != null && prompt.call()) return false;
+        } catch (Exception e) {
+            Logger.printException(() -> "Reel like prompt failed", e);
+        }
+        notDone.run();
+        return false;
+    }
+
+    private static void reelLikeNotDone() {
+        Utils.showToastShort(str("spookd_confirm_not_done"));
+    }
+
+    private static boolean askReelLike(View view, ReelLikeOrigin origin, Runnable rerun) {
+        Runnable close = once(() -> {
+            origin.invalidated = true;
+            pendingReelLikes.remove(origin);
+            view.removeOnAttachStateChangeListener(origin);
+        });
+        boolean shown = false;
+        try {
+            view.addOnAttachStateChangeListener(origin);
+            pendingReelLikes.add(origin);
+            shown = ask(view, LIKE, str("spookd_confirm_like_title"), view, origin.state, once(() -> {
+                try {
+                    origin.replay(rerun);
+                } finally {
+                    close.run();
+                }
+            }), close);
+            return shown;
+        } finally {
+            if (!shown) close.run();
+        }
+    }
+
+    /** Stock Litho mount and unmount. Only an outstanding Reel heart can be invalidated. */
+    public static void onReelLikeBindingChanged(Object view) {
+        if (pendingReelLikes.isEmpty()) return;
+        for (ReelLikeOrigin origin : pendingReelLikes) origin.bindingChanged(view);
+    }
+
+    /** Stock Litho memoized Function1 can change underneath the same mounted listener. */
+    public static void onReelLikeDelegateChanged(Object holder, Object tap) {
+        if (pendingReelLikes.isEmpty()) return;
+        for (ReelLikeOrigin origin : pendingReelLikes) origin.delegateChanged(holder, tap);
+    }
+
+    static final class ReelLikeOrigin implements View.OnAttachStateChangeListener {
+        final Object view;
+        final Object holder;
+        final Object tap;
+        final List<Object> state;
+        private volatile boolean invalidated;
+
+        ReelLikeOrigin(Object view, Object holder, Object tap, List<Object> state) {
+            this.view = view;
+            this.holder = holder;
+            this.tap = tap;
+            this.state = state;
+        }
+
+        void bindingChanged(Object view) {
+            if (this.view == view) invalidated = true;
+        }
+
+        void delegateChanged(Object holder, Object tap) {
+            if (this.holder == holder && this.tap != tap) invalidated = true;
+        }
+
+        void replay(Runnable rerun) {
+            if (invalidated) pendingDropped = true;
+            else rerun.run();
+        }
+
+        @Override
+        public void onViewAttachedToWindow(View view) {
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(View view) {
+            invalidated = true;
         }
     }
 
@@ -222,7 +311,7 @@ public final class ActionConfirm {
     }
 
     /** Read the click delegate the mounted heart uses now; its memoized wrapper can keep its identity on rebind. */
-    private static List<Object> reelLikeOrigin(View view, Object[] refs, boolean enabled, boolean liked)
+    private static ReelLikeOrigin reelLikeOrigin(View view, Object[] refs, boolean enabled, boolean liked)
             throws ReflectiveOperationException {
         if (view == null || !view.isAttachedToWindow() || !view.getGlobalVisibleRect(new Rect())) return null;
         Activity activity = activityFromContext(view.getContext());
@@ -237,7 +326,8 @@ public final class ActionConfirm {
             callback = reelStockField(callback, "A00");
         }
         if (!reelStockType(callback, "X.01Pl")) return null;
-        Object tap = reelStockField(reelStockField(callback, "A00"), "A00");
+        Object holder = reelStockField(callback, "A00");
+        Object tap = reelStockField(holder, "A00");
         if (!reelStockType(tap, "X.0JcX") || !Integer.valueOf(0x36).equals(reelStockField(tap, "$t"))) return null;
 
         Object component = reelStockField(tap, "A00");
@@ -253,7 +343,8 @@ public final class ActionConfirm {
                 || reelStockField(handler, "A05") != session || !Boolean.valueOf(enabled).equals(reelStockField(model, "A03"))
                 || !Boolean.valueOf(liked).equals(reelStockField(model, "A04"))
                 || Boolean.TRUE.equals(session.getClass().getMethod("isStopped").invoke(session))) return null;
-        return Arrays.asList(activity, window, node, event, tap, handler, session, clip, media, model, enabled, liked);
+        return new ReelLikeOrigin(view, holder, tap,
+                Arrays.asList(activity, window, node, event, holder, tap, handler, session, clip, media, model, enabled, liked));
     }
 
     private static boolean reelStockType(Object value, String name) {
