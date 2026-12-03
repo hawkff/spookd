@@ -11,7 +11,6 @@ import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
@@ -25,6 +24,7 @@ import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
+import app.spookd.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -149,11 +149,15 @@ private fun hookStoryLikeClick(): Boolean {
     modelEquals.classDef.fields.add(sourceItem.toMutable())
     // Both publishers call A0S; keep its first item-model read, not a second read at delivery.
     for (index in modelReturns.asReversed()) {
-        producer.addInstructions(index, """
+        // Untagged models retain the stock comparison when confirmation is off.
+        producer.addInstructionsWithLabels(index, """
+            invoke-static {}, $PREF_DESCRIPTOR->confirmStoryLike()Z
+            move-result v3
+            if-eqz v3, :return_model
             move-object/from16 v3, p0
             iget-object v3, v3, $STORY_ITEM_MODEL->A05:$REEL_ITEM
             iput-object v3, v6, $sourceItem
-        """.trimIndent())
+        """.trimIndent(), ExternalLabel("return_model", producer.getInstruction(index)))
     }
     producer.addInstruction(sourceRead.index + 1, "move-object/16 p0, v3")
     // StateFlow must not keep the previous model when a different item produces the same visual state.

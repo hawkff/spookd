@@ -35,12 +35,13 @@ public class ActionConfirmStoryDialogTest {
     private final Object displayedModel = new Object();
     private final Object displayedItem = new Object();
     private Object presenterItem = displayedItem;
+    private Object displayedSource = displayedItem;
     private int nativeClicks;
     private View heart;
     private final View.OnClickListener click = new View.OnClickListener() {
         @Override public void onClick(View view) {
             if (ActionConfirm.allowStoryLikeClick(view, this, component, presenter, session,
-                    displayedModel, presenterItem, displayedItem, false)) nativeClicks++;
+                    displayedModel, presenterItem, displayedSource, false)) nativeClicks++;
         }
     };
     private Class<?> utils;
@@ -72,6 +73,25 @@ public class ActionConfirmStoryDialogTest {
         SharedPref.setBooleanPref(Settings.CONFIRM_STORY_LIKE.key, savedConfirmation);
         ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", savedFeaturesOff);
         ReflectionHelpers.setStaticField(utils, "context", savedContext);
+    }
+
+    @Test
+    public void enablingConfirmationOnAnUntaggedStoryWaitsForANewModel() {
+        assertTrue(SharedPref.setBooleanPref(Settings.CONFIRM_STORY_LIKE.key, false));
+        displayedSource = null;
+        click.onClick(heart);
+        assertEquals(1, nativeClicks);
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+
+        assertTrue(SharedPref.setBooleanPref(Settings.CONFIRM_STORY_LIKE.key, true));
+        click.onClick(heart);
+        assertEquals(1, nativeClicks);
+        assertNull(ShadowAlertDialog.getLatestAlertDialog());
+
+        displayedSource = presenterItem;
+        click.onClick(heart);
+        assertTrue(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        assertEquals(1, nativeClicks);
     }
 
     @Test
