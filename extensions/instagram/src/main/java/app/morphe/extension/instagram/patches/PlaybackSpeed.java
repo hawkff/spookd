@@ -128,11 +128,12 @@ public final class PlaybackSpeed {
     public static void openPanel(Context context, Object media) {
         try {
             Object player = startedReel.get();
-            if (player == null || media == null || !matchesPlayingMedia(player, reelMedia(player), media)) {
+            Object source = player == null ? null : reelPlaybackSource(player);
+            if (source == null || media == null || !matchesPlayingMedia(player, reelMedia(player), media)) {
                 Utils.showToastShort(str("spookd_speed_panel_no_video"));
                 return;
             }
-            PlaybackSpeedPanel.show(context, player);
+            PlaybackSpeedPanel.showForReel(context, player, source);
         } catch (Throwable t) {
             Logger.printException(() -> "Failed to open the speed panel", t);
         }
@@ -148,7 +149,15 @@ public final class PlaybackSpeed {
         }
     }
 
+    static boolean isCurrentReelSource(Object player, Object source) {
+        return source != null && startedReel.get() == player && reelPlaybackSource(player) == source;
+    }
+
     // The bodies below are replaced at patch time with calls into Instagram's video player.
+    private static Object reelPlaybackSource(Object player) {
+        return null;
+    }
+
     static Object playingContent(Object player) {
         return null;
     }
