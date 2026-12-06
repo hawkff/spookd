@@ -21,7 +21,7 @@ val themePatch =
         name = "Theme",
         description =
             "Adds Material You and AMOLED controls to spookd settings " +
-                "on Android 12 and later. On Android 8–11, it applies a fixed " +
+                "on Android 12 and later. On Android 9–11, it applies a fixed " +
                 "Material You-style theme or an optional AMOLED theme.",
         default = true,
     ) {
@@ -30,10 +30,10 @@ val themePatch =
         val amoled by booleanOption(
             key = "amoled",
             default = false,
-            title = "Pure-black AMOLED theme for Android 8–11",
+            title = "Pure-black AMOLED theme for Android 9–11",
             description =
                 "Use a fixed pure-black AMOLED theme instead of the fixed Material " +
-                    "You-style theme on Android 8–11. On Android 12 and later, use " +
+                    "You-style theme on Android 9–11. On Android 12 and later, use " +
                     "the AMOLED control in spookd settings.",
         )
 
