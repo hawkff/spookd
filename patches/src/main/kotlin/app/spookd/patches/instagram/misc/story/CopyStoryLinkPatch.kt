@@ -19,71 +19,91 @@ import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val STORY_LINK_CLASS = "$PATCHES_DESCRIPTOR/story/StoryLink;"
 private const val CHAR_SEQUENCE = "Ljava/lang/CharSequence;"
 private const val DISMISS_LISTENER = "Landroid/content/DialogInterface\$OnDismissListener;"
 
-// Anchors of the two story menu click handlers handleStoryButtonPatch already hooks.
-private val HOOKED_STORY_MENU_CLICK_STRINGS = setOf("explore_viewer", "story_interactions/bulk_story_like/")
-
 private fun storyLinkStub(name: String) = Fingerprint(definingClass = STORY_LINK_CLASS, name = name)
 
-/**
- * The menu of your own highlight is built from its own two entry lists and click handler in the story menu class.
- * Optional: when a part is not found, that menu goes without the entry.
- */
 private fun addOwnerHighlightMenuHooks(reelType: String) {
     val menuClass = OnCLickStoryButtonFingerprint.originalClassDef
     val menuType = menuClass.type
-    // The class's only methods returning an ArrayList: with a reel group (A05) or without (A04).
-    val entryLists = listOf(listOf(menuType), listOf(menuType, "L")).map { parameters ->
-        Fingerprint(definingClass = menuType, returnType = "Ljava/util/ArrayList;", parameters = parameters)
-            .matchOrNull()?.method ?: return
-    }
-    val click = Fingerprint(
+    val listType = "Ljava/util/ArrayList;"
+    val sheet = Fingerprint(
         definingClass = menuType,
+        isStatic = false,
         returnType = "V",
-        strings = listOf("user_paused_video", "[INTERNAL] Resume Playback"),
-        custom = { method, _ ->
-            AccessFlags.STATIC.isSet(method.accessFlags) && method.implementation?.instructions?.none {
-                it.getReference<StringReference>()?.string in HOOKED_STORY_MENU_CLICK_STRINGS
-            } == true
-        },
-    ).matchOrNull()?.method ?: return
+        strings = listOf("ReelOptionsOverflowHelper"),
+        filters = listOf(
+            methodCall(definingClass = menuType, parameters = listOf(menuType), returnType = listType, opcode = Opcode.INVOKE_STATIC),
+            methodCall(definingClass = menuType, returnType = listType, opcode = Opcode.INVOKE_STATIC),
+        ),
+    ).matchAll(1..1).single()
+    val (first, second) = sheet.instructionMatches
+    val code = sheet.method.instructions
+    val join = first.index + 2
+    val jump = code[second.index + 2] as? BuilderOffsetInstruction
+    if (jump?.opcode !in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32) || jump?.target?.location?.index != join ||
+        code[first.index + 1].opcode != Opcode.MOVE_RESULT_OBJECT || code[second.index + 1].opcode != Opcode.MOVE_RESULT_OBJECT
+    ) throw PatchException("Expected both owner highlight lists to meet before the sheet reads them")
+    val listRegister = code[first.index + 1].registersUsed.single()
+    if (code[second.index + 1].registersUsed.single() != listRegister ||
+        code[join].opcode != Opcode.INVOKE_VIRTUAL || code[join].registersUsed.singleOrNull() != listRegister ||
+        code[join].getReference<MethodReference>()?.toString() !in setOf(
+            "Ljava/util/AbstractCollection;->iterator()Ljava/util/Iterator;",
+            "Ljava/util/AbstractCollection;->isEmpty()Z",
+        )
+    ) throw PatchException("Expected a single highlight menu list at the join")
 
-    val fields = menuClass.instanceFields
-    val sessionField = fields.singleOrNull { it.type == USER_SESSION_CLASS } ?: return
-    val itemField = fields.singleOrNull { it.type == REEL_ITEM_CLASS } ?: return
-    val reelField = fields.singleOrNull { it.type == reelType } ?: return
-    val dismissField = fields.singleOrNull { it.type == DISMISS_LISTENER } ?: return
+    // Follow the listener installed for each entry, rather than matching localized menu text.
+    val rowListener = code.filter { it.opcode == Opcode.NEW_INSTANCE }
+        .mapNotNull { it.getReference<TypeReference>()?.type }.distinct().mapNotNull { classDefByOrNull(it) }
+        .single { "Landroid/view/View\$OnClickListener;" in it.interfaces }
+    val onClick = rowListener.methods.single { it.name == "onClick" && it.parameterTypes == listOf("Landroid/view/View;") }
+    val target = onClick.implementation!!.instructions.mapNotNull { it.getReference<MethodReference>() }.distinct()
+        .single { it.definingClass == menuType && it.returnType == "V" && CHAR_SEQUENCE in it.parameterTypes &&
+            DISMISS_LISTENER in it.parameterTypes }
+    val click = mutableClassDefBy(menuType).methods.single { it == target && AccessFlags.STATIC.isSet(it.accessFlags) }
+    fun menuField(type: String) = menuClass.instanceFields.singleOrNull { it.type == type }
+        ?: throw PatchException("Expected one highlight menu field of type $type")
+    val sessionField = menuField(USER_SESSION_CLASS)
+    val itemField = menuField(REEL_ITEM_CLASS)
+    val reelField = menuField(reelType)
+    val dismissField = menuField(DISMISS_LISTENER)
     val mediaField = click.instructions.mapNotNull { it.getReference<FieldReference>() }
         .filter { it.definingClass == REEL_ITEM_CLASS && it.type == MEDIA_CLASS_NAME }
         .distinctBy { it.toString() }
-        .singleOrNull() ?: return
+        .singleOrNull() ?: throw PatchException("Expected the highlight item's media field")
     val parameters = click.parameterTypes.map { it.toString() }
-    val textParameter = parameters.indexOfLast { it == CHAR_SEQUENCE }
-    val menuParameter = parameters.indexOfLast { it == menuType }
-    val dismissParameter = parameters.indices.singleOrNull { parameters[it] == DISMISS_LISTENER } ?: return
-    // Static with no wide parameters, so pN is parameter N; v0..v2 are free at method entry.
-    if (textParameter < 0 || menuParameter < 0 || parameters.any { it == "J" || it == "D" } || click.p0Register < 3) {
-        return
+    fun parameter(type: String) = parameters.indices.singleOrNull { parameters[it] == type }
+        ?: throw PatchException("Expected one highlight menu click parameter of type $type")
+    val textParameter = parameter(CHAR_SEQUENCE)
+    val menuParameter = parameter(menuType)
+    val dismissParameter = parameter(DISMISS_LISTENER)
+    if (parameters.any { it == "J" || it == "D" } || click.p0Register < 3) {
+        throw PatchException("Unexpected highlight menu click registers")
     }
 
     storyLinkStub("menuSessionNative").method.addInstructions(
@@ -111,28 +131,27 @@ private fun addOwnerHighlightMenuHooks(reelType: String) {
         return-object p0
         """.trimIndent(),
     )
-    entryLists.forEach { list ->
-        list.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN_OBJECT }.reversed().forEach {
-            val register = (it.value as OneRegisterInstruction).registerA
-            list.addInstruction(
-                it.index,
-                "invoke-static/range {v$register .. v$register}, $STORY_LINK_CLASS->" +
-                    "addOwnerHighlightMenuItem(Ljava/util/ArrayList;)V",
-            )
-        }
-    }
+    sheet.method.addInstructionsAtControlFlowLabel(
+        join,
+        "invoke-static/range {v$listRegister .. v$listRegister}, $STORY_LINK_CLASS->addOwnerHighlightMenuItem($listType)V",
+    )
     // Like Instagram's own entries, a handled entry clears the menu's dismiss listener and resumes the story itself.
     click.addInstructionsWithLabels(
         0,
         """
         move-object/from16 v0, p$textParameter
-        move-object/from16 v1, p$menuParameter
-        move-object/from16 v2, p$dismissParameter
-        invoke-static {v0, v1, v2}, $STORY_LINK_CLASS->onOwnerHighlightMenuClick(${CHAR_SEQUENCE}Ljava/lang/Object;$DISMISS_LISTENER)Z
+        invoke-static {v0}, $STORY_LINK_CLASS->isOwnerHighlightMenuItem($CHAR_SEQUENCE)Z
         move-result v0
         if-eqz v0, :spookd_original
+        move-object/from16 v1, p$menuParameter
+        move-object/from16 v2, p$dismissParameter
+        if-eqz v2, :spookd_done
+        iget-object v0, v1, $dismissField
+        if-ne v0, v2, :spookd_done
         const/4 v0, 0x0
         iput-object v0, v1, $dismissField
+        invoke-static {v1, v2}, $STORY_LINK_CLASS->onOwnerHighlightMenuClick(Ljava/lang/Object;$DISMISS_LISTENER)V
+        :spookd_done
         return-void
         """.trimIndent(),
         ExternalLabel("spookd_original", click.getInstruction(0)),
@@ -157,20 +176,17 @@ val copyStoryLinkPatch =
                     it.name == "getId" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;" &&
                         !AccessFlags.STATIC.isSet(it.accessFlags)
                 } == true
-            }
-            // Optional: without it a highlight item copies its own story link.
-            if (reelModelField != null) {
-                storyLinkStub("reelIdNative").method.addInstructions(
-                    0,
-                    """
-                    check-cast p0, $reelType
-                    iget-object p0, p0, $reelModelField
-                    invoke-virtual {p0}, ${reelModelField.type}->getId()Ljava/lang/String;
-                    move-result-object p0
-                    return-object p0
-                    """.trimIndent(),
-                )
-            }
+            } ?: throw PatchException("Expected one highlight reel ID source")
+            storyLinkStub("reelIdNative").method.addInstructions(
+                0,
+                """
+                check-cast p0, $reelType
+                iget-object p0, p0, $reelModelField
+                invoke-virtual {p0}, ${reelModelField.type}->getId()Ljava/lang/String;
+                move-result-object p0
+                return-object p0
+                """.trimIndent(),
+            )
             addOwnerHighlightMenuHooks(reelType)
 
             enableSettings("copyStoryLink")

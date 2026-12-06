@@ -9,6 +9,7 @@ package app.morphe.extension.instagram.patches.story;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.content.DialogInterface;
+import android.text.SpannableString;
 
 import java.util.ArrayList;
 
@@ -56,6 +57,10 @@ public final class StoryLink {
             } catch (Exception ignored) {
             }
         }
+        dismiss(onDismiss);
+    }
+
+    private static void dismiss(DialogInterface.OnDismissListener onDismiss) {
         try {
             if (onDismiss != null) onDismiss.onDismiss(null);
         } catch (Exception e) {
@@ -63,23 +68,29 @@ public final class StoryLink {
         }
     }
 
-    /** End of the entry lists of your own highlight's menu, on the main thread. */
+    // The menu displays toString() but passes the original CharSequence to its click listener.
+    private static final class OwnerEntry extends SpannableString {
+        OwnerEntry(String label) { super(label); }
+    }
+
+    public static boolean isOwnerHighlightMenuItem(CharSequence entry) {
+        return entry instanceof OwnerEntry;
+    }
+
+    /** Adds the entry to the selected owner menu list. */
     public static void addOwnerHighlightMenuItem(ArrayList<CharSequence> items) {
         try {
-            if (showMenuItem()) items.add(str("spookd_copy_story_link"));
+            if (showMenuItem()) items.add(new OwnerEntry(str("spookd_copy_story_link")));
         } catch (Exception e) {
             Logger.printException(() -> "Failed to add Copy story link to the highlight menu", e);
         }
     }
 
-    /** Start of your own highlight's menu click handler, on the main thread; true when the entry was ours. */
-    public static boolean onOwnerHighlightMenuClick(CharSequence text, Object menu,
-                                                    DialogInterface.OnDismissListener onDismiss) {
-        try {
-            if (text == null || !text.toString().equals(str("spookd_copy_story_link"))) return false;
-        } catch (Exception e) {
-            Logger.printException(() -> "Failed to read the highlight menu entry", e);
-            return false;
+    /** The owner sheet hands off its dismiss listener before calling this method. */
+    public static void onOwnerHighlightMenuClick(Object menu, DialogInterface.OnDismissListener onDismiss) {
+        if (!showMenuItem()) {
+            dismiss(onDismiss);
+            return;
         }
         UserSession session = null;
         Object media = null;
@@ -92,7 +103,6 @@ public final class StoryLink {
             Logger.printException(() -> "Failed to read the highlight menu's story", e);
         }
         copy(session, media, reel, onDismiss);
-        return true;
     }
 
     private static boolean isHighlight(String reelId) {
