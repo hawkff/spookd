@@ -288,6 +288,8 @@ final class PlaybackSpeedPanel {
                 StoryPlayback.setSpeed(player, speed);
             } else {
                 PlaybackSpeed.setSpeed(player, speed);
+                // Do not remember this pick for a request bound during the native call.
+                if (!canUsePlayer()) return;
                 PlaybackSpeed.onPanelSpeedPicked(player, speed);
             }
             for (int i = 0; i < speeds.length; i++) {
