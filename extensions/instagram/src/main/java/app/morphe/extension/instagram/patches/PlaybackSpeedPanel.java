@@ -40,7 +40,6 @@ final class PlaybackSpeedPanel {
     private final Context context;
     private final Activity host;
     private final Object player;
-    // A story player instead of a Reels or feed player.
     private final boolean story;
     private final DialogInterface.OnDismissListener onClose;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -50,6 +49,9 @@ final class PlaybackSpeedPanel {
     private final TextView duration;
     private final SeekBar bar;
     private final TextView[] speeds = new TextView[PlaybackSpeed.PRESETS.length];
+    private Object reelSource;
+    // A Reel can be bound before its duration is known.
+    private int reelDurationRetries = 10;
     private boolean dragging;
     private boolean disposed;
     private Dialog dialog;
@@ -92,30 +94,32 @@ final class PlaybackSpeedPanel {
         public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
     };
 
-    private PlaybackSpeedPanel(Context context, Activity host, Object player, boolean story,
+    private PlaybackSpeedPanel(Context context, Activity host, Object player, boolean story, Object reelSource,
                                DialogInterface.OnDismissListener onClose) {
         this.context = context;
         this.host = host;
         this.player = player;
         this.story = story;
+        this.reelSource = reelSource;
         this.onClose = onClose;
         position = label();
         duration = label();
         bar = new SeekBar(context);
     }
 
-    static void show(Context context, Object player) {
-        show(context, player, false, null);
+    static void showForReel(Context context, Object player, Object reelSource) {
+        show(context, player, false, reelSource, null);
     }
 
     static void showForStory(Context context, Object player, DialogInterface.OnDismissListener onClose) {
-        show(context, player, true, onClose);
+        show(context, player, true, null, onClose);
     }
 
-    private static void show(Context context, Object player, boolean story, DialogInterface.OnDismissListener onClose) {
+    private static void show(Context context, Object player, boolean story, Object reelSource,
+                             DialogInterface.OnDismissListener onClose) {
         Context themed = InstagramPreferenceStyle.dialogContext(context);
         Activity host = context instanceof Activity ? (Activity) context : null;
-        new PlaybackSpeedPanel(themed, host, player, story, onClose).open();
+        new PlaybackSpeedPanel(themed, host, player, story, reelSource, onClose).open();
     }
 
     private void open() {
@@ -221,12 +225,24 @@ final class PlaybackSpeedPanel {
         if (host != null) host.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
     }
 
-    // False once the player is released, which reports no duration, which stops the refresh.
+    private boolean canUsePlayer() {
+        if (disposed) return false;
+        if (story) return true;
+        if (PlaybackSpeed.isCurrentReelSource(player, reelSource)) return true;
+        // Losing the request is terminal even if the same player later starts again.
+        reelSource = null;
+        bar.setEnabled(false);
+        handler.removeCallbacks(refresh);
+        return false;
+    }
+
     private boolean update() {
         try {
+            if (!canUsePlayer()) return false;
             int total = durationMs();
             bar.setEnabled(total > 0);
-            if (total <= 0) return false;
+            if (total <= 0) return !story && reelDurationRetries-- > 0;
+            reelDurationRetries = 0;
             duration.setText(PlaybackSpeed.formatTime(total));
             if (dragging) return true;
             int current = positionMs();
@@ -243,6 +259,7 @@ final class PlaybackSpeedPanel {
 
     private void seek(int positionMs) {
         try {
+            if (!canUsePlayer()) return;
             if (story) StoryPlayback.seekTo(player, positionMs);
             else PlaybackSpeed.seekTo(player, positionMs, false);
         } catch (Throwable t) {
@@ -252,6 +269,7 @@ final class PlaybackSpeedPanel {
 
     private void skip(int deltaMs) {
         try {
+            if (!canUsePlayer()) return;
             int total = durationMs();
             if (total <= 0) return;
             int target = PlaybackSpeed.seekTarget(positionMs(), deltaMs, total);
@@ -265,6 +283,7 @@ final class PlaybackSpeedPanel {
 
     private void pickSpeed(float speed) {
         try {
+            if (!canUsePlayer()) return;
             if (story) {
                 StoryPlayback.setSpeed(player, speed);
             } else {

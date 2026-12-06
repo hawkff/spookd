@@ -243,11 +243,19 @@ val defaultPlaybackSpeedPatch =
                 strings = listOf("video_cached", "warmed"),
             ).method.addInstruction(0, "invoke-direct/range {p0 .. p0}, $onStarted")
 
-            replaceStub("playingContent", """
+            // Native state copies retain this request, but a new Reel prepare creates a new one.
+            replaceStub("reelPlaybackSource", """
                 check-cast p0, $owner
                 iget-object p0, p0, $stateField
                 if-eqz p0, :none
                 iget-object p0, p0, $sourceField
+                :none
+                return-object p0
+            """)
+            replaceStub("playingContent", """
+                invoke-static {p0}, $PLAYBACK_SPEED_CLASS->reelPlaybackSource($OBJECT)$OBJECT
+                move-result-object p0
+                check-cast p0, $source
                 if-eqz p0, :none
                 iget-object p0, p0, $contentField
                 :none
