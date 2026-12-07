@@ -268,7 +268,7 @@ public final class InstantPublicCaptureTest {
     }
 
     @Implements(DocumentsProvider.class)
-    public static final class LegacyDocumentsQueryShadow {
+    public static final class LegacyDocumentsQueryShadow extends org.robolectric.shadows.ShadowContentProvider {
         @RealObject private DocumentsProvider provider;
 
         // Robolectric dispatches the legacy overload directly instead of ContentResolver's Bundle adapter.
