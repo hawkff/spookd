@@ -5,6 +5,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNotNull;
 
 import android.content.Context;
 import android.content.ContentResolver;
@@ -198,6 +200,38 @@ public final class InstantPublicCaptureTest {
     }
 
     @Test
+    public void missingFolderFailsExactlyOnceOnTheDownloadExecutorWithoutQuietUi() throws Exception {
+        Uri tree = StorageUtils.getDownloadTreeUri();
+        assertNotNull(tree);
+        int flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        app.getContentResolver().releasePersistableUriPermission(tree, flags);
+        Field launcher = StorageUtils.class.getDeclaredField("storageAccessLauncher");
+        launcher.setAccessible(true);
+        StorageUtils.StorageAccessLauncher previous = (StorageUtils.StorageAccessLauncher) launcher.get(null);
+        AtomicInteger pickerRequests = new AtomicInteger();
+        StorageUtils.setStorageAccessLauncher(context -> pickerRequests.incrementAndGet());
+        try {
+            assertFalse(StorageUtils.checkStoragePermissions());
+            Thread caller = Thread.currentThread();
+            Result result = new Result(1);
+            new MediaDownloader(app).enqueue(request("no-grant.jpg", result));
+            result.await();
+            assertEquals(1, result.ended.get());
+            assertEquals(1, result.errors.get());
+            assertEquals(0, result.started.get());
+            assertEquals(0, result.saved.get());
+            assertTrue(result.failures.get(0) instanceof IOException);
+            assertEquals(1, result.endedThreads.size());
+            assertNotSame(caller, result.endedThreads.get(0));
+            assertEquals(0, pickerRequests.get());
+            assertEquals(0, provider.created);
+        } finally {
+            StorageUtils.setStorageAccessLauncher(previous);
+            app.getContentResolver().takePersistableUriPermission(tree, flags);
+        }
+    }
+
+    @Test
     public void clearWaitsForPublicationAlreadyHoldingTheCaptureLock() throws Exception {
         provider.opening = new CountDownLatch(1);
         provider.releaseOpen = new CountDownLatch(1);
@@ -244,6 +278,7 @@ public final class InstantPublicCaptureTest {
         final AtomicInteger started = new AtomicInteger(), ended = new AtomicInteger();
         final AtomicInteger saved = new AtomicInteger(), errors = new AtomicInteger();
         final List<Boolean> callbackLocks = new ArrayList<>();
+        final List<Thread> endedThreads = new ArrayList<>();
         final List<Throwable> failures = java.util.Collections.synchronizedList(new ArrayList<>());
         Result(int count) {
             done = new CountDownLatch(count);
@@ -254,6 +289,7 @@ public final class InstantPublicCaptureTest {
             started.incrementAndGet();
         }
         @Override public void ended(boolean success, Uri document, Throwable error) {
+            endedThreads.add(Thread.currentThread());
             callbackLocks.add(Thread.holdsLock(store));
             ended.incrementAndGet();
             if (success) saved.incrementAndGet();

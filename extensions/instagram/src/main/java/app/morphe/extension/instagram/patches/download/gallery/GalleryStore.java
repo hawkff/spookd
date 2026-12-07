@@ -8,6 +8,8 @@ import android.media.MediaMetadataRetriever;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -173,6 +175,28 @@ public final class GalleryStore {
         }
     }
 
+    /** Called under the publication lock: restored variants match only the same identity and bytes. */
+    private boolean hasCaptureContent(GalleryItem item, long size, String hash) {
+        List<String> args = new ArrayList<>();
+        String accountWhere = item.accountId == null ? "account_id IS NULL" : "account_id = ?";
+        if (item.accountId != null) args.add(item.accountId);
+        args.add(item.mediaId);
+        args.add(item.tab.name().toLowerCase(Locale.ROOT));
+        args.add(item.kind);
+        args.add(String.valueOf(size));
+        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE " + accountWhere
+                + " AND media_id = ? AND tab = ? AND kind = ? AND size_bytes = ?", args.toArray(new String[0]))) {
+            while (c.moveToNext()) {
+                try (InputStream in = new FileInputStream(new File(dir, c.getString(0)))) {
+                    if (hash.equals(GalleryArchive.hash(in))) return true;
+                } catch (IOException ignored) {
+                    // An unreadable existing file must not discard a readable restored copy.
+                }
+            }
+        }
+        return false;
+    }
+
     /** Orders a staged public capture's publication against the same explicit deletion token. */
     public synchronized void publishCapture(long epoch, DownloadRequest.Publication publication) throws Exception {
         if (epoch != captureEpoch.get()) throw new IOException("The gallery changed during the capture");
@@ -227,12 +251,12 @@ public final class GalleryStore {
     /** {@link #publish}, also deleting the part and failing when the gallery was cleared after {@code startedEpoch}. */
     public long publish(File part, GalleryItem item, String subFolder, String fileName,
                         Conflict conflict, Long startedEpoch) throws IOException {
-        return publish(part, item, subFolder, fileName, conflict, startedEpoch, null);
+        return publish(part, item, subFolder, fileName, conflict, startedEpoch, null, null);
     }
 
-    /** {@link #publish} that keeps an imported item's {@code savedAt}; null saves it as now. */
+    /** Keeps an imported item's {@code savedAt}; {@code hash} is the hash computed while copying its bytes. */
     long publish(File part, GalleryItem item, String subFolder, String fileName,
-                 Conflict conflict, Long startedEpoch, Long savedAt) throws IOException {
+                 Conflict conflict, Long startedEpoch, Long savedAt, String hash) throws IOException {
         try {
             if (!part.isFile()) throw new IOException("Missing " + part);
             Long durationMs = GalleryItem.PHOTO.equals(item.kind) ? null : durationMs(part);
@@ -242,9 +266,8 @@ public final class GalleryStore {
                 if (startedEpoch != null && startedEpoch != clearEpoch) {
                     throw new IOException("The gallery was cleared during the download");
                 }
-                // Restore rechecks identity here; edited copies have no restored timestamp and stay distinct.
-                if (savedAt != null && item.tab == GalleryTab.INSTANTS
-                        && hasCapture(item.accountId, item.mediaId, item.tab, item.kind)) {
+                // Restore preserves edited variants and rechecks duplicates atomically with publication.
+                if (savedAt != null && item.tab == GalleryTab.INSTANTS && hasCaptureContent(item, size, hash)) {
                     part.delete();
                     return -1;
                 }

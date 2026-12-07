@@ -103,7 +103,7 @@ final class GalleryArchive {
     /** Counts of one import, kept up to date while it runs, so a failure part way can still report them. */
     static final class Result {
         int imported;
-        /** Already in the gallery, by media id and kind or by identical bytes. */
+        /** Already saved: Instants match account, media, kind and bytes; other downloads match id/kind or bytes. */
         int duplicates;
         int failed;
     }
@@ -231,8 +231,8 @@ final class GalleryArchive {
 
     /**
      * Merges the backup in {@code in}, closed when done, into the store, counting into
-     * {@code result}: an item whose media id and kind, or whose bytes, are already saved is skipped. Throws
-     * {@link InvalidBackup} before importing anything when the manifest is missing or damaged.
+     * {@code result}: Instants match account, media id, kind and bytes; other downloads match media id/kind
+     * or identical bytes. Throws {@link InvalidBackup} before importing anything when the manifest is missing or damaged.
      */
     static void read(GalleryStore store, InputStream in, Result result, BiConsumer<Integer, Integer> progress)
             throws IOException {
@@ -272,9 +272,8 @@ final class GalleryArchive {
                     current = item;
                     progress.accept(++done, total);
                     String mediaId = item.item.mediaId;
-                    boolean duplicate = item.item.tab == GalleryTab.INSTANTS
-                            ? store.hasCapture(item.item.accountId, mediaId, item.item.tab, item.item.kind)
-                            : mediaId != null && !mediaId.isEmpty() && store.hasMedia(mediaId, item.item.kind);
+                    boolean duplicate = item.item.tab != GalleryTab.INSTANTS
+                            && mediaId != null && !mediaId.isEmpty() && store.hasMedia(mediaId, item.item.kind);
                     if (duplicate) {
                         drain(zip, maxFileBytes);
                         current = null;
@@ -302,7 +301,7 @@ final class GalleryArchive {
 
     /**
      * Copies {@code in} into a new gallery item and returns its id, or -1, keeping nothing, when the
-     * gallery already has these bytes. Throws, keeping nothing, for a file over {@code maxFileBytes} or
+     * gallery already has these bytes (under the same capture identity for Instants). Throws for a file over {@code maxFileBytes} or
      * one that would leave less than {@link #MIN_FREE_BYTES} free.
      */
     static long add(GalleryStore store, Duplicates duplicates, long epoch, InputStream in, GalleryItem item,
@@ -316,7 +315,7 @@ final class GalleryArchive {
             part.delete();
             return -1;
         }
-        long id = store.publish(part, item, subFolder, fileName, GalleryStore.Conflict.RENAME, epoch, savedAt);
+        long id = store.publish(part, item, subFolder, fileName, GalleryStore.Conflict.RENAME, epoch, savedAt, hash);
         if (id != -1) duplicates.add(size, hash);
         return id;
     }

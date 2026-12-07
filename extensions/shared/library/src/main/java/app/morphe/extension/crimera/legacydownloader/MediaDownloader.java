@@ -103,10 +103,12 @@ public class MediaDownloader {
                 && !StorageUtils.checkStoragePermissions()) {
             // Automatic requests must never open a folder picker, even if a grant was revoked while queued.
             if (batch.stream().anyMatch(request -> !request.quiet)) StorageUtils.allowStorageAccess();
-            for (DownloadRequest request : batch) {
-                if (request.tracker != null) request.tracker.ended(false, null,
-                        new IOException("Download folder access is missing"));
-            }
+            executor.execute(() -> {
+                for (DownloadRequest request : batch) {
+                    if (request.tracker != null) request.tracker.ended(false, null,
+                            new IOException("Download folder access is missing"));
+                }
+            });
             return;
         }
         executor.execute(() -> {
