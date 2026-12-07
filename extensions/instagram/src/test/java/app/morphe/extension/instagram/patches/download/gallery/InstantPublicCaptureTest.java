@@ -27,6 +27,9 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.shadows.ShadowContentResolver;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -46,7 +49,7 @@ import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 29, manifest = Config.NONE)
+@Config(sdk = 29, manifest = Config.NONE, shadows = InstantPublicCaptureTest.LegacyDocumentsQueryShadow.class)
 public final class InstantPublicCaptureTest {
     private static final String AUTHORITY = "instants.capture.test";
     private static final int TIMEOUT_SECONDS = 30;
@@ -264,20 +267,27 @@ public final class InstantPublicCaptureTest {
         }
     }
 
+    @Implements(DocumentsProvider.class)
+    public static final class LegacyDocumentsQueryShadow {
+        @RealObject private DocumentsProvider provider;
+
+        // Robolectric dispatches the legacy overload directly instead of ContentResolver's Bundle adapter.
+        @Implementation
+        protected Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sort) {
+            Bundle args = new Bundle();
+            args.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection);
+            args.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs);
+            args.putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, sort);
+            return provider.query(uri, projection, args, null);
+        }
+    }
+
     public static final class PublicDocuments extends DocumentsProvider {
         File directory;
         volatile boolean failOpen;
         volatile int created, deleted;
         CountDownLatch opening, releaseOpen;
         @Override public boolean onCreate() { return true; }
-        // Robolectric dispatches the legacy overload directly instead of ContentResolver's Bundle adapter.
-        @Override public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sort) {
-            Bundle args = new Bundle();
-            args.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection);
-            args.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs);
-            args.putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, sort);
-            return super.query(uri, projection, args, null);
-        }
         @Override public Cursor queryRoots(String[] projection) { return new MatrixCursor(new String[]{"root_id"}); }
         private MatrixCursor rows() {
             return new MatrixCursor(new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
