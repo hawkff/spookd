@@ -98,11 +98,13 @@ public final class PrivateGalleryActivity {
     private static final Executor JOBS = Executors.newSingleThreadExecutor();
     private static final String DMS = "dms";
     private static final String IMPORTED = "imported";
+    public static final String EXTRA_SOURCE = "gallery_source";
     /** Null is All; the rest are {@link GalleryStore} sources. */
     private static final String[] SOURCES = {null, "posts", "reels", "stories", DMS, GalleryStore.SOURCE_UNKNOWN,
-            IMPORTED};
+            IMPORTED, "instants"};
     private static final String[] TAB_TITLES = {"spookd_all", "spookd_gallery_tab_posts", "spookd_gallery_tab_reels",
-            "spookd_gallery_tab_stories", "spookd_gallery_tab_dms", "spookd_unknown", "spookd_gallery_tab_imported"};
+            "spookd_gallery_tab_stories", "spookd_gallery_tab_dms", "spookd_unknown", "spookd_gallery_tab_imported",
+            "spookd_instants_title"};
     private static final String[] SORTS = {GalleryStore.SORT_NEWEST, GalleryStore.SORT_OLDEST,
             GalleryStore.SORT_SIZE, GalleryStore.SORT_USERNAME};
     private static final String[] SORT_TITLES = {"spookd_gallery_sort_newest", "spookd_gallery_sort_oldest",
@@ -383,6 +385,8 @@ public final class PrivateGalleryActivity {
             // Back, a cancelled lock or leaving the app return this until an item is picked.
             if (picking) activity.setResult(pickResultCode(null), pickResult(null));
             photosOnly = intent != null && intent.getBooleanExtra(GalleryPicker.EXTRA_PHOTOS_ONLY, false);
+            String requested = intent == null ? null : intent.getStringExtra(EXTRA_SOURCE);
+            if (Arrays.asList(SOURCES).contains(requested)) source = requested;
             density = activity.getResources().getDisplayMetrics().density;
         }
 

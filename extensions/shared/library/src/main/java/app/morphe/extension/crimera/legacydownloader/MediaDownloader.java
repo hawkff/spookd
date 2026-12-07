@@ -101,7 +101,12 @@ public class MediaDownloader {
         if (batch.isEmpty()) return;
         if (batch.stream().anyMatch(request -> request.privateTarget == null)
                 && !StorageUtils.checkStoragePermissions()) {
-            StorageUtils.allowStorageAccess();
+            // Automatic requests must never open a folder picker, even if a grant was revoked while queued.
+            if (batch.stream().anyMatch(request -> !request.quiet)) StorageUtils.allowStorageAccess();
+            for (DownloadRequest request : batch) {
+                if (request.tracker != null) request.tracker.ended(false, null,
+                        new IOException("Download folder access is missing"));
+            }
             return;
         }
         executor.execute(() -> {
@@ -378,7 +383,7 @@ public class MediaDownloader {
         }
     }
 
-    private void copyDownload(
+    private long copyDownload(
             InputStream input,
             OutputStream output,
             int length,
@@ -406,6 +411,7 @@ public class MediaDownloader {
             }
         }
         output.flush();
+        return total;
     }
 
     /** Fetches {@code url} into {@code output}, reporting progress on the notification. */
@@ -417,7 +423,11 @@ public class MediaDownloader {
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.connect();
             try (InputStream input = new BufferedInputStream(conn.getInputStream())) {
-                copyDownload(input, output, conn.getContentLength(), builder, notificationId);
+                long expected = conn.getContentLengthLong();
+                long copied = copyDownload(input, output, conn.getContentLength(), builder, notificationId);
+                if (copied == 0 || (expected >= 0 && copied != expected)) {
+                    throw new IOException("Incomplete media download");
+                }
             }
         } finally {
             conn.disconnect();

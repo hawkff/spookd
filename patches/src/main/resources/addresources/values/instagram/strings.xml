@@ -1131,9 +1131,11 @@
 
     <!-- Save Instants -->
     <string name="spookd_instants_download">Save Instants</string>
-    <string name="spookd_instants_download_desc">Capture view-once Instants as you view them, so you can re-view and download them later from “View saved Instants”.</string>
+    <string name="spookd_instants_download_desc">Keep photos and videos you actually view, even after their online links expire. Saved privately by default; a secure screen lock is required. Existing online-only history is not downloaded.</string>
+    <string name="spookd_instants_retained_files">Saved files · Private gallery</string>
+    <string name="spookd_instants_legacy_links">Legacy online links · files not retained</string>
     <string name="spookd_view_saved_instants">View saved Instants</string>
-    <string name="spookd_instants_vault_empty">No saved Instants yet. Open some Instants with capture enabled and they\'ll appear here.</string>
+    <string name="spookd_instants_vault_empty">No legacy online links. New saved files are in the private gallery, or Download history if you chose phone storage.</string>
     <string name="spookd_instants_link_unavailable">Media link not available.</string>
     <string name="spookd_instants_delete_selected_confirm">Remove %d selected Instants?</string>
     <string name="spookd_delete">Delete</string>

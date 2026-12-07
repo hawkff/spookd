@@ -105,6 +105,21 @@ public final class GalleryArchiveTest {
     }
 
     @Test
+    public void instantFilesRoundTripWithTheirSourceAndOriginalAccount() throws Exception {
+        save(new GalleryItem(GalleryTab.INSTANTS, GalleryItem.PHOTO, "alice", "11", "101", null, "33", 5000L),
+                "Instants", "Instant_33_101.jpg", "retained bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        GalleryArchive.Result result = restore(backup);
+        assertEquals(1, result.imported);
+        GalleryStore.Entry entry = store.list(GalleryTab.INSTANTS).get(0);
+        assertEquals("instants", entry.source);
+        assertEquals("33", entry.item.accountId);
+        assertEquals("11", entry.item.ownerId);
+        assertEquals("retained bytes", read(entry.file));
+    }
+
+    @Test
     public void importingAgainSkipsItemsByMediaIdOrIdenticalBytes() throws Exception {
         save(new GalleryItem(GalleryTab.POSTS, GalleryItem.PHOTO, "alice", null, "22", null, null, null),
                 null, "a.jpg", "with media id");

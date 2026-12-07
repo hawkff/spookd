@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -87,6 +88,12 @@ public final class GalleryStore {
     }
 
     private static volatile GalleryStore instance;
+    // Read without opening the store on the viewer thread; explicit deletes cancel pending captures.
+    private static final AtomicLong captureEpoch = new AtomicLong();
+
+    public static long captureEpoch() {
+        return captureEpoch.get();
+    }
 
     private final SQLiteDatabase db;
     private final File dir;
@@ -141,6 +148,29 @@ public final class GalleryStore {
                 new String[]{mediaId})) {
             return c.moveToFirst();
         }
+    }
+
+    /** Durable capture deduplication, isolated by account and source. */
+    public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab) {
+        recover();
+        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE account_id = ? AND media_id = ? AND tab = ? LIMIT 1",
+                new String[]{accountId, mediaId, tab.name().toLowerCase(Locale.ROOT)})) {
+            return c.moveToFirst();
+        }
+    }
+
+    /** Publishes only while no explicit gallery deletion has happened since the item was displayed. */
+    public synchronized long publishCapture(File part, GalleryItem item, String subFolder, String fileName,
+                                            Conflict conflict, long epoch) throws IOException {
+        if (epoch != captureEpoch.get()) {
+            part.delete();
+            throw new IOException("The gallery changed during the capture");
+        }
+        if (hasCapture(item.accountId, item.mediaId, item.tab)) {
+            part.delete();
+            return -1;
+        }
+        return publish(part, item, subFolder, fileName, conflict);
     }
 
     /** Whether a saved download is of media {@code mediaId} and of {@code kind}: a video's audio and cover share its id. */
@@ -354,12 +384,17 @@ public final class GalleryStore {
 
     /** Deletes the row, then its file and thumbnail; a file left behind goes at the next recovery. */
     public synchronized boolean delete(long id) {
+        return delete(id, true);
+    }
+
+    private boolean delete(long id, boolean explicit) {
         String[] args = {String.valueOf(id)};
         String file;
         try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE id = ?", args)) {
             if (!c.moveToFirst()) return false;
             file = c.getString(0);
         }
+        if (explicit) captureEpoch.incrementAndGet();
         db.delete("gallery_items", "id = ?", args);
         new File(dir, file).delete();
         thumb(file).delete();
@@ -373,6 +408,7 @@ public final class GalleryStore {
      */
     public synchronized boolean deleteAll() {
         clearEpoch++;
+        captureEpoch.incrementAndGet();
         recover();
         List<Object[]> rows = new ArrayList<>();
         try (Cursor c = db.rawQuery("SELECT id, file FROM gallery_items", null)) {
@@ -390,6 +426,20 @@ public final class GalleryStore {
                 continue;
             }
             db.delete("gallery_items", "id = ?", new String[]{String.valueOf(row[0])});
+        }
+        return deleted;
+    }
+
+    /** Clears one capture source, including captures still queued before this explicit clear. */
+    public synchronized boolean deleteCaptures(GalleryTab tab) {
+        captureEpoch.incrementAndGet();
+        boolean deleted = true;
+        for (Entry entry : list(tab)) {
+            if (!entry.file.delete() && entry.file.exists()) {
+                deleted = false;
+                continue;
+            }
+            delete(entry.id, false);
         }
         return deleted;
     }
@@ -447,7 +497,7 @@ public final class GalleryStore {
             while (c.moveToNext()) rows.add(new long[]{c.getLong(0), c.getLong(1), c.getLong(2)});
         }
         List<Long> over = overLimits(rows, maxAgeDays, maxBytes, now);
-        for (long id : over) delete(id);
+        for (long id : over) delete(id, false);
         return over.size();
     }
 

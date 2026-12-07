@@ -156,9 +156,6 @@ public final class InstantsVaultActivity {
         private final List<Tile> tiles = new ArrayList<>();
         private ScrollView scroll;
         private final Runnable sweep = this::sweepVisible;
-        /** Rows whose link came back dead, drained in one pass so a bad batch redraws once. */
-        private final Set<String> doomed = new HashSet<>();
-        private final Runnable drainDoomed = this::forgetDoomed;
 
         Controller(Activity activity) {
             this.activity = activity;
@@ -199,6 +196,23 @@ public final class InstantsVaultActivity {
             root.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
             InstagramPreferenceStyle.applySystemBarStyle(activity);
             root.addView(buildToolbar());
+            Button retained = new Button(activity);
+            retained.setText(str("spookd_instants_retained_files"));
+            retained.setAllCaps(false);
+            SpookdType.apply(retained, SpookdType.LABEL);
+            retained.setMinHeight(dp(48));
+            retained.setOnClickListener(v -> ActivityHook.startPrivateGalleryActivity(activity, "instants"));
+            root.addView(retained);
+            if (Pref.saveDownloadsToPhoneStorage()) {
+                Button history = new Button(activity);
+                history.setText(str("spookd_download_history"));
+                history.setAllCaps(false);
+                SpookdType.apply(history, SpookdType.LABEL);
+                history.setOnClickListener(v -> ActivityHook.startDownloadHistoryActivity(activity));
+                root.addView(history);
+            }
+            TextView legacy = buildHeader(str("spookd_instants_legacy_links"));
+            root.addView(legacy);
 
             content = new FrameLayout(activity);
             content.addOnLayoutChangeListener(contentLayoutListener);
@@ -211,7 +225,6 @@ public final class InstantsVaultActivity {
                 List<String[]> loaded;
                 try {
                     SpookdInstantsDb db = SpookdInstantsDb.getInstance(activity);
-                    db.purgeExpired();
                     loaded = db.getAll();
                 } catch (Exception e) {
                     PikoUtils.logger(e);
@@ -223,7 +236,7 @@ public final class InstantsVaultActivity {
                     pruneThumbCache();
                     if (!items.isEmpty()) {
                         searchBar = buildSearchField();
-                        root.addView(searchBar, 1);
+                        root.addView(searchBar, root.indexOfChild(content));
                     }
                     rebuildContent();
                 });
@@ -401,8 +414,7 @@ public final class InstantsVaultActivity {
                 if (wanted && !tile.loaded) {
                     tile.loaded = true;
                     thumbs.load(tile.thumbUrl, tile.row[0], tile.image, dead -> {
-                        if (dead) forgetLater(tile.row[0]);
-                        else tile.unavailable.setVisibility(View.VISIBLE);
+                        tile.unavailable.setVisibility(View.VISIBLE);
                     });
                 } else if (!wanted && tile.loaded) {
                     tile.loaded = false;
@@ -452,19 +464,6 @@ public final class InstantsVaultActivity {
             return new File(new File(activity.getCacheDir(), "instants_thumbs"), mediaId + ".jpg");
         }
 
-        private void forgetLater(String mediaId) {
-            doomed.add(mediaId);
-            ui.removeCallbacks(drainDoomed);
-            ui.postDelayed(drainDoomed, 300);
-        }
-
-        private void forgetDoomed() {
-            if (doomed.isEmpty()) return;
-            for (String id : doomed) drop(id);
-            doomed.clear();
-            rebuildContent();
-        }
-
         private void drop(String mediaId) {
             selectedIds.remove(mediaId);
             SpookdInstantsDb.getInstance(activity).delete(mediaId);
@@ -508,7 +507,7 @@ public final class InstantsVaultActivity {
             for (List<String[]> group : groups.values()) {
                 String label = group.get(0)[1];
                 if (label == null || label.isEmpty()) label = str("spookd_someone");
-                body.addView(buildHeader(label));
+                body.addView(buildHeader("@" + label));
 
                 LinearLayout rowLayout = null;
                 for (int i = 0; i < group.size(); i++) {
@@ -537,7 +536,7 @@ public final class InstantsVaultActivity {
 
         private TextView buildHeader(String username) {
             TextView h = new TextView(activity);
-            h.setText("@" + username);
+            h.setText(username);
             h.setTextColor(themed("igds_color_secondary_text", 0xFFB0B0B0));
             SpookdType.apply(h, SpookdType.SECTION);
             h.setPadding(dp(SpookdType.SPACE_M), dp(SpookdType.SPACE_L),
