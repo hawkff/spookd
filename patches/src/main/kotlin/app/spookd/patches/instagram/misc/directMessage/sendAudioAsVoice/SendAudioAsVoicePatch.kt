@@ -73,7 +73,7 @@ private object VoiceRecorderStartFingerprint : Fingerprint(
         string("vmrecording_start"),
         // The MPEG-4 format.
         fieldAccess(opcode = Opcode.SGET_OBJECT, type = INTEGER_CLASS),
-        methodCall(name = "<init>", parameters = listOf("L", INTEGER_CLASS, STRING_CLASS, STRING_CLASS, STRING_CLASS, "Z")),
+        methodCall(name = "<init>", parameters = listOf("L", INTEGER_CLASS, STRING_CLASS, STRING_CLASS, STRING_CLASS)),
         // The recording's path.
         fieldAccess(opcode = Opcode.IGET_OBJECT, type = STRING_CLASS),
         methodCall(definingClass = "Landroid/media/MediaRecorder;", name = "setOutputFormat"),
@@ -366,7 +366,7 @@ val sendAudioAsVoicePatch = patch(
         // A recording as the recorder starts one, then given the converted file, its length and its waveform.
         replaceStub(
             "sendRecording",
-            11,
+            10,
             """
             new-instance v0, ${recording.type}
             new-instance v1, ${paths.type}
@@ -375,8 +375,7 @@ val sendAudioAsVoicePatch = patch(
             const/4 v3, 0x0
             const/4 v4, 0x0
             const/4 v5, 0x0
-            const/4 v6, 0x0
-            invoke-direct/range {v0 .. v6}, $recordingInit
+            invoke-direct/range {v0 .. v5}, $recordingInit
             iput-object p1, v0, ${recording.type}->${pathField.name}:$STRING_CLASS
             iput p2, v0, ${recording.type}->${durationField.name}:I
             iget-object v1, v0, ${recording.type}->${waveformField.name}:Ljava/util/List;

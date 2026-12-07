@@ -21,6 +21,7 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionFilter
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
@@ -50,8 +51,8 @@ private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/dm/presence/ActivityAle
 private const val STRING = "Ljava/lang/String;"
 private const val THREAD_KEY_CLASS = "Lcom/instagram/model/direct/DirectThreadKey;"
 
-// MobileConfig long 0x821480000322c9: Instagram's wait in ms between active status refreshes while the app is open.
-private const val PRESENCE_REFRESH_INTERVAL = 36614286960960201L
+// MobileConfig long 0x8213d700032178: Instagram's wait in ms between active status refreshes while the app is open.
+private const val PRESENCE_REFRESH_INTERVAL = 36613561111486840L
 
 // Instagram's presence store tells its listeners about its map of presence states by user id after every change.
 private object PresenceStoreNotifyFingerprint : Fingerprint(
@@ -101,7 +102,13 @@ private object PresenceActiveNowRequestFingerprint : Fingerprint(
 
 private fun refreshDelayFilters(): List<InstructionFilter> = listOf(
     literal(PRESENCE_REFRESH_INTERVAL),
-    methodCall(smali = "Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;->Che(J)J"),
+    methodCall(
+        definingClass = "Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;",
+        parameters = listOf("J"),
+        returnType = "J",
+        opcode = Opcode.INVOKE_INTERFACE,
+        location = MatchAfterWithin(2),
+    ),
     opcode(Opcode.MOVE_RESULT_WIDE, location = MatchAfterImmediately()),
 )
 

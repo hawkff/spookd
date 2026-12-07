@@ -6,7 +6,7 @@
 
 package app.spookd.patches.instagram.misc.dm.mediaVault
 
-import app.spookd.patches.instagram.entity.directItem.DirectItemDispatchFingerprint
+import app.spookd.patches.instagram.entity.directItem.DirectItemJsonParserFingerprint
 import app.spookd.patches.instagram.entity.directItem.directItemEntity
 import app.spookd.patches.instagram.entity.directItem.jsonKeyFieldFingerprint
 import app.spookd.patches.instagram.misc.dm.saveMessages.saveDeletedMessagesPatch
@@ -29,7 +29,7 @@ val mediaVaultPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            val parserClass = DirectItemDispatchFingerprint.originalClassDef.type
+            val parserClass = DirectItemJsonParserFingerprint.originalClassDef.type
             val visualField = jsonKeyFieldFingerprint("visual_media", parserClass).instructionMatches.last().fieldReference
             val voiceField = jsonKeyFieldFingerprint("voice_media", parserClass).instructionMatches.last().fieldReference
 

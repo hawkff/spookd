@@ -111,8 +111,11 @@ internal object ShopFinderCurrentLocationFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Landroid/location/Geocoder;", "L"),
-    strings = listOf("android.permission.ACCESS_FINE_LOCATION"),
-    filters = listOf(literal(2414L)),
+    filters = listOf(
+        methodCall(parameters = listOf("Landroid/content/Context;", "Ljava/lang/String;"), returnType = "I"),
+        literal(2414L),
+        methodCall(parameters = listOf("L", FUNCTION1_CLASS, "I"), returnType = "V"),
+    ),
 )
 
 internal object PluginRemoveUpdatesFingerprint : Fingerprint(
@@ -277,7 +280,7 @@ val fakeLocationPatch =
             // The first constructor call builds the result callback (a Function1 taking the Location); right after it,
             // the chosen place is handed to it (once places are read, if they are still loading) and Google Play services
             // is not asked.
-            ShopFinderCurrentLocationFingerprint.method.apply {
+            ShopFinderCurrentLocationFingerprint.matchAll(1..1).single().method.apply {
                 val callbackIndex = indexOfFirstInstructionOrThrow {
                     opcode == Opcode.INVOKE_DIRECT && getReference<MethodReference>()?.name == "<init>"
                 }

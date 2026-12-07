@@ -55,7 +55,8 @@ internal fun addStoryGhostListHooks(
     reelParentClass: String,
     mediaField: FieldReference,
 ) {
-    val loggerClass = ConsumedStoryFingerprint.originalClassDef
+    val consumption = consumedStoryFingerprint(StorySeenUriBuilderFingerprint.originalClassDef.type).match()
+    val loggerClass = consumption.originalClassDef
     val loggerSessionField = loggerClass.fields.single { it.type == USER_SESSION_CLASS }
 
     // The story owner comes from the media: a reel id is not a user id for highlights and other reel types.
@@ -76,8 +77,8 @@ internal fun addStoryGhostListHooks(
         """.trimIndent(),
     )
     // Right before Instagram queues the item for its own receipt, so only items it decided to report get one.
-    ConsumedStoryFingerprint.method.addInstruction(
-        ConsumedStoryFingerprint.instructionMatches[24].index,
+    consumption.method.addInstruction(
+        consumption.instructionMatches[19].index,
         "invoke-static/range {p0 .. p2}, $STORY_GHOST_LIST_DESCRIPTOR->" +
             "onStoryConsumed(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
     )

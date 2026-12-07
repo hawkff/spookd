@@ -27,8 +27,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val STORY_STICKER_VIDEOS_DESCRIPTOR = "$PATCHES_DESCRIPTOR/story/sticker/StoryStickerVideos;"
 
-// MobileConfig bool 0x810fa500015446, read only when the grid is the story layout's picker.
-private const val LAYOUT_PICKER_VIDEOS_FLAG = 0x810fa500015446L
+// MobileConfig bool 0x810f1b00015459, read only when the grid is the story layout's picker.
+private const val LAYOUT_PICKER_VIDEOS_FLAG = 0x810f1b00015459L
 
 /** The photo sticker's gallery grid names itself after the editor it is in. */
 internal object GalleryStickerGridModuleFingerprint : Fingerprint(

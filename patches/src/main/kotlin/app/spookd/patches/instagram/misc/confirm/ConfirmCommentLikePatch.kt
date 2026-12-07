@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
@@ -16,11 +17,12 @@ import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -35,17 +37,17 @@ private object CommentLikeActionFingerprint : Fingerprint(
     definingClass = COMMENT_LIST,
     returnType = "V",
     parameters = listOf("L", "L", STRING, STRING, "Z"),
-    filters = listOf(literal(0x81102a000756f2L)),
+    filters = listOf(literal(0x810f9c00075728L)),
 )
 
-// A lambda whose case 0 is the like button's tap: it updates the post's cached comment previews, then calls the like action.
-private object CommentLikeTapFingerprint : Fingerprint(
+// The like tap updates the media's cached comment previews before calling the repository.
+private fun commentLikeTapFingerprint(action: MethodReference) = Fingerprint(
     name = "invoke",
     returnType = "Ljava/lang/Object;",
     parameters = listOf("Ljava/lang/Object;"),
     filters = listOf(
-        methodCall(definingClass = COMMENT_LIST, returnType = "V"),
-        string("double_tap"),
+        methodCall(definingClass = MEDIA_CLASS_NAME, parameters = listOf("Ljava/util/List;"), returnType = "V"),
+        methodCall(smali = action.toString()),
     ),
 )
 
@@ -70,6 +72,16 @@ private fun MutableMethod.gateLikeTap(action: MethodReference) {
     val constantRead = instructions.indices.firstOrNull {
         instructions[it].opcode == Opcode.SGET_OBJECT && field(it)?.type == reactionType
     } ?: -1
+    val caseKey = instructions.getOrNull(caseRead + 2)
+    val caseBranch = instructions.getOrNull(caseRead + 3)
+    if (caseKey !is NarrowLiteralInstruction || caseKey.narrowLiteral != 1 ||
+        caseBranch !is TwoRegisterInstruction || caseBranch.opcode != Opcode.IF_EQ ||
+        caseBranch.registerA != (instructions[caseRead] as TwoRegisterInstruction).registerA ||
+        caseBranch.registerB != (caseKey as OneRegisterInstruction).registerA ||
+        (caseBranch as BuilderOffsetInstruction).target.location.index !in (caseRead + 4)..constantRead
+    ) {
+        throw PatchException("Expected case 1 to enter the comment like tap")
+    }
     val constant = (instructions.getOrNull(constantRead) as? OneRegisterInstruction)?.registerA
         ?: throw PatchException("Comment like tap reaction check not found")
     val compare = (constantRead + 1..minOf(constantRead + 8, instructions.size - 1)).firstOrNull {
@@ -121,14 +133,7 @@ val confirmCommentLikePatch =
             val method = CommentLikeActionFingerprint.method
             if (AccessFlags.STATIC.isSet(method.accessFlags)) throw PatchException("Comment like action is static")
             // The tap updates the post's cached previews before the action, so it is asked first.
-            val tapCall = CommentLikeTapFingerprint.instructionMatches[0].instruction
-            val called = (tapCall as ReferenceInstruction).reference as MethodReference
-            if (called.name != method.name ||
-                called.parameterTypes.map(CharSequence::toString) != method.parameterTypes.map(CharSequence::toString)
-            ) {
-                throw PatchException("Comment like tap does not call the like action")
-            }
-            CommentLikeTapFingerprint.method.gateLikeTap(called)
+            commentLikeTapFingerprint(method).matchAll(1..1).single().method.gateLikeTap(method)
             // Other callers, such as a double tap in the comment list, still pass here.
             val added = method.addConfirmGate(
                 3,

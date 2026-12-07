@@ -7,8 +7,6 @@
 package app.spookd.patches.instagram.links.privacy
 
 import app.spookd.patches.instagram.links.interceptUriPatch
-import app.spookd.patches.instagram.misc.actionBar.chatActionBarButton.chatActionBarButtonPatch
-import app.spookd.patches.instagram.misc.actionBar.inboxActionBarButton.inboxActionBarButtonPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
@@ -20,7 +18,7 @@ val viewLiveAnonymouslyPatch =
         name = "View live anonymously",
         default = true,
     ) {
-        dependsOn(settingsPatch, interceptUriPatch, chatActionBarButtonPatch, inboxActionBarButtonPatch)
+        dependsOn(settingsPatch, interceptUriPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {

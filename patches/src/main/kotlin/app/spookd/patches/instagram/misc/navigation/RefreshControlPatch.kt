@@ -11,20 +11,20 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -52,18 +52,23 @@ private object HomeBackgroundRefreshAlarmFingerprint : Fingerprint(
     ),
 )
 
-// The Reels tab's scroll to top; it hands over to the shown Reels viewer.
+private object ClipsViewerFragmentFingerprint : Fingerprint(
+    filters = listOf(string("ClipsViewerFragment.onCreate:storiesController")),
+)
+
+// The Reels viewer's tab-retap handler can request a reload before it scrolls to the top.
 private object ReelsTabScrollToTopFingerprint : Fingerprint(
+    classFingerprint = ClipsViewerFragmentFingerprint,
     returnType = "V",
     parameters = emptyList(),
     filters = listOf(
-        string("android_purge_26_q2_ClipsTabFragment_scrollToTop"),
-        methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = emptyList(), returnType = "V"),
+        methodCall(smali = "Ljava/lang/Boolean;->booleanValue()Z"),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
+        fieldAccess(definingClass = "LX/0A4I;", name = "A0C", type = "Lkotlin/jvm/functions/Function0;",
+            opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+        methodCall(smali = "LX/0A4H;->A02(Z)Z"),
     ),
-)
-
-private object ClipsViewerFragmentFingerprint : Fingerprint(
-    filters = listOf(string("ClipsViewerFragment.onCreate:storiesController")),
 )
 
 @Suppress("unused")
@@ -137,32 +142,13 @@ val refreshControlPatch =
                 )
             }
 
-            val scrollToTop = ReelsTabScrollToTopFingerprint.instructionMatches[1].instruction
-            val viewerScrollToTop = (scrollToTop as ReferenceInstruction).reference as MethodReference
-            val viewerClass = ClipsViewerFragmentFingerprint.originalClassDef
-            if (viewerScrollToTop.definingClass !in viewerClass.interfaces) {
-                throw PatchException("Reels viewer does not handle the tab's scroll to top")
-            }
-            mutableClassDefBy(viewerClass.type).methods.single {
-                it.name == viewerScrollToTop.name && it.parameterTypes.isEmpty() && it.returnType == "V"
-            }.apply {
-                val instructions = implementation!!.instructions
-                // The first check is whether a reload is allowed: Boolean.booleanValue(), compared with const/4 1.
-                val check = instructions.indexOfFirst { it.opcode == Opcode.IF_NE }
-                val one = instructions.getOrNull(check - 1)
-                val result = instructions.getOrNull(check - 2)
-                val unbox = (instructions.getOrNull(check - 3) as? ReferenceInstruction)?.reference as? MethodReference
-                val compared = (instructions.getOrNull(check) as? TwoRegisterInstruction)
-                val refresh = compared?.registerA ?: -1
-                if (check < 3 || one?.opcode != Opcode.CONST_4 || (one as NarrowLiteralInstruction).narrowLiteral != 1 ||
-                    (one as OneRegisterInstruction).registerA != compared!!.registerB ||
-                    result?.opcode != Opcode.MOVE_RESULT || (result as OneRegisterInstruction).registerA != refresh ||
-                    unbox?.definingClass != "Ljava/lang/Boolean;" || unbox?.name != "booleanValue" || refresh > 15
-                ) {
-                    throw PatchException("Reels tab reload check not found")
-                }
-                addInstructions(
-                    check - 1,
+            ReelsTabScrollToTopFingerprint.let {
+                val result = it.instructionMatches[1].getInstruction<OneRegisterInstruction>()
+                val branch = it.instructionMatches[2]
+                val refresh = branch.getInstruction<OneRegisterInstruction>().registerA
+                if (refresh != result.registerA || refresh > 15) throw PatchException("Unexpected Reels tab reload register")
+                it.method.addInstructions(
+                    branch.index,
                     """
                     invoke-static {v$refresh}, $REFRESH_CONTROL->allowReelsTabRefresh(Z)Z
                     move-result v$refresh

@@ -14,8 +14,12 @@ import android.view.ViewConfiguration;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import app.morphe.extension.instagram.entity.ProfileInfo;
+import app.morphe.extension.instagram.patches.TextLinks;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -25,7 +29,8 @@ import app.morphe.extension.shared.Utils;
 /** Copies a post caption, or the name in a profile header, when it is long-pressed. */
 @SuppressWarnings("unused")
 public final class CopyText {
-    private static final String[] CAPTION_SPANS = captionSpanClasses().split(",");
+    private static final Set<Layout> FEED_CAPTIONS = Collections.synchronizedSet(
+            Collections.newSetFromMap(new WeakHashMap<>()));
     private static final View.OnLongClickListener COPY_TEXT_VIEW = CopyText::copyTextView;
     // The caption press being held, with only its text and a weak view; touches arrive one stream at a time on the main thread.
     private static CaptionPress press;
@@ -34,18 +39,18 @@ public final class CopyText {
     private CopyText() {
     }
 
-    /** Rewritten at patch time to the comma-separated class names of the span over a caption's text, in stub order. */
-    static String captionSpanClasses() {
-        return "captionSpanClasses";
-    }
-
-    // The patch replaces these bodies with reads of the caption text from the first and second span class.
-    static String firstCaptionTextNative(Object span) {
+    /** Rewritten at patch time to read the full text from the media's caption model. */
+    private static String originalCaption(Object media) {
         return null;
     }
 
-    static String secondCaptionTextNative(Object span) {
-        return null;
+    /** Called by the feed caption binders; IgTextLayoutView also displays other text. */
+    public static void onCaptionLayout(Layout layout) {
+        try {
+            if (layout != null && Pref.copyTextOnLongPress()) FEED_CAPTIONS.add(layout);
+        } catch (Throwable t) {
+            Logger.printException(() -> "CopyText.onCaptionLayout failed", t);
+        }
     }
 
     /**
@@ -57,9 +62,10 @@ public final class CopyText {
         try {
             String caption = null;
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN && layout != null && !view.isLongClickable()
-                    && Pref.copyTextOnLongPress()) {
-                ClickableSpan span = captionSpanAt(view, layout, event.getX(), event.getY(), CAPTION_SPANS);
-                if (span != null) caption = captionText(span);
+                    && Pref.copyTextOnLongPress() && FEED_CAPTIONS.contains(layout)) {
+                ClickableSpan span = shortestSpanAt(view, layout, event.getX(), event.getY());
+                Object media = span == null ? null : TextLinks.captionMedia(span);
+                if (media != null) caption = originalCaption(media);
             }
             return onTextTouch(view, event, caption);
         } catch (Throwable t) {
@@ -93,33 +99,28 @@ public final class CopyText {
         return copied;
     }
 
-    /**
-     * The caption span under a touch, found the way Instagram finds the span it taps, so a press starts
-     * only where Instagram keeps the rest of the touch stream.
-     */
-    private static ClickableSpan captionSpanAt(View view, Layout layout, float x, float y, String[] captionSpans) {
+    /** Only text-area touches may copy; leave native mentions, links, and padding to Instagram. */
+    private static ClickableSpan shortestSpanAt(View view, Layout layout, float x, float y) {
         CharSequence text = layout.getText();
         if (!(text instanceof Spanned) || layout.getLineCount() == 0) return null;
         int line = layout.getLineForVertical((int) y - view.getPaddingTop() + view.getScrollY());
-        int offset = layout.getOffsetForHorizontal(line, (int) x - view.getPaddingLeft() + view.getScrollX());
-        return captionSpanAt((Spanned) text, offset, captionSpans);
+        int horizontal = (int) x - view.getPaddingLeft() + view.getScrollX();
+        if (horizontal < layout.getLineLeft(line) || horizontal > layout.getLineRight(line)) return null;
+        return shortestSpanAt((Spanned) text, layout.getOffsetForHorizontal(line, horizontal));
     }
 
-    static ClickableSpan captionSpanAt(Spanned text, int offset, String[] captionSpans) {
+    static ClickableSpan shortestSpanAt(Spanned text, int offset) {
+        if (offset < 0) return null;
+        ClickableSpan shortest = null;
+        int length = Integer.MAX_VALUE;
         for (ClickableSpan span : text.getSpans(offset, offset, ClickableSpan.class)) {
-            String name = span.getClass().getName();
-            for (String captionSpan : captionSpans) {
-                if (captionSpan.equals(name)) return span;
+            int spanLength = text.getSpanEnd(span) - text.getSpanStart(span);
+            if (spanLength < length) {
+                shortest = span;
+                length = spanLength;
             }
         }
-        return null;
-    }
-
-    private static String captionText(ClickableSpan span) {
-        String name = span.getClass().getName();
-        if (name.equals(CAPTION_SPANS[0])) return firstCaptionTextNative(span);
-        if (CAPTION_SPANS.length > 1 && name.equals(CAPTION_SPANS[1])) return secondCaptionTextNative(span);
-        return null;
+        return shortest;
     }
 
     static boolean hasPendingPress() {

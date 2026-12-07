@@ -16,26 +16,32 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val INSTANTS_UPLOAD_DESCRIPTOR = "$INSTANTS_DESCRIPTOR/upload/InstantsUpload;"
 private const val CAPTURED_FRAME_CLASS =
     "Lcom/instagram/quicksnap/camera/ui/QuickSnapCameraShutterButtonComponent\$processCapturedFrame\$1\$job\$1\$1;"
 private const val FUNCTION1 = "Lkotlin/jvm/functions/Function1;"
+private const val FILE_HANDLER = "LX/0yfg;"
+private const val COVER = "Lcom/instagram/quicksnap/camera/ui/QuickSnapCoverFrameLayout;"
 
 /** The Instants camera's setup once its camera is ready: it builds the shutter, then tags the preview view. */
 internal object InstantsCameraReadyFingerprint : Fingerprint(
     name = "onInitialized",
     returnType = "V",
     parameters = emptyList(),
-    strings = listOf("camera_kit_init_callback", "camera_start_camera"),
+    strings = listOf("camera_kit_init_callback"),
 )
 
 /** Hands a taken, cropped camera frame to the shutter's photo handler, an 8-argument function. */
@@ -52,15 +58,20 @@ internal object InstantsVideoRecordedFingerprint : Fingerprint(
     strings = listOf("Video capture failed, file path is null", "Empty (0-byte) video capture rejected: "),
 )
 
-/** The preview's left margin of its visible square; the same class has the square's top offset. */
-internal object InstantsPreviewMarginFingerprint : Fingerprint(
-    name = "getCameraHorizontalMarginPx",
-    returnType = "F",
-    parameters = emptyList(),
-    custom = { _, classDef -> classDef.methods.any { it.name == "getVerticalCropOffset" } },
-)
-
 private fun uploadStub(name: String) = Fingerprint(definingClass = INSTANTS_UPLOAD_DESCRIPTOR, name = name)
+
+private fun replaceUploadStub(name: String, registers: Int, body: String) {
+    val original = uploadStub(name).method
+    val replacement = ImmutableMethod(
+        original.definingClass, original.name, original.parameters, original.returnType,
+        original.accessFlags, original.annotations, original.hiddenApiRestrictions,
+        MutableMethodImplementation(registers),
+    ).toMutable().apply { addInstructions(0, body.trimIndent()) }
+    mutableClassDefBy(INSTANTS_UPLOAD_DESCRIPTOR).methods.apply {
+        remove(original)
+        add(replacement)
+    }
+}
 
 @Suppress("unused")
 val sendMediaAsInstantsPatch =
@@ -73,19 +84,22 @@ val sendMediaAsInstantsPatch =
 
         execute {
             val frame = InstantsCapturedFrameFingerprint.originalMethod.implementation!!.instructions
-            val photoHandler = frame.firstNotNullOfOrNull { instruction ->
-                if (instruction.opcode != Opcode.INVOKE_INTERFACE_RANGE) return@firstNotNullOfOrNull null
-                instruction.getReference<MethodReference>()?.takeIf { it.parameterTypes.size == 8 }
-            } ?: throw PatchException("Instants photo handler call not found")
+            val photoCall = frame.singleOrNull { instruction ->
+                instruction.opcode == Opcode.INVOKE_INTERFACE_RANGE &&
+                    instruction.getReference<MethodReference>()?.parameterTypes?.size == 8
+            } ?: throw PatchException("Instants photo handler call not unique")
+            val photoHandler = photoCall.getReference<MethodReference>()!!
             if (photoHandler.returnType != "Ljava/lang/Object;" ||
                 photoHandler.parameterTypes.any { it.toString() != "Ljava/lang/Object;" }
             ) {
                 throw PatchException("Instants photo handler is not a plain function")
             }
-            val photoField = frame.firstNotNullOfOrNull { instruction ->
-                if (instruction.opcode != Opcode.IGET_OBJECT) return@firstNotNullOfOrNull null
+            val photoField = frame.mapNotNull { instruction ->
+                if (instruction.opcode != Opcode.IGET_OBJECT ||
+                    instruction.registersUsed.first() != photoCall.registersUsed.first()
+                ) return@mapNotNull null
                 instruction.getReference<FieldReference>()?.takeIf { it.type == photoHandler.definingClass }
-            } ?: throw PatchException("Instants photo handler field not found")
+            }.singleOrNull() ?: throw PatchException("Instants photo handler field not unique")
             val shutterType = photoField.definingClass
 
             val videoFields = InstantsVideoRecordedFingerprint.originalMethod.implementation!!.instructions.mapNotNull { instruction ->
@@ -93,35 +107,48 @@ val sendMediaAsInstantsPatch =
                 instruction.getReference<FieldReference>()?.takeIf { it.definingClass == shutterType && it.type == FUNCTION1 }
             }
             // The failure handler is read first; the good recording's handler is read last.
-            val videoField = videoFields.lastOrNull()?.takeIf { it != videoFields.first() }
-                ?: throw PatchException("Instants video handler field not found")
+            val videoField = videoFields.lastOrNull()?.takeIf {
+                videoFields.distinct().size == 2 && it != videoFields.first()
+            } ?: throw PatchException("Instants video handler field not found")
 
             // The shutter's photo entry first checks, under its lock, whether the camera released it.
-            val releasedField = classDefBy(shutterType).methods.firstOrNull {
-                AccessFlags.STATIC.isSet(it.accessFlags) && it.parameterTypes.firstOrNull()?.toString() == "Landroid/graphics/Bitmap;"
-            }?.implementation?.instructions?.firstNotNullOfOrNull { instruction ->
-                if (instruction.opcode != Opcode.IGET_BOOLEAN) return@firstNotNullOfOrNull null
+            val releasedField = classDefBy(shutterType).methods.singleOrNull {
+                AccessFlags.STATIC.isSet(it.accessFlags) &&
+                    it.parameterTypes.take(2).map(CharSequence::toString) == listOf("Landroid/graphics/Bitmap;", shutterType)
+            }?.implementation?.instructions?.mapNotNull { instruction ->
+                if (instruction.opcode != Opcode.IGET_BOOLEAN) return@mapNotNull null
                 instruction.getReference<FieldReference>()?.takeIf { it.definingClass == shutterType }
-            } ?: throw PatchException("Instants shutter release flag not found")
+            }?.singleOrNull() ?: throw PatchException("Instants shutter release flag not unique")
 
             val ready = InstantsCameraReadyFingerprint.method
             val code = ready.instructions.toList()
-            // The recorder's time limit is read from the shutter once, to pass it on in microseconds.
+            // The recorder reads this millisecond limit from the shutter once during setup.
             val maxVideoField = code.mapNotNull { instruction ->
                 if (instruction.opcode != Opcode.IGET_WIDE) return@mapNotNull null
                 instruction.getReference<FieldReference>()?.takeIf { it.definingClass == shutterType && it.type == "J" }
             }.singleOrNull() ?: throw PatchException("Instants video time limit not found")
-            val created = code.indexOfFirst {
-                it.opcode == Opcode.NEW_INSTANCE && it.getReference<TypeReference>()?.type == shutterType
-            }
-            val tagged = code.indexOfLast { instruction ->
+            val created = code.indices.singleOrNull { index ->
+                code[index].opcode == Opcode.NEW_INSTANCE && code[index].getReference<TypeReference>()?.type == shutterType
+            } ?: throw PatchException("Instants shutter allocation not unique")
+            val tagged = code.indices.singleOrNull { index ->
+                val instruction = code[index]
                 instruction.opcode == Opcode.INVOKE_VIRTUAL && instruction.getReference<MethodReference>()?.let {
-                    it.definingClass == "Landroid/view/View;" && it.name == "setTag"
+                    it.definingClass == "Landroid/view/View;" && it.name == "setTag" &&
+                        it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;") && it.returnType == "V"
                 } == true
+            } ?: throw PatchException("Instants preview tag not unique")
+            if (tagged < created || code.getOrNull(tagged + 1)?.opcode != Opcode.RETURN_VOID) {
+                throw PatchException("Instants preview tag is not at the successful setup exit")
             }
-            if (created < 0 || tagged < created) throw PatchException("Instants camera setup has no shutter and tag")
+            val fileHandler = code.mapNotNull { instruction ->
+                if (instruction.opcode != Opcode.INVOKE_DIRECT_RANGE) return@mapNotNull null
+                instruction.getReference<MethodReference>()?.takeIf { it.definingClass == FILE_HANDLER && it.name == "<init>" }
+            }.singleOrNull() ?: throw PatchException("Instants video crop callback not unique")
+            if (fileHandler.parameterTypes.map(CharSequence::toString) != listOf("I") + List(5) { "Ljava/lang/Object;" } ||
+                videoField.toString() != "$shutterType->A0X:$FUNCTION1"
+            ) throw PatchException("Instants video crop callback changed")
             val shutterRegister = code[created].registersUsed.first()
-            val previewRegister = code[tagged].registersUsed.first()
+            val (previewRegister, tagRegister) = code[tagged].registersUsed.take(2)
             val overwritten = (created + 1 until tagged).any { index ->
                 val instruction = code[index]
                 val written = instruction.registersUsed.firstOrNull()
@@ -130,7 +157,6 @@ val sendMediaAsInstantsPatch =
             }
             if (overwritten || shutterRegister > 15) throw PatchException("Instants shutter register is not kept")
 
-            val preview = InstantsPreviewMarginFingerprint.originalClassDef.type
             uploadStub("capturePhotoNative").method.addInstructions(
                 0,
                 """
@@ -165,29 +191,68 @@ val sendMediaAsInstantsPatch =
                 return p0
                 """.trimIndent(),
             )
-            uploadStub("horizontalMarginNative").method.addInstructions(
-                0,
-                """
-                check-cast p0, $preview
-                invoke-virtual { p0 }, $preview->getCameraHorizontalMarginPx()F
-                move-result p0
-                return p0
-                """.trimIndent(),
-            )
-            uploadStub("verticalOffsetNative").method.addInstructions(
-                0,
-                """
-                check-cast p0, $preview
-                invoke-virtual { p0 }, $preview->getVerticalCropOffset()F
-                move-result p0
-                return p0
-                """.trimIndent(),
-            )
+            replaceUploadStub("readDisplayCropNative", 6, """
+                instance-of v0, p0, $COVER
+                if-eqz v0, :done
+                check-cast p0, $COVER
+                invoke-virtual { p0 }, $COVER->getHorizontalMarginPx()F
+                move-result v0
+                invoke-virtual { p0 }, $COVER->getVerticalCropOffsetPx()F
+                move-result v1
+                invoke-virtual { p0 }, $COVER->getPreviewSizePx()I
+                move-result v2
+                int-to-float v2, v2
+                add-float v3, v1, v2
+                add-float/2addr v2, v0
+                invoke-virtual { p1, v0, v1, v2, v3 }, Landroid/graphics/RectF;->set(FFFF)V
+                const/4 v0, 0x1
+                :done
+                return v0
+            """)
+
+            // Read the same current state as 0yfg's File arm, including its nullable width fallback.
+            replaceUploadStub("readVideoCropNative", 5, """
+                check-cast p0, $shutterType
+                iget-object p0, p0, $videoField
+                check-cast p0, $FILE_HANDLER
+                iget-object v0, p0, $FILE_HANDLER->A03:Ljava/lang/Object;
+                invoke-static { v0 }, LX/0020;->A0P(Ljava/lang/Object;)Ljava/lang/Object;
+                move-result-object v0
+                check-cast v0, Ljava/lang/Number;
+                if-eqz v0, :display_width
+                invoke-virtual { v0 }, Ljava/lang/Number;->intValue()I
+                move-result v0
+                goto :margin
+                :display_width
+                iget-object v0, p0, $FILE_HANDLER->A01:Ljava/lang/Object;
+                check-cast v0, Landroid/content/Context;
+                invoke-static { v0 }, LX/0BRB;->A08(Landroid/content/Context;)I
+                move-result v0
+                :margin
+                iget-object v1, p0, $FILE_HANDLER->A02:Ljava/lang/Object;
+                check-cast v1, LX/0331;
+                invoke-static { v1 }, LX/0D6F;->A0O(LX/0331;)I
+                move-result v1
+                iget-object v2, p0, $FILE_HANDLER->A04:Ljava/lang/Object;
+                invoke-static { v2 }, LX/0D8c;->A05(Ljava/lang/Object;)F
+                move-result v2
+                int-to-float v0, v0
+                int-to-float v1, v1
+                const/4 v3, 0x3
+                new-array p0, v3, [F
+                const/4 v3, 0x0
+                aput v0, p0, v3
+                const/4 v3, 0x1
+                aput v1, p0, v3
+                const/4 v3, 0x2
+                aput v2, p0, v3
+                return-object p0
+            """)
 
             ready.addInstruction(
-                tagged,
-                "invoke-static { v$previewRegister, v$shutterRegister }, $INSTANTS_UPLOAD_DESCRIPTOR->" +
-                    "onCameraReady(Landroid/view/View;Ljava/lang/Object;)V",
+                tagged + 1,
+                "invoke-static { v$previewRegister, v$shutterRegister, v$tagRegister }, $INSTANTS_UPLOAD_DESCRIPTOR->" +
+                    "onCameraReady(Landroid/view/View;Ljava/lang/Object;Ljava/lang/Object;)V",
             )
 
             enableSettings("instantsUpload")

@@ -15,11 +15,9 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
-import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
@@ -30,10 +28,8 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.Method
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val OPTIONS = "$PATCHES_DESCRIPTOR/ReelsPlayerOptions;"
 private const val OBJECT = "Ljava/lang/Object;"
@@ -41,27 +37,15 @@ private const val STRING = "Ljava/lang/String;"
 private const val USER_SESSION = "Lcom/instagram/common/session/UserSession;"
 private const val CLIPS_VIEWER_CONFIG = "Lcom/instagram/clips/intf/ClipsViewerConfig;"
 private const val CLIPS_VIEWER_SOURCE = "Lcom/instagram/clips/intf/ClipsViewerSource;"
-private const val TAP_DECISION = "android_purge_26_q3_ClipsGestureNavigator_enableAudioToggleOnSingleTap"
-
-private val BRANCHES = setOf(
-    Opcode.IF_EQ, Opcode.IF_NE, Opcode.IF_LT, Opcode.IF_GE, Opcode.IF_GT, Opcode.IF_LE,
-    Opcode.IF_EQZ, Opcode.IF_NEZ, Opcode.IF_LTZ, Opcode.IF_GEZ, Opcode.IF_GTZ, Opcode.IF_LEZ,
-)
 
 private fun MethodReference.parameters() = parameterTypes.map(CharSequence::toString)
 
-private fun controllerMethod(name: String, returnType: String, parameters: List<String>) =
-    Fingerprint(
-        returnType = returnType, parameters = parameters,
-        filters = listOf(string("android_purge_26_q3_ClipsVideoPlayerController_$name")),
-    ).originalMethod
-
 // The Reels player plays without its loop flag and records when it reaches the end.
-private fun hookReelEnd(owner: String, groot: String, reels: String) {
+private fun hookReelEnd(owner: String, groot: String, reels: String, request: String) {
     val completed = Fingerprint(
         definingClass = owner, returnType = "V", parameters = listOf(groot),
         filters = listOf(string("Playback completed ")),
-    ).method
+    ).matchAll(1..1).single().method
     val completedCode = completed.implementation!!.instructions
     val notify = completedCode.mapNotNull { it.getReference<MethodReference>() }.single {
         it.definingClass != owner && it.parameterTypes.isEmpty() && it.returnType == "V"
@@ -69,13 +53,19 @@ private fun hookReelEnd(owner: String, groot: String, reels: String) {
     val listenerField = completedCode.mapNotNull { it.getReference<FieldReference>() }.distinct()
         .single { it.definingClass == owner && it.type == notify.definingClass }
 
+    val preparedFields = VideoPreparedFingerprint.originalMethod.implementation!!.instructions
+        .mapNotNull { it.getReference<FieldReference>() }.distinct()
+    val playRequest = preparedFields.single { it.type == request }
+    val playState = preparedFields.single { it.definingClass == owner && it.type == playRequest.definingClass }
+    val attachedPlayer = classDefBy(owner).fields.single { it.type == groot && !AccessFlags.STATIC.isSet(it.accessFlags) }
+
     val play = Fingerprint(
-        definingClass = owner, returnType = "V",
+        definingClass = owner, returnType = "V", parameters = listOf(owner, STRING, "Z", "Z"),
         filters = listOf(
             string("IgVideoPlayerImpl.playInternal playAfterSeek: "),
             methodCall(definingClass = groot, parameters = listOf("Z"), returnType = "V"),
         ),
-    ).match()
+    ).matchAll(1..1).single()
     val setLooping = play.instructionMatches.last()
     val loop = setLooping.instruction.registersUsed.last()
     require(
@@ -99,12 +89,17 @@ private fun hookReelEnd(owner: String, groot: String, reels: String) {
         """,
     )
     val ended = addReelMethod(
-        owner, "spookdReelEnded", emptyList(), "V", registers = 2,
+        owner, "spookdReelEnded", listOf(groot), "V", registers = 3,
         instructions = """
+            iget-object v0, p0, $attachedPlayer
+            if-ne v0, p1, :done
             iget-object v0, p0, $listenerField
             instance-of v0, v0, $reels
             if-eqz v0, :done
-            invoke-static {p0}, $OPTIONS->onReelEnded($OBJECT)V
+            iget-object v0, p0, $playState
+            if-eqz v0, :done
+            iget-object v0, v0, $playRequest
+            invoke-static {p0, v0}, $OPTIONS->onReelEnded($OBJECT$OBJECT)V
             :done
             return-void
         """,
@@ -114,15 +109,15 @@ private fun hookReelEnd(owner: String, groot: String, reels: String) {
         invoke-direct {p0, v$loop}, $looping
         move-result v$loop
     """)
-    completed.addInstruction(0, "invoke-direct/range {p0 .. p0}, $ended")
+    completed.addInstruction(0, "invoke-direct/range {p0 .. p1}, $ended")
 }
 
 // Without a stored sound choice, the Reels controller asks for silence instead of Instagram's sound-on default.
-private fun hookStartMuted(controller: String) {
+private fun hookStartMuted(controller: String): MethodReference {
     val audio = Fingerprint(
         definingClass = controller, returnType = "Z", parameters = emptyList(),
         filters = listOf(methodCall(parameters = listOf("Ljava/lang/Integer;", "Z", "Z"), returnType = "Z")),
-    ).match()
+    ).matchAll(1..1).single()
     val call = audio.instructionMatches.single()
     val code = audio.method.implementation!!.instructions
     val enabled = code[call.index + 1].registersUsed.single()
@@ -165,11 +160,12 @@ private fun hookStartMuted(controller: String) {
     """)
     val setSound = guardAutomaticSoundOn(sessionAudio.definingClass)
     hookExpandedFeedMuted(controller, audio.method, session, sessionAudioOf, setSound)
+    return audio.method
 }
 
 // A Reels viewer opened from the home feed turns the session sound off once, before its first sound check.
 private fun hookExpandedFeedMuted(
-    controller: String, audio: MutableMethod, session: FieldReference, sessionAudioOf: MethodReference, setSound: Method,
+    controller: String, audio: MutableMethod, session: FieldReference, sessionAudioOf: MethodReference, setSound: MethodReference,
 ) {
     fun instanceField(owner: String, type: String) = classDefBy(owner).fields.single {
         it.type == type && !AccessFlags.STATIC.isSet(it.accessFlags)
@@ -197,160 +193,207 @@ private fun hookExpandedFeedMuted(
     audio.addInstruction(0, "invoke-direct/range {p0 .. p0}, $mute")
 }
 
-// The session store turns sound on by itself (other media playing on return to the app, a timer); user choices come from outside it.
-private fun guardAutomaticSoundOn(store: String): Method {
-    val setter = classDefBy(store).methods.single {
-        it.parameters() == listOf("Z") && it.returnType == "V" && !AccessFlags.STATIC.isSet(it.accessFlags)
-    }
-    val guard = addReelMethod(
-        store, "spookdAutomaticSoundOn", listOf("Z"), "V", registers = 3,
-        instructions = """
-            if-eqz p1, :set
+// Guard the native automatic writes, not the setters shared by explicit taps and volume keys.
+private fun guardAutomaticSoundOn(store: String): MethodReference {
+    val foreground = Fingerprint(
+        name = "onAppForegrounded", returnType = "V", parameters = emptyList(),
+        filters = listOf(
+            methodCall(smali = "Landroid/media/AudioManager;->getStreamVolume(I)I"),
+            literal(36334358172497690L),
+            methodCall(definingClass = store, parameters = listOf("Z"), returnType = "V"),
+        ),
+    ).matchAll(1..1).single()
+    val setter = foreground.instructionMatches.last().instruction.getReference<MethodReference>()!!
+    val timer = Fingerprint(
+        definingClass = store, returnType = "V", parameters = listOf("J"),
+        filters = listOf(methodCall(smali = setter.toString())),
+    ).matchAll(1..1).single()
+    val automaticReelsSound = Fingerprint(
+        returnType = "Z", parameters = listOf(USER_SESSION, "Ljava/lang/Boolean;", "Ljava/lang/Boolean;", "I", "Z", "Z"),
+        filters = listOf(methodCall(smali = setter.toString())),
+    ).matchAll(1..1).single()
+    for (write in listOf(foreground, timer, automaticReelsSound)) {
+        val index = write.instructionMatches.last().index
+        val code = write.method.implementation!!.instructions
+        val (receiver, value) = code[index].registersUsed
+        val previous = code[index - 1]
+        val (check, scratch) = if (write == automaticReelsSound) {
+            require(previous.opcode == Opcode.MOVE_RESULT_OBJECT && previous.registersUsed.single() == receiver &&
+                code[index - 2].getReference<MethodReference>()?.returnType == store)
+            (index - 2) to receiver
+        } else {
+            require(previous.opcode == Opcode.CONST_4 && previous.registersUsed.single() == value &&
+                code[index + 1].opcode.setsRegister() && code[index + 1].registersUsed.first() == value)
+            (index - 1) to value
+        }
+        require(scratch in 0..15 && code[check].location.labels.isEmpty()) { "Unexpected automatic sound write" }
+        // Keep the setter call visible for Keep other audio playing regardless of patch order.
+        write.method.addInstructionsWithLabels(check, """
             invoke-static {}, $OPTIONS->startMuted()Z
-            move-result v0
-            if-nez v0, :skip
-            :set
-            invoke-virtual {p0, p1}, $setter
-            :skip
-            return-void
-        """,
-    )
-    val writes = mutableClassDefBy(store).methods.filter { it.name != guard.name && it != setter }.flatMap { method ->
-        val code = method.implementation?.instructions.orEmpty()
-        code.indices.filter { code[it].getReference<MethodReference>() == setter }.map { method to it }
-    }
-    require(writes.isNotEmpty()) { "Missing automatic session sound writes" }
-    for ((method, index) in writes) {
-        val (receiver, value) = method.implementation!!.instructions[index].registersUsed
-        method.replaceInstruction(index, "invoke-direct {v$receiver, v$value}, $guard")
+            move-result v$scratch
+            if-nez v$scratch, :spookd_sound_write_done
+        """, ExternalLabel("spookd_sound_write_done", code[index + 1]))
     }
     return setter
 }
 
-// A single tap restarts an ended Reel, and can pause or resume a Reel instead of toggling its sound.
-private fun hookReelTap(controller: String) {
-    val tap = Fingerprint(returnType = OBJECT, filters = listOf(string(TAP_DECISION))).method
+// Rewind only the request still installed for the tapped item, not the next player's current slot.
+private fun hookReelTap(pause: Method, audio: MethodReference, request: String) {
+    val controller = pause.definingClass
+    val mute = classDefBy(controller).methods.single { it.parameters() == listOf("I", "Z") && it.returnType == "V" }
+    val resume = classDefBy(controller).methods.single { it.parameters() == listOf(STRING, "J", "Z", "Z", "Z") && it.returnType == "V" }
+    val seek = classDefBy(controller).methods.single { it.parameters() == listOf("I", "Z", "Z") && it.returnType == "Z" }
+    val activeRequest = classDefBy(controller).methods.single { it.parameters().isEmpty() && it.returnType == request }
+    val tap = Fingerprint(
+        name = "invoke", parameters = List(6) { OBJECT }, returnType = OBJECT,
+        filters = listOf(string("single_tap"), methodCall(smali = mute.toString())),
+    ).matchAll(1..1).single().method
     val code = tap.implementation!!.instructions
-    val returnIndex = code.indices.single {
-        code[it].opcode == Opcode.RETURN_OBJECT && code[it - 1].opcode == Opcode.SGET_OBJECT &&
-            code[it - 1].registersUsed == code[it].registersUsed
+    fun calls(method: MethodReference) = code.indices.filter { code[it].getReference<MethodReference>() == method }
+    fun target(index: Int, opcode: Opcode): Int {
+        val branch = code[index] as BuilderOffsetInstruction
+        require(branch.opcode == opcode) { "Unexpected Reels tap branch" }
+        return branch.target.location.index
     }
-    // The tap handler's plain return.
-    val done = code[returnIndex - 1]
 
-    class Site(val start: Int, val scratch: Int, val item: Int, val navigator: Int, val tapPauses: Int, val tapPausesIndex: Int)
-    var navigatorType: String? = null
-    val sites = code.indices.filter { code[it].getReference<StringReference>()?.string == TAP_DECISION }.map { site ->
-        val first = code[site + 2]
-        val gate = (site + 3 until code.size).first { index ->
-            code[index].opcode == Opcode.INVOKE_STATIC && code[index].getReference<MethodReference>()?.let {
-                it.returnType == "Z" && it.parameters().size == 4 && it.parameters()[3] == "Z"
-            } == true
-        }
-        val pauseCheck = (site + 3 until gate).single { index ->
-            code[index].opcode == Opcode.INVOKE_STATIC && code[index].getReference<MethodReference>()?.let {
-                it.returnType == "Z" && it.parameters() == listOf(USER_SESSION)
-            } == true
-        }
-        val (gateItem, _, nav) = code[gate].registersUsed
-        val type = code[gate].getReference<MethodReference>()!!.parameterTypes[2].toString()
-        require(navigatorType == null || navigatorType == type) { "Unexpected Reels tap navigator" }
-        navigatorType = type
-        require(code[site + 1].opcode == Opcode.INVOKE_STATIC && first.opcode == Opcode.IGET_BOOLEAN) {
-            "Unexpected Reels tap handler"
-        }
-        first as TwoRegisterInstruction
-        val tapPauses = code[pauseCheck + 1].registersUsed.single()
-        require(
-            first.location.labels.isEmpty() && first.registerB == gateItem &&
-                code[pauseCheck + 1].opcode == Opcode.MOVE_RESULT && code[pauseCheck + 2].location.labels.isEmpty() &&
-                setOf(first.registerA, gateItem, nav).size == 3 &&
-                listOf(first.registerA, gateItem, nav, tapPauses).all { it in 0..15 } &&
-                (site + 2 until gate).none { code[it].opcode.setsRegister() && code[it].registersUsed.first() in setOf(gateItem, nav) },
-        ) { "Unexpected Reels tap handler" }
-        Site(site, first.registerA, gateItem, nav, tapPauses, pauseCheck + 2)
+    val muteCalls = calls(mute)
+    require(muteCalls.size == 3) { "Unexpected Reels single-tap sound routes" }
+    val (pendingMute, focusMute, tapMute) = muteCalls
+    val pendingRead = pendingMute - 2
+    val controllerField = code[pendingRead].getReference<FieldReference>()!!
+    val (pendingController, navigator) = code[pendingRead].registersUsed
+    val pendingDecision = target(pendingRead - 1, Opcode.IF_NE)
+    val audioCheck = calls(audio).single()
+    val audioRead = audioCheck - 1
+    val previewPause = target(audioRead - 1, Opcode.IF_EQZ)
+    val actualPause = target(tapMute - 2, Opcode.IF_EQZ)
+    val eligibility = code[actualPause].getReference<MethodReference>()!!
+    require(eligibility == code[previewPause].getReference<MethodReference>() && eligibility.returnType == "Z" &&
+        eligibility.parameterTypes.size == 2 && eligibility.parameterTypes[1].toString() == controllerField.definingClass)
+    val item = eligibility.parameterTypes.first().toString()
+    val pauseGate = code[actualPause + 3].getReference<MethodReference>()!!
+    val (tapItem, state, tapNavigator, _) = code[actualPause + 3].registersUsed
+    val actualGate = actualPause + 5
+    val actualAction = actualGate + 1
+    val focusRead = (audioCheck + 1 until focusMute).single { index ->
+        code[index].getReference<FieldReference>() == controllerField &&
+            code[index + 1].opcode == Opcode.IGET_OBJECT &&
+            code[index + 1].getReference<FieldReference>()?.definingClass == controller &&
+            code[index].registersUsed.first() == code[focusMute].registersUsed.first()
     }
-    require(sites.isNotEmpty()) { "Missing Reels tap handler" }
-
-    val navigator = navigatorType!!
-    val controllerField = classDefBy(navigator).fields.single {
-        it.type == controller && !AccessFlags.STATIC.isSet(it.accessFlags)
-    }
-    val pause = controllerMethod("pauseCurrentPlayer", "V", listOf(STRING, "Z", "Z"))
-    val seek = controllerMethod("seekToCurrentPlayer", "Z", listOf("I", "Z", "Z"))
-    val resume = controllerMethod("resumeCurrentPlayer", "V", listOf(STRING, "J", "Z", "Z", "Z"))
-    require(listOf(pause, seek, resume).all { it.definingClass == controller }) { "Unexpected Reels player controller" }
-
-    // Instagram's own replay sequence: pause, seek to the start, resume.
-    val restart = addReelMethod(
-        tap.definingClass, "spookdRestartEndedReel", listOf(OBJECT, navigator), "Z", registers = 9,
-        flags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
-        instructions = """
-            invoke-static {p0}, $OPTIONS->takeEndedReel($OBJECT)Z
-            move-result v0
-            if-eqz v0, :keep
-            iget-object v0, p1, $controllerField
-            if-eqz v0, :keep
-            const-string v1, "seek"
-            const/4 v2, 0x0
-            invoke-virtual {v0, v1, v2, v2}, $pause
-            const/4 v3, 0x1
-            invoke-virtual {v0, v2, v2, v3}, $seek
-            const-string v1, "resume"
-            const-wide/16 v2, 0x0
-            const/4 v4, 0x0
-            const/4 v5, 0x0
-            const/4 v6, 0x0
-            invoke-virtual/range {v0 .. v6}, $resume
-            const/4 v0, 0x1
-            return v0
-            :keep
-            const/4 v0, 0x0
-            return v0
-        """,
-    )
-    // Before those sites, a pending flag can send the tap straight to the sound toggle.
-    val shortcut = (0 until sites.minOf { it.start }).single { index ->
-        code[index].getReference<MethodReference>()?.let {
-            it.definingClass == controller && it.parameters() == listOf("I") && it.returnType == "V"
-        } == true
-    }
-    // The toggle's controller is read from the navigator right after the flag test that skips the toggle.
-    val controllerRead = (shortcut - 1 downTo maxOf(1, shortcut - 4)).firstOrNull { index ->
-        code[index].opcode == Opcode.IGET_OBJECT &&
-            code[index].registersUsed.first() == code[shortcut].registersUsed.first() &&
-            code[index].getReference<FieldReference>()?.toString() == controllerField.toString()
-    } ?: throw PatchException("Missing controller read in the Reels tap sound shortcut")
-    val flagCheck = (controllerRead - 1 downTo maxOf(1, controllerRead - 3)).firstOrNull { index ->
-        code[index].opcode in BRANCHES && code[index - 1].opcode == Opcode.IGET_BOOLEAN
-    } ?: throw PatchException("Missing flag test in the Reels tap sound shortcut")
-    val shortcutScratch = code[flagCheck].registersUsed.first()
-    val insertAt = flagCheck + 1
-    val decision = code[(code[flagCheck] as BuilderOffsetInstruction).target.location.index]
-    // The flag register must be dead on both paths, so it can hold the extension's answer.
+    val focusCheck = focusRead + 1
+    val focusController = code[focusRead].registersUsed.first()
+    val scratch = code[actualGate].registersUsed.single()
+    val pendingScratch = code[pendingRead - 1].registersUsed.first()
+    val previewScratch = code[audioRead - 1].registersUsed.single()
+    val done = target(pendingMute + 2, Opcode.GOTO_16)
     require(
-        code[insertAt].location.labels.isEmpty() &&
-            code[insertAt].opcode.setsRegister() && code[insertAt].registersUsed.first() == shortcutScratch &&
-            decision.opcode.setsRegister() && decision.registersUsed.first() == shortcutScratch &&
-            (insertAt..shortcut).none { code[it].opcode in BRANCHES },
-    ) { "Unexpected Reels tap sound shortcut" }
+        controllerField.type == controller && code[pendingRead].opcode == Opcode.IGET_OBJECT &&
+            code[pendingMute].registersUsed.first() == pendingController && code[pendingRead - 2].opcode == Opcode.IGET_BOOLEAN &&
+            code[pendingDecision].opcode == Opcode.IGET_OBJECT && code[pendingDecision].registersUsed == listOf(pendingScratch, navigator) &&
+            code[audioRead].getReference<FieldReference>() == controllerField && code[audioRead].registersUsed[1] == navigator &&
+            code[focusRead].registersUsed[1] == navigator && code[focusCheck].opcode == Opcode.IGET_OBJECT &&
+            code[focusCheck].registersUsed == listOf(scratch, focusController) &&
+            code[actualPause].registersUsed == listOf(tapItem, navigator) &&
+            code[previewPause].registersUsed == listOf(tapItem, navigator) &&
+            pauseGate == code[audioRead - 3].getReference<MethodReference>() &&
+            pauseGate.parameters() == listOf(item, code[actualAction + 3].getReference<FieldReference>()!!.definingClass,
+                controllerField.definingClass, "Z") &&
+            code[actualPause + 3].opcode == Opcode.INVOKE_STATIC && code[actualGate].opcode == Opcode.IF_EQZ &&
+            code[actualPause + 4].opcode == Opcode.MOVE_RESULT && code[actualPause + 4].registersUsed.single() == scratch &&
+            code[actualAction].opcode == Opcode.CONST_16 && tapNavigator == navigator &&
+            code[actualAction + 3].opcode == Opcode.IGET_OBJECT && code[actualAction + 3].registersUsed == listOf(scratch, state) &&
+            setOf(tapItem, state, navigator, scratch).size == 4 &&
+            listOf(tapItem, navigator, scratch, previewScratch, pendingScratch, focusController).all { it in 0..15 } &&
+            listOf(pendingRead, audioRead, focusCheck, actualAction).all { code[it].location.labels.isEmpty() } &&
+            code[done].getReference<FieldReference>()?.definingClass == "Lkotlin/Unit;" && code[done + 1].opcode == Opcode.RETURN_OBJECT,
+    ) { "Unexpected Reels single-tap dispatcher" }
 
-    for (site in sites.sortedByDescending { it.start }) {
-        tap.addInstructions(site.tapPausesIndex, """
-            invoke-static {v${site.tapPauses}}, $OPTIONS->tapPausesReel(Z)Z
-            move-result v${site.tapPauses}
-        """)
-        tap.addInstructionsWithLabels(site.start + 2, """
-            invoke-static {v${site.item}, v${site.navigator}}, $restart
-            move-result v${site.scratch}
-            if-nez v${site.scratch}, :spookd_tap_done
-        """, ExternalLabel("spookd_tap_done", done))
+    // Resume and seek both use the same current item and selected slot as this check.
+    val resumeCode = resume.implementation!!.instructions
+    val currentItem = resumeCode.mapNotNull { it.getReference<MethodReference>() }.single {
+        it.returnType == item && it.parameterTypes.isEmpty()
     }
-    tap.addInstructionsWithLabels(insertAt, """
-        invoke-static {}, $OPTIONS->skipsTapSoundShortcut()Z
-        move-result v$shortcutScratch
-        if-nez v$shortcutScratch, :spookd_tap_decision
-    """, ExternalLabel("spookd_tap_decision", decision))
+    val viewer = resumeCode.mapNotNull { it.getReference<MethodReference>() }.distinct().single {
+        it.definingClass == controller && it.returnType == currentItem.definingClass && it.parameterTypes.isEmpty()
+    }
+    val endedForTap = addReelMethod(controller, "spookdEndedRequestForTap", listOf(item), request, registers = 3, instructions = """
+        invoke-static {}, $OPTIONS->hasEndedReel()Z
+        move-result v0
+        if-eqz v0, :none
+        invoke-virtual {p0}, $viewer
+        move-result-object v0
+        invoke-interface {v0}, $currentItem
+        move-result-object v0
+        invoke-virtual {p1, v0}, Ljava/lang/Object;->equals($OBJECT)Z
+        move-result v0
+        if-eqz v0, :none
+        invoke-virtual {p0}, $activeRequest
+        move-result-object v0
+        return-object v0
+        :none
+        const/4 v0, 0x0
+        return-object v0
+    """)
+    val publicHelper = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value
+    val usePause = addReelMethod(controller, "spookdUsePauseForTap", listOf(item), "Z", registers = 3, flags = publicHelper, instructions = """
+        invoke-static {}, $OPTIONS->tapPausesReel()Z
+        move-result v0
+        if-nez v0, :done
+        invoke-direct {p0, p1}, $endedForTap
+        move-result-object v0
+        invoke-static {v0}, $OPTIONS->isEndedReel($OBJECT)Z
+        move-result v0
+        :done
+        return v0
+    """)
+    // A failed native seek falls through without consuming the request; never restore a stale marker.
+    val restart = addReelMethod(controller, "spookdRestartEndedReel", listOf(item), "Z", registers = 9, flags = publicHelper, instructions = """
+        invoke-direct {p0, p1}, $endedForTap
+        move-result-object p1
+        invoke-static {p1}, $OPTIONS->isEndedReel($OBJECT)Z
+        move-result v0
+        if-eqz v0, :keep
+        move-object v0, p0
+        const-string v1, "seek"
+        const/4 v2, 0x0
+        invoke-virtual {v0, v1, v2, v2}, $pause
+        const/4 v3, 0x1
+        invoke-virtual {v0, v2, v2, v3}, $seek
+        move-result v3
+        invoke-static {p1, v3}, $OPTIONS->finishEndedReelSeek(${OBJECT}Z)Z
+        move-result v4
+        if-eqz v3, :keep
+        if-eqz v4, :handled
+        const-string v1, "resume"
+        const-wide/16 v2, 0x0
+        const/4 v4, 0x0
+        const/4 v5, 0x0
+        const/4 v6, 0x0
+        invoke-virtual/range {v0 .. v6}, $resume
+        :handled
+        const/4 v0, 0x1
+        return v0
+        :keep
+        const/4 v0, 0x0
+        return v0
+    """)
+
+    // Cover the pending mute shortcut, classification, and both actual mute actions without replacing native tap gates.
+    fun branch(index: Int, target: Int, register: Int, invoke: MethodReference, loadController: Boolean = true) {
+        val load = if (loadController) "iget-object v$register, v$navigator, $controllerField" else ""
+        val receiver = if (loadController) register else focusController
+        tap.addInstructionsWithLabels(index, """
+            $load
+            invoke-virtual {v$receiver, v$tapItem}, $invoke
+            move-result v$register
+            if-nez v$register, :spookd_tap_branch
+        """, ExternalLabel("spookd_tap_branch", code[target]))
+    }
+    branch(actualAction, done, scratch, restart)
+    branch(focusCheck, actualPause, scratch, usePause, loadController = false)
+    branch(audioRead, previewPause, previewScratch, usePause)
+    branch(pendingRead, pendingDecision, pendingScratch, usePause)
 }
 
 @Suppress("unused")
@@ -365,12 +408,16 @@ val reelsPlayerOptionsPatch =
         execute {
             val owner = VideoPreparedFingerprint.method.definingClass
             val groot = VideoPreparedFingerprint.method.parameterTypes.single().toString()
-            val reels = ReelPreparedListenerFingerprint.originalMethod.definingClass
-            val controller = controllerMethod("pauseCurrentPlayer", "V", listOf(STRING, "Z", "Z")).definingClass
+            val reelListener = ReelPreparedListenerFingerprint.originalMethod
+            val request = reelListener.parameterTypes.first().toString()
+            val pause = Fingerprint(
+                returnType = "V", parameters = listOf(STRING, "Z", "Z"),
+                filters = listOf(string("ClipsVideoPlayerController.pauseCurrentPlayer pauseReason="), string("single_tap_paused")),
+            ).matchAll(1..1).single().method
 
-            hookReelEnd(owner, groot, reels)
-            hookStartMuted(controller)
-            hookReelTap(controller)
+            hookReelEnd(owner, groot, reelListener.definingClass, request)
+            val audio = hookStartMuted(pause.definingClass)
+            hookReelTap(pause, audio, request)
 
             enableSettings("reelsPlayerOptions")
         }

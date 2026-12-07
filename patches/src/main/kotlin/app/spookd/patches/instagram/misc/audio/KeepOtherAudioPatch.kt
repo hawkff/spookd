@@ -47,7 +47,7 @@ private object AudioFocusRequestFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(FOCUS_LISTENER),
     filters = listOf(
-        literal(36328899274431384L),
+        literal(36328255029337077L),
         methodCall(smali = "Landroid/media/AudioManager;->requestAudioFocus(${FOCUS_LISTENER}II)I"),
     ),
 )
@@ -57,7 +57,7 @@ private object SharedAudioFocusReleaseFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf(FOCUS_LISTENER, "L", "Z"),
-    filters = listOf(literal(36335109791904374L)),
+    filters = listOf(literal(36334358172628764L)),
 )
 
 // Its request, which remembers the player before it asks the helper for focus.
@@ -65,18 +65,25 @@ private object SharedAudioFocusRequestFingerprint : Fingerprint(
     classFingerprint = SharedAudioFocusReleaseFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "V",
-    parameters = listOf(FOCUS_LISTENER),
+    parameters = listOf(FOCUS_LISTENER, "Ljava/lang/Integer;"),
     filters = listOf(methodCall(smali = "$FOCUS_LISTENER->onAudioFocusChange(I)V")),
 )
 
-// On foreground, the account's sound state turns sound on when another app is playing media.
+private const val AUDIO_FOCUS_REQUEST = "Landroid/media/AudioFocusRequest;"
+private const val AUDIO_MANAGER = "Landroid/media/AudioManager;"
+private const val REQUEST_FOCUS = "$AUDIO_MANAGER->requestAudioFocus($AUDIO_FOCUS_REQUEST)I"
+private const val SOUND_STATE = "LX/03ih;"
+
+// The foreground observer first resets a stale choice, then checks whether to unmute for other media.
 private object SoundOnForOtherMediaFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    name = "onAppForegrounded",
     returnType = "V",
-    parameters = listOf("Landroid/media/AudioManager;"),
+    parameters = emptyList(),
     filters = listOf(
-        methodCall(smali = "Landroid/media/AudioManager;->getActivePlaybackConfigurations()Ljava/util/List;"),
-        literal(36335109791773300L),
+        methodCall(smali = "$SOUND_STATE->A08(Z)Z"),
+        methodCall(smali = "$AUDIO_MANAGER->getStreamVolume(I)I"),
+        literal(36334358172497690L),
+        methodCall(smali = "$SOUND_STATE->A05(Z)V"),
     ),
 )
 
@@ -87,22 +94,28 @@ private object SetSoundExtensionFingerprint : Fingerprint(
     parameters = listOf("Ljava/lang/Object;", "Z"),
 )
 
-private const val AUDIO_FOCUS_REQUEST = "Landroid/media/AudioFocusRequest;"
-private const val AUDIO_MANAGER = "Landroid/media/AudioManager;"
-private const val PIP_FOCUS_STRING = "android_purge_26_q2_ClipsPiPFragment_requestAudioFocus"
-
-// Reels picture-in-picture's onCreate: builds its focus request and asks for it when the player does not manage focus.
+// Reels picture-in-picture's onCreate builds the direct request before checking the player's mode.
 private object PipFocusSetupFingerprint : Fingerprint(
+    name = "onCreate",
     returnType = "V",
-    filters = listOf(string("android_purge_26_q2_ClipsPiPFragment_setupAudioFocus"), string(PIP_FOCUS_STRING)),
+    parameters = listOf("Landroid/os/Bundle;"),
+    filters = listOf(
+        string("clips_pip_fragment"),
+        methodCall(smali = "Landroid/media/AudioFocusRequest\$Builder;->setOnAudioFocusChangeListener($FOCUS_LISTENER)Landroid/media/AudioFocusRequest\$Builder;"),
+        methodCall(smali = REQUEST_FOCUS),
+    ),
 )
 
 // Its later check, which asks again through the player or directly.
-private object PipFocusCheckFingerprint : Fingerprint(
+private fun pipFocusCheck(pipType: String) = Fingerprint(
     name = "run",
     returnType = "V",
-    parameters = listOf(),
-    filters = listOf(string("android_purge_26_q2_ClipsPiPFragment_run"), string(PIP_FOCUS_STRING)),
+    parameters = emptyList(),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = pipType),
+        methodCall(smali = "$AUDIO_MANAGER->isMusicActive()Z"),
+        methodCall(smali = REQUEST_FOCUS),
+    ),
 )
 
 private object RequestPipFocusExtensionFingerprint : Fingerprint(
@@ -130,28 +143,30 @@ private fun MutableMethod.gatePipFocus(index: Int, pip: Int, temp: Int, skipTo: 
 // Gates the direct request: the two flags it sets, then the request, which is skipped when the request is null.
 private fun MutableMethod.gatePipDirectFocus(pipType: String): Pair<FieldReference, FieldReference> {
     val list = instructions
-    val string = list.indexOfFirst {
-        it.opcode == Opcode.CONST_STRING && (it as ReferenceInstruction).reference.toString() == PIP_FOCUS_STRING
+    val read = list.indices.single { index ->
+        list[index].opcode == Opcode.IGET_OBJECT && list[index].getReference<FieldReference>()?.let {
+            it.definingClass == pipType && it.type == AUDIO_FOCUS_REQUEST
+        } == true
     }
-    if (string < 3 || list[string - 2].opcode != Opcode.IPUT_BOOLEAN || list[string - 1].opcode != Opcode.IPUT_BOOLEAN) {
-        throw PatchException("Unexpected picture-in-picture focus request")
-    }
-    val requested = reference(string - 2) as FieldReference
-    val held = reference(string - 1) as FieldReference
-    if (requested.definingClass != pipType || held.definingClass != pipType) {
-        throw PatchException("Unexpected picture-in-picture focus flags")
-    }
-    val value = getInstruction<TwoRegisterInstruction>(string - 2).registerA
-    val pip = getInstruction<TwoRegisterInstruction>(string - 2).registerB
-    val nullCheck = (string until list.size).first { list[it].opcode == Opcode.IF_EQZ }
-    val skipTo = getInstruction<BuilderOffsetInstruction>(nullCheck).target.location.index
-    val before = list[string - 3]
-    if (before.opcode == Opcode.CONST_4 && (before as OneRegisterInstruction).registerA == value) {
-        gatePipFocus(string - 3, pip, value, skipTo)
+    require(list[read - 1].opcode == Opcode.CONST_STRING && list[read + 1].opcode == Opcode.IF_EQZ)
+    val flags = read - 3
+    val requested = reference(flags) as FieldReference
+    val held = reference(flags + 1) as FieldReference
+    val write = getInstruction<TwoRegisterInstruction>(flags)
+    require((flags..flags + 1).all { list[it].opcode == Opcode.IPUT_BOOLEAN } &&
+        requested.definingClass == pipType && held.definingClass == pipType &&
+        getInstruction<TwoRegisterInstruction>(read).registerB == write.registerB &&
+        getInstruction<TwoRegisterInstruction>(flags + 1).let {
+            it.registerA == write.registerA && it.registerB == write.registerB
+        }) { "Unexpected picture-in-picture focus flags" }
+    val skipTo = getInstruction<BuilderOffsetInstruction>(read + 1).target.location.index
+    val before = list[flags - 1]
+    if (before.opcode == Opcode.CONST_4 && (before as OneRegisterInstruction).registerA == write.registerA) {
+        gatePipFocus(flags - 1, write.registerB, write.registerA, skipTo)
     } else {
-        val temp = getInstruction<OneRegisterInstruction>(string).registerA
-        if (temp == value || temp == pip) throw PatchException("No register for the picture-in-picture gate")
-        gatePipFocus(string - 2, pip, temp, skipTo)
+        val scratch = getInstruction<OneRegisterInstruction>(read - 1).registerA
+        require(scratch != write.registerA && scratch != write.registerB)
+        gatePipFocus(flags, write.registerB, scratch, skipTo)
     }
     return requested to held
 }
@@ -206,19 +221,25 @@ val keepOtherAudioPatch =
                 filters = listOf(methodCall(smali = "${helper.type}->${helperEntry.name}(${FOCUS_LISTENER})V")),
             ).method
 
-            val soundState = SoundOnForOtherMediaFingerprint.classDef
-            fun soundStateMethod(parameter: String) = soundState.methods.singleOrNull {
-                !AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" &&
-                    it.parameterTypes.map(CharSequence::toString) == listOf(parameter)
-            } ?: throw PatchException("Unexpected sound state class")
-            // The setter every mute and unmute goes through, and the timed automatic sound on.
-            val soundSetter = soundStateMethod("Z")
-            val timedSoundOn = soundStateMethod("J")
+            val foreground = SoundOnForOtherMediaFingerprint.matchAll().single()
+            val soundSetter = foreground.instructionMatches.last().methodReference
+            val timedSoundOn = Fingerprint(
+                definingClass = SOUND_STATE, parameters = listOf("J"), returnType = "V",
+                filters = listOf(methodCall(smali = soundSetter.toString())),
+            ).method
+            // Explicit mute/unmute can use either setter selected by A06(ZZ)V.
+            val setChoice = "$SOUND_STATE->A01(${SOUND_STATE}Ljava/lang/Boolean;)V"
+            val soundSetters = Fingerprint(
+                definingClass = SOUND_STATE, parameters = listOf("Z"), returnType = "V",
+                accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+                filters = listOf(methodCall(smali = setChoice)),
+            ).matchAll().map { it.method }
+            require(soundSetters.size == 2 && soundSetters.any { it == soundSetter }) { "Unexpected sound setters" }
 
             SetSoundExtensionFingerprint.method.addInstructions(
                 0,
                 """
-                check-cast p0, ${soundState.type}
+                check-cast p0, $SOUND_STATE
                 invoke-virtual {p0, p1}, $soundSetter
                 return-void
                 """.trimIndent(),
@@ -238,17 +259,25 @@ val keepOtherAudioPatch =
                 )
             }
 
-            SoundOnForOtherMediaFingerprint.method.apply {
-                if (p0Register < 1) throw PatchException("Unexpected sound state check")
+            foreground.method.apply {
+                val check = foreground.instructionMatches.first().index
+                val state = getInstruction<FiveRegisterInstruction>(check).registerC
+                val scratch = getInstruction<FiveRegisterInstruction>(check).registerD
+                val managerCast = getInstruction<OneRegisterInstruction>(check - 2)
+                val skip = getInstruction<BuilderOffsetInstruction>(check + 2)
+                require(managerCast.opcode == Opcode.CHECK_CAST && reference(check - 2).toString() == AUDIO_MANAGER &&
+                    getInstruction(check - 1).opcode == Opcode.CONST_4 && skip.opcode == Opcode.IF_NEZ &&
+                    scratch == getInstruction<OneRegisterInstruction>(check - 1).registerA &&
+                    scratch == getInstruction<OneRegisterInstruction>(check + 1).registerA &&
+                    scratch != managerCast.registerA && scratch != state) { "Unexpected foreground sound check" }
                 addInstructionsWithLabels(
-                    0,
+                    check - 1,
                     """
-                    invoke-static {p0, p1}, $EXTENSION_CLASS->onForeground(Ljava/lang/Object;Landroid/media/AudioManager;)Z
-                    move-result v0
-                    if-eqz v0, :spookd_sound_on_original
-                    return-void
+                    invoke-static {v$state, v${managerCast.registerA}}, $EXTENSION_CLASS->onForeground(Ljava/lang/Object;$AUDIO_MANAGER)Z
+                    move-result v$scratch
+                    if-nez v$scratch, :spookd_sound_on_done
                     """.trimIndent(),
-                    ExternalLabel("spookd_sound_on_original", getInstruction(0)),
+                    ExternalLabel("spookd_sound_on_done", getInstruction(skip.target.location.index)),
                 )
             }
 
@@ -266,14 +295,15 @@ val keepOtherAudioPatch =
                 )
             }
 
-            soundSetter.addInstruction(0, "invoke-static {p1}, $EXTENSION_CLASS->onSoundSet(Z)V")
+            soundSetters.forEach { it.addInstruction(0, "invoke-static {p1}, $EXTENSION_CLASS->onSoundSet(Z)V") }
 
             // Reels picture-in-picture asks for focus on its own, directly or through the player.
-            val pipCreate = PipFocusSetupFingerprint.method
+            val pipCreate = PipFocusSetupFingerprint.matchAll().single().method
             val pipType = pipCreate.definingClass
-            val pipCheck = PipFocusCheckFingerprint.method
+            val pipCheck = pipFocusCheck(pipType).matchAll().single().method
             val checkList = pipCheck.instructions
-            val playerCall = checkList.indexOfFirst { instruction ->
+            val playerCall = checkList.indices.single { index ->
+                val instruction = checkList[index]
                 instruction.opcode == Opcode.INVOKE_VIRTUAL &&
                     instruction.getReference<MethodReference>()?.let {
                         it.returnType == "V" && it.parameterTypes.map(CharSequence::toString).let { types ->
@@ -288,8 +318,11 @@ val keepOtherAudioPatch =
             val handler = fieldRead(playerCall - 5, Opcode.IGET_OBJECT)?.takeIf { it.type == playerRequest.definingClass }
             val playerItem = fieldRead(playerCall - 4, Opcode.IGET_OBJECT)
             val callbackId = (checkList[playerCall - 3] as? NarrowLiteralInstruction)?.narrowLiteral
-            val callbackFactory = checkList[playerCall - 2].takeIf { it.opcode == Opcode.INVOKE_STATIC }
-                ?.let { pipCheck.reference(playerCall - 2) as MethodReference }
+            val callback = checkList[playerCall - 2].takeIf { it.opcode == Opcode.NEW_INSTANCE }
+                ?.let { pipCheck.reference(playerCall - 2).toString() }
+            val callbackInit = checkList[playerCall - 1].takeIf { it.opcode == Opcode.INVOKE_DIRECT }
+                ?.let { pipCheck.reference(playerCall - 1) as MethodReference }
+                ?.takeIf { it.toString() == "$callback-><init>(Ljava/lang/Object;I)V" }
             val playerManaged = checkList[playerCall - 8].takeIf { it.opcode == Opcode.INVOKE_STATIC }
                 ?.let { pipCheck.reference(playerCall - 8) as MethodReference }
                 ?.takeIf { it.returnType == "Z" && it.parameterTypes.map(CharSequence::toString) == listOf(pipType) }
@@ -297,7 +330,7 @@ val keepOtherAudioPatch =
                 .map { fieldRead(it, Opcode.IGET_BOOLEAN) }
             val (focusRequested, focusHeld) = pipCheck.gatePipDirectFocus(pipType)
             val playerFocusHeld = flagReads.firstOrNull()
-            if (handler == null || playerItem == null || callbackId == null || callbackFactory == null ||
+            if (handler == null || playerItem == null || callbackId == null || callback == null || callbackInit == null ||
                 playerManaged == null || playerFocusHeld == null || flagReads.getOrNull(1) != focusRequested
             ) {
                 throw PatchException("Unexpected picture-in-picture focus check")
@@ -317,7 +350,7 @@ val keepOtherAudioPatch =
                     fieldAccess(reference = handler, opcode = Opcode.IGET_OBJECT),
                     methodCall(smali = playerRequest.toString()),
                 ),
-            ).method.gatePipPlayerFocus(handler, playerRequest)
+            ).matchAll().single().method.gatePipPlayerFocus(handler, playerRequest)
 
             // The same choice as the later check, without its music check, for a request the switch skipped.
             RequestPipFocusExtensionFingerprint.method.apply {
@@ -356,10 +389,10 @@ val keepOtherAudioPatch =
                     iget-boolean p1, p0, $focusRequested
                     if-nez p1, :spookd_pip_retry_done
                     iget-object p1, p0, $handler
+                    const/16 p2, $callbackId
+                    new-instance p3, $callback
+                    invoke-direct {p3, p0, p2}, $callbackInit
                     iget-object p2, p0, $playerItem
-                    const/16 p3, $callbackId
-                    invoke-static {p0, p3}, $callbackFactory
-                    move-result-object p3
                     invoke-virtual {p1, p0, p2, p3}, $playerRequest
                     return-void
                     """.trimIndent(),

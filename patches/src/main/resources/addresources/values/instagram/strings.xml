@@ -333,6 +333,8 @@
     <string name="spookd_patch_confirm_story_like">Confirm story likes</string>
     <string name="spookd_patch_confirm_story_reaction">Confirm story quick reactions</string>
     <string name="spookd_confirm_like_title">Like this post?</string>
+    <string name="spookd_confirm_captured_post">Account: %1$s\nPost: %2$s</string>
+    <string name="spookd_confirm_captured_carousel">Carousel item: %1$s (index %2$d)</string>
     <string name="spookd_confirm_like_action">Like</string>
     <string name="spookd_confirm_follow_title">Follow this account?</string>
     <string name="spookd_confirm_follow_user_title">Follow %1$s?</string>
@@ -351,6 +353,7 @@
     <string name="spookd_confirm_audio_call_title">Start an audio call?</string>
     <string name="spookd_confirm_video_call_title">Start a video call?</string>
     <string name="spookd_confirm_call_action">Call</string>
+    <string name="spookd_confirm_account_target">Account: %1$s\nTarget: %2$s</string>
     <string name="spookd_confirm_follow_request_title">Accept this follow request?</string>
     <string name="spookd_confirm_follow_request_action">Accept</string>
     <string name="spookd_confirm_follow_request_delete_title">Delete this follow request?</string>

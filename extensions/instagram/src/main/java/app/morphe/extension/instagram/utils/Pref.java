@@ -119,11 +119,13 @@ public class Pref {
     }
 
     public static boolean viewStoriesAnonymously() {
-        return (on(Settings.VIEW_STORIES_ANONYMOUSLY) && SettingsStatus.viewStoriesAnonymously) || Pref.getTurnOnAllGhostModes();
+        return SettingsStatus.viewStoriesAnonymously
+                && (on(Settings.VIEW_STORIES_ANONYMOUSLY) || getTurnOnAllGhostModes());
     }
 
     public static boolean viewLiveAnonymously() {
-        return (on(Settings.VIEW_LIVE_ANONYMOUSLY) && SettingsStatus.viewLiveAnonymously) || Pref.getTurnOnAllGhostModes();
+        return SettingsStatus.viewLiveAnonymously
+                && (on(Settings.VIEW_LIVE_ANONYMOUSLY) || getTurnOnAllGhostModes());
     }
 
     public static boolean disableScreenshotDetection() {
@@ -239,9 +241,8 @@ public class Pref {
         return on(Settings.SHOW_NEW_LABELS);
     }
 
-    public
-    static boolean disableStories() {
-        return on(Settings.DISABLE_STORIES);
+    public static boolean disableStories() {
+        return lockable(Settings.DISABLE_STORIES);
     }
 
     public static boolean disableHighlights() {
@@ -249,7 +250,11 @@ public class Pref {
     }
 
     public static boolean disableExplore() {
-        return on(Settings.DISABLE_EXPLORE);
+        return SettingsStatus.disableExplore && lockable(Settings.DISABLE_EXPLORE);
+    }
+
+    public static boolean disableExplorePath(String path) {
+        return "discover/topical_explore/".equals(path) && disableExplore();
     }
 
     public static boolean disableComments() {

@@ -13,6 +13,7 @@ import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
@@ -21,13 +22,17 @@ import android.view.View;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import app.morphe.extension.instagram.patches.dm.voice.VoiceUpload;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -41,8 +46,8 @@ import app.morphe.extension.shared.Utils;
 /**
  * Asks before a like, follow, unfollow, repost, comment, reaction, call, follow request approval, pull to
  * refresh, disappearing messages switch, chat reaction, voice message, new group chat, chat message or Instant video goes through. Every entry point runs on the main thread from
- * Instagram's own click, gesture and refresh handlers and returns true, letting the action run, on any
- * failure.
+ * Instagram's own click, gesture and refresh handlers. Most allow the action to run on failure;
+ * an enabled Story heart confirmation rejects clicks it cannot verify or ask about.
  */
 @SuppressWarnings("unused")
 public final class ActionConfirm {
@@ -78,16 +83,11 @@ public final class ActionConfirm {
     private static boolean pendingDropped;
     // Counts click listener changes, so a rebound button no longer matches an earlier prompt.
     private static final WeakHashMap<View, Integer> bindCounts = new WeakHashMap<>();
-    private static boolean stagedFeedLiked;
     private static int repostsUfiId;
-    private static int storyLikeId;
     private static int followRequestAcceptId;
     private static int followRequestDeleteId;
-    // The story heart's presenter, and the item that presenter was last bound to.
-    private static final WeakHashMap<View, Object> storyLikePresenters = new WeakHashMap<>();
-    private static final WeakHashMap<Object, Object> storyModels = new WeakHashMap<>();
-    // The story-like switch as last read when a heart was created; binds only read this copy.
-    private static boolean storyLikeTracking;
+    private static volatile StoryLikePrompt storyLikePrompt;
+    private static final List<ReelLikeOrigin> pendingReelLikes = new CopyOnWriteArrayList<>();
 
     private ActionConfirm() {
     }
@@ -147,67 +147,249 @@ public final class ActionConfirm {
         }
     }
 
-    /** From the feed like handler, before {@link #allowFeedLike}: whether the post is liked already. */
-    public static void stageFeedLiked(boolean liked) {
-        stagedFeedLiked = liked;
+    /** Every feed heart reaches this boundary after interception and before optimistic state. */
+    public static boolean allowCapturedFeedLike(Object[] refs) {
+        return CapturedPostConfirm.allowFeedLike(refs);
     }
 
-    /** From the feed like handler, after {@link #allowFeedLike} let it go on: the staged value, unchanged. */
-    public static boolean stagedFeedLiked() {
-        return stagedFeedLiked;
+    public static Object capturedFeedState(Object original) {
+        return CapturedPostConfirm.feedState(original);
     }
 
-    /** From the feed like handler, which every feed and post viewer heart reaches; it likes or unlikes. */
-    public static boolean allowFeedLike(Object handler, Object media, Object mediaState, String module, Object onDone, int position) {
+    public static void requireCapturedPostStillValid(Object target) {
+        CapturedPostConfirm.requireStillValid(target);
+    }
+
+    public static void stageFeedAccessibility(Object event) {
+        CapturedPostConfirm.stageAccessibility(event);
+    }
+
+    public static void clearFeedAccessibility() {
+        CapturedPostConfirm.clearAccessibility();
+    }
+
+    static boolean askCapturedPost(String action, String title, String target, CapturedPostConfirm.Pending pending) {
+        Activity activity = Utils.getActivity();
+        if (activity == null || activity.isFinishing()) return false;
+        AlertDialog dialog = new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
+                .setTitle(title)
+                .setMessage(target)
+                .setNegativeButton(str("spookd_cancel"), null)
+                .setPositiveButton(str("spookd_confirm_" + action + "_action"), (shown, which) -> {
+                    if (!((AlertDialog) shown).isShowing()) return;
+                    try {
+                        if (!pending.approve()) Utils.showToastShort(str("spookd_confirm_not_done"));
+                    } catch (Throwable t) {
+                        Logger.printException(() -> "Captured post continuation failed", t);
+                        Utils.showToastShort(str("spookd_confirm_not_done"));
+                    }
+                }).create();
+        Application application = activity.getApplication();
+        CloseOnPause closeOnPause = new CloseOnPause(activity, dialog);
+        application.registerActivityLifecycleCallbacks(closeOnPause);
+        dialog.setOnDismissListener(shown -> {
+            pending.cancel();
+            application.unregisterActivityLifecycleCallbacks(closeOnPause);
+        });
         try {
-            List<Object> state = Arrays.asList(stagedFeedLiked);
-            Boolean replay = replayVerdict(media, state);
-            if (replay != null) return replay;
-            if (media == null || stagedFeedLiked || !Pref.confirmLike()) return true;
-            Object[] args = {media, mediaState, module, onDone, position};
-            return !ask(null, LIKE, str("spookd_confirm_like_title"), media, state, call(feedLikeMethod(handler.getClass()), handler, args));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowFeedLike failure", t);
+            dialog.show();
             return true;
+        } catch (RuntimeException e) {
+            pending.cancel();
+            application.unregisterActivityLifecycleCallbacks(closeOnPause);
+            throw e;
         }
     }
 
-    /**
-     * From the Reels like handler; {@code refs} holds the handler and its first nine arguments. The
-     * eighth argument is a reaction its caller has already stored, so those calls are not asked.
-     */
+    /** From the Reel heart handler after the native guards, before any optimistic like or request. */
     public static boolean allowReelLike(Object[] refs, boolean enabled, boolean liked, Class<?> owner, String name) {
+        View view = (View) refs[1];
+        boolean replaying = view != null && pendingToken == view;
         try {
-            View view = (View) refs[1];
-            List<Object> state = Arrays.asList(liked);
-            Boolean replay = replayVerdict(view, state);
-            if (replay != null) return replay;
-            if (view == null || isReaction(refs) || !enabled || liked || !Pref.confirmLike()) return true;
-            Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
-            args[args.length - 2] = enabled;
-            args[args.length - 1] = liked;
-            return !ask(view, LIKE, str("spookd_confirm_like_title"), view, state, invoker(owner, name, refs[0], args));
+            if (!replaying && (!reelLikeNeedsConfirmation(refs, enabled, liked) || !Pref.confirmLike())) return true;
+            ReelLikeOrigin origin = reelLikeOrigin(view, refs, enabled, liked);
+            if (replaying) {
+                return Boolean.TRUE.equals(reelLikeReplay(view, origin == null ? null : origin.state,
+                        () -> Pref.confirmLike() && reelLikeStillUnliked(owner, refs)));
+            }
+            return holdReelLike(origin, () -> {
+                Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
+                args[args.length - 2] = enabled;
+                args[args.length - 1] = liked;
+                return askReelLike(view, origin, invoker(owner, name, refs[0], args));
+            }, ActionConfirm::reelLikeNotDone);
         } catch (Throwable t) {
             Logger.printException(() -> "allowReelLike failure", t);
-            return true;
+            if (replaying) pendingDropped = true;
+            else reelLikeNotDone();
+            return false;
         }
     }
 
-    /** From the Reels repost handler, a static method; the sixth argument is set when undoing a repost. */
-    public static boolean allowReelRepost(Object[] refs, int last, Class<?> owner, String name) {
+    static boolean holdReelLike(ReelLikeOrigin origin, Callable<Boolean> prompt, Runnable notDone) {
         try {
-            View view = (View) refs[0];
-            List<Object> state = Arrays.asList(refs[5]);
-            Boolean replay = replayVerdict(view, state);
-            if (replay != null) return replay;
-            if (view == null || refs[5] != null || !Pref.confirmRepost()) return true;
-            Object[] args = Arrays.copyOf(refs, refs.length + 1);
-            args[refs.length] = last;
-            return !ask(view, REPOST, str("spookd_confirm_repost_title"), view, state, invoker(owner, name, null, args));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowReelRepost failure", t);
-            return true;
+            if (origin != null && prompt.call()) return false;
+        } catch (Exception e) {
+            Logger.printException(() -> "Reel like prompt failed", e);
         }
+        notDone.run();
+        return false;
+    }
+
+    private static void reelLikeNotDone() {
+        Utils.showToastShort(str("spookd_confirm_not_done"));
+    }
+
+    private static boolean askReelLike(View view, ReelLikeOrigin origin, Runnable rerun) {
+        Runnable close = once(() -> {
+            origin.invalidated = true;
+            pendingReelLikes.remove(origin);
+            view.removeOnAttachStateChangeListener(origin);
+        });
+        boolean shown = false;
+        try {
+            view.addOnAttachStateChangeListener(origin);
+            pendingReelLikes.add(origin);
+            shown = ask(view, LIKE, str("spookd_confirm_like_title"), view, origin.state, once(() -> {
+                try {
+                    origin.replay(rerun);
+                } finally {
+                    close.run();
+                }
+            }), close);
+            return shown;
+        } finally {
+            if (!shown) close.run();
+        }
+    }
+
+    /** Stock Litho mount and unmount. Only an outstanding Reel heart can be invalidated. */
+    public static void onReelLikeBindingChanged(Object view) {
+        if (pendingReelLikes.isEmpty()) return;
+        for (ReelLikeOrigin origin : pendingReelLikes) origin.bindingChanged(view);
+    }
+
+    /** Stock Litho memoized Function1 can change underneath the same mounted listener. */
+    public static void onReelLikeDelegateChanged(Object holder, Object tap) {
+        if (pendingReelLikes.isEmpty()) return;
+        for (ReelLikeOrigin origin : pendingReelLikes) origin.delegateChanged(holder, tap);
+    }
+
+    static final class ReelLikeOrigin implements View.OnAttachStateChangeListener {
+        final Object view;
+        final Object holder;
+        final Object tap;
+        final List<Object> state;
+        private volatile boolean invalidated;
+
+        ReelLikeOrigin(Object view, Object holder, Object tap, List<Object> state) {
+            this.view = view;
+            this.holder = holder;
+            this.tap = tap;
+            this.state = state;
+        }
+
+        void bindingChanged(Object view) {
+            if (this.view == view) invalidated = true;
+        }
+
+        void delegateChanged(Object holder, Object tap) {
+            if (this.holder == holder && this.tap != tap) invalidated = true;
+        }
+
+        void replay(Runnable rerun) {
+            if (invalidated) pendingDropped = true;
+            else rerun.run();
+        }
+
+        @Override
+        public void onViewAttachedToWindow(View view) {
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(View view) {
+            invalidated = true;
+        }
+    }
+
+    static boolean reelLikeNeedsConfirmation(Object[] refs, boolean enabled, boolean liked) {
+        return enabled && !liked && !isReaction(refs);
+    }
+
+    static Boolean reelLikeReplay(Object view, List<Object> live, BooleanSupplier stillUnliked) {
+        Boolean replay = replayVerdict(view, live);
+        if (Boolean.TRUE.equals(replay) && !stillUnliked.getAsBoolean()) {
+            pendingDropped = true;
+            return false;
+        }
+        return replay;
+    }
+
+    private static boolean reelLikeStillUnliked(Class<?> owner, Object[] refs) {
+        try {
+            return Boolean.TRUE.equals(owner.getMethod("spookdReelLikeStillUnliked", refs[2].getClass())
+                    .invoke(refs[0], refs[2]));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Read the click delegate the mounted heart uses now; its memoized wrapper can keep its identity on rebind. */
+    private static ReelLikeOrigin reelLikeOrigin(View view, Object[] refs, boolean enabled, boolean liked)
+            throws ReflectiveOperationException {
+        if (view == null || !view.isAttachedToWindow() || !view.getGlobalVisibleRect(new Rect())) return null;
+        Activity activity = activityFromContext(view.getContext());
+        Object window = view.getWindowToken();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || window == null) return null;
+
+        Object node = view.getTag(idOf(view, "component_node_info"));
+        Object event = reelStockField(reelStockField(node, "A04"), "A0H");
+        if (!reelStockType(event, "X.01Sf")) return null;
+        Object callback = reelStockField(event, "A00");
+        if (reelStockType(callback, "X.026V") && Integer.valueOf(0x42).equals(reelStockField(callback, "$t"))) {
+            callback = reelStockField(callback, "A00");
+        }
+        if (!reelStockType(callback, "X.01Pl")) return null;
+        Object holder = reelStockField(callback, "A00");
+        Object tap = reelStockField(holder, "A00");
+        if (!reelStockType(tap, "X.0JcX") || !Integer.valueOf(0x36).equals(reelStockField(tap, "$t"))) return null;
+
+        Object component = reelStockField(tap, "A00");
+        Object model = reelStockField(component, "A03");
+        Object clip = reelStockField(model, "A00");
+        Object media = reelStockField(clip, "A0g");
+        Object session = reelStockField(component, "A02");
+        Object handler = reelStockField(component, "A04");
+        if (reelStockType(handler, "X.0Bix")) handler = reelStockField(handler, "A00");
+        if (reelStockType(handler, "X.0Mfz")) handler = reelStockField(handler, "A00");
+        if (media == null || session == null || handler != refs[0] || clip != refs[2]
+                || reelStockField(model, "A01") != refs[3] || reelStockField(component, "A0A") != refs[9]
+                || reelStockField(handler, "A05") != session || !Boolean.valueOf(enabled).equals(reelStockField(model, "A03"))
+                || !Boolean.valueOf(liked).equals(reelStockField(model, "A04"))
+                || Boolean.TRUE.equals(session.getClass().getMethod("isStopped").invoke(session))) return null;
+        return new ReelLikeOrigin(view, holder, tap,
+                Arrays.asList(activity, window, node, event, holder, tap, handler, session, clip, media, model, enabled, liked));
+    }
+
+    private static boolean reelStockType(Object value, String name) {
+        return value != null && value.getClass().getName().equals(name);
+    }
+
+    private static Object reelStockField(Object value, String name) throws ReflectiveOperationException {
+        return value == null ? null : value.getClass().getField(name).get(value);
+    }
+
+    public static boolean deferRepostOptimistic(String undoId) {
+        return CapturedPostConfirm.deferRepostOptimistic(undoId);
+    }
+
+    /** Both plain repost paths supply their original optimistic callback and fixed native arguments. */
+    public static void performCapturedRepost(Object[] refs, int last, Object optimistic) {
+        CapturedPostConfirm.performRepost(refs, last, optimistic);
+    }
+
+    public static Object capturedRepostRequest() {
+        return CapturedPostConfirm.takeRepostRequest();
     }
 
     /** From the classic comment box's static post method, with the text and post it holds. */
@@ -267,79 +449,157 @@ public final class ActionConfirm {
         }
     }
 
-    /** From the bouncy UFI button's click, which the feed repost button and the story heart share. */
+    /** From the bouncy UFI button's click; the feed repost button is identified by its resource ID. */
     public static boolean allowUfiClick(View button) {
         try {
             if (repostsUfiId == 0) repostsUfiId = idOf(button, "reposts_ufi_icon");
-            if (storyLikeId == 0) storyLikeId = idOf(button, "toolbar_like_button");
-            int id = button.getId();
-            boolean repost = id == repostsUfiId;
-            // An untracked heart could approve a story other than the one asked about.
-            if (!repost && (id != storyLikeId || !storyLikePresenters.containsKey(button))) return true;
-            // Selected means reposted or liked already, so the tap undoes it.
-            List<Object> state = Arrays.asList(bindCount(button), button.isSelected(),
-                    repost ? null : storyItemOf(storyLikePresenters.get(button)));
+            if (button.getId() != repostsUfiId) return true;
+            List<Object> state = Arrays.asList(bindCount(button), button.isSelected(), null);
             Boolean replay = replayVerdict(button, state);
             if (replay != null) return replay;
-            // A heart with no story bound yet cannot tell a later story from this one.
-            if (button.isSelected() || (!repost && state.get(2) == null) || !(repost ? Pref.confirmRepost() : Pref.confirmStoryLike())) return true;
-            String title = str(repost ? "spookd_confirm_repost_title" : "spookd_confirm_story_like_title");
-            return !ask(button, repost ? REPOST : LIKE, title, button, state, button::performClick);
+            if (button.isSelected() || !Pref.confirmRepost()) return true;
+            return !ask(button, REPOST, str("spookd_confirm_repost_title"), button, state, button::performClick);
         } catch (Throwable t) {
             Logger.printException(() -> "allowUfiClick failure", t);
             return true;
         }
     }
 
-    /** From the story heart component's constructor: the presenter whose story the heart likes. */
-    public static void rememberStoryLikePresenter(View button, Object presenter) {
+    public static boolean shouldCheckStoryLikeClick() {
         try {
-            trackStoryLikePresenter(button, presenter, Pref.confirmStoryLike());
+            return pendingToken instanceof StoryLikePrompt || Pref.confirmStoryLike();
         } catch (Throwable t) {
-            Logger.printException(() -> "rememberStoryLikePresenter failure", t);
+            Logger.printException(() -> "shouldCheckStoryLikeClick failure", t);
+            return true;
         }
     }
 
-    static void trackStoryLikePresenter(View button, Object presenter, boolean enabled) {
-        if (!enabled) {
-            // Binds missed while off would leave stale stories, so tracking starts over with new hearts.
-            if (storyLikeTracking) {
-                storyLikePresenters.clear();
-                storyModels.clear();
-            }
-            storyLikeTracking = false;
-            return;
+    /** From the concrete heart listener, before it changes the button or calls its presenter. */
+    public static boolean allowStoryLikeClick(View button, View.OnClickListener listener, Object component,
+                                              Object presenter, Object session, Object viewModel, Object item,
+                                              Object displayedItem, boolean presenterLiked) {
+        Supplier<StoryLikeAction> action = () -> storyLikeAction(button.isAttachedToWindow(), button.isSelected(),
+                presenterLiked, session, viewModel, item, displayedItem);
+        StoryLikePrompt replay = pendingToken instanceof StoryLikePrompt ? (StoryLikePrompt) pendingToken : null;
+        if (replay == null || !replay.isOrigin(button, listener)) {
+            return initialStoryLikeClickGoesOn(Pref::confirmStoryLike, action,
+                    () -> showStoryLikePrompt(button, listener, component, presenter, session, viewModel, item),
+                    ActionConfirm::storyLikeNotDone);
         }
-        storyLikeTracking = true;
-        storyLikePresenters.put(button, presenter);
-        if (!storyModels.containsKey(presenter)) storyModels.put(presenter, null);
-    }
-
-    /** From every story viewer presenter's bind; only the story heart's presenters are kept. */
-    public static void onStoryItemBound(Object presenter, Object model) {
-        if (!storyLikeTracking) return;
         try {
-            if (storyModels.containsKey(presenter)) storyModels.put(presenter, model);
+            List<Object> state = Arrays.asList(component, presenter, session, viewModel, item, bindCount(button), button.isSelected());
+            if (replay.consume(state, Pref.confirmStoryLike() && action.get() == StoryLikeAction.LIKE)) return true;
         } catch (Throwable t) {
-            Logger.printException(() -> "onStoryItemBound failure", t);
+            Logger.printException(() -> "Story like replay check failed", t);
+        }
+        pendingDropped = true;
+        return false;
+    }
+
+    enum StoryLikeAction { LIKE, UNLIKE, UNKNOWN }
+
+    static StoryLikeAction storyLikeAction(boolean attached, boolean selected, boolean presenterLiked,
+                                           Object session, Object viewModel, Object item, Object displayedItem) {
+        if (!attached || session == null || viewModel == null || item == null || item != displayedItem) {
+            return StoryLikeAction.UNKNOWN;
+        }
+        if (!presenterLiked) return StoryLikeAction.LIKE;
+        // An unselected heart can take the native like-only animation or callback path.
+        return selected ? StoryLikeAction.UNLIKE : StoryLikeAction.UNKNOWN;
+    }
+
+    static boolean initialStoryLikeClickGoesOn(BooleanSupplier enabled, Supplier<StoryLikeAction> action,
+                                                BooleanSupplier showPrompt, Runnable notDone) {
+        try {
+            if (!enabled.getAsBoolean()) return true;
+            StoryLikeAction current = action.get();
+            if (current == StoryLikeAction.UNLIKE) return true;
+            if (current == StoryLikeAction.LIKE && showPrompt.getAsBoolean()) return false;
+        } catch (Throwable t) {
+            Logger.printException(() -> "Story like confirmation failed", t);
+        }
+        notDone.run();
+        return false;
+    }
+
+    private static void storyLikeNotDone() {
+        try {
+            Utils.showToastShort(str("spookd_confirm_not_done"));
+        } catch (Throwable t) {
+            Logger.printException(() -> "Story like feedback failed", t);
         }
     }
 
-    /** The story {@code presenter} shows: its bound model's ReelItem, else the model itself. */
-    static Object storyItemOf(Object presenter) {
-        Object model = storyModels.get(presenter);
-        if (model == null) return null;
+    private static boolean showStoryLikePrompt(View button, View.OnClickListener listener, Object component,
+                                               Object presenter, Object session, Object viewModel, Object item) {
+        int binding = bindCount(button);
+        List<Object> state = Arrays.asList(component, presenter, session, viewModel, item, binding, button.isSelected());
+        StoryLikePrompt prompt = new StoryLikePrompt(button, listener, component, presenter, state);
+        bindCounts.put(button, binding);
+        storyLikePrompt = prompt;
+        Runnable close = () -> {
+            if (storyLikePrompt == prompt) storyLikePrompt = null;
+            button.removeOnAttachStateChangeListener(prompt);
+        };
+        boolean shown = false;
         try {
-            for (Field field : model.getClass().getDeclaredFields()) {
-                if (field.getType().getName().equals("com.instagram.model.reels.ReelItem")) {
-                    field.setAccessible(true);
-                    return field.get(model);
+            button.addOnAttachStateChangeListener(prompt);
+            shown = ask(button, LIKE, str("spookd_confirm_story_like_title"), prompt, state, () -> {
+                try {
+                    if (storyLikePrompt == prompt && !prompt.invalidated && binding == bindCount(button)
+                            && button.isShown() && button.isEnabled()) {
+                        // The view's native wrapper already ran for the tap; replay its original listener only.
+                        listener.onClick(button);
+                    }
+                    if (!prompt.consumed) pendingDropped = true;
+                } finally {
+                    close.run();
                 }
-            }
-        } catch (IllegalAccessException e) {
-            Logger.printException(() -> "storyItemOf failure", e);
+            }, close);
+            return shown;
+        } finally {
+            if (!shown) close.run();
         }
-        return model;
+    }
+
+    public static void onStoryLikeRebind(Object source) {
+        StoryLikePrompt prompt = storyLikePrompt;
+        if (prompt != null) prompt.rebind(source);
+    }
+
+    static final class StoryLikePrompt implements View.OnAttachStateChangeListener {
+        private final Object button;
+        private final Object listener;
+        private final Object component;
+        private final Object presenter;
+        private final List<Object> state;
+        private volatile boolean invalidated;
+        private boolean consumed;
+
+        StoryLikePrompt(Object button, Object listener, Object component, Object presenter, List<Object> state) {
+            this.button = button;
+            this.listener = listener;
+            this.component = component;
+            this.presenter = presenter;
+            this.state = state;
+        }
+
+        boolean isOrigin(Object button, Object listener) {
+            return this.button == button && this.listener == listener;
+        }
+
+        void rebind(Object source) {
+            if (source == component || source == presenter) invalidated = true;
+        }
+
+        boolean consume(List<Object> now, boolean canLike) {
+            if (consumed) return false;
+            consumed = true;
+            return !invalidated && canLike && sameState(state, now);
+        }
+
+        @Override public void onViewAttachedToWindow(View view) { }
+        @Override public void onViewDetachedFromWindow(View view) { invalidated = true; }
     }
 
     /** From the story reply bar's quick reaction send; {@code refs} holds the handler and its six arguments. */
@@ -469,14 +729,14 @@ public final class ActionConfirm {
      * From Reels' refresh, on the main thread; {@code pull} is true for a pull to refresh, the only one
      * asked. On cancel {@code stopSpinner}, which Instagram runs itself when refreshes come too fast, runs.
      */
-    public static boolean allowReelsRefresh(Object refresh, boolean pull, Object stopSpinner, String name) {
+    public static boolean allowReelsRefresh(Object refresh, boolean pull, boolean refreshOption, Object stopSpinner, String name) {
         try {
-            List<Object> state = Arrays.asList(pull);
+            List<Object> state = Arrays.asList(pull, refreshOption);
             Boolean replay = replayVerdict(refresh, state);
             if (replay != null) return replay;
             if (refresh == null || !pull || !Pref.confirmRefresh()) return true;
             return !ask(null, REFRESH, str("spookd_confirm_refresh_title"), refresh, state,
-                    invoker(refresh.getClass(), name, refresh, new Object[]{true}),
+                    invoker(refresh.getClass(), name, refresh, state.toArray()),
                     publicCall(stopSpinner, "invoke", new Class<?>[0]));
         } catch (Throwable t) {
             Logger.printException(() -> "allowReelsRefresh failure", t);
@@ -531,12 +791,12 @@ public final class ActionConfirm {
 
     /**
      * From the comment like button's tap lambda, before it updates the post's cached comment previews and
-     * calls the like action. It runs for every {@code callCase} of its class; case 0 is the like tap.
+     * calls the like action. It runs for every {@code callCase} of its class; case 1 is the like tap.
      * {@code reaction} is the comment's reaction when its row was bound, and the lambda holds the comment
      * id, so a replay reaches only the comment that was asked about.
      */
     public static boolean allowCommentLikeTap(Object tap, int callCase, Object reaction, Object post, String name) {
-        if (callCase != 0) return true;
+        if (callCase != 1) return true;
         try {
             Runnable rerun = () -> {
                 try {
@@ -648,28 +908,65 @@ public final class ActionConfirm {
         }
     }
 
-    /**
-     * From a chat's reaction send, on the main thread, which the double-tap heart and the long-press emoji bar
-     * reach; {@code refs} holds the chat's reaction handler, the message, its two ids, the emoji at 4 and three
-     * more Strings. {@code remove} takes a reaction back, which is not asked; nothing is sent unless {@code go}.
-     */
-    public static boolean allowDmReaction(Object[] refs, boolean remove, boolean go, Class<?> owner, String name) {
+    /** From the common double-tap and emoji-picker dispatcher, before Instagram changes the message. */
+    public static boolean allowDmReaction(Object[] refs, boolean remove, boolean go, Class<?> messageType, String name) {
+        Object requester = refs[0];
+        boolean replaying = requester != null && requester == pendingToken;
+        boolean checking = replaying;
         try {
-            Object emoji = refs[4];
-            List<Object> state = Arrays.asList(refs[2], refs[3], emoji, remove);
-            Boolean replay = replayVerdict(refs[0], state);
-            if (replay != null) return replay;
-            if (refs[0] == null || remove || !go || !(emoji instanceof String) || ((String) emoji).isEmpty()
-                    || !Pref.confirmDmActionsOn().contains(REACTION)) return true;
-            Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
-            args[args.length - 2] = remove;
-            args[args.length - 1] = go;
-            return !ask(null, REACTION, str("spookd_confirm_reaction_title", emoji), refs[0], state,
-                    invoker(owner, name, refs[0], args));
+            if (!replaying && (remove || !go || refs[2] == null || !Pref.confirmDmActionsOn().contains(REACTION))) {
+                return true;
+            }
+            checking = true;
+            Class<?> owner = requester.getClass();
+            Object[] binding = (Object[]) owner.getMethod("spookdDmReactionBinding", String.class)
+                    .invoke(requester, refs[2]);
+            List<Object> state = dmReactionState(refs, remove, go, binding);
+            if (replaying) return Boolean.TRUE.equals(replayVerdict(requester, state));
+            if (state == null) return false;
+            View anchor = (View) binding[0];
+            if (activityOf(anchor.getContext()) != binding[3]) return false;
+
+            Class<?>[] types = {messageType, String.class, String.class, String.class, String.class, String.class,
+                    String.class, String.class, String.class, boolean.class, boolean.class};
+            Runnable send = call(owner.getDeclaredMethod(name, types), requester, dmReactionArguments(refs, remove, go));
+            return !ask(anchor, REACTION, str("spookd_confirm_reaction_title", dmReactionEmoji(refs)),
+                    requester, state, dmReactionOnce(send));
         } catch (Throwable t) {
             Logger.printException(() -> "allowDmReaction failure", t);
-            return true;
+            if (replaying) pendingDropped = true;
+            return !checking;
         }
+    }
+
+    static String dmReactionEmoji(Object[] refs) {
+        // The native "like" request omits emoji for a default heart; only the dialog supplies a label.
+        return refs[4] == null ? "\u2764" : (String) refs[4];
+    }
+
+    static Object[] dmReactionArguments(Object[] refs, boolean remove, boolean go) {
+        Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 2);
+        args[args.length - 2] = remove;
+        args[args.length - 1] = go;
+        return args;
+    }
+
+    static List<Object> dmReactionState(Object[] refs, boolean remove, boolean go, Object[] binding) {
+        if (binding == null) return null;
+        List<Object> state = new ArrayList<>(Arrays.asList(binding));
+        state.addAll(Arrays.asList(refs));
+        state.add(remove);
+        state.add(go);
+        return state;
+    }
+
+    static Runnable dmReactionOnce(Runnable send) {
+        boolean[] used = {false};
+        return () -> {
+            if (used[0]) return;
+            used[0] = true;
+            send.run();
+        };
     }
 
     /**
@@ -955,19 +1252,6 @@ public final class ActionConfirm {
         throw new NoSuchMethodException(owner.getName() + "." + name);
     }
 
-    /** The feed like handler's (Media, state, String, Function0, int) method on {@code owner}. */
-    private static Method feedLikeMethod(Class<?> owner) throws NoSuchMethodException {
-        for (Method method : owner.getDeclaredMethods()) {
-            Class<?>[] types = method.getParameterTypes();
-            if (types.length == 5 && method.getReturnType() == void.class
-                    && types[0].getName().equals("com.instagram.feed.media.Media") && types[2] == String.class
-                    && types[3].getName().equals("kotlin.jvm.functions.Function0") && types[4] == int.class) {
-                return method;
-            }
-        }
-        throw new NoSuchMethodException(owner.getName() + " feed like method");
-    }
-
     /** Calls the public method {@code name} of {@code target}'s class, when there is a target. */
     private static Runnable publicCall(Object target, String name, Class<?>[] types, Object... args) {
         return () -> {
@@ -999,12 +1283,17 @@ public final class ActionConfirm {
     }
 
     private static Activity activityOf(Context context) {
+        Activity activity = activityFromContext(context);
+        return activity != null ? activity : Utils.getActivity();
+    }
+
+    private static Activity activityFromContext(Context context) {
         while (context instanceof ContextWrapper) {
             if (context instanceof Activity) return (Activity) context;
             Context base = ((ContextWrapper) context).getBaseContext();
             if (base == context) break;
             context = base;
         }
-        return Utils.getActivity();
+        return null;
     }
 }

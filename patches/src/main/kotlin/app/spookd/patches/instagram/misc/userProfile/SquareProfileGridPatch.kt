@@ -24,10 +24,12 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
+private val gridBindParameters = listOf("I", "Landroid/view/View;", "Ljava/lang/Object;", "Ljava/lang/Object;")
+
 internal object MediaGridRowBindViewFingerprint : Fingerprint(
     name = "bindView",
     returnType = "V",
-    parameters = listOf("I", "Landroid/view/View;", "Ljava/lang/Object;", "Ljava/lang/Object;"),
+    parameters = gridBindParameters,
     filters = listOf(
         string("null cannot be cast to non-null type instagram.features.feed.ui.rows.mediagrid.MediaGridRowViewBinder.Holder"),
         // Cell aspect: 0.75 for 3:4, 1.0 for square.
@@ -40,8 +42,9 @@ internal object MediaGridRowBindViewFingerprint : Fingerprint(
 )
 
 internal object ProfileGridRowBindFingerprint : Fingerprint(
+    name = "bindView",
     returnType = "V",
-    parameters = listOf("Landroid/view/View;", "L", "L"),
+    parameters = gridBindParameters,
     filters = listOf(
         string("null cannot be cast to non-null type instagram.features.feed.ui.rows.profilegrid.ProfileGridRowViewBinder.Holder"),
         // 3:4 switch, the first boolean the binder reads from itself.
@@ -71,7 +74,7 @@ val squareProfileGridPatch =
         dependsOn(settingsPatch)
 
         execute {
-            MediaGridRowBindViewFingerprint.let {
+            MediaGridRowBindViewFingerprint.matchAll(1..1).single().let {
                 val method = it.method
                 val aspectWrite = it.instructionMatches.last()
                 val aspectRegister = aspectWrite.getInstruction<TwoRegisterInstruction>().registerA
@@ -88,7 +91,7 @@ val squareProfileGridPatch =
                 )
             }
 
-            ProfileGridRowBindFingerprint.let {
+            ProfileGridRowBindFingerprint.matchAll(1..1).single().let {
                 it.method.squareAfterRead(it.instructionMatches.last().index)
             }
 

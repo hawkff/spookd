@@ -38,7 +38,7 @@ import app.morphe.extension.instagram.settings.preference.widgets.InstagramPrefe
 public class ReelSeekPanelTest {
     private static class Player {
         Object request = new Object(), media = new Object();
-        int duration, reads, seeks, speedWrites;
+        int duration, reads, seeks, lastSeek, speedWrites;
         Runnable onSpeed = () -> {};
     }
 
@@ -46,10 +46,15 @@ public class ReelSeekPanelTest {
     @Implements(value = PlaybackSpeed.class, isInAndroidSdk = false)
     public static class NativePlayer {
         @Implementation protected static Object reelPlaybackSource(Object p) { return ((Player) p).request; }
+        @Implementation protected static Object reelMedia(Object p) { return ((Player) p).media; }
         @Implementation protected static Object playingContent(Object p) { return ((Player) p).media; }
         @Implementation protected static int durationMs(Object p) { Player player = (Player) p; player.reads++; return player.duration; }
         @Implementation protected static int positionMs(Object p) { return 1000; }
-        @Implementation protected static void seekTo(Object p, int ms, boolean flag) { ((Player) p).seeks++; }
+        @Implementation protected static void seekTo(Object p, int ms, boolean flag) {
+            Player player = (Player) p;
+            player.seeks++;
+            player.lastSeek = ms;
+        }
         @Implementation protected static void setSpeed(Object p, float speed) { Player player = (Player) p; player.speedWrites++; player.onSpeed.run(); }
     }
 
@@ -68,18 +73,26 @@ public class ReelSeekPanelTest {
     private View forward, doubleSpeed;
     private Class<?> utils;
     private Object savedContext;
+    private boolean contextChanged;
 
     @Before public void setup() throws Exception {
         activity = Robolectric.buildActivity(Activity.class).setup();
         utils = Class.forName("app.morphe.extension.shared.Utils");
         savedContext = ReflectionHelpers.getStaticField(utils, "context");
         ReflectionHelpers.setStaticField(utils, "context", RuntimeEnvironment.getApplication());
+        contextChanged = true;
     }
 
     @After public void close() {
-        if (dialog != null) dialog.dismiss();
-        activity.pause().stop().destroy();
-        ReflectionHelpers.setStaticField(utils, "context", savedContext);
+        try {
+            try {
+                if (dialog != null) dialog.dismiss();
+            } finally {
+                if (activity != null) activity.pause().stop().destroy();
+            }
+        } finally {
+            if (contextChanged) ReflectionHelpers.setStaticField(utils, "context", savedContext);
+        }
     }
 
     private void open() {
@@ -116,6 +129,20 @@ public class ReelSeekPanelTest {
         advance(20_000);
         assertEquals(11, player.reads);
         assertFalse(bar.isEnabled());
+    }
+
+    @Test public void sameRequestAcceptsDragAndForwardPositions() {
+        player.duration = 60_000;
+        open();
+        SeekBar.OnSeekBarChangeListener drag = ReflectionHelpers.getField(bar, "mOnSeekBarChangeListener");
+        drag.onStartTrackingTouch(bar);
+        bar.setProgress(25_000);
+        drag.onStopTrackingTouch(bar);
+        assertEquals(1, player.seeks);
+        assertEquals(25_000, player.lastSeek);
+        forward.performClick();
+        assertEquals(2, player.seeks);
+        assertEquals(11_000, player.lastSeek);
     }
 
     @Test public void sameMediaOnNewRequestRejectsTheEndOfADrag() {

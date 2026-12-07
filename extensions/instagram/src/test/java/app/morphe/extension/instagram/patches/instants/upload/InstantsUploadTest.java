@@ -30,9 +30,22 @@ public final class InstantsUploadTest {
     }
 
     @Test
-    public void aCameraWhosePreviewIsGoneHasNoLiveShutter() {
+    public void aCameraThatWasNeverRegisteredHasNoLiveShutter() {
         View preview = new View(RuntimeEnvironment.getApplication());
-        assertNull(new InstantsUpload.Camera(preview, new Object()).live());
+        assertNull(new InstantsUpload.Camera(preview, new Object(), new Object()).live());
+    }
+
+    @Test
+    public void previewRebindCannotRedirectAPickerToItsNewShutter() {
+        View preview = new View(RuntimeEnvironment.getApplication());
+        Object tag = new Object();
+        InstantsUpload.Camera original = new InstantsUpload.Camera(preview, new Object(), tag);
+        InstantsUpload.Camera replacement = new InstantsUpload.Camera(preview, new Object(), tag);
+        preview.setTag(tag);
+        assertTrue(original.isCurrent(preview, original));
+        assertFalse(original.isCurrent(preview, replacement));
+        preview.setTag(new Object());
+        assertFalse(original.isCurrent(preview, original));
     }
 
     @Test
@@ -89,6 +102,17 @@ public final class InstantsUploadTest {
         assertFalse(InstantsUpload.fitsCameraCrop(1080, 1920, 270, 1080, 24, 100));
         assertFalse(InstantsUpload.fitsCameraCrop(-1, -1, -1, 1080, 24, 100));
         assertFalse(InstantsUpload.fitsCameraCrop(1080, 1920, 0, 0, 0, 0));
+    }
+
+    @Test
+    public void fileCompositionAndSourcePixelThumbnailMustBothFillTheirCrop() {
+        assertTrue(InstantsUpload.fitsCameraCrop(1080, 1132, 0, 1080, 24, 100));
+        assertFalse(InstantsUpload.fitsCameraCrop(1080, 1131, 0, 1080, 24, 100));
+        assertTrue(InstantsUpload.fitsCameraCrop(1132, 1080, 270, 1080, 24, 100));
+        // 99 pixels cover the normalized crop, but the thumbnail truncates both 0.9 px margins to zero.
+        assertFalse(InstantsUpload.fitsCameraCrop(100, 99, 0, 1000, 9, 0));
+        assertFalse(InstantsUpload.fitsCameraCrop(1080, 1920, -1, 1080, 24, 100));
+        assertFalse(InstantsUpload.fitsCameraCrop(1080, 1920, 0, Float.POSITIVE_INFINITY, 24, 100));
     }
 
     @Test

@@ -12,7 +12,6 @@ public class HideCountsTest {
     @Test
     public void reelRailTextsMapToTheirCounts() {
         assertEquals(HideCounts.LIKES, HideCounts.reelCountKind(IDS, 11, false));
-        assertEquals(HideCounts.LIKES, HideCounts.reelCountKind(IDS, 11, true));
         assertEquals(HideCounts.COMMENTS, HideCounts.reelCountKind(IDS, 12, false));
         assertEquals(HideCounts.REPOSTS, HideCounts.reelCountKind(IDS, 13, false));
         assertEquals(HideCounts.SAVES, HideCounts.reelCountKind(IDS, 14, false));
@@ -20,7 +19,8 @@ public class HideCountsTest {
     }
 
     @Test
-    public void truncatedLabelThatSharesTheShareCountIdIsKept() {
+    public void truncatedLabelsThatShareCountIdsAreKept() {
+        assertNull(HideCounts.reelCountKind(IDS, 11, true));
         assertNull(HideCounts.reelCountKind(IDS, 15, true));
     }
 

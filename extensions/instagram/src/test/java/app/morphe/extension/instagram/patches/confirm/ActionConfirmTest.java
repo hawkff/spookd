@@ -1,5 +1,8 @@
 package app.morphe.extension.instagram.patches.confirm;
 
+import static app.morphe.extension.instagram.patches.confirm.ActionConfirm.StoryLikeAction.LIKE;
+import static app.morphe.extension.instagram.patches.confirm.ActionConfirm.StoryLikeAction.UNKNOWN;
+import static app.morphe.extension.instagram.patches.confirm.ActionConfirm.StoryLikeAction.UNLIKE;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -60,24 +63,139 @@ public class ActionConfirmTest {
         assertNull(ActionConfirm.callTitle(null));
     }
 
+    private static final class StoryHeart {
+        final Object view = new Object();
+        final Object click = new Object();
+        final Object component = new Object();
+        final Object presenter = new Object();
+        final Object session = new Object();
+        final Object uiModel = new Object();
+        final Object item = new Object();
+        final List<Object> state = Arrays.asList(component, presenter, session, uiModel, item, 0, false);
+        final ActionConfirm.StoryLikePrompt prompt = new ActionConfirm.StoryLikePrompt(view, click, component, presenter, state);
+    }
+
     @Test
-    public void storyLikeReplayIsDroppedWhenThePresenterMovesToAnotherStory() throws Exception {
-        Object presenter = new Object();
-        Object storyA = new Object();
-        Object storyB = new Object();
-        Object button = new Object();
-        ActionConfirm.trackStoryLikePresenter(null, presenter, true);
-        ActionConfirm.onStoryItemBound(presenter, storyA);
-        List<Object> asked = Arrays.asList(0, false, ActionConfirm.storyItemOf(presenter));
-        List<Boolean> seen = new ArrayList<>();
+    public void storyLikeReplayRequiresTheOriginalClickAndIsConsumedOnce() {
+        StoryHeart heart = new StoryHeart();
+        assertFalse(heart.prompt.isOrigin(heart.view, new Object()));
+        assertFalse(heart.prompt.isOrigin(new Object(), heart.click));
+        assertTrue(heart.prompt.isOrigin(heart.view, heart.click));
+        heart.prompt.rebind(new Object());
+        assertTrue(heart.prompt.consume(heart.state, true));
+        assertFalse(heart.prompt.consume(heart.state, true));
+    }
 
-        ActionConfirm.runConfirmed(button, asked, () -> {
-            seen.add(ActionConfirm.replayVerdict(button, Arrays.asList(0, false, ActionConfirm.storyItemOf(presenter))));
-            ActionConfirm.onStoryItemBound(presenter, storyB);
-            seen.add(ActionConfirm.replayVerdict(button, Arrays.asList(0, false, ActionConfirm.storyItemOf(presenter))));
-        });
+    @Test
+    public void storyLikeReplayDropsChangedOriginSessionStoryBindingOrSelection() {
+        int selection = new StoryHeart().state.size() - 1;
+        for (int changed = 0; changed <= selection; changed++) {
+            StoryHeart heart = new StoryHeart();
+            List<Object> current = new ArrayList<>(heart.state);
+            current.set(changed, changed == selection ? Boolean.TRUE : new Object());
+            assertFalse(heart.prompt.consume(current, true));
+            assertFalse(heart.prompt.consume(heart.state, true));
+        }
+    }
 
-        assertEquals(Arrays.asList(true, false), seen);
+    @Test
+    public void storyLikeReplayDropsSameModelRebindAndDetach() {
+        StoryHeart reboundPresenter = new StoryHeart();
+        reboundPresenter.prompt.rebind(reboundPresenter.presenter);
+        assertFalse(reboundPresenter.prompt.consume(reboundPresenter.state, true));
+
+        StoryHeart reboundComponent = new StoryHeart();
+        reboundComponent.prompt.rebind(reboundComponent.component);
+        assertFalse(reboundComponent.prompt.consume(reboundComponent.state, true));
+
+        StoryHeart detached = new StoryHeart();
+        detached.prompt.onViewDetachedFromWindow(null);
+        detached.prompt.onViewAttachedToWindow(null);
+        assertFalse(detached.prompt.consume(detached.state, true));
+    }
+
+    @Test
+    public void storyLikeClickUsesRepositoryStateNotSelectionToIdentifyUnlike() {
+        StoryHeart heart = new StoryHeart();
+        assertEquals(LIKE, ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, heart.item, heart.item));
+        assertEquals(UNLIKE, ActionConfirm.storyLikeAction(true, true, true, heart.session, heart.uiModel, heart.item, heart.item));
+        assertEquals(UNKNOWN, ActionConfirm.storyLikeAction(true, false, true, heart.session, heart.uiModel, heart.item, heart.item));
+
+        List<String> calls = new ArrayList<>();
+        assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> true,
+                () -> ActionConfirm.storyLikeAction(true, true, false, heart.session, heart.uiModel, heart.item, heart.item),
+                () -> calls.add("show prompt"), () -> calls.add("not done")));
+        assertEquals(Arrays.asList("show prompt"), calls);
+    }
+
+    @Test
+    public void storyLikeClickRequiresItemIdentityNotValueEquality() {
+        StoryHeart heart = new StoryHeart();
+        Object displayedItem = new String("story");
+        Object presenterItem = new String("story");
+        assertEquals(UNKNOWN, ActionConfirm.storyLikeAction(true, true, true,
+                heart.session, heart.uiModel, presenterItem, displayedItem));
+    }
+
+    @Test
+    public void storyLikeClickRejectsMissingSessionModelOrItemAndDetachedView() {
+        StoryHeart heart = new StoryHeart();
+        for (ActionConfirm.StoryLikeAction action : Arrays.asList(
+                ActionConfirm.storyLikeAction(true, false, false, null, heart.uiModel, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(true, false, false, heart.session, null, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, null, heart.item),
+                ActionConfirm.storyLikeAction(true, false, false, heart.session, heart.uiModel, heart.item, null),
+                ActionConfirm.storyLikeAction(true, false, true, heart.session, heart.uiModel, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(false, false, false, heart.session, heart.uiModel, heart.item, heart.item),
+                ActionConfirm.storyLikeAction(false, true, true, heart.session, heart.uiModel, heart.item, heart.item))) {
+            List<String> calls = new ArrayList<>();
+            assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> true, () -> action,
+                    () -> calls.add("show prompt"), () -> calls.add("not done")));
+            assertEquals(Arrays.asList("not done"), calls);
+        }
+    }
+
+    @Test
+    public void storyLikeClickHoldsTheNativeActionWhenThePromptIsShown() {
+        List<String> calls = new ArrayList<>();
+        if (ActionConfirm.initialStoryLikeClickGoesOn(() -> true, () -> LIKE,
+                () -> calls.add("show prompt"), () -> calls.add("not done"))) {
+            calls.add("native click");
+        }
+        assertEquals(Arrays.asList("show prompt"), calls);
+    }
+
+    @Test
+    public void storyLikeClickRejectsUnavailableOrThrowingPromptAndInitialExceptions() {
+        List<String> calls = new ArrayList<>();
+        Runnable notDone = () -> calls.add("not done");
+        assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> true, () -> LIKE, () -> false, notDone));
+        assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> true, () -> LIKE,
+                () -> { throw new IllegalStateException("prompt"); }, notDone));
+        assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> true,
+                () -> { throw new IllegalStateException("initial state"); }, () -> calls.add("show prompt"), notDone));
+        assertFalse(ActionConfirm.initialStoryLikeClickGoesOn(() -> { throw new IllegalStateException("pref"); },
+                () -> LIKE, () -> calls.add("show prompt"), notDone));
+        assertEquals(Arrays.asList("not done", "not done", "not done", "not done"), calls);
+    }
+
+    @Test
+    public void storyLikeClickOffAndVerifiedUnlikeStayNative() {
+        List<String> calls = new ArrayList<>();
+        assertTrue(ActionConfirm.initialStoryLikeClickGoesOn(() -> false, () -> {
+            calls.add("read state");
+            return UNKNOWN;
+        }, () -> calls.add("show prompt"), () -> calls.add("not done")));
+        assertTrue(ActionConfirm.initialStoryLikeClickGoesOn(() -> true, () -> UNLIKE,
+                () -> calls.add("show prompt"), () -> calls.add("not done")));
+        assertTrue(calls.isEmpty());
+    }
+
+    @Test
+    public void storyLikeReplayDropsWhenTheNativeTapWouldNoLongerLike() {
+        StoryHeart heart = new StoryHeart();
+        assertFalse(heart.prompt.consume(heart.state, false));
+        assertFalse(heart.prompt.consume(heart.state, true));
     }
 
     @Test
@@ -103,28 +221,6 @@ public class ActionConfirmTest {
         ActionConfirm.runConfirmed(new Object(), Arrays.asList("arg"),
                 () -> seen.add(ActionConfirm.asksFollowRequestCallback(2, 2)));
         assertEquals(Arrays.asList(false), seen);
-    }
-
-    @Test
-    public void storyHeartsAreNotTrackedWhileTheSwitchIsOff() {
-        Object tracked = new Object();
-        ActionConfirm.trackStoryLikePresenter(null, tracked, true);
-        ActionConfirm.onStoryItemBound(tracked, new Object());
-
-        Object created = new Object();
-        ActionConfirm.trackStoryLikePresenter(null, created, false);
-        ActionConfirm.onStoryItemBound(created, new Object());
-        ActionConfirm.onStoryItemBound(tracked, new Object());
-
-        assertNull(ActionConfirm.storyItemOf(created));
-        assertNull(ActionConfirm.storyItemOf(tracked));
-    }
-
-    @Test
-    public void otherPresentersAreNotTracked() throws Exception {
-        Object presenter = new Object();
-        ActionConfirm.onStoryItemBound(presenter, new Object());
-        assertNull(ActionConfirm.storyItemOf(presenter));
     }
 
     @Test
@@ -274,6 +370,20 @@ public class ActionConfirmTest {
 
         assertEquals(Arrays.asList(true, false, null, null), seen);
         assertNull(ActionConfirm.replayVerdict(target, asked));
+    }
+
+    @Test
+    public void reelsRefreshReplayRequiresBothOriginalFlagsInOrder() {
+        Object refresh = new Object();
+        List<Object> asked = Arrays.asList(true, false);
+        List<Boolean> allowed = new ArrayList<>();
+        assertTrue(ActionConfirm.runConfirmed(refresh, asked, () ->
+                allowed.add(ActionConfirm.allowReelsRefresh(refresh, true, false, null, "refresh"))));
+        assertFalse(ActionConfirm.runConfirmed(refresh, asked, () ->
+                allowed.add(ActionConfirm.allowReelsRefresh(refresh, false, true, null, "refresh"))));
+        assertFalse(ActionConfirm.runConfirmed(refresh, asked, () ->
+                allowed.add(ActionConfirm.allowReelsRefresh(refresh, true, true, null, "refresh"))));
+        assertEquals(Arrays.asList(true, false, false), allowed);
     }
 
     @Test
