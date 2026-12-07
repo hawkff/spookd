@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertSame;
 
 import android.content.Context;
 import android.content.ContentResolver;
@@ -44,12 +45,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 29, manifest = Config.NONE, shadows = InstantPublicCaptureTest.LegacyDocumentsQueryShadow.class)
+@Config(sdk = 29, manifest = Config.NONE, shadows = {
+        InstantPublicCaptureTest.LegacyDocumentsQueryShadow.class, InstantPublicCaptureTest.CurrentContextShadow.class})
 public final class InstantPublicCaptureTest {
     private static final String AUTHORITY = "instants.capture.test";
     private static final int TIMEOUT_SECONDS = 30;
@@ -72,6 +75,7 @@ public final class InstantPublicCaptureTest {
         contextField.setAccessible(true);
         oldContext = contextField.get(null);
         contextField.set(null, app);
+        assertSame("Fixture context resolver", app, PikoUtils.getContext());
         provider = new PublicDocuments();
         provider.directory = tmp.newFolder("public");
         ProviderInfo info = new ProviderInfo();
@@ -264,6 +268,15 @@ public final class InstantPublicCaptureTest {
             boolean finished = done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             assertTrue("Capture finished: " + failures, finished);
             assertFalse(callbackLocks.contains(true));
+        }
+    }
+
+    @Implements(value = PikoUtils.class, isInAndroidSdk = false)
+    public static final class CurrentContextShadow {
+        // Each test grants access on its current application, not an earlier cached application.
+        @Implementation
+        protected static Context getContext() {
+            return RuntimeEnvironment.getApplication();
         }
     }
 
