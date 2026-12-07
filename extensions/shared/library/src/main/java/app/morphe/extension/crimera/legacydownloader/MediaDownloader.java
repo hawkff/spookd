@@ -101,7 +101,14 @@ public class MediaDownloader {
         if (batch.isEmpty()) return;
         if (batch.stream().anyMatch(request -> request.privateTarget == null)
                 && !StorageUtils.checkStoragePermissions()) {
-            StorageUtils.allowStorageAccess();
+            // Automatic requests must never open a folder picker, even if a grant was revoked while queued.
+            if (batch.stream().anyMatch(request -> !request.quiet)) StorageUtils.allowStorageAccess();
+            executor.execute(() -> {
+                for (DownloadRequest request : batch) {
+                    if (request.tracker != null) request.tracker.ended(false, null,
+                            new IOException("Download folder access is missing"));
+                }
+            });
             return;
         }
         executor.execute(() -> {
@@ -114,13 +121,9 @@ public class MediaDownloader {
     private void runDownloadTask(DownloadRequest request) {
         quiet = request.quiet;
         int notificationId = (int) System.currentTimeMillis();
-        Uri outputDocumentUri = null;
-        boolean downloadCompleted = false;
-        boolean replacing = false;
-        String activeDestination = null;
-        File replacement = null;
+        FolderResult result = new FolderResult();
+        File staged = null;
         Throwable failure = null;
-        boolean alreadyDownloading = false;
         try {
             Notification.Builder builder;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -134,32 +137,84 @@ public class MediaDownloader {
                     .setProgress(100, 0, false);
             if (request.privateTarget != null) {
                 if (request.tracker != null) request.tracker.started();
-                downloadCompleted = savePrivately(request, builder, notificationId);
+                result.saved = savePrivately(request, builder, notificationId);
                 return;
             }
 
+            if (request.publicationGuard == null) {
+                saveToFolder(request, builder, notificationId, result);
+            } else {
+                request.publicationGuard.publish(() -> {}); // Reject already-cancelled queued work before fetching.
+                if (alreadySavedInFolder(request)) return;
+                staged = File.createTempFile("piko-capture-", ".tmp", context.getCacheDir());
+                downloadSources(request, Uri.fromFile(staged), builder, notificationId);
+                if (staged.length() == 0) throw new IOException("Empty media capture");
+                File complete = staged;
+                DownloadRequest copy = new DownloadRequest(null, request.subFolder, request.fileName);
+                copy.conflictPolicy = request.conflictPolicy;
+                copy.quiet = true;
+                copy.localSource = () -> new FileInputStream(complete);
+                // The public writer is synchronous; no tracker or UI callback runs under the capture lock.
+                request.publicationGuard.publish(() -> saveToFolder(copy, builder, notificationId, result));
+                request.fileName = copy.fileName;
+            }
+        } catch (Exception | LinkageError e) {
+            failure = e;
+            PikoUtils.logger(e);
+            try {
+                showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
+                notificationManager.cancel(notificationId);
+            } catch (Exception notificationException) {
+                PikoUtils.logger(notificationException);
+            }
+        } finally {
+            if (staged != null) staged.delete();
+            if (request.publicationGuard != null && result.started && request.tracker != null) request.tracker.started();
+            if (request.onFinished != null) request.onFinished.accept(result.saved);
+            if (request.tracker != null && result.alreadyDownloading) {
+                request.tracker.alreadyDownloading();
+            } else if (request.tracker != null) {
+                request.tracker.ended(result.saved, result.saved ? result.document : null, failure);
+            }
+        }
+    }
+
+    private static final class FolderResult {
+        Uri document;
+        boolean saved;
+        boolean started;
+        boolean alreadyDownloading;
+    }
+
+    /** The existing public writer, also used to copy an automatic capture's fully staged bytes. */
+    private void saveToFolder(DownloadRequest request, Notification.Builder builder, int notificationId,
+                              FolderResult result) throws Exception {
+        boolean replacing = false;
+        String activeDestination = null;
+        File replacement = null;
+        try {
             synchronized (CREATE_DOCUMENT_LOCK) {
                 Uri targetDirectoryUri = getTargetDirectoryUri(request);
                 String requestedDestination = targetDirectoryUri.buildUpon().appendPath(request.fileName).build().toString();
                 if (request.conflictPolicy != DownloadRequest.ConflictPolicy.RENAME
                         && ACTIVE_DESTINATIONS.contains(requestedDestination)) {
-                    showToast(ExtensionStrings.DOWNLOAD_MEDIA_IN_PROGRESS);
-                    alreadyDownloading = true;
+                    if (!request.quiet) showToast(ExtensionStrings.DOWNLOAD_MEDIA_IN_PROGRESS);
+                    result.alreadyDownloading = true;
                     return;
                 }
                 Map<String, Uri> children = getChildDocuments(targetDirectoryUri);
                 Uri existing = request.conflictPolicy == DownloadRequest.ConflictPolicy.RENAME ? null
                         : children.get(request.fileName);
                 if (existing != null && request.conflictPolicy == DownloadRequest.ConflictPolicy.SKIP) {
-                    showToast(ExtensionStrings.DOWNLOAD_MEDIA_EXISTS);
+                    if (!request.quiet) showToast(ExtensionStrings.DOWNLOAD_MEDIA_EXISTS);
                     return;
                 }
                 replacing = existing != null && request.conflictPolicy == DownloadRequest.ConflictPolicy.OVERWRITE;
                 if (replacing) {
-                    outputDocumentUri = existing;
+                    result.document = existing;
                 } else {
                     request.fileName = DownloadFileNames.findAvailable(request.fileName, children.keySet());
-                    outputDocumentUri = DocumentsContract.createDocument(
+                    result.document = DocumentsContract.createDocument(
                             context.getContentResolver(), targetDirectoryUri,
                             getMimeType(request.fileName), request.fileName
                     );
@@ -167,31 +222,33 @@ public class MediaDownloader {
                 activeDestination = targetDirectoryUri.buildUpon().appendPath(request.fileName).build().toString();
                 ACTIVE_DESTINATIONS.add(activeDestination);
             }
+            result.started = true;
             if (request.tracker != null) request.tracker.started();
-            if (outputDocumentUri == null) {
+            if (result.document == null) {
                 throw new IOException("Could not create download file");
             }
 
             String downloadStartString = ExtensionStrings.DOWNLOAD_ONGOING + request.fileName;
             builder.setContentTitle(downloadStartString);
             if (!request.quiet) notificationManager.notify(notificationId, builder.build());
-            showToast(downloadStartString);
+            if (!request.quiet) showToast(downloadStartString);
             if (replacing) {
                 // Finish all network and conversion work before touching the saved file.
                 replacement = File.createTempFile("piko-replacement-", ".tmp", context.getCacheDir());
                 downloadSources(request, Uri.fromFile(replacement), builder, notificationId);
-                replaceDocument(replacement, outputDocumentUri);
+                replaceDocument(replacement, result.document);
             } else {
-                downloadSources(request, outputDocumentUri, builder, notificationId);
+                downloadSources(request, result.document, builder, notificationId);
             }
-            downloadCompleted = true;
+            result.saved = true;
+            if (request.quiet) return;
 
             final int finalNotificationId = notificationId;
             final String finalFileName = request.fileName;
             final String downloadCompletedString = ExtensionStrings.DOWNLOAD_COMPLETED + finalFileName;
             // Built here and not in the posted task, it queries the provider for the mime type.
             final PendingIntent viewFileIntent =
-                    buildViewFilePendingIntent(outputDocumentUri, finalFileName, finalNotificationId);
+                    buildViewFilePendingIntent(result.document, finalFileName, finalNotificationId);
 
             mainHandler.post(() -> {
                 if (request.quiet) return;
@@ -210,30 +267,17 @@ public class MediaDownloader {
                 } catch (Exception ignored) {}
             });
         } catch (Exception | LinkageError e) {
-            failure = e;
-            if (!downloadCompleted && !replacing && outputDocumentUri != null) {
+            if (!result.saved && !replacing && result.document != null) {
                 try {
-                    DocumentsContract.deleteDocument(context.getContentResolver(), outputDocumentUri);
+                    DocumentsContract.deleteDocument(context.getContentResolver(), result.document);
                 } catch (Exception ignored) {}
             }
-            PikoUtils.logger(e);
-            try {
-                showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
-                notificationManager.cancel(notificationId);
-            } catch (Exception notificationException) {
-                PikoUtils.logger(notificationException);
-            }
+            throw e;
         } finally {
             synchronized (CREATE_DOCUMENT_LOCK) {
                 if (activeDestination != null) ACTIVE_DESTINATIONS.remove(activeDestination);
             }
             if (replacement != null) replacement.delete();
-            if (request.onFinished != null) request.onFinished.accept(downloadCompleted);
-            if (request.tracker != null && alreadyDownloading) {
-                request.tracker.alreadyDownloading();
-            } else if (request.tracker != null) {
-                request.tracker.ended(downloadCompleted, downloadCompleted ? outputDocumentUri : null, failure);
-            }
         }
     }
 
@@ -378,7 +422,7 @@ public class MediaDownloader {
         }
     }
 
-    private void copyDownload(
+    private long copyDownload(
             InputStream input,
             OutputStream output,
             int length,
@@ -406,6 +450,7 @@ public class MediaDownloader {
             }
         }
         output.flush();
+        return total;
     }
 
     /** Fetches {@code url} into {@code output}, reporting progress on the notification. */
@@ -417,7 +462,11 @@ public class MediaDownloader {
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.connect();
             try (InputStream input = new BufferedInputStream(conn.getInputStream())) {
-                copyDownload(input, output, conn.getContentLength(), builder, notificationId);
+                long expected = conn.getContentLengthLong();
+                long copied = copyDownload(input, output, conn.getContentLength(), builder, notificationId);
+                if (copied == 0 || (expected >= 0 && copied != expected)) {
+                    throw new IOException("Incomplete media download");
+                }
             }
         } finally {
             conn.disconnect();
@@ -494,7 +543,20 @@ public class MediaDownloader {
         mainHandler.post(() -> PikoUtils.toast(msg));
     }
 
+    /** A read-only SKIP preflight; publication still rechecks the destination under its reservation lock. */
+    private boolean alreadySavedInFolder(DownloadRequest request) throws Exception {
+        if (request.conflictPolicy != DownloadRequest.ConflictPolicy.SKIP) return false;
+        synchronized (CREATE_DOCUMENT_LOCK) {
+            Uri directory = getTargetDirectoryUri(request, false);
+            return directory != null && getChildDocuments(directory).get(request.fileName) != null;
+        }
+    }
+
     private Uri getTargetDirectoryUri(DownloadRequest request) throws Exception {
+        return getTargetDirectoryUri(request, true);
+    }
+
+    private Uri getTargetDirectoryUri(DownloadRequest request, boolean createDirectories) throws Exception {
         Uri treeUri = StorageUtils.getDownloadTreeUri();
         if (treeUri == null) {
             throw new IOException("Download folder access is missing");
@@ -511,7 +573,9 @@ public class MediaDownloader {
 
         for (String folderName : request.subFolder.split("/")) {
             if (!folderName.isBlank()) {
-                parentUri = getOrCreateDirectory(parentUri, folderName);
+                parentUri = createDirectories ? getOrCreateDirectory(parentUri, folderName)
+                        : findChildDocument(parentUri, folderName, DocumentsContract.Document.MIME_TYPE_DIR);
+                if (parentUri == null) return null;
             }
         }
 

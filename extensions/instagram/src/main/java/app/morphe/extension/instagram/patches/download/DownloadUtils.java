@@ -47,6 +47,7 @@ import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryKind;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.utils.MediaUrls;
@@ -1017,6 +1018,33 @@ public class DownloadUtils {
         return buildMediaRequest(current, item, 0, filenameIndex, MediaType.ANY, item.getMediaLink(),
                 getSubfolderName(username), username + "_" + item.getDownloadFilename(MediaType.ANY), null, PostType.STORY,
                 true, conflictPolicy);
+    }
+
+    /** Builds a displayed Instant's request while its media and account still belong to the viewer. */
+    public static DownloadRequest instantRequest(MediaData media, GalleryItem item, long captureEpoch,
+                                                 boolean phoneStorage) throws Exception {
+        if (item.accountId == null || !item.accountId.matches("[0-9]+")
+                || item.mediaId == null || !item.mediaId.matches("[0-9]+(?:_[0-9]+)?")) {
+            throw new IllegalArgumentException("Missing capture identity");
+        }
+        String url = media.getMediaLink();
+        if (url == null || (!url.startsWith("https://") && !url.startsWith("http://"))) {
+            throw new IllegalArgumentException("Missing capture media");
+        }
+        // Stable across username/template changes, and isolated from other accounts and download sources.
+        String name = "Instant_" + item.accountId + "_" + item.mediaId
+                + (GalleryItem.VIDEO.equals(item.kind) ? ".mp4" : ".jpg");
+        DownloadRequest request = new DownloadRequest(url, "Instants", name);
+        request.conflictPolicy = DownloadRequest.ConflictPolicy.SKIP;
+        request.quiet = true;
+        DownloadHistory.Row history = DownloadHistory.track(request, item);
+        if (!phoneStorage) {
+            request.privateTarget = Gallery.target(item, request.subFolder, name, request.conflictPolicy,
+                    history::savedToGallery, captureEpoch);
+        } else {
+            request.publicationGuard = publication -> GalleryStore.get().publishCapture(captureEpoch, publication);
+        }
+        return request;
     }
 
     // The toolbar uses an application context wrapper; its ancestors carry the hosting Activity.

@@ -6,119 +6,173 @@
 
 package app.morphe.extension.instagram.patches.instants;
 
-import android.content.Context;
+import android.net.Uri;
 
+import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
-import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
+import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
+import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.db.SpookdInstantsDb;
 import app.morphe.extension.instagram.entity.MediaData;
+import app.morphe.extension.instagram.entity.UserData;
+import app.morphe.extension.instagram.patches.download.DownloadUtils;
+import app.morphe.extension.instagram.patches.download.gallery.Gallery;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.AccountSettings;
+import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
-/**
- * Records each view-once Instant as the app builds it, so it can be re-viewed and downloaded later
- * from {@link InstantsVaultActivity}.
- */
+import com.instagram.common.session.UserSession;
+
+/** Retains displayed Instants through the shared downloader; never opens media or sends a receipt. */
 @SuppressWarnings("unused")
-public class InstantsDownloadHook {
+public final class InstantsDownloadHook {
+    private static final int MAX_PENDING = 32;
+    private static final Set<String> pending = new HashSet<>();
+    private static MediaDownloader downloader;
 
-    /** The item constructor runs again whenever the app rebuilds an item. */
-    // Ids stored or being stored this session; one deleted, cleared or purged from the vault is not captured again until restart.
-    private static final Set<String> sCapturedIds = ConcurrentHashMap.newKeySet();
-    // Package-private so tests can queue work ahead of a clear.
-    static final ExecutorService sDbExecutor = Executors.newSingleThreadExecutor();
+    private InstantsDownloadHook() {}
 
-    /**
-     * Background thread: clears the vault on the capture thread, so a capture queued before the
-     * clear can't insert after it; false when the rows could not be deleted.
-     */
-    public static boolean clearVault(SpookdInstantsDb db) throws Exception {
-        return sDbExecutor.submit((Callable<Boolean>) db::clearAll).get();
+    /** Background thread: clears legacy links and retained private Instants, cancelling pending captures. */
+    public static boolean clearVault(SpookdInstantsDb db) {
+        boolean files = GalleryStore.get().deleteCaptures(GalleryTab.INSTANTS);
+        return db.clearAll() && files;
     }
 
-    /** Called from the per-instant item's constructor with that instant's Media. */
-    public static void noteInstantMedia(Object media) {
-        try {
-            if (media == null) return;
-            if (!Pref.on(Settings.INSTANTS_DOWNLOAD)) return;
-
-            captureMedia(media);
-        } catch (Throwable t) {
-            Logger.printException(() -> "instants capture: noteInstantMedia failed", t);
-        }
+    static synchronized boolean claim(String key) {
+        return key != null && pending.size() < MAX_PENDING && pending.add(key);
     }
 
-    private static void captureMedia(Object media) {
-        try {
-            MediaData md = new MediaData(media);
+    static synchronized void release(String key) {
+        pending.remove(key);
+    }
 
-            String id;
+    /** A displayed item, not an item built for preloading. Reads all native data before any async work. */
+    public static void onInstantDisplayed(Object media, Object author, UserSession session) {
+        String key = null;
+        try {
+            if (!Pref.on(Settings.INSTANTS_DOWNLOAD) || media == null || session == null) return;
+            long epoch = GalleryStore.captureEpoch();
+            boolean phone = Pref.saveDownloadsToPhoneStorage();
+            if (!phone && !Gallery.enabled()) return;
+            String account = session.getUserId();
+            if (!savingEnabledForAccount(account)) return;
+            MediaData data = new MediaData(media, session);
+            String id = data.getMediaPkId();
+            if (account == null || account.isEmpty() || id == null || id.isEmpty()) return;
+            key = account + ":" + id;
+            if (!claim(key)) return;
+            UserData sender = null;
             try {
-                id = md.getMediaPkId();
-            } catch (Throwable t) {
-                return; // without a stable id it can't be deduped or referenced later
+                sender = data.getUserData();
+            } catch (Exception | LinkageError ignored) {
             }
-            if (id == null || id.isEmpty() || sCapturedIds.contains(id)) return;
-
-            boolean isVideo = safeBool(() -> md.isVideo());
-            String imageUrl = safeStr(() -> md.getImageLink());
-            String videoUrl = isVideo ? safeStr(() -> md.getVideoLink()) : null;
-            String username = safeStr(() -> md.getUserData().getUsername());
-            String userId = safeStr(() -> md.getUserData().getUserId());
-            Long takenAtMillis = safeTakenAtMillis(md);
-            String shortcode = safeStr(md::getShortcode);
-
-            if (!sCapturedIds.add(id)) return;
-            Runnable store = () -> {
+            String[] senderDetails = senderMetadata(sender, author == null ? null : new UserData(author));
+            String ownerId = senderDetails[0];
+            String username = senderDetails[1];
+            Long takenAt = null;
+            try {
+                Long seconds = data.getTakenAtSeconds();
+                if (seconds != null && seconds > 0) takenAt = Math.multiplyExact(seconds, 1000L);
+            } catch (Exception | LinkageError ignored) {
+            }
+            GalleryItem item = new GalleryItem(GalleryTab.INSTANTS,
+                    data.isVideo() ? GalleryItem.VIDEO : GalleryItem.PHOTO,
+                    username, ownerId, id, null, account, takenAt);
+            DownloadRequest request = DownloadUtils.instantRequest(data, item, epoch, phone);
+            String capturedKey = key;
+            request.tracker = releaseOnEnd(request.tracker, capturedKey);
+            Utils.runOnBackgroundThread(() -> {
                 try {
-                    Context ctx = Utils.getContext();
-                    SpookdInstantsDb db = ctx == null ? null : SpookdInstantsDb.getInstance(ctx);
-                    if (db != null && !db.has(id)) {
-                        db.insertOrIgnore(id, username, userId, imageUrl, videoUrl, isVideo, takenAtMillis, shortcode);
+                    if (epoch != GalleryStore.captureEpoch()
+                            || !savingEnabledForAccount(account) || !Utils.isNetworkConnected()
+                            || (phone ? !StorageUtils.checkStoragePermissions() : !Gallery.enabled())
+                            || (!phone && GalleryStore.get().hasCapture(account, id, GalleryTab.INSTANTS, item.kind))) {
+                        release(capturedKey);
+                        return;
                     }
-                    // An id that did not reach the vault is dropped so the next rebuild tries again.
-                    if (db == null || !db.has(id)) sCapturedIds.remove(id);
-                } catch (Throwable t) {
-                    sCapturedIds.remove(id);
-                    Logger.printException(() -> "instants capture: store failed", t);
+                    downloader().enqueue(request);
+                } catch (Exception | LinkageError e) {
+                    release(capturedKey);
+                    Logger.printException(() -> "Could not retain an Instant", e);
                 }
-            };
-            try {
-                sDbExecutor.execute(store);
-            } catch (Throwable t) {
-                sCapturedIds.remove(id);
-                throw t;
-            }
-        } catch (Throwable t) {
-            Logger.printException(() -> "instants capture: captureMedia failed", t);
-        }
-    }
-
-    // ---- best-effort helpers ----
-
-    private static Long safeTakenAtMillis(MediaData media) {
-        try {
-            Long seconds = media.getTakenAtSeconds();
-            return seconds == null || seconds <= 0 ? null : Math.multiplyExact(seconds, 1000L);
+            });
         } catch (Exception | LinkageError e) {
-            return null;
+            if (key != null) release(key);
+            Logger.printException(() -> "Could not capture a displayed Instant", e);
         }
     }
 
-    private interface StrCall { String get() throws Exception; }
-    private interface BoolCall { boolean get() throws Exception; }
-
-    private static String safeStr(StrCall c) {
-        try { return c.get(); } catch (Throwable t) { return null; }
+    /** Opt-out or an account switch cancels pending handoffs, not already authorized downloads. */
+    static boolean savingEnabledForAccount(String account) {
+        // AccountSettings swaps the live owner and preferences under this same monitor.
+        synchronized (AccountSettings.class) {
+            return account != null && !account.isEmpty() && account.equals(Gallery.accountId())
+                    && Pref.on(Settings.INSTANTS_DOWNLOAD);
+        }
     }
 
-    private static boolean safeBool(BoolCall c) {
-        try { return c.get(); } catch (Throwable t) { return false; }
+    /** Optional sender details must never discard otherwise valid media or mix two users' identities. */
+    static String[] senderMetadata(UserData sender, UserData author) {
+        String[] preferred = readSender(sender);
+        String[] fallback = readSender(author);
+        if (preferred[0] == null) {
+            return fallback[0] != null || preferred[1] == null ? fallback : preferred;
+        }
+        if (preferred[1] == null && preferred[0].equals(fallback[0])) preferred[1] = fallback[1];
+        return preferred;
+    }
+
+    private static String[] readSender(UserData user) {
+        String id = null, name = null;
+        if (user != null) {
+            try {
+                id = user.getUserId();
+            } catch (Exception | LinkageError ignored) {
+            }
+            try {
+                name = user.getUsername();
+            } catch (Exception | LinkageError ignored) {
+            }
+        }
+        return new String[]{id == null || id.isEmpty() ? null : id, name == null || name.isEmpty() ? null : name};
+    }
+
+    static DownloadRequest.Tracker releaseOnEnd(DownloadRequest.Tracker history, String key) {
+        return new DownloadRequest.Tracker() {
+            @Override
+            public void started() {
+                if (history != null) history.started();
+            }
+
+            @Override
+            public void ended(boolean saved, Uri document, Throwable error) {
+                try {
+                    if (history != null) history.ended(saved, document, error);
+                } finally {
+                    release(key);
+                }
+            }
+
+            @Override
+            public void alreadyDownloading() {
+                try {
+                    if (history != null) history.alreadyDownloading();
+                } finally {
+                    release(key);
+                }
+            }
+        };
+    }
+
+    private static synchronized MediaDownloader downloader() {
+        if (downloader == null) downloader = new MediaDownloader(Utils.getContext());
+        return downloader;
     }
 }

@@ -8,6 +8,8 @@ import android.media.MediaMetadataRetriever;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -20,12 +22,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import app.morphe.extension.crimera.PikoUtils;
+import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 
 /**
  * Downloads saved as plain files in {@code no_backup/piko_gallery/}, one row each in
@@ -87,6 +91,12 @@ public final class GalleryStore {
     }
 
     private static volatile GalleryStore instance;
+    // Read without opening the store on the viewer thread; explicit deletes cancel pending captures.
+    private static final AtomicLong captureEpoch = new AtomicLong();
+
+    public static long captureEpoch() {
+        return captureEpoch.get();
+    }
 
     private final SQLiteDatabase db;
     private final File dir;
@@ -143,6 +153,70 @@ public final class GalleryStore {
         }
     }
 
+    /** Durable capture deduplication, isolated by account and source. */
+    public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab) {
+        return hasCapture(accountId, mediaId, tab, null);
+    }
+
+    /** Import deduplication also keeps distinct kinds; an unknown account matches only unknown accounts. */
+    public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab, String kind) {
+        if (mediaId == null || mediaId.isEmpty()) return false;
+        recover();
+        List<String> args = new ArrayList<>();
+        String accountWhere = accountId == null ? "account_id IS NULL" : "account_id = ?";
+        if (accountId != null) args.add(accountId);
+        args.add(mediaId);
+        args.add(tab.name().toLowerCase(Locale.ROOT));
+        if (kind != null) args.add(kind);
+        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE " + accountWhere
+                + " AND media_id = ? AND tab = ?" + (kind == null ? "" : " AND kind = ?") + " LIMIT 1",
+                args.toArray(new String[0]))) {
+            return c.moveToFirst();
+        }
+    }
+
+    /** Called under the publication lock: restored variants match only the same identity and bytes. */
+    private boolean hasCaptureContent(GalleryItem item, long size, String hash) {
+        List<String> args = new ArrayList<>();
+        String accountWhere = item.accountId == null ? "account_id IS NULL" : "account_id = ?";
+        if (item.accountId != null) args.add(item.accountId);
+        args.add(item.mediaId);
+        args.add(item.tab.name().toLowerCase(Locale.ROOT));
+        args.add(item.kind);
+        args.add(String.valueOf(size));
+        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE " + accountWhere
+                + " AND media_id = ? AND tab = ? AND kind = ? AND size_bytes = ?", args.toArray(new String[0]))) {
+            while (c.moveToNext()) {
+                try (InputStream in = new FileInputStream(new File(dir, c.getString(0)))) {
+                    if (hash.equals(GalleryArchive.hash(in))) return true;
+                } catch (IOException ignored) {
+                    // An unreadable existing file must not discard a readable restored copy.
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Orders a staged public capture's publication against the same explicit deletion token. */
+    public synchronized void publishCapture(long epoch, DownloadRequest.Publication publication) throws Exception {
+        if (epoch != captureEpoch.get()) throw new IOException("The gallery changed during the capture");
+        publication.publish();
+    }
+
+    /** Publishes only while no explicit gallery deletion has happened since the item was displayed. */
+    public synchronized long publishCapture(File part, GalleryItem item, String subFolder, String fileName,
+                                            Conflict conflict, long epoch) throws IOException {
+        if (epoch != captureEpoch.get()) {
+            part.delete();
+            throw new IOException("The gallery changed during the capture");
+        }
+        if (hasCapture(item.accountId, item.mediaId, item.tab, item.kind)) {
+            part.delete();
+            return -1;
+        }
+        return publish(part, item, subFolder, fileName, conflict);
+    }
+
     /** Whether a saved download is of media {@code mediaId} and of {@code kind}: a video's audio and cover share its id. */
     synchronized boolean hasMedia(String mediaId, String kind) {
         if (mediaId == null || kind == null) return false;
@@ -177,12 +251,12 @@ public final class GalleryStore {
     /** {@link #publish}, also deleting the part and failing when the gallery was cleared after {@code startedEpoch}. */
     public long publish(File part, GalleryItem item, String subFolder, String fileName,
                         Conflict conflict, Long startedEpoch) throws IOException {
-        return publish(part, item, subFolder, fileName, conflict, startedEpoch, null);
+        return publish(part, item, subFolder, fileName, conflict, startedEpoch, null, null);
     }
 
-    /** {@link #publish} that keeps an imported item's {@code savedAt}; null saves it as now. */
+    /** Keeps an imported item's {@code savedAt}; {@code hash} is the hash computed while copying its bytes. */
     long publish(File part, GalleryItem item, String subFolder, String fileName,
-                 Conflict conflict, Long startedEpoch, Long savedAt) throws IOException {
+                 Conflict conflict, Long startedEpoch, Long savedAt, String hash) throws IOException {
         try {
             if (!part.isFile()) throw new IOException("Missing " + part);
             Long durationMs = GalleryItem.PHOTO.equals(item.kind) ? null : durationMs(part);
@@ -191,6 +265,11 @@ public final class GalleryStore {
                 // A failure, not a name conflict, so the download is reported as not saved and can be retried.
                 if (startedEpoch != null && startedEpoch != clearEpoch) {
                     throw new IOException("The gallery was cleared during the download");
+                }
+                // Restore preserves edited variants and rechecks duplicates atomically with publication.
+                if (savedAt != null && item.tab == GalleryTab.INSTANTS && hasCaptureContent(item, size, hash)) {
+                    part.delete();
+                    return -1;
                 }
                 String file = baseName(part) + extension(fileName);
                 File target = new File(dir, file);
@@ -354,12 +433,17 @@ public final class GalleryStore {
 
     /** Deletes the row, then its file and thumbnail; a file left behind goes at the next recovery. */
     public synchronized boolean delete(long id) {
+        return delete(id, true);
+    }
+
+    private boolean delete(long id, boolean explicit) {
         String[] args = {String.valueOf(id)};
         String file;
         try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE id = ?", args)) {
             if (!c.moveToFirst()) return false;
             file = c.getString(0);
         }
+        if (explicit) captureEpoch.incrementAndGet();
         db.delete("gallery_items", "id = ?", args);
         new File(dir, file).delete();
         thumb(file).delete();
@@ -373,6 +457,7 @@ public final class GalleryStore {
      */
     public synchronized boolean deleteAll() {
         clearEpoch++;
+        captureEpoch.incrementAndGet();
         recover();
         List<Object[]> rows = new ArrayList<>();
         try (Cursor c = db.rawQuery("SELECT id, file FROM gallery_items", null)) {
@@ -390,6 +475,20 @@ public final class GalleryStore {
                 continue;
             }
             db.delete("gallery_items", "id = ?", new String[]{String.valueOf(row[0])});
+        }
+        return deleted;
+    }
+
+    /** Clears one capture source, including captures still queued before this explicit clear. */
+    public synchronized boolean deleteCaptures(GalleryTab tab) {
+        captureEpoch.incrementAndGet();
+        boolean deleted = true;
+        for (Entry entry : list(tab)) {
+            if (!entry.file.delete() && entry.file.exists()) {
+                deleted = false;
+                continue;
+            }
+            delete(entry.id, false);
         }
         return deleted;
     }
@@ -447,7 +546,7 @@ public final class GalleryStore {
             while (c.moveToNext()) rows.add(new long[]{c.getLong(0), c.getLong(1), c.getLong(2)});
         }
         List<Long> over = overLimits(rows, maxAgeDays, maxBytes, now);
-        for (long id : over) delete(id);
+        for (long id : over) delete(id, false);
         return over.size();
     }
 

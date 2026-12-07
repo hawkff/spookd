@@ -270,8 +270,13 @@ public class ActivityHook {
     }
 
     public static boolean startPrivateGalleryActivity(Context context) {
+        return startPrivateGalleryActivity(context, null);
+    }
+
+    public static boolean startPrivateGalleryActivity(Context context, String source) {
         Intent intent = createProxyIntent(context);
         intent.putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, LAUNCH_TYPE_PRIVATE_GALLERY);
+        intent.putExtra(PrivateGalleryActivity.EXTRA_SOURCE, source);
         return launchActivity(context, intent);
     }
 

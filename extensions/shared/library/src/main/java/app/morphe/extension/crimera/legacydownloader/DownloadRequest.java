@@ -48,6 +48,16 @@ public class DownloadRequest {
     public final List<Source> fallbackSources = new ArrayList<>();
     /** Saves into app-private storage instead of the download folder; null keeps the folder. */
     public PrivateTarget privateTarget;
+    /** Automatic public captures stage bytes first and publish only while their deletion token is valid. */
+    public PublicationGuard publicationGuard;
+
+    public interface PublicationGuard {
+        void publish(Publication publication) throws Exception;
+    }
+
+    public interface Publication {
+        void publish() throws Exception;
+    }
     /** A local file to copy instead of fetching {@link #url}; opened and closed on the download thread. */
     public Callable<InputStream> localSource;
     /** Runs on the download thread when the request ends, with whether its file was saved; null for none. */

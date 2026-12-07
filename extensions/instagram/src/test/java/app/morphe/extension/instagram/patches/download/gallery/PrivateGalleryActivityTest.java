@@ -12,11 +12,30 @@ import android.net.Uri;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE)
 public final class PrivateGalleryActivityTest {
+    @Test
+    public void theInstantsEntryStartsAccountScopedWithoutChangingTheGenericGalleryPreference() throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.getSharedPreferences("piko_gallery_view", Activity.MODE_PRIVATE)
+                .edit().putBoolean("account_only", false).commit();
+        activity.setIntent(new Intent().putExtra(PrivateGalleryActivity.EXTRA_SOURCE, "instants"));
+        Class<?> controller = Class.forName(PrivateGalleryActivity.class.getName() + "$Controller");
+        java.lang.reflect.Constructor<?> constructor = controller.getDeclaredConstructor(Activity.class);
+        constructor.setAccessible(true);
+        java.lang.reflect.Field scoped = controller.getDeclaredField("accountScopedEntry");
+        scoped.setAccessible(true);
+        assertTrue(scoped.getBoolean(constructor.newInstance(activity)));
+        assertFalse(activity.getSharedPreferences("piko_gallery_view", Activity.MODE_PRIVATE).getBoolean("account_only", true));
+        activity.setIntent(new Intent());
+        assertFalse(scoped.getBoolean(constructor.newInstance(activity)));
+        activity.finish();
+    }
+
     @Test
     public void thumbnailsAreSampledDownOnlyWhileBothSidesStillCoverTheTile() {
         assertEquals(1, PrivateGalleryActivity.sampleSize(300, 300, 300));

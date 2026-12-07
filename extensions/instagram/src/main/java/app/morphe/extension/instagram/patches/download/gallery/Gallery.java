@@ -54,6 +54,13 @@ public final class Gallery {
     public static DownloadRequest.PrivateTarget target(GalleryItem item, String subFolder, String fileName,
                                                        DownloadRequest.ConflictPolicy policy,
                                                        LongConsumer published) {
+        return target(item, subFolder, fileName, policy, published, null);
+    }
+
+    /** A capture freezes its deletion token at display, before it joins the download queue. */
+    public static DownloadRequest.PrivateTarget target(GalleryItem item, String subFolder, String fileName,
+                                                       DownloadRequest.ConflictPolicy policy,
+                                                       LongConsumer published, Long captureEpoch) {
         GalleryStore.Conflict conflict = policy == DownloadRequest.ConflictPolicy.SKIP ? GalleryStore.Conflict.SKIP
                 : policy == DownloadRequest.ConflictPolicy.OVERWRITE ? GalleryStore.Conflict.OVERWRITE
                 : GalleryStore.Conflict.RENAME;
@@ -75,7 +82,10 @@ public final class Gallery {
 
             @Override
             public boolean publish(File part) throws IOException {
-                long id = GalleryStore.get().publish(part, item, subFolder, fileName, conflict, startedEpoch);
+                GalleryStore store = GalleryStore.get();
+                long id = captureEpoch == null
+                        ? store.publish(part, item, subFolder, fileName, conflict, startedEpoch)
+                        : store.publishCapture(part, item, subFolder, fileName, conflict, captureEpoch);
                 if (id == -1) return false;
                 published.accept(id);
                 prune();

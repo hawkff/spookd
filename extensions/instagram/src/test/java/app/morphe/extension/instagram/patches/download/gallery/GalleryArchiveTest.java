@@ -25,6 +25,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.FilterInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -102,6 +104,168 @@ public final class GalleryArchiveTest {
         assertEquals(NOW + 60_000, video.savedAt);
         assertFalse(video.favorite);
         assertEquals("video bytes", read(video.file));
+    }
+
+    @Test
+    public void instantFilesRoundTripWithTheirSourceAndOriginalAccount() throws Exception {
+        save(new GalleryItem(GalleryTab.INSTANTS, GalleryItem.PHOTO, "alice", "11", "101", null, "33", 5000L),
+                "Instants", "Instant_33_101.jpg", "retained bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        GalleryArchive.Result result = restore(backup);
+        assertEquals(1, result.imported);
+        GalleryStore.Entry entry = store.list(GalleryTab.INSTANTS).get(0);
+        assertEquals("instants", entry.source);
+        assertEquals("33", entry.item.accountId);
+        assertEquals("11", entry.item.ownerId);
+        assertEquals("retained bytes", read(entry.file));
+    }
+
+    @Test
+    public void identicalInstantBytesKeepBothAccountsThroughBackupAndMerge() throws Exception {
+        save(instant("33"), "Instants", "33_101.jpg", "same bytes");
+        save(instant("44"), "Instants", "44_101.jpg", "same bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        GalleryArchive.Result restored = restore(backup);
+        assertEquals(2, restored.imported);
+        assertEquals(0, restored.duplicates);
+        assertEquals(2, store.list(GalleryTab.INSTANTS).size());
+        assertTrue(store.hasCapture("33", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        assertTrue(store.hasCapture("44", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        GalleryArchive.Result again = restore(backup);
+        assertEquals(0, again.imported);
+        assertEquals(2, again.duplicates);
+    }
+
+    @Test
+    public void importingAnInstantDoesNotCollapseIntoAnotherAccountsExistingRecord() throws Exception {
+        save(instant("33"), "Instants", "33_101.jpg", "same bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        save(instant("44"), "Instants", "44_101.jpg", "same bytes");
+        GalleryArchive.Result result = restore(backup);
+        assertEquals(1, result.imported);
+        assertEquals(0, result.duplicates);
+        assertEquals(2, store.list(GalleryTab.INSTANTS).size());
+    }
+
+    @Test
+    public void anUnknownInstantAccountStaysUnknownAndDoesNotMatchAKnownAccount() throws Exception {
+        save(instant(null), "Instants", "unknown_101.jpg", "same bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        save(instant("44"), "Instants", "44_101.jpg", "same bytes");
+        assertEquals(1, restore(backup).imported);
+        assertTrue(store.hasCapture(null, "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        assertEquals(1, restore(backup).duplicates);
+    }
+
+    private static GalleryItem instant(String account) {
+        return new GalleryItem(GalleryTab.INSTANTS, GalleryItem.PHOTO, "alice", "11", "101", null, account, 5000L);
+    }
+
+    @Test
+    public void anInstantBackupRequiresANonblankMediaIdButManualArchivesDoNot() throws Exception {
+        JSONObject missing = item("a.jpg").put("tab", "instants");
+        assertLeftOut(missing);
+        assertLeftOut(item("a.jpg").put("tab", "instants").put("mediaId", JSONObject.NULL));
+        for (String id : new String[]{"", " \t", "\u2002"}) {
+            assertLeftOut(item("a.jpg").put("tab", "instants").put("mediaId", id));
+        }
+        assertEquals(0, GalleryArchive.parse(manifest(item("manual.jpg"))).invalid);
+        byte[] malformed = zip(entries(GalleryArchive.MANIFEST, manifest(missing), "media/a.jpg", "bytes"));
+        assertEquals(0, restore(malformed).imported);
+        assertEquals(0, restore(malformed).imported);
+        assertEquals(0, store.totals()[0]);
+    }
+
+    @Test
+    public void aCapturePublishedDuringImportCopyPreservesADifferentVariant() throws Exception {
+        GalleryItem item = instant("33");
+        assertFalse(store.hasCapture("33", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        File capturedPart = store.partFile();
+        Files.write(capturedPart.toPath(), "live capture".getBytes(StandardCharsets.UTF_8));
+        long captureEpoch = GalleryStore.captureEpoch();
+        InputStream copying = new FilterInputStream(stream("archive bytes")) {
+            boolean first = true;
+            @Override public int read(byte[] buffer, int offset, int length) throws IOException {
+                if (first) {
+                    first = false;
+                    assertTrue(store.publishCapture(capturedPart, item, "Instants", "captured.jpg",
+                            GalleryStore.Conflict.SKIP, captureEpoch) > 0);
+                }
+                return super.read(buffer, offset, length);
+            }
+        };
+        GalleryArchive.Duplicates duplicates = new GalleryArchive.Duplicates(Collections.emptyList());
+        assertTrue(GalleryArchive.add(store, duplicates, store.clearEpoch(), copying, item,
+                "Instants", "restored.jpg", NOW - 1000, GalleryArchive.MAX_FILE_BYTES) > 0);
+        List<GalleryStore.Entry> kept = store.list(GalleryTab.INSTANTS);
+        assertEquals(2, kept.size());
+        assertEquals("live capture", read(kept.get(0).file));
+        assertEquals("archive bytes", read(kept.get(1).file));
+        assertEquals(NOW, kept.get(0).savedAt);
+        assertEquals(NOW - 1000, kept.get(1).savedAt);
+        assertEquals(2, store.partFile().getParentFile().listFiles().length);
+        GalleryItem manual = new GalleryItem(GalleryTab.IMPORTED, GalleryItem.PHOTO,
+                null, null, null, null, null, null);
+        assertEquals(-1, GalleryArchive.add(store, duplicates, store.clearEpoch(), stream("archive bytes"), manual,
+                "Imported", "manual.jpg", null, GalleryArchive.MAX_FILE_BYTES));
+        assertTrue(GalleryArchive.add(store, duplicates, store.clearEpoch(), stream("archive bytes"), instant("44"),
+                "Instants", "other-account.jpg", NOW - 1000, GalleryArchive.MAX_FILE_BYTES) > 0);
+        assertEquals(NOW - 1000, store.list(GalleryTab.INSTANTS).get(1).savedAt);
+    }
+
+    @Test
+    public void anEditedInstantAndItsOriginalSurviveBackupAndRepeatedRestore() throws Exception {
+        save(instant("33"), "Instants", "original.jpg", "original");
+        save(instant("33"), "Instants", "edited.jpg", "modified");
+        assertEquals(2, store.list(GalleryTab.INSTANTS).size());
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        assertEquals(2, restore(backup).imported);
+        List<String> contents = new ArrayList<>();
+        for (GalleryStore.Entry entry : store.list(GalleryTab.INSTANTS)) contents.add(read(entry.file));
+        assertEquals(2, contents.size());
+        assertTrue(contents.contains("original"));
+        assertTrue(contents.contains("modified"));
+        GalleryArchive.Result repeated = restore(backup);
+        assertEquals(0, repeated.imported);
+        assertEquals(2, repeated.duplicates);
+        assertEquals(2, store.list(GalleryTab.INSTANTS).size());
+    }
+
+    @Test
+    public void anIdenticalCapturePublishedDuringImportCopyIsSkippedAtomically() throws Exception {
+        GalleryItem item = instant("33");
+        File capturedPart = store.partFile();
+        Files.write(capturedPart.toPath(), "archive bytes".getBytes(StandardCharsets.UTF_8));
+        long epoch = GalleryStore.captureEpoch();
+        InputStream copying = new FilterInputStream(stream("archive bytes")) {
+            boolean first = true;
+            @Override public int read(byte[] buffer, int offset, int length) throws IOException {
+                if (first) {
+                    first = false;
+                    assertTrue(store.publishCapture(capturedPart, item, "Instants", "captured.jpg",
+                            GalleryStore.Conflict.SKIP, epoch) > 0);
+                }
+                return super.read(buffer, offset, length);
+            }
+        };
+        GalleryArchive.Duplicates duplicates = new GalleryArchive.Duplicates(Collections.emptyList());
+        assertEquals(-1, GalleryArchive.add(store, duplicates,
+                store.clearEpoch(), copying, item, "Instants", "restored.jpg", NOW - 1000, GalleryArchive.MAX_FILE_BYTES));
+        GalleryItem manual = new GalleryItem(GalleryTab.IMPORTED, GalleryItem.PHOTO,
+                null, null, null, null, null, null);
+        assertEquals(-1, GalleryArchive.add(store, duplicates, store.clearEpoch(), stream("archive bytes"), manual,
+                "Imported", "manual.jpg", null, GalleryArchive.MAX_FILE_BYTES));
+        assertTrue(store.list(GalleryTab.IMPORTED).isEmpty());
+        List<GalleryStore.Entry> kept = store.list(GalleryTab.INSTANTS);
+        assertEquals(1, kept.size());
+        assertEquals("archive bytes", read(kept.get(0).file));
+        assertEquals(NOW, kept.get(0).savedAt);
+        assertEquals(1, store.partFile().getParentFile().listFiles().length);
     }
 
     @Test

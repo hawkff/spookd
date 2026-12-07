@@ -103,7 +103,7 @@ final class GalleryArchive {
     /** Counts of one import, kept up to date while it runs, so a failure part way can still report them. */
     static final class Result {
         int imported;
-        /** Already in the gallery, by media id and kind or by identical bytes. */
+        /** Already saved: Instants match account, media, kind and bytes; other downloads match id/kind or bytes. */
         int duplicates;
         int failed;
     }
@@ -231,8 +231,8 @@ final class GalleryArchive {
 
     /**
      * Merges the backup in {@code in}, closed when done, into the store, counting into
-     * {@code result}: an item whose media id and kind, or whose bytes, are already saved is skipped. Throws
-     * {@link InvalidBackup} before importing anything when the manifest is missing or damaged.
+     * {@code result}: Instants match account, media id, kind and bytes; other downloads match media id/kind
+     * or identical bytes. Throws {@link InvalidBackup} before importing anything when the manifest is missing or damaged.
      */
     static void read(GalleryStore store, InputStream in, Result result, BiConsumer<Integer, Integer> progress)
             throws IOException {
@@ -272,7 +272,9 @@ final class GalleryArchive {
                     current = item;
                     progress.accept(++done, total);
                     String mediaId = item.item.mediaId;
-                    if (mediaId != null && !mediaId.isEmpty() && store.hasMedia(mediaId, item.item.kind)) {
+                    boolean duplicate = item.item.tab != GalleryTab.INSTANTS
+                            && mediaId != null && !mediaId.isEmpty() && store.hasMedia(mediaId, item.item.kind);
+                    if (duplicate) {
                         drain(zip, maxFileBytes);
                         current = null;
                         result.duplicates++;
@@ -299,7 +301,7 @@ final class GalleryArchive {
 
     /**
      * Copies {@code in} into a new gallery item and returns its id, or -1, keeping nothing, when the
-     * gallery already has these bytes. Throws, keeping nothing, for a file over {@code maxFileBytes} or
+     * gallery already has these bytes (under the same capture identity for Instants). Throws for a file over {@code maxFileBytes} or
      * one that would leave less than {@link #MIN_FREE_BYTES} free.
      */
     static long add(GalleryStore store, Duplicates duplicates, long epoch, InputStream in, GalleryItem item,
@@ -308,11 +310,13 @@ final class GalleryArchive {
         File dir = part.getParentFile();
         String hash = copy(in, part, Math.min(maxFileBytes, dir == null ? 0 : dir.getUsableSpace() - MIN_FREE_BYTES));
         long size = part.length();
-        if (duplicates.contains(size, hash)) {
+        // Instants ownership records survive even when two accounts retained identical bytes.
+        if (item.tab != GalleryTab.INSTANTS && duplicates.contains(size, hash)) {
             part.delete();
             return -1;
         }
-        long id = store.publish(part, item, subFolder, fileName, GalleryStore.Conflict.RENAME, epoch, savedAt);
+        long id = store.publish(part, item, subFolder, fileName, GalleryStore.Conflict.RENAME, epoch, savedAt, hash);
+        // With RENAME, -1 confirms identical retained content, so later manual imports can reuse its hash.
         duplicates.add(size, hash);
         return id;
     }
@@ -370,6 +374,10 @@ final class GalleryArchive {
         String tab = text(object, "tab");
         if (tab == null) throw new IllegalArgumentException("tab");
         GalleryTab galleryTab = GalleryTab.valueOf(tab.toUpperCase(Locale.ROOT));
+        String mediaId = text(object, "mediaId");
+        if (galleryTab == GalleryTab.INSTANTS && (mediaId == null || mediaId.isBlank())) {
+            throw new IllegalArgumentException("mediaId");
+        }
         String fileName = text(object, "fileName");
         if (!safeName(fileName, false) || !knownType(fileName)) throw new IllegalArgumentException("fileName");
         String subFolder = text(object, "subFolder");
@@ -383,7 +391,7 @@ final class GalleryArchive {
         Object favorite = object.opt("favorite");
         if (favorite != null && !(favorite instanceof Boolean)) throw new IllegalArgumentException("favorite");
         return new Item(new GalleryItem(galleryTab, kind, text(object, "owner"), text(object, "ownerId"),
-                text(object, "mediaId"), link, text(object, "accountId"), number(object, "takenAt")),
+                mediaId, link, text(object, "accountId"), number(object, "takenAt")),
                 fileName, subFolder, savedAt, Boolean.TRUE.equals(favorite));
     }
 

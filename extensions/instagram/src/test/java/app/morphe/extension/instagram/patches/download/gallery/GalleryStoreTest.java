@@ -73,6 +73,91 @@ public final class GalleryStoreTest {
     }
 
     @Test
+    public void instantDedupIsDurableAndScopedToSourceAndFrozenAccount() throws Exception {
+        GalleryItem first = instant("33", "101");
+        long epoch = GalleryStore.captureEpoch();
+        assertTrue(store.publishCapture(part("photo bytes"), first, "Instants", "33_101.jpg",
+                GalleryStore.Conflict.SKIP, epoch) > 0);
+        restart();
+        assertTrue(store.hasCapture("33", "101", GalleryTab.INSTANTS));
+        assertFalse(store.hasCapture("44", "101", GalleryTab.INSTANTS));
+        assertFalse(store.hasCapture("33", "101", GalleryTab.POSTS));
+        assertEquals(-1, store.publishCapture(part("duplicate"), first, "Instants", "renamed.jpg",
+                GalleryStore.Conflict.SKIP, epoch));
+        assertTrue(store.publishCapture(part("other account"), instant("44", "101"), "Instants", "44_101.jpg",
+                GalleryStore.Conflict.SKIP, epoch) > 0);
+        List<GalleryStore.Entry> entries = store.list(GalleryTab.INSTANTS);
+        assertEquals(2, entries.size());
+        assertEquals("44", entries.get(0).item.accountId);
+        assertEquals("33", entries.get(1).item.accountId);
+        assertEquals("photo bytes", read(entries.get(1).file));
+        assertEquals("alice", entries.get(1).item.ownerUsername);
+        assertEquals("11", entries.get(1).item.ownerId);
+    }
+
+    @Test
+    public void accountScopedInstantsShowOnlyThatAccountAndAnUnknownAccountShowsNothing() throws Exception {
+        store.publish(part("mine"), instant("33", "101"), "Instants", "33.jpg", false);
+        store.publish(part("other"), instant("44", "101"), "Instants", "44.jpg", false);
+        List<GalleryStore.Entry> mine = store.list("instants", null, false, null,
+                GalleryStore.SORT_NEWEST, true, "33", Collections.emptySet());
+        assertEquals(1, mine.size());
+        assertEquals("33", mine.get(0).item.accountId);
+        assertTrue(store.list("instants", null, false, null, GalleryStore.SORT_NEWEST,
+                true, null, Collections.emptySet()).isEmpty());
+        assertEquals(2, store.list("instants", null, false, null, GalleryStore.SORT_NEWEST,
+                false, null, Collections.emptySet()).size());
+    }
+
+    @Test
+    public void explicitDeleteCancelsQueuedCapturesButNotOrdinaryDownloads() throws Exception {
+        long id = publish("alice", "old.jpg", false);
+        long captureEpoch = GalleryStore.captureEpoch();
+        long manualEpoch = store.clearEpoch();
+        assertTrue(store.delete(id));
+        File pending = part("late capture");
+        try {
+            store.publishCapture(pending, instant("33", "102"), "Instants", "102.jpg",
+                    GalleryStore.Conflict.SKIP, captureEpoch);
+            fail("Explicit deletion must cancel a capture frozen before it");
+        } catch (IOException expected) {
+        }
+        assertFalse(pending.exists());
+        assertTrue(store.list(GalleryTab.INSTANTS).isEmpty());
+        assertTrue(store.publish(part("manual"), POST, null, "manual.jpg", GalleryStore.Conflict.SKIP,
+                manualEpoch) > 0);
+    }
+
+    @Test
+    public void clearCancelsCapturesThatHaveNotStartedDownloading() throws Exception {
+        long epoch = GalleryStore.captureEpoch();
+        assertTrue(store.deleteAll());
+        File queued = part("queued before clear");
+        try {
+            store.publishCapture(queued, instant("33", "103"), "Instants", "103.jpg",
+                    GalleryStore.Conflict.SKIP, epoch);
+            fail();
+        } catch (IOException expected) {
+        }
+        assertFalse(queued.exists());
+        assertEquals(0, store.totals()[0]);
+    }
+
+    @Test
+    public void automaticCleanupDoesNotCancelOtherQueuedCaptures() throws Exception {
+        publish("alice", "old.jpg", false);
+        long epoch = GalleryStore.captureEpoch();
+        assertEquals(1, store.prune(0, 1, NOW));
+        assertEquals(epoch, GalleryStore.captureEpoch());
+        assertTrue(store.publishCapture(part("kept"), instant("33", "104"), "Instants", "104.jpg",
+                GalleryStore.Conflict.SKIP, epoch) > 0);
+    }
+
+    private static GalleryItem instant(String account, String id) {
+        return new GalleryItem(GalleryTab.INSTANTS, GalleryItem.PHOTO, "alice", "11", id, null, account, 5000L);
+    }
+
+    @Test
     public void aDownloadStartedBeforeAClearIsNotPublished() throws Exception {
         long started = store.clearEpoch();
         File part = part("abc");
