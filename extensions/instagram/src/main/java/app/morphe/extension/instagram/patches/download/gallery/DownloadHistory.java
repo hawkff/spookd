@@ -288,8 +288,11 @@ public final class DownloadHistory {
         DownloadRequest request = retryable.remove(id);
         if (request == null) return true;
         if (!alive(request, now)) return false;
-        // Without the folder grant the writer opens the folder picker instead, so the row stays retryable.
-        if (request.privateTarget == null && !StorageUtils.checkStoragePermissions()) retryable.put(id, request);
+        // Explicit quiet retries need folder recovery too; automatic saves must never open the picker.
+        if (request.privateTarget == null && !StorageUtils.checkStoragePermissions()) {
+            retryable.put(id, request);
+            if (request.quiet) StorageUtils.allowStorageAccess();
+        }
         new MediaDownloader(context).enqueue(request);
         return true;
     }

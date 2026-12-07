@@ -62,6 +62,8 @@ public final class InstantPublicCaptureTest {
     @Rule public TemporaryFolder tmp = new TemporaryFolder();
     private GalleryDb helper;
     private GalleryStore store;
+    private DownloadHistory testHistory;
+    private DownloadHistory previousHistory;
     private PublicDocuments provider;
     private Context app;
     private Field contextField;
@@ -113,6 +115,10 @@ public final class InstantPublicCaptureTest {
                 assertFalse("Clear stopped", worker.isAlive());
             }
         } finally {
+            if (testHistory != null) {
+                testHistory.clear();
+                DownloadHistory.instance = previousHistory;
+            }
             if (helper != null) helper.close();
             if (contextField != null) contextField.set(null, oldContext);
         }
@@ -225,6 +231,57 @@ public final class InstantPublicCaptureTest {
             assertNotSame(caller, result.endedThreads.get(0));
             assertEquals(0, pickerRequests.get());
             assertEquals(0, provider.created);
+        } finally {
+            StorageUtils.setStorageAccessLauncher(previous);
+            app.getContentResolver().takePersistableUriPermission(tree, flags);
+        }
+    }
+
+    @Test
+    public void anExplicitQuietHistoryRetryRequestsFolderAccessAndRemainsRetryable() throws Exception {
+        previousHistory = DownloadHistory.instance;
+        testHistory = new DownloadHistory(helper.getWritableDatabase(), store.partFile().getParentFile(),
+                System::currentTimeMillis, () -> 100);
+        DownloadHistory.instance = testHistory;
+        DownloadRequest request = new DownloadRequest("https://example.com/retry.jpg", null, "retry.jpg");
+        request.quiet = true;
+        request.localSource = () -> new ByteArrayInputStream(BYTES);
+        long epoch = GalleryStore.captureEpoch();
+        DownloadRequest.PublicationGuard guard = publication -> store.publishCapture(epoch, publication);
+        request.publicationGuard = guard;
+        DownloadHistory.Row history = DownloadHistory.track(request, new GalleryItem(GalleryTab.INSTANTS,
+                GalleryItem.PHOTO, "alice", "11", "101", null, "33", null));
+        history.ended(false, null, new IOException("offline"));
+        long id = testHistory.list().get(0).id;
+        Result result = new Result(1);
+        request.tracker = new DownloadRequest.Tracker() {
+            @Override public void started() { history.started(); result.started(); }
+            @Override public void ended(boolean saved, Uri document, Throwable error) {
+                try { history.ended(saved, document, error); }
+                finally { result.ended(saved, document, error); }
+            }
+            @Override public void alreadyDownloading() { history.alreadyDownloading(); result.alreadyDownloading(); }
+        };
+        Uri tree = StorageUtils.getDownloadTreeUri();
+        assertNotNull(tree);
+        int flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        Field launcher = StorageUtils.class.getDeclaredField("storageAccessLauncher");
+        launcher.setAccessible(true);
+        StorageUtils.StorageAccessLauncher previous = (StorageUtils.StorageAccessLauncher) launcher.get(null);
+        AtomicInteger pickerRequests = new AtomicInteger();
+        StorageUtils.setStorageAccessLauncher(context -> pickerRequests.incrementAndGet());
+        app.getContentResolver().releasePersistableUriPermission(tree, flags);
+        try {
+            assertFalse(StorageUtils.checkStoragePermissions());
+            assertTrue(DownloadHistory.retry(app, id, System.currentTimeMillis()));
+            result.await();
+            assertEquals(1, pickerRequests.get());
+            assertEquals(1, result.ended.get());
+            assertEquals(1, result.errors.get());
+            assertEquals(0, provider.created);
+            assertTrue(DownloadHistory.canRetry(id, System.currentTimeMillis()));
+            assertTrue(request.quiet);
+            assertSame(guard, request.publicationGuard);
         } finally {
             StorageUtils.setStorageAccessLauncher(previous);
             app.getContentResolver().takePersistableUriPermission(tree, flags);

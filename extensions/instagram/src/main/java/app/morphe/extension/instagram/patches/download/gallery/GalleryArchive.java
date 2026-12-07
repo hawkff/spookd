@@ -316,7 +316,8 @@ final class GalleryArchive {
             return -1;
         }
         long id = store.publish(part, item, subFolder, fileName, GalleryStore.Conflict.RENAME, epoch, savedAt, hash);
-        if (id != -1) duplicates.add(size, hash);
+        // With RENAME, -1 confirms identical retained content, so later manual imports can reuse its hash.
+        duplicates.add(size, hash);
         return id;
     }
 

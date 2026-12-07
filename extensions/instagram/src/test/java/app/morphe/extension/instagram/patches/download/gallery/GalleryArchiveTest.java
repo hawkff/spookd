@@ -253,8 +253,14 @@ public final class GalleryArchiveTest {
                 return super.read(buffer, offset, length);
             }
         };
-        assertEquals(-1, GalleryArchive.add(store, new GalleryArchive.Duplicates(Collections.emptyList()),
+        GalleryArchive.Duplicates duplicates = new GalleryArchive.Duplicates(Collections.emptyList());
+        assertEquals(-1, GalleryArchive.add(store, duplicates,
                 store.clearEpoch(), copying, item, "Instants", "restored.jpg", NOW - 1000, GalleryArchive.MAX_FILE_BYTES));
+        GalleryItem manual = new GalleryItem(GalleryTab.IMPORTED, GalleryItem.PHOTO,
+                null, null, null, null, null, null);
+        assertEquals(-1, GalleryArchive.add(store, duplicates, store.clearEpoch(), stream("archive bytes"), manual,
+                "Imported", "manual.jpg", null, GalleryArchive.MAX_FILE_BYTES));
+        assertTrue(store.list(GalleryTab.IMPORTED).isEmpty());
         List<GalleryStore.Entry> kept = store.list(GalleryTab.INSTANTS);
         assertEquals(1, kept.size());
         assertEquals("archive bytes", read(kept.get(0).file));
