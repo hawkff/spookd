@@ -18,7 +18,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -170,7 +169,9 @@ val instantsDownloadPatch = patch(
         }
         owner.methods.add(bridge)
         method.addInstruction(insertIndex, "invoke-static {v$itemRegister, v$viewerRegister}, $bridge")
-        if (nativeTargets.any { (branch, instruction) -> method.getInstruction(branch.target.location.index) !== instruction }) {
+        // Normalize switch/payload fixups before reading label indices, not inside an indexed getter.
+        val updated = method.instructions.toList()
+        if (nativeTargets.any { (branch, instruction) -> updated.getOrNull(branch.target.location.index) !== instruction }) {
             throw PatchException("Instants display insertion changed native branch targets")
         }
         enableSettings("instantsDownload")

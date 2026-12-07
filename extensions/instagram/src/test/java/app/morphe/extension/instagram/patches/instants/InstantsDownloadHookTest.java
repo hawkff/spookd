@@ -1,6 +1,7 @@
 package app.morphe.extension.instagram.patches.instants;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -20,6 +21,7 @@ import app.morphe.extension.instagram.settings.SafeStartup;
 import com.instagram.common.session.UserSession;
 import app.morphe.extension.instagram.db.SpookdInstantsDb;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.entity.UserData;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE)
@@ -91,6 +93,35 @@ public final class InstantsDownloadHookTest {
         java.lang.reflect.Field field = type.getDeclaredField(name);
         field.setAccessible(true);
         return field;
+    }
+
+    @Test
+    public void missingOrThrowingSenderIdsUseTheCachedAuthor() {
+        UserData broken = new UserData(null) {
+            @Override public String getUserId() throws Exception { throw new IOException("No user id"); }
+            @Override public String getUsername() throws Exception { throw new IOException("No username"); }
+        };
+        assertArrayEquals(new String[]{"11", "alice"}, InstantsDownloadHook.senderMetadata(broken, user("11", "alice")));
+        assertArrayEquals(new String[]{"11", "alice"}, InstantsDownloadHook.senderMetadata(user("", "incomplete"), user("11", "alice")));
+        assertArrayEquals(new String[]{null, null}, InstantsDownloadHook.senderMetadata(broken, broken));
+    }
+
+    @Test
+    public void anUnreadableUsernameCanUseOnlyTheSameAuthorsName() {
+        UserData brokenName = new UserData(null) {
+            @Override public String getUserId() { return "11"; }
+            @Override public String getUsername() throws Exception { throw new IOException("No username"); }
+        };
+        assertArrayEquals(new String[]{"11", "alice"}, InstantsDownloadHook.senderMetadata(brokenName, user("11", "alice")));
+        assertArrayEquals(new String[]{"11", null}, InstantsDownloadHook.senderMetadata(brokenName, user("22", "bob")));
+        assertArrayEquals(new String[]{"11", null}, InstantsDownloadHook.senderMetadata(brokenName, null));
+    }
+
+    private static UserData user(String id, String name) {
+        return new UserData(null) {
+            @Override public String getUserId() { return id; }
+            @Override public String getUsername() { return name; }
+        };
     }
 
     @Test

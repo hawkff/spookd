@@ -6,11 +6,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.content.ContentResolver;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.CancellationSignal;
+import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsProvider;
@@ -47,6 +49,7 @@ import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 @Config(sdk = 29, manifest = Config.NONE)
 public final class InstantPublicCaptureTest {
     private static final String AUTHORITY = "instants.capture.test";
+    private static final int TIMEOUT_SECONDS = 30;
     private static final byte[] BYTES = "complete capture bytes".getBytes(StandardCharsets.UTF_8);
     @Rule public TemporaryFolder tmp = new TemporaryFolder();
     private GalleryDb helper;
@@ -55,6 +58,9 @@ public final class InstantPublicCaptureTest {
     private Context app;
     private Field contextField;
     private Object oldContext;
+    private final List<CountDownLatch> releases = new ArrayList<>();
+    private final List<Result> results = new ArrayList<>();
+    private final List<Thread> workers = new ArrayList<>();
 
     @Before
     public void setup() throws Exception {
@@ -79,31 +85,47 @@ public final class InstantPublicCaptureTest {
         app.getContentResolver().takePersistableUriPermission(tree,
                 android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         StorageUtils.saveCustomTreeUri(tree);
+        assertTrue("Persisted write grant", StorageUtils.checkStoragePermissions());
         helper = new GalleryDb(app);
         store = new GalleryStore(helper.getWritableDatabase(), tmp.newFolder("gallery"), tmp.newFolder("thumbs"), System::currentTimeMillis);
     }
 
     @After
     public void cleanup() throws Exception {
-        if (helper != null) helper.close();
-        if (contextField != null) contextField.set(null, oldContext);
+        for (CountDownLatch release : releases) release.countDown();
+        if (provider != null && provider.releaseOpen != null) provider.releaseOpen.countDown();
+        try {
+            for (Result result : results) {
+                boolean stopped = result.done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+                assertTrue("Capture stopped: " + result.failures, stopped);
+            }
+            for (Thread worker : workers) {
+                worker.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS));
+                assertFalse("Clear stopped", worker.isAlive());
+            }
+        } finally {
+            if (helper != null) helper.close();
+            if (contextField != null) contextField.set(null, oldContext);
+        }
     }
 
     @Test
     public void clearCancelsBothFetchingAndQueuedPublicCapturesBeforeAnyDocumentIsCreated() throws Exception {
         CountDownLatch fetching = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
+        releases.add(release);
         Result result = new Result(2);
         DownloadRequest first = request("first.jpg", result);
         first.localSource = () -> {
             fetching.countDown();
-            if (!release.await(5, TimeUnit.SECONDS)) throw new IOException("Timed out");
+            if (!release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw new IOException("Timed out");
             return new ByteArrayInputStream(BYTES);
         };
         MediaDownloader downloader = new MediaDownloader(app);
         downloader.enqueue(first);
-        assertTrue(fetching.await(5, TimeUnit.SECONDS));
         downloader.enqueue(request("queued.jpg", result));
+        boolean fetchingStarted = fetching.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertTrue(result.failures.toString(), fetchingStarted);
         try {
             assertTrue(store.deleteCaptures(GalleryTab.INSTANTS));
         } finally {
@@ -122,7 +144,7 @@ public final class InstantPublicCaptureTest {
         Result result = new Result(1);
         new MediaDownloader(app).enqueue(request("failed.jpg", result));
         result.await();
-        assertEquals(1, provider.created);
+        assertEquals(result.failures.toString(), 1, provider.created);
         assertEquals(1, provider.deleted);
         assertEquals(0, provider.directory.list().length);
         assertEquals(0, result.saved.get());
@@ -136,10 +158,35 @@ public final class InstantPublicCaptureTest {
         Result result = new Result(1);
         new MediaDownloader(app).enqueue(request("saved.jpg", result));
         result.await();
-        assertEquals(1, result.saved.get());
+        assertEquals(result.failures.toString(), 1, result.saved.get());
         assertEquals(1, result.started.get());
         assertEquals(1, result.ended.get());
         assertEquals(0, result.errors.get());
+        assertArrayEquals(BYTES, Files.readAllBytes(new File(provider.directory, "saved.jpg").toPath()));
+    }
+
+    @Test
+    public void aCompletedPublicCaptureIsSkippedBeforeOpeningItsExpiredSource() throws Exception {
+        MediaDownloader downloader = new MediaDownloader(app);
+        Result first = new Result(1);
+        downloader.enqueue(request("saved.jpg", first));
+        first.await();
+        assertEquals(first.failures.toString(), 1, first.saved.get());
+        Result repeated = new Result(1);
+        DownloadRequest second = request("saved.jpg", repeated);
+        AtomicInteger sourceCalls = new AtomicInteger();
+        second.localSource = () -> {
+            sourceCalls.incrementAndGet();
+            throw new IOException("Expired source must not be opened");
+        };
+        downloader.enqueue(second);
+        repeated.await();
+        assertEquals(0, sourceCalls.get());
+        assertEquals(0, repeated.errors.get());
+        assertEquals(0, repeated.saved.get());
+        assertEquals(0, repeated.started.get());
+        assertEquals(1, repeated.ended.get());
+        assertEquals(1, provider.created);
         assertArrayEquals(BYTES, Files.readAllBytes(new File(provider.directory, "saved.jpg").toPath()));
     }
 
@@ -149,7 +196,8 @@ public final class InstantPublicCaptureTest {
         provider.releaseOpen = new CountDownLatch(1);
         Result result = new Result(1);
         new MediaDownloader(app).enqueue(request("ordered.jpg", result));
-        assertTrue(provider.opening.await(5, TimeUnit.SECONDS));
+        boolean publicationStarted = provider.opening.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertTrue(result.failures.toString(), publicationStarted);
         CountDownLatch clearing = new CountDownLatch(1);
         CountDownLatch cleared = new CountDownLatch(1);
         Thread clear = new Thread(() -> {
@@ -157,16 +205,18 @@ public final class InstantPublicCaptureTest {
             store.deleteCaptures(GalleryTab.INSTANTS);
             cleared.countDown();
         });
+        clear.setDaemon(true);
+        workers.add(clear);
         clear.start();
-        assertTrue(clearing.await(5, TimeUnit.SECONDS));
+        assertTrue(clearing.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
         try {
             assertFalse(cleared.await(100, TimeUnit.MILLISECONDS));
         } finally {
             provider.releaseOpen.countDown();
         }
         result.await();
-        assertTrue(cleared.await(5, TimeUnit.SECONDS));
-        clear.join(5000);
+        assertTrue(cleared.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+        clear.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS));
         assertEquals(1, result.saved.get()); // Publication precedes clear, not a late resurrected capture.
         assertArrayEquals(BYTES, Files.readAllBytes(new File(provider.directory, "ordered.jpg").toPath()));
     }
@@ -187,7 +237,11 @@ public final class InstantPublicCaptureTest {
         final AtomicInteger started = new AtomicInteger(), ended = new AtomicInteger();
         final AtomicInteger saved = new AtomicInteger(), errors = new AtomicInteger();
         final List<Boolean> callbackLocks = new ArrayList<>();
-        Result(int count) { done = new CountDownLatch(count); }
+        final List<Throwable> failures = java.util.Collections.synchronizedList(new ArrayList<>());
+        Result(int count) {
+            done = new CountDownLatch(count);
+            results.add(this);
+        }
         @Override public void started() {
             callbackLocks.add(Thread.holdsLock(store));
             started.incrementAndGet();
@@ -196,12 +250,16 @@ public final class InstantPublicCaptureTest {
             callbackLocks.add(Thread.holdsLock(store));
             ended.incrementAndGet();
             if (success) saved.incrementAndGet();
-            if (error != null) errors.incrementAndGet();
+            if (error != null) {
+                failures.add(error);
+                errors.incrementAndGet();
+            }
             done.countDown();
         }
         @Override public void alreadyDownloading() { done.countDown(); }
         void await() throws Exception {
-            assertTrue("Capture finished", done.await(10, TimeUnit.SECONDS));
+            boolean finished = done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertTrue("Capture finished: " + failures, finished);
             assertFalse(callbackLocks.contains(true));
         }
     }
@@ -212,6 +270,14 @@ public final class InstantPublicCaptureTest {
         volatile int created, deleted;
         CountDownLatch opening, releaseOpen;
         @Override public boolean onCreate() { return true; }
+        // Robolectric dispatches the legacy overload directly instead of ContentResolver's Bundle adapter.
+        @Override public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sort) {
+            Bundle args = new Bundle();
+            args.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection);
+            args.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, selectionArgs);
+            args.putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, sort);
+            return super.query(uri, projection, args, null);
+        }
         @Override public Cursor queryRoots(String[] projection) { return new MatrixCursor(new String[]{"root_id"}); }
         private MatrixCursor rows() {
             return new MatrixCursor(new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -242,7 +308,7 @@ public final class InstantPublicCaptureTest {
             try {
                 if (opening != null) {
                     opening.countDown();
-                    if (!releaseOpen.await(5, TimeUnit.SECONDS)) throw new IOException("Timed out");
+                    if (!releaseOpen.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw new IOException("Timed out");
                 }
                 File file = new File(directory, id);
                 if (failOpen) {

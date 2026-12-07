@@ -73,9 +73,9 @@ public final class InstantsDownloadHook {
                 sender = data.getUserData();
             } catch (Exception | LinkageError ignored) {
             }
-            if (sender == null && author != null) sender = new UserData(author);
-            String ownerId = sender == null ? null : sender.getUserId();
-            String username = sender == null ? null : sender.getUsername();
+            String[] senderDetails = senderMetadata(sender, author == null ? null : new UserData(author));
+            String ownerId = senderDetails[0];
+            String username = senderDetails[1];
             Long takenAt = null;
             try {
                 Long seconds = data.getTakenAtSeconds();
@@ -107,6 +107,32 @@ public final class InstantsDownloadHook {
             if (key != null) release(key);
             Logger.printException(() -> "Could not capture a displayed Instant", e);
         }
+    }
+
+    /** Optional sender details must never discard otherwise valid media or mix two users' identities. */
+    static String[] senderMetadata(UserData sender, UserData author) {
+        String[] preferred = readSender(sender);
+        String[] fallback = readSender(author);
+        if (preferred[0] == null) {
+            return fallback[0] != null || preferred[1] == null ? fallback : preferred;
+        }
+        if (preferred[1] == null && preferred[0].equals(fallback[0])) preferred[1] = fallback[1];
+        return preferred;
+    }
+
+    private static String[] readSender(UserData user) {
+        String id = null, name = null;
+        if (user != null) {
+            try {
+                id = user.getUserId();
+            } catch (Exception | LinkageError ignored) {
+            }
+            try {
+                name = user.getUsername();
+            } catch (Exception | LinkageError ignored) {
+            }
+        }
+        return new String[]{id == null || id.isEmpty() ? null : id, name == null || name.isEmpty() ? null : name};
     }
 
     static DownloadRequest.Tracker releaseOnEnd(DownloadRequest.Tracker history, String key) {

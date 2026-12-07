@@ -143,6 +143,7 @@ public class MediaDownloader {
                 saveToFolder(request, builder, notificationId, result);
             } else {
                 request.publicationGuard.publish(() -> {}); // Reject already-cancelled queued work before fetching.
+                if (alreadySavedInFolder(request)) return;
                 staged = File.createTempFile("piko-capture-", ".tmp", context.getCacheDir());
                 downloadSources(request, Uri.fromFile(staged), builder, notificationId);
                 if (staged.length() == 0) throw new IOException("Empty media capture");
@@ -540,7 +541,20 @@ public class MediaDownloader {
         mainHandler.post(() -> PikoUtils.toast(msg));
     }
 
+    /** A read-only SKIP preflight; publication still rechecks the destination under its reservation lock. */
+    private boolean alreadySavedInFolder(DownloadRequest request) throws Exception {
+        if (request.conflictPolicy != DownloadRequest.ConflictPolicy.SKIP) return false;
+        synchronized (CREATE_DOCUMENT_LOCK) {
+            Uri directory = getTargetDirectoryUri(request, false);
+            return directory != null && getChildDocuments(directory).get(request.fileName) != null;
+        }
+    }
+
     private Uri getTargetDirectoryUri(DownloadRequest request) throws Exception {
+        return getTargetDirectoryUri(request, true);
+    }
+
+    private Uri getTargetDirectoryUri(DownloadRequest request, boolean createDirectories) throws Exception {
         Uri treeUri = StorageUtils.getDownloadTreeUri();
         if (treeUri == null) {
             throw new IOException("Download folder access is missing");
@@ -557,7 +571,9 @@ public class MediaDownloader {
 
         for (String folderName : request.subFolder.split("/")) {
             if (!folderName.isBlank()) {
-                parentUri = getOrCreateDirectory(parentUri, folderName);
+                parentUri = createDirectories ? getOrCreateDirectory(parentUri, folderName)
+                        : findChildDocument(parentUri, folderName, DocumentsContract.Document.MIME_TYPE_DIR);
+                if (parentUri == null) return null;
             }
         }
 

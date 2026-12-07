@@ -14,6 +14,7 @@ dependencies {
     compileOnly(libs.appcompat)
 
     testImplementation(project(":extensions:shared:library"))
+    testRuntimeOnly(libs.appcompat)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.17")
 }
