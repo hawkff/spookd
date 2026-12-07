@@ -413,6 +413,7 @@ public final class InstantsVaultActivity {
                 boolean wanted = tileTop >= 0 && tileTop + tileSize >= from && tileTop <= to;
                 if (wanted && !tile.loaded) {
                     tile.loaded = true;
+                    tile.unavailable.setVisibility(View.GONE);
                     thumbs.load(tile.thumbUrl, tile.row[0], tile.image, dead -> {
                         tile.unavailable.setVisibility(View.VISIBLE);
                     });

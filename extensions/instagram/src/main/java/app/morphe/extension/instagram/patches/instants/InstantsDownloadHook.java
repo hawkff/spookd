@@ -23,6 +23,7 @@ import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.AccountSettings;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -61,8 +62,7 @@ public final class InstantsDownloadHook {
             boolean phone = Pref.saveDownloadsToPhoneStorage();
             if (!phone && !Gallery.enabled()) return;
             String account = session.getUserId();
-            // A stale viewer must not borrow a different account's opt-in settings.
-            if (account == null || !account.equals(Gallery.accountId())) return;
+            if (!savingEnabledForAccount(account)) return;
             MediaData data = new MediaData(media, session);
             String id = data.getMediaPkId();
             if (account == null || account.isEmpty() || id == null || id.isEmpty()) return;
@@ -91,7 +91,7 @@ public final class InstantsDownloadHook {
             Utils.runOnBackgroundThread(() -> {
                 try {
                     if (epoch != GalleryStore.captureEpoch()
-                            || !Pref.on(Settings.INSTANTS_DOWNLOAD) || !Utils.isNetworkConnected()
+                            || !savingEnabledForAccount(account) || !Utils.isNetworkConnected()
                             || (phone ? !StorageUtils.checkStoragePermissions() : !Gallery.enabled())
                             || (!phone && GalleryStore.get().hasCapture(account, id, GalleryTab.INSTANTS, item.kind))) {
                         release(capturedKey);
@@ -106,6 +106,15 @@ public final class InstantsDownloadHook {
         } catch (Exception | LinkageError e) {
             if (key != null) release(key);
             Logger.printException(() -> "Could not capture a displayed Instant", e);
+        }
+    }
+
+    /** Opt-out or an account switch cancels pending handoffs, not already authorized downloads. */
+    static boolean savingEnabledForAccount(String account) {
+        // AccountSettings swaps the live owner and preferences under this same monitor.
+        synchronized (AccountSettings.class) {
+            return account != null && !account.isEmpty() && account.equals(Gallery.accountId())
+                    && Pref.on(Settings.INSTANTS_DOWNLOAD);
         }
     }
 

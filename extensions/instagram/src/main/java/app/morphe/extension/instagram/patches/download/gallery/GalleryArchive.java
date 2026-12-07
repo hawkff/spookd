@@ -317,7 +317,7 @@ final class GalleryArchive {
             return -1;
         }
         long id = store.publish(part, item, subFolder, fileName, GalleryStore.Conflict.RENAME, epoch, savedAt);
-        duplicates.add(size, hash);
+        if (id != -1) duplicates.add(size, hash);
         return id;
     }
 
@@ -374,6 +374,10 @@ final class GalleryArchive {
         String tab = text(object, "tab");
         if (tab == null) throw new IllegalArgumentException("tab");
         GalleryTab galleryTab = GalleryTab.valueOf(tab.toUpperCase(Locale.ROOT));
+        String mediaId = text(object, "mediaId");
+        if (galleryTab == GalleryTab.INSTANTS && (mediaId == null || mediaId.isBlank())) {
+            throw new IllegalArgumentException("mediaId");
+        }
         String fileName = text(object, "fileName");
         if (!safeName(fileName, false) || !knownType(fileName)) throw new IllegalArgumentException("fileName");
         String subFolder = text(object, "subFolder");
@@ -387,7 +391,7 @@ final class GalleryArchive {
         Object favorite = object.opt("favorite");
         if (favorite != null && !(favorite instanceof Boolean)) throw new IllegalArgumentException("favorite");
         return new Item(new GalleryItem(galleryTab, kind, text(object, "owner"), text(object, "ownerId"),
-                text(object, "mediaId"), link, text(object, "accountId"), number(object, "takenAt")),
+                mediaId, link, text(object, "accountId"), number(object, "takenAt")),
                 fileName, subFolder, savedAt, Boolean.TRUE.equals(favorite));
     }
 

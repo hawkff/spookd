@@ -26,6 +26,12 @@ def method(source, name, signature=None):
     return matches[0]
 
 
+def label_position(source, label):
+    matches = list(re.finditer(r"^[ \t]*" + re.escape(label) + r"[ \t]*$", source, re.M))
+    assert len(matches) == 1, (label, "expected one standalone label definition")
+    return matches[0].start()
+
+
 callback = read(callback_type)
 assert "onMediaShowingChange(Ljava/lang/String;Z)V" in callback
 invoke = method(callback, "invoke", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;")
@@ -41,9 +47,9 @@ edge = re.search(r"invoke-virtual \{v12, v0\}, Ljava/lang/String;->equals\(Ljava
                    r"if-nez v0, \1", invoke)
 assert edge, "capture is not the exact-ID success edge"
 loop = edge.group(1)
-assert invoke.index(loop + "\n") < edge.start()
-gate = list(re.finditer(r"if-eqz v4, (:\w+)", invoke[:position]))[-1]
-assert invoke.index(gate.group(1) + "\n", position) > position
+assert label_position(invoke, loop) < edge.start()
+gate = list(re.finditer(r"^[ \t]*if-eqz v4, (:\w+)[ \t]*$", invoke[:position], re.M))[-1]
+assert label_position(invoke, gate.group(1)) > position
 assert hook_type + "->onInstantDisplayed" not in invoke  # No caller scratch-register writes.
 
 bridge = method(callback, bridge_name)

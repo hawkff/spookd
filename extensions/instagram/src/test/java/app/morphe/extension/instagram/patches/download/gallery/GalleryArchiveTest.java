@@ -25,6 +25,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.FilterInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -161,6 +163,63 @@ public final class GalleryArchiveTest {
 
     private static GalleryItem instant(String account) {
         return new GalleryItem(GalleryTab.INSTANTS, GalleryItem.PHOTO, "alice", "11", "101", null, account, 5000L);
+    }
+
+    @Test
+    public void anInstantBackupRequiresANonblankMediaIdButManualArchivesDoNot() throws Exception {
+        JSONObject missing = item("a.jpg").put("tab", "instants");
+        assertLeftOut(missing);
+        assertLeftOut(item("a.jpg").put("tab", "instants").put("mediaId", JSONObject.NULL));
+        for (String id : new String[]{"", " \t", "\u2002"}) {
+            assertLeftOut(item("a.jpg").put("tab", "instants").put("mediaId", id));
+        }
+        assertEquals(0, GalleryArchive.parse(manifest(item("manual.jpg"))).invalid);
+        byte[] malformed = zip(entries(GalleryArchive.MANIFEST, manifest(missing), "media/a.jpg", "bytes"));
+        assertEquals(0, restore(malformed).imported);
+        assertEquals(0, restore(malformed).imported);
+        assertEquals(0, store.totals()[0]);
+    }
+
+    @Test
+    public void aCapturePublishedDuringImportCopyWinsTheLockedIdentityRecheck() throws Exception {
+        GalleryItem item = instant("33");
+        assertFalse(store.hasCapture("33", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        File capturedPart = store.partFile();
+        Files.write(capturedPart.toPath(), "live capture".getBytes(StandardCharsets.UTF_8));
+        long captureEpoch = GalleryStore.captureEpoch();
+        InputStream copying = new FilterInputStream(stream("archive bytes")) {
+            boolean first = true;
+            @Override public int read(byte[] buffer, int offset, int length) throws IOException {
+                if (first) {
+                    first = false;
+                    assertTrue(store.publishCapture(capturedPart, item, "Instants", "captured.jpg",
+                            GalleryStore.Conflict.SKIP, captureEpoch) > 0);
+                }
+                return super.read(buffer, offset, length);
+            }
+        };
+        GalleryArchive.Duplicates duplicates = new GalleryArchive.Duplicates(Collections.emptyList());
+        assertEquals(-1, GalleryArchive.add(store, duplicates, store.clearEpoch(), copying, item,
+                "Instants", "restored.jpg", NOW - 1000, GalleryArchive.MAX_FILE_BYTES));
+        List<GalleryStore.Entry> kept = store.list(GalleryTab.INSTANTS);
+        assertEquals(1, kept.size());
+        assertEquals("live capture", read(kept.get(0).file));
+        assertEquals(NOW, kept.get(0).savedAt);
+        assertEquals(1, store.partFile().getParentFile().listFiles().length);
+        GalleryItem manual = new GalleryItem(GalleryTab.IMPORTED, GalleryItem.PHOTO,
+                null, null, null, null, null, null);
+        assertTrue(GalleryArchive.add(store, duplicates, store.clearEpoch(), stream("archive bytes"), manual,
+                "Imported", "manual.jpg", null, GalleryArchive.MAX_FILE_BYTES) > 0);
+        assertTrue(GalleryArchive.add(store, duplicates, store.clearEpoch(), stream("archive bytes"), instant("44"),
+                "Instants", "other-account.jpg", NOW - 1000, GalleryArchive.MAX_FILE_BYTES) > 0);
+        assertEquals(NOW - 1000, store.list(GalleryTab.INSTANTS).get(1).savedAt);
+    }
+
+    @Test
+    public void anEditedInstantStillPublishesAsADistinctManualCopy() throws Exception {
+        save(instant("33"), "Instants", "original.jpg", "original");
+        save(instant("33"), "Instants", "edited.jpg", "edited");
+        assertEquals(2, store.list(GalleryTab.INSTANTS).size());
     }
 
     @Test

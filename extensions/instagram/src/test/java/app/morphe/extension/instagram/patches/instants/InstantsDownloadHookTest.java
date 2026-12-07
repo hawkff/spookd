@@ -18,6 +18,9 @@ import java.nio.file.Paths;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.settings.SafeStartup;
+import app.morphe.extension.instagram.settings.AccountSettings;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
 import com.instagram.common.session.UserSession;
 import app.morphe.extension.instagram.db.SpookdInstantsDb;
 import app.morphe.extension.instagram.settings.Settings;
@@ -84,6 +87,45 @@ public final class InstantsDownloadHookTest {
             assertEquals(0, reads[0]);
         } finally {
             SharedPref.setBooleanPref(Settings.INSTANTS_DOWNLOAD.key, saved);
+            context.set(null, oldContext);
+            off.set(null, oldOff);
+        }
+    }
+
+    @Test
+    public void aQueuedAccountCannotBorrowAnotherAccountsOptInAfterOptingOut() throws Exception {
+        java.lang.reflect.Field context = field(Class.forName("app.morphe.extension.shared.Utils"), "context");
+        java.lang.reflect.Field off = field(SafeStartup.class, "featuresOff");
+        Object oldContext = context.get(null), oldOff = off.get(null);
+        context.set(null, RuntimeEnvironment.getApplication());
+        off.set(null, false);
+        String oldOwner = SharedPref.getStringPref(AccountSettings.OWNER_KEY, "");
+        boolean oldEnabled = SharedPref.getBooleanPref(Settings.INSTANTS_DOWNLOAD);
+        try {
+            synchronized (AccountSettings.class) {
+                SharedPref.setStringPref(AccountSettings.OWNER_KEY, "33");
+                SharedPref.setBooleanPref(Settings.INSTANTS_DOWNLOAD.key, true);
+            }
+            GalleryItem captured = new GalleryItem(GalleryTab.INSTANTS, GalleryItem.PHOTO,
+                    "alice", "11", "101", null, "33", null);
+            java.util.function.BooleanSupplier pendingHandoff =
+                    () -> InstantsDownloadHook.savingEnabledForAccount(captured.accountId);
+            assertTrue(pendingHandoff.getAsBoolean());
+            SharedPref.setBooleanPref(Settings.INSTANTS_DOWNLOAD.key, false);
+            assertFalse(pendingHandoff.getAsBoolean());
+            synchronized (AccountSettings.class) {
+                SharedPref.setStringPref(AccountSettings.OWNER_KEY, "44");
+                SharedPref.setBooleanPref(Settings.INSTANTS_DOWNLOAD.key, true);
+            }
+            assertFalse(pendingHandoff.getAsBoolean());
+            assertTrue(InstantsDownloadHook.savingEnabledForAccount("44"));
+            assertFalse(InstantsDownloadHook.savingEnabledForAccount(null));
+            assertEquals("33", captured.accountId);
+        } finally {
+            synchronized (AccountSettings.class) {
+                SharedPref.setStringPref(AccountSettings.OWNER_KEY, oldOwner);
+                SharedPref.setBooleanPref(Settings.INSTANTS_DOWNLOAD.key, oldEnabled);
+            }
             context.set(null, oldContext);
             off.set(null, oldOff);
         }

@@ -242,6 +242,12 @@ public final class GalleryStore {
                 if (startedEpoch != null && startedEpoch != clearEpoch) {
                     throw new IOException("The gallery was cleared during the download");
                 }
+                // Restore rechecks identity here; edited copies have no restored timestamp and stay distinct.
+                if (savedAt != null && item.tab == GalleryTab.INSTANTS
+                        && hasCapture(item.accountId, item.mediaId, item.tab, item.kind)) {
+                    part.delete();
+                    return -1;
+                }
                 String file = baseName(part) + extension(fileName);
                 File target = new File(dir, file);
                 ContentValues values = new ContentValues();
