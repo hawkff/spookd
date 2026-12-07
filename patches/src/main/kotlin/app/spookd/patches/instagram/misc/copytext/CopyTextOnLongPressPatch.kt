@@ -57,6 +57,7 @@ private fun hookCaptionLongPress() {
         invoke-interface { p0 }, $text
         move-result-object p0
         :done
+        check-cast p0, Ljava/lang/String;
         return-object p0
         """.trimIndent(),
     )

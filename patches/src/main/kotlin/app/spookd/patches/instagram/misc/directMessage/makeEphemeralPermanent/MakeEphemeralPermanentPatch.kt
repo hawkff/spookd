@@ -292,18 +292,27 @@ private fun addManualSeenHooks(producer: MutableMethod, eventType: String, itemT
     }
     if (creation < 0) return false
     val event = code[creation].registersUsed.single()
-    // Both receipt branches meet at this call, which hands the receipt to the session's request queue.
-    val enqueue = (creation + 1 until code.size).firstOrNull { index ->
+    // Both receipt branches meet here; 456 queues a session-bound task instead of the raw event.
+    val enqueue = (creation + 1 until code.size).filter { index ->
         val instruction = code[index]
-        instruction.opcode == Opcode.INVOKE_VIRTUAL && instruction.registersUsed.getOrNull(1) == event &&
-            instruction.getReference<MethodReference>()?.let { it.returnType == "Z" && it.parameterTypes.size == 1 } == true
-    } ?: return false
+        val method = instruction.getReference<MethodReference>() ?: return@filter false
+        (instruction.opcode == Opcode.INVOKE_VIRTUAL && instruction.registersUsed.getOrNull(1) == event &&
+            method.returnType == "Z" && method.parameterTypes.size == 1) ||
+            (instruction.opcode == Opcode.INVOKE_STATIC && method.returnType == "V" &&
+                method.parameterTypes.map(CharSequence::toString) == listOf(USER_SESSION_CLASS, "LX/09z3;"))
+    }.singleOrNull() ?: return false
     val enqueueMethod = code[enqueue].getReference<MethodReference>()!!
+    val staticQueue = code[enqueue].opcode == Opcode.INVOKE_STATIC
     val registers = code[enqueue].registersUsed
     val next = code.getOrNull(enqueue + 1)?.opcode ?: return false
     // The replacement returns nothing, so Instagram must not read the call's result.
-    if (registers.size != 2 || registers.any { it > 15 } || next == Opcode.MOVE_RESULT) return false
+    if (registers.size != 2 || registers.any { it > 15 } ||
+        next in setOf(Opcode.MOVE_RESULT, Opcode.MOVE_RESULT_OBJECT, Opcode.MOVE_RESULT_WIDE)
+    ) return false
     val (queue, receipt) = registers
+    val queueType = if (staticQueue) USER_SESSION_CLASS else enqueueMethod.definingClass
+    val receiptType = enqueueMethod.parameterTypes.last()
+    val invokeQueue = if (staticQueue) "invoke-static" else "invoke-virtual"
 
     producer.replaceInstruction(
         enqueue,
@@ -312,9 +321,9 @@ private fun addManualSeenHooks(producer: MutableMethod, eventType: String, itemT
     visualSeenStub("enqueueNative").method.addInstructions(
         0,
         """
-        check-cast p0, ${enqueueMethod.definingClass}
-        check-cast p1, ${enqueueMethod.parameterTypes.single()}
-        invoke-virtual {p0, p1}, $enqueueMethod
+        check-cast p0, $queueType
+        check-cast p1, $receiptType
+        $invokeQueue {p0, p1}, $enqueueMethod
         return-void
         """.trimIndent(),
     )

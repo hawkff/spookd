@@ -83,7 +83,6 @@ public final class ActionConfirm {
     private static boolean pendingDropped;
     // Counts click listener changes, so a rebound button no longer matches an earlier prompt.
     private static final WeakHashMap<View, Integer> bindCounts = new WeakHashMap<>();
-    private static boolean stagedFeedLiked;
     private static int repostsUfiId;
     private static int followRequestAcceptId;
     private static int followRequestDeleteId;
@@ -148,28 +147,57 @@ public final class ActionConfirm {
         }
     }
 
-    /** From the feed like handler, before {@link #allowFeedLike}: whether the post is liked already. */
-    public static void stageFeedLiked(boolean liked) {
-        stagedFeedLiked = liked;
+    /** Every feed heart reaches this boundary after interception and before optimistic state. */
+    public static boolean allowCapturedFeedLike(Object[] refs) {
+        return CapturedPostConfirm.allowFeedLike(refs);
     }
 
-    /** From the feed like handler, after {@link #allowFeedLike} let it go on: the staged value, unchanged. */
-    public static boolean stagedFeedLiked() {
-        return stagedFeedLiked;
+    public static Object capturedFeedState(Object original) {
+        return CapturedPostConfirm.feedState(original);
     }
 
-    /** From the feed like handler, which every feed and post viewer heart reaches; it likes or unlikes. */
-    public static boolean allowFeedLike(Object handler, Object media, Object mediaState, String module, Object onDone, int position) {
+    public static void requireCapturedPostStillValid(Object target) {
+        CapturedPostConfirm.requireStillValid(target);
+    }
+
+    public static void stageFeedAccessibility(Object event) {
+        CapturedPostConfirm.stageAccessibility(event);
+    }
+
+    public static void clearFeedAccessibility() {
+        CapturedPostConfirm.clearAccessibility();
+    }
+
+    static boolean askCapturedPost(String action, String title, String target, CapturedPostConfirm.Pending pending) {
+        Activity activity = Utils.getActivity();
+        if (activity == null || activity.isFinishing()) return false;
+        AlertDialog dialog = new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
+                .setTitle(title)
+                .setMessage(target)
+                .setNegativeButton(str("spookd_cancel"), null)
+                .setPositiveButton(str("spookd_confirm_" + action + "_action"), (shown, which) -> {
+                    if (!((AlertDialog) shown).isShowing()) return;
+                    try {
+                        if (!pending.approve()) Utils.showToastShort(str("spookd_confirm_not_done"));
+                    } catch (Throwable t) {
+                        Logger.printException(() -> "Captured post continuation failed", t);
+                        Utils.showToastShort(str("spookd_confirm_not_done"));
+                    }
+                }).create();
+        Application application = activity.getApplication();
+        CloseOnPause closeOnPause = new CloseOnPause(activity, dialog);
+        application.registerActivityLifecycleCallbacks(closeOnPause);
+        dialog.setOnDismissListener(shown -> {
+            pending.cancel();
+            application.unregisterActivityLifecycleCallbacks(closeOnPause);
+        });
         try {
-            List<Object> state = Arrays.asList(stagedFeedLiked);
-            Boolean replay = replayVerdict(media, state);
-            if (replay != null) return replay;
-            if (media == null || stagedFeedLiked || !Pref.confirmLike()) return true;
-            Object[] args = {media, mediaState, module, onDone, position};
-            return !ask(null, LIKE, str("spookd_confirm_like_title"), media, state, call(feedLikeMethod(handler.getClass()), handler, args));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowFeedLike failure", t);
+            dialog.show();
             return true;
+        } catch (RuntimeException e) {
+            pending.cancel();
+            application.unregisterActivityLifecycleCallbacks(closeOnPause);
+            throw e;
         }
     }
 
@@ -351,21 +379,17 @@ public final class ActionConfirm {
         return value == null ? null : value.getClass().getField(name).get(value);
     }
 
-    /** From the Reels repost handler, a static method; the sixth argument is set when undoing a repost. */
-    public static boolean allowReelRepost(Object[] refs, int last, Class<?> owner, String name) {
-        try {
-            View view = (View) refs[0];
-            List<Object> state = Arrays.asList(refs[5]);
-            Boolean replay = replayVerdict(view, state);
-            if (replay != null) return replay;
-            if (view == null || refs[5] != null || !Pref.confirmRepost()) return true;
-            Object[] args = Arrays.copyOf(refs, refs.length + 1);
-            args[refs.length] = last;
-            return !ask(view, REPOST, str("spookd_confirm_repost_title"), view, state, invoker(owner, name, null, args));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowReelRepost failure", t);
-            return true;
-        }
+    public static boolean deferRepostOptimistic(String undoId) {
+        return CapturedPostConfirm.deferRepostOptimistic(undoId);
+    }
+
+    /** Both plain repost paths supply their original optimistic callback and fixed native arguments. */
+    public static void performCapturedRepost(Object[] refs, int last, Object optimistic) {
+        CapturedPostConfirm.performRepost(refs, last, optimistic);
+    }
+
+    public static Object capturedRepostRequest() {
+        return CapturedPostConfirm.takeRepostRequest();
     }
 
     /** From the classic comment box's static post method, with the text and post it holds. */
@@ -1226,19 +1250,6 @@ public final class ActionConfirm {
             }
         }
         throw new NoSuchMethodException(owner.getName() + "." + name);
-    }
-
-    /** The feed like handler's (Media, state, String, Function0, int) method on {@code owner}. */
-    private static Method feedLikeMethod(Class<?> owner) throws NoSuchMethodException {
-        for (Method method : owner.getDeclaredMethods()) {
-            Class<?>[] types = method.getParameterTypes();
-            if (types.length == 5 && method.getReturnType() == void.class
-                    && types[0].getName().equals("com.instagram.feed.media.Media") && types[2] == String.class
-                    && types[3].getName().equals("kotlin.jvm.functions.Function0") && types[4] == int.class) {
-                return method;
-            }
-        }
-        throw new NoSuchMethodException(owner.getName() + " feed like method");
     }
 
     /** Calls the public method {@code name} of {@code target}'s class, when there is a target. */
