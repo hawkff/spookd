@@ -36,6 +36,7 @@ public final class DownloadUtilsInstantsTest {
         DownloadRequest request = DownloadUtils.instantRequest(media("https://example.com/photo.jpg"),
                 item("33", GalleryItem.PHOTO), GalleryStore.captureEpoch(), false);
         assertNotNull(request.privateTarget);
+        assertNull(request.publicationGuard);
         assertTrue(request.quiet);
         assertEquals(DownloadRequest.ConflictPolicy.SKIP, request.conflictPolicy);
     }
@@ -47,6 +48,7 @@ public final class DownloadUtilsInstantsTest {
         DownloadRequest other = DownloadUtils.instantRequest(photo, item("44", GalleryItem.PHOTO), 0, true);
         DownloadRequest again = DownloadUtils.instantRequest(photo, item("33", GalleryItem.PHOTO), 0, true);
         assertNull(first.privateTarget);
+        assertNotNull(first.publicationGuard);
         assertEquals("Instants", first.subFolder);
         assertEquals("Instant_33_101_11.jpg", first.fileName);
         assertNotEquals(first.fileName, other.fileName);

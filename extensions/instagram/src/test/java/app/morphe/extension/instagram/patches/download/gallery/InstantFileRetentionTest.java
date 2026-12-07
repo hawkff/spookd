@@ -61,6 +61,18 @@ public final class InstantFileRetentionTest {
     }
 
     @Test
+    public void aCompleteResponseWithoutContentLengthIsRetained() throws Exception {
+        try (GalleryDb helper = new GalleryDb(RuntimeEnvironment.getApplication());
+             ServerSocket source = new ServerSocket(0)) {
+            GalleryStore store = store(helper);
+            Thread response = respond(source, -1);
+            assertTrue(download(store, source.getLocalPort(), null));
+            response.join(5000);
+            assertArrayEquals(PHOTO, Files.readAllBytes(store.list(GalleryTab.INSTANTS).get(0).file.toPath()));
+        }
+    }
+
+    @Test
     public void aTruncatedResponsePublishesNeitherFileNorSuccessRowAndCanRetry() throws Exception {
         try (GalleryDb helper = new GalleryDb(RuntimeEnvironment.getApplication());
              ServerSocket source = new ServerSocket(0)) {
@@ -118,8 +130,9 @@ public final class InstantFileRetentionTest {
                 BufferedReader input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
                 for (String line; (line = input.readLine()) != null && !line.isEmpty(); ) {}
                 OutputStream output = socket.getOutputStream();
-                output.write(("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: " + declaredLength
-                        + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                String length = declaredLength < 0 ? "" : "Content-Length: " + declaredLength + "\r\n";
+                output.write(("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n" + length
+                        + "Connection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
                 output.write(PHOTO);
                 output.flush();
             } catch (Exception e) {

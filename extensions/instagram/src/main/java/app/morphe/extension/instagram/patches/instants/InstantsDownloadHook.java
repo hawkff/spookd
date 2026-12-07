@@ -61,12 +61,19 @@ public final class InstantsDownloadHook {
             boolean phone = Pref.saveDownloadsToPhoneStorage();
             if (!phone && !Gallery.enabled()) return;
             String account = session.getUserId();
+            // A stale viewer must not borrow a different account's opt-in settings.
+            if (account == null || !account.equals(Gallery.accountId())) return;
             MediaData data = new MediaData(media, session);
             String id = data.getMediaPkId();
             if (account == null || account.isEmpty() || id == null || id.isEmpty()) return;
             key = account + ":" + id;
             if (!claim(key)) return;
-            UserData sender = author == null ? data.getUserData() : new UserData(author);
+            UserData sender = null;
+            try {
+                sender = data.getUserData();
+            } catch (Exception | LinkageError ignored) {
+            }
+            if (sender == null && author != null) sender = new UserData(author);
             String ownerId = sender == null ? null : sender.getUserId();
             String username = sender == null ? null : sender.getUsername();
             Long takenAt = null;
@@ -86,7 +93,7 @@ public final class InstantsDownloadHook {
                     if (epoch != GalleryStore.captureEpoch()
                             || !Pref.on(Settings.INSTANTS_DOWNLOAD) || !Utils.isNetworkConnected()
                             || (phone ? !StorageUtils.checkStoragePermissions() : !Gallery.enabled())
-                            || (!phone && GalleryStore.get().hasCapture(account, id, GalleryTab.INSTANTS))) {
+                            || (!phone && GalleryStore.get().hasCapture(account, id, GalleryTab.INSTANTS, item.kind))) {
                         release(capturedKey);
                         return;
                     }

@@ -120,6 +120,50 @@ public final class GalleryArchiveTest {
     }
 
     @Test
+    public void identicalInstantBytesKeepBothAccountsThroughBackupAndMerge() throws Exception {
+        save(instant("33"), "Instants", "33_101.jpg", "same bytes");
+        save(instant("44"), "Instants", "44_101.jpg", "same bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        GalleryArchive.Result restored = restore(backup);
+        assertEquals(2, restored.imported);
+        assertEquals(0, restored.duplicates);
+        assertEquals(2, store.list(GalleryTab.INSTANTS).size());
+        assertTrue(store.hasCapture("33", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        assertTrue(store.hasCapture("44", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        GalleryArchive.Result again = restore(backup);
+        assertEquals(0, again.imported);
+        assertEquals(2, again.duplicates);
+    }
+
+    @Test
+    public void importingAnInstantDoesNotCollapseIntoAnotherAccountsExistingRecord() throws Exception {
+        save(instant("33"), "Instants", "33_101.jpg", "same bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        save(instant("44"), "Instants", "44_101.jpg", "same bytes");
+        GalleryArchive.Result result = restore(backup);
+        assertEquals(1, result.imported);
+        assertEquals(0, result.duplicates);
+        assertEquals(2, store.list(GalleryTab.INSTANTS).size());
+    }
+
+    @Test
+    public void anUnknownInstantAccountStaysUnknownAndDoesNotMatchAKnownAccount() throws Exception {
+        save(instant(null), "Instants", "unknown_101.jpg", "same bytes");
+        byte[] backup = backup();
+        assertTrue(store.deleteAll());
+        save(instant("44"), "Instants", "44_101.jpg", "same bytes");
+        assertEquals(1, restore(backup).imported);
+        assertTrue(store.hasCapture(null, "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        assertEquals(1, restore(backup).duplicates);
+    }
+
+    private static GalleryItem instant(String account) {
+        return new GalleryItem(GalleryTab.INSTANTS, GalleryItem.PHOTO, "alice", "11", "101", null, account, 5000L);
+    }
+
+    @Test
     public void importingAgainSkipsItemsByMediaIdOrIdenticalBytes() throws Exception {
         save(new GalleryItem(GalleryTab.POSTS, GalleryItem.PHOTO, "alice", null, "22", null, null, null),
                 null, "a.jpg", "with media id");

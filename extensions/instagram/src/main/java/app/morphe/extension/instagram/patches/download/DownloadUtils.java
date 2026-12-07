@@ -47,6 +47,7 @@ import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryKind;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.utils.MediaUrls;
@@ -1040,6 +1041,8 @@ public class DownloadUtils {
         if (!phoneStorage) {
             request.privateTarget = Gallery.target(item, request.subFolder, name, request.conflictPolicy,
                     history::savedToGallery, captureEpoch);
+        } else {
+            request.publicationGuard = publication -> GalleryStore.get().publishCapture(captureEpoch, publication);
         }
         return request;
     }

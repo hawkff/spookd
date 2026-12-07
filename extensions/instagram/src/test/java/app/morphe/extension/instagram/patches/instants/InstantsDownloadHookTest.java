@@ -15,6 +15,9 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
+import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.settings.SafeStartup;
+import com.instagram.common.session.UserSession;
 import app.morphe.extension.instagram.db.SpookdInstantsDb;
 import app.morphe.extension.instagram.settings.Settings;
 
@@ -60,6 +63,34 @@ public final class InstantsDownloadHookTest {
         String patch = source("patches/src/main/kotlin/app/spookd/patches/instagram/misc/instants/InstantsDownloadPatch.kt");
         assertFalse(patch.contains("instantItemConstructor()"));
         assertTrue(patch.contains("onInstantDisplayed"));
+    }
+
+    @Test
+    public void offModeDoesNotEvenReadTheViewerSessionOrMedia() throws Exception {
+        java.lang.reflect.Field context = field(Class.forName("app.morphe.extension.shared.Utils"), "context");
+        java.lang.reflect.Field off = field(SafeStartup.class, "featuresOff");
+        Object oldContext = context.get(null), oldOff = off.get(null);
+        context.set(null, RuntimeEnvironment.getApplication());
+        off.set(null, false);
+        boolean saved = SharedPref.getBooleanPref(Settings.INSTANTS_DOWNLOAD);
+        int[] reads = {0};
+        try {
+            SharedPref.setBooleanPref(Settings.INSTANTS_DOWNLOAD.key, false);
+            InstantsDownloadHook.onInstantDisplayed(new Object(), new Object(), new UserSession("33") {
+                @Override public String getUserId() { reads[0]++; return super.getUserId(); }
+            });
+            assertEquals(0, reads[0]);
+        } finally {
+            SharedPref.setBooleanPref(Settings.INSTANTS_DOWNLOAD.key, saved);
+            context.set(null, oldContext);
+            off.set(null, oldOff);
+        }
+    }
+
+    private static java.lang.reflect.Field field(Class<?> type, String name) throws Exception {
+        java.lang.reflect.Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
     }
 
     @Test

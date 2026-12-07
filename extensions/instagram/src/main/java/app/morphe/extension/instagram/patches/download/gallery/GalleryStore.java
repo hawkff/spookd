@@ -27,6 +27,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import app.morphe.extension.crimera.PikoUtils;
+import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 
 /**
  * Downloads saved as plain files in {@code no_backup/piko_gallery/}, one row each in
@@ -152,11 +153,30 @@ public final class GalleryStore {
 
     /** Durable capture deduplication, isolated by account and source. */
     public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab) {
+        return hasCapture(accountId, mediaId, tab, null);
+    }
+
+    /** Import deduplication also keeps distinct kinds; an unknown account matches only unknown accounts. */
+    public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab, String kind) {
+        if (mediaId == null || mediaId.isEmpty()) return false;
         recover();
-        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE account_id = ? AND media_id = ? AND tab = ? LIMIT 1",
-                new String[]{accountId, mediaId, tab.name().toLowerCase(Locale.ROOT)})) {
+        List<String> args = new ArrayList<>();
+        String accountWhere = accountId == null ? "account_id IS NULL" : "account_id = ?";
+        if (accountId != null) args.add(accountId);
+        args.add(mediaId);
+        args.add(tab.name().toLowerCase(Locale.ROOT));
+        if (kind != null) args.add(kind);
+        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE " + accountWhere
+                + " AND media_id = ? AND tab = ?" + (kind == null ? "" : " AND kind = ?") + " LIMIT 1",
+                args.toArray(new String[0]))) {
             return c.moveToFirst();
         }
+    }
+
+    /** Orders a staged public capture's publication against the same explicit deletion token. */
+    public synchronized void publishCapture(long epoch, DownloadRequest.Publication publication) throws Exception {
+        if (epoch != captureEpoch.get()) throw new IOException("The gallery changed during the capture");
+        publication.publish();
     }
 
     /** Publishes only while no explicit gallery deletion has happened since the item was displayed. */
@@ -166,7 +186,7 @@ public final class GalleryStore {
             part.delete();
             throw new IOException("The gallery changed during the capture");
         }
-        if (hasCapture(item.accountId, item.mediaId, item.tab)) {
+        if (hasCapture(item.accountId, item.mediaId, item.tab, item.kind)) {
             part.delete();
             return -1;
         }

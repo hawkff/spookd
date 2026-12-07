@@ -330,6 +330,7 @@ public final class PrivateGalleryActivity {
         /** Opened by Instagram's media picker: a tap returns that photo or video. */
         private final boolean picking;
         private final boolean photosOnly;
+        private final boolean accountScopedEntry;
         private final Handler ui = new Handler(Looper.getMainLooper());
         private final Runnable searchReload = () -> reload(false);
         private List<Item> list = Collections.emptyList();
@@ -387,6 +388,7 @@ public final class PrivateGalleryActivity {
             photosOnly = intent != null && intent.getBooleanExtra(GalleryPicker.EXTRA_PHOTOS_ONLY, false);
             String requested = intent == null ? null : intent.getStringExtra(EXTRA_SOURCE);
             if (Arrays.asList(SOURCES).contains(requested)) source = requested;
+            accountScopedEntry = "instants".equals(source);
             density = activity.getResources().getDisplayMetrics().density;
         }
 
@@ -401,7 +403,7 @@ public final class PrivateGalleryActivity {
             columns = Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, viewPrefs.getInt("columns", 3)));
             listView = viewPrefs.getBoolean("list", false);
             overlays = viewPrefs.getBoolean("overlays", true);
-            accountOnly = viewPrefs.getBoolean("account_only", false);
+            accountOnly = accountScopedEntry || viewPrefs.getBoolean("account_only", false);
             hidden = new HashSet<>(viewPrefs.getStringSet("hidden_sources", Collections.emptySet()));
             String savedSort = viewPrefs.getString("sort", GalleryStore.SORT_NEWEST);
             sort = Arrays.asList(SORTS).contains(savedSort) ? savedSort : GalleryStore.SORT_NEWEST;
@@ -829,7 +831,7 @@ public final class PrivateGalleryActivity {
                     favoritesOnly = !favoritesOnly;
                 } else if (which == 4) {
                     accountOnly = !accountOnly;
-                    viewPrefs.edit().putBoolean("account_only", accountOnly).apply();
+                    if (!accountScopedEntry) viewPrefs.edit().putBoolean("account_only", accountOnly).apply();
                 } else {
                     kind = which == 1 ? GalleryItem.PHOTO : which == 2 ? GalleryItem.VIDEO : null;
                 }

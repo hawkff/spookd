@@ -96,6 +96,20 @@ public final class GalleryStoreTest {
     }
 
     @Test
+    public void accountScopedInstantsShowOnlyThatAccountAndAnUnknownAccountShowsNothing() throws Exception {
+        store.publish(part("mine"), instant("33", "101"), "Instants", "33.jpg", false);
+        store.publish(part("other"), instant("44", "101"), "Instants", "44.jpg", false);
+        List<GalleryStore.Entry> mine = store.list("instants", null, false, null,
+                GalleryStore.SORT_NEWEST, true, "33", Collections.emptySet());
+        assertEquals(1, mine.size());
+        assertEquals("33", mine.get(0).item.accountId);
+        assertTrue(store.list("instants", null, false, null, GalleryStore.SORT_NEWEST,
+                true, null, Collections.emptySet()).isEmpty());
+        assertEquals(2, store.list("instants", null, false, null, GalleryStore.SORT_NEWEST,
+                false, null, Collections.emptySet()).size());
+    }
+
+    @Test
     public void explicitDeleteCancelsQueuedCapturesButNotOrdinaryDownloads() throws Exception {
         long id = publish("alice", "old.jpg", false);
         long captureEpoch = GalleryStore.captureEpoch();

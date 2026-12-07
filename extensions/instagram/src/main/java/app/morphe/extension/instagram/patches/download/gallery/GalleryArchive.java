@@ -272,7 +272,10 @@ final class GalleryArchive {
                     current = item;
                     progress.accept(++done, total);
                     String mediaId = item.item.mediaId;
-                    if (mediaId != null && !mediaId.isEmpty() && store.hasMedia(mediaId, item.item.kind)) {
+                    boolean duplicate = item.item.tab == GalleryTab.INSTANTS
+                            ? store.hasCapture(item.item.accountId, mediaId, item.item.tab, item.item.kind)
+                            : mediaId != null && !mediaId.isEmpty() && store.hasMedia(mediaId, item.item.kind);
+                    if (duplicate) {
                         drain(zip, maxFileBytes);
                         current = null;
                         result.duplicates++;
@@ -308,7 +311,8 @@ final class GalleryArchive {
         File dir = part.getParentFile();
         String hash = copy(in, part, Math.min(maxFileBytes, dir == null ? 0 : dir.getUsableSpace() - MIN_FREE_BYTES));
         long size = part.length();
-        if (duplicates.contains(size, hash)) {
+        // Instants ownership records survive even when two accounts retained identical bytes.
+        if (item.tab != GalleryTab.INSTANTS && duplicates.contains(size, hash)) {
             part.delete();
             return -1;
         }
