@@ -191,6 +191,7 @@ public class UI {
             if (imageView == null) {
                 return;
             }
+            imageView.setContentDescription(str("spookd_title_settings"));
 
             Context context = viewGroup.getContext();
             boolean isFirstTime = Pref.firstTimeSpookd();
