@@ -412,12 +412,7 @@ public class DownloadUtils {
         // A picture lookup by shortcode addresses a post, never a carousel's child.
         MediaPicture picture = single && shortcode != null
                 ? MediaPicture.largerThan(shortcode, cover == null ? 0 : cover.shortSide()) : null;
-        if (picture != null) {
-            if (request.url != null && !request.url.trim().isEmpty()) {
-                request.fallbackSources.add(0, new DownloadRequest.Source(request.url, null));
-            }
-            request.url = picture.url;
-        }
+        if (picture != null) promoteCover(request, picture.url);
         long coverPixels = picture != null ? (long) picture.width * picture.height
                 : cover == null ? 0 : (long) cover.getWidth() * cover.getHeight();
         if (coverPixels <= 0 || !media.isFirstFrameCover()) return null;
@@ -446,6 +441,16 @@ public class DownloadUtils {
             }
         }
         return largest == null ? null : openVideo(largest);
+    }
+
+    /** Saves {@code pictureUrl} first, then the original cover and its peers. */
+    static void promoteCover(DownloadRequest request, String pictureUrl) {
+        if (request.url != null && !request.url.trim().isEmpty()) {
+            request.fallbackSources.add(0, new DownloadRequest.Source(request.url, null));
+        }
+        request.url = pictureUrl;
+        // The leading fallbacks are no longer the saved resolution; a cached one must not replace the larger picture.
+        request.sameResolutionFallbacks = 0;
     }
 
     private static InputStream openVideo(String url) throws IOException {
@@ -490,7 +495,7 @@ public class DownloadUtils {
      * With {@code keepMediaId} the formatted file name ends with the whole media id; a null
      * {@code conflictPolicy} applies the user's setting.
      */
-    private static DownloadRequest buildMediaRequest(
+    static DownloadRequest buildMediaRequest(
             MediaData rootMediaData,
             MediaData childMediaData,
             int postPosition,
@@ -511,7 +516,12 @@ public class DownloadUtils {
         // An automatic download keeps the complete progressive file as its last try; a chosen resolution does not.
         String progressiveUrl = null;
         if (isVideo && variant == null) {
-            progressiveUrl = childMediaData.getMediaLink();
+            try {
+                progressiveUrl = childMediaData.getMediaLink();
+            } catch (Exception | LinkageError e) {
+                // Optional: the ranked renditions can still be saved.
+                Logger.printException(() -> "Could not read the progressive video link", e);
+            }
             List<VideoResolution> resolutions = DownloadSources.videoResolutions(childMediaData);
             if (!resolutions.isEmpty()) variant = resolutions.get(0);
         }
