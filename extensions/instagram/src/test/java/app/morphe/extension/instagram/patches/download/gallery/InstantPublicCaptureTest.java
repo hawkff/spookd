@@ -39,6 +39,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -51,6 +52,7 @@ import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
+import app.morphe.extension.instagram.patches.instants.InstantsDownloadHook;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE, shadows = {
@@ -319,6 +321,39 @@ public final class InstantPublicCaptureTest {
         assertArrayEquals(BYTES, Files.readAllBytes(new File(provider.directory, "ordered.jpg").toPath()));
     }
 
+    @Test
+    public void folderListingFailureEndsEveryBatchRequestSoCaptureSlotsAreReleased() throws Exception {
+        provider.failQuery = true;
+        String key = "33:folder-listing-failure";
+        assertTrue(claim(key));
+        Result result = new Result(2);
+        DownloadRequest first = request("first.jpg", result);
+        first.tracker = (DownloadRequest.Tracker) hook("releaseOnEnd", DownloadRequest.Tracker.class, String.class)
+                .invoke(null, result, key);
+        AtomicInteger unsaved = new AtomicInteger();
+        first.onFinished = saved -> { if (!saved) unsaved.incrementAndGet(); };
+        new MediaDownloader(app).enqueueBatch(java.util.Arrays.asList(first, request("second.jpg", result)));
+        result.await();
+        assertEquals(2, result.ended.get());
+        assertEquals(2, result.errors.get());
+        assertEquals(0, result.started.get());
+        assertEquals(0, result.saved.get());
+        assertEquals(1, unsaved.get());
+        assertEquals(0, provider.created);
+        assertTrue("A failed capture can be tried again", claim(key));
+        hook("release", String.class).invoke(null, key);
+    }
+
+    private static Method hook(String name, Class<?>... parameters) throws Exception {
+        Method method = InstantsDownloadHook.class.getDeclaredMethod(name, parameters);
+        method.setAccessible(true);
+        return method;
+    }
+
+    private static boolean claim(String key) throws Exception {
+        return (Boolean) hook("claim", String.class).invoke(null, key);
+    }
+
     private DownloadRequest request(String name, Result result) {
         long epoch = GalleryStore.captureEpoch();
         DownloadRequest request = new DownloadRequest(null, null, name);
@@ -390,7 +425,7 @@ public final class InstantPublicCaptureTest {
 
     public static final class PublicDocuments extends DocumentsProvider {
         File directory;
-        volatile boolean failOpen;
+        volatile boolean failOpen, failQuery;
         volatile int created, deleted;
         CountDownLatch opening, releaseOpen;
         @Override public boolean onCreate() { return true; }
@@ -404,7 +439,9 @@ public final class InstantPublicCaptureTest {
             cursor.addRow(new Object[]{id, id, "root".equals(id) ? DocumentsContract.Document.MIME_TYPE_DIR : "image/jpeg"});
             return cursor;
         }
-        @Override public Cursor queryChildDocuments(String parent, String[] projection, String sort) {
+        @Override public Cursor queryChildDocuments(String parent, String[] projection, String sort)
+                throws FileNotFoundException {
+            if (failQuery) throw new FileNotFoundException("Folder listing failed");
             MatrixCursor cursor = rows();
             for (File file : directory.listFiles()) cursor.addRow(new Object[]{file.getName(), file.getName(), "image/jpeg"});
             return cursor;

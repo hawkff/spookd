@@ -159,7 +159,16 @@ public class MediaDownloader {
                 }
             } catch (Exception | LinkageError e) {
                 PikoUtils.logger(e);
+                quiet = batch.stream().allMatch(request -> request.quiet);
                 showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
+                // Callers release per-request bookkeeping, such as pending captures, only when a request ends.
+                for (DownloadRequest request : batch) {
+                    try {
+                        if (request.onFinished != null) request.onFinished.accept(false);
+                    } finally {
+                        if (request.tracker != null) request.tracker.ended(false, null, e);
+                    }
+                }
                 return;
             }
             for (DownloadRequest request : batch) {
