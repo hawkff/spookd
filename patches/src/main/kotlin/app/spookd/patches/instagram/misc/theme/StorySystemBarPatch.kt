@@ -11,7 +11,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -172,7 +172,7 @@ internal fun installStorySystemBarHooks() {
         if (locals < 2 || locals + 1 > 255) throw PatchException("Unexpected story bar wrapper registers")
         replaceStoryBarCall(applyCall.index, applyMethod)
         // The fragment is only used to select the color; native owner tracking still receives null.
-        addInstructionsWithLabels(
+        addInstructions(
             0,
             """
             move-object/from16 v0, p1

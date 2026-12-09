@@ -177,32 +177,46 @@ public class ScreenBuilder {
     public void buildFontSection() {
         if (!(SettingsStatus.fontSection())) return;
 
-        // Written here rather than left to the preference framework, which persists only after
-        // this listener has run - FontStorage.useSystemFont() has to read the new value straight
-        // away, from load() on the next start up.
-        SwitchPref useSystemFont = new SwitchPref(context);
-        useSystemFont.setTitle(str("spookd_use_system_font"));
-        useSystemFont.setSummary(str("spookd_use_system_font_desc"));
-        useSystemFont.setKey(Settings.USE_SYSTEM_FONT.key);
-        useSystemFont.setPersistent(false);
-        useSystemFont.setChecked(FontStorage.useSystemFont());
-        useSystemFont.setOnPreferenceChangeListener((preference, newValue) -> {
-            FontStorage.setUseSystemFont(Boolean.TRUE.equals(newValue));
-            return true;
-        });
-        addPreference(useSystemFont);
+        if (SettingsStatus.customFont) {
+            // Written here rather than left to the preference framework, which persists only after
+            // this listener has run - FontStorage.useSystemFont() has to read the new value straight
+            // away, from load() on the next start up.
+            SwitchPref useSystemFont = new SwitchPref(context);
+            useSystemFont.setTitle(str("spookd_use_system_font"));
+            useSystemFont.setSummary(str("spookd_use_system_font_desc"));
+            useSystemFont.setKey(Settings.USE_SYSTEM_FONT.key);
+            useSystemFont.setPersistent(false);
+            useSystemFont.setChecked(FontStorage.useSystemFont());
+            useSystemFont.setOnPreferenceChangeListener((preference, newValue) -> {
+                FontStorage.setUseSystemFont(Boolean.TRUE.equals(newValue));
+                return true;
+            });
+            addPreference(useSystemFont);
 
-        addPreference(helper.buttonPreference(
-                str("spookd_pref_add_font"),
-                str("spookd_pref_add_font_desc"),
-                "spookd_pref_add_font"
-        ));
+            addPreference(helper.buttonPreference(
+                    str("spookd_pref_add_font"),
+                    str("spookd_pref_add_font_desc"),
+                    "spookd_pref_add_font"
+            ));
 
-        addPreference(helper.buttonPreference(
-                str("spookd_pref_delete_font"),
-                str("spookd_pref_delete_font_desc"),
-                "spookd_pref_delete_font"
-        ));
+            addPreference(helper.buttonPreference(
+                    str("spookd_pref_delete_font"),
+                    str("spookd_pref_delete_font_desc"),
+                    "spookd_pref_delete_font"
+            ));
+        }
+        if (SettingsStatus.customEmojiFont) {
+            addPreference(helper.buttonPreference(
+                    str("spookd_pref_add_emoji"),
+                    str("spookd_pref_add_font_desc"),
+                    "spookd_pref_add_emoji"
+            ));
+            addPreference(helper.buttonPreference(
+                    str("spookd_pref_delete_emoji"),
+                    "",
+                    "spookd_pref_delete_emoji"
+            ));
+        }
     }
 
     public void buildDeveloperSection() {
@@ -645,6 +659,15 @@ public class ScreenBuilder {
                 );
             }
         }
+        if (SettingsStatus.pauseReelsWatchHistory) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_pause_reels_watch_history"),
+                            "",
+                            Settings.PAUSE_REELS_WATCH_HISTORY
+                    )
+            );
+        }
         if (SettingsStatus.viewLiveAnonymously) {
             addPreference(
                     helper.switchPreference(
@@ -896,14 +919,14 @@ public class ScreenBuilder {
                     Settings.LIMIT_FOLLOWING_FEED
             );
         }
-        if (SettingsStatus.disableDiscoverPeople) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_disable_discover_people"),
-                            "",
-                            Settings.DISABLE_DISCOVER_PEOPLE
-                    )
-            );
+        if (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags) {
+            BooleanSetting setting = Settings.hideSuggestedAccounts();
+            SwitchPref hideSuggested = new SwitchPref(context);
+            hideSuggested.setKey(setting.key);
+            hideSuggested.setTitle(str("spookd_disable_discover_people"));
+            // A framework default would be saved on first display and outlive this patch configuration.
+            hideSuggested.setChecked(setting.defaultValue);
+            addPreference(hideSuggested);
         }
         if (SettingsStatus.disableReelsScrolling) {
             addLockableSwitch(
@@ -935,10 +958,10 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.hideLikes) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("spookd_hide_likes"),
                             "",
-                            Settings.HIDE_LIKES
+                            Settings.HIDE_LIKE_BUTTON_SURFACES
                     )
             );
         }
@@ -960,10 +983,10 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.hideShareButton) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("spookd_hide_share_button"),
                             "",
-                            Settings.HIDE_SHARE_BUTTON
+                            Settings.HIDE_SHARE_BUTTON_SURFACES
                     )
             );
         }
@@ -978,10 +1001,10 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.hideReshareButton) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("spookd_hide_reshare_button"),
                             "",
-                            Settings.HIDE_RESHARE_BUTTON
+                            Settings.HIDE_RESHARE_BUTTON_SURFACES
                     )
             );
         }
@@ -1142,6 +1165,9 @@ public class ScreenBuilder {
                             Settings.MATERIAL_YOU_THEME
                     )
             );
+        }
+        if (SettingsStatus.changeAppIcon) {
+            addPreference(new AppIconPreference(context));
         }
         if (SettingsStatus.fontSection()) {
             addPreference(
@@ -1832,23 +1858,10 @@ public class ScreenBuilder {
                     )
             );
 
-            addPreference(
-                    category,
-                    helper.editTextNumPreference(
-                            str("spookd_filter_story_minimum_item_count"),
-                            str("spookd_filter_story_minimum_item_count_desc"),
-                            Settings.FILTER_STORY_MIN_STORY_ITEMS
-                    )
-            );
-
-            addPreference(
-                    category,
-                    helper.editTextNumPreference(
-                            str("spookd_filter_story_maximum_item_count"),
-                            str("spookd_filter_story_maximum_item_count_desc"),
-                            Settings.FILTER_STORY_MAX_STORY_ITEMS
-                    )
-            );
+            addPreference(category, new StoryItemCountPreference(context, Settings.FILTER_STORY_MIN_STORY_ITEMS,
+                    str("spookd_filter_story_minimum_item_count"), str("spookd_filter_story_minimum_item_count_desc")));
+            addPreference(category, new StoryItemCountPreference(context, Settings.FILTER_STORY_MAX_STORY_ITEMS,
+                    str("spookd_filter_story_maximum_item_count"), str("spookd_filter_story_maximum_item_count_desc")));
         }
     }
 
@@ -2113,6 +2126,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.disableStorySwipeUpReply) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_disable_story_swipe_up_reply"),
+                            "",
+                            Settings.DISABLE_STORY_SWIPE_UP_REPLY
+                    )
+            );
+        }
         if (SettingsStatus.loopStory) {
             addPreference(
                     helper.switchPreference(
@@ -2142,10 +2164,9 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.customiseStoryRingSize) {
             addPreference(
-                    helper.editTextNumPreference(
+                    new StoryRingSizePreference(context,
                             str("spookd_customise_story_ring_size"),
-                            str("spookd_customise_story_ring_size_desc"),
-                            Settings.CUSTOMISE_STORY_RING_SIZE
+                            str("spookd_customise_story_ring_size_desc")
                     )
             );
         }

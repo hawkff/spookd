@@ -12,7 +12,6 @@ import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
@@ -103,7 +102,7 @@ val keepSeenLocallyPatch = patch(
             )
 
             val keptRegister = getFreeRegisterProvider(index = queueIndex, numberOfFreeRegistersNeeded = 1).getFreeRegister()
-            addInstructionsWithLabels(
+            addInstructions(
                 queueIndex,
                 """
                 invoke-static {v$sessionRegister, v$receiptRegister}, $KEEP_SEEN_LOCALLY_CLASS->keptLocally(${USER_SESSION_CLASS}Ljava/lang/Object;)Z

@@ -8,7 +8,7 @@ package app.spookd.patches.instagram.links
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
@@ -72,7 +72,7 @@ internal val feedCaptionTapSpansPatch = patch {
             ImmutableMethodImplementation(2, emptyList(), emptyList(), emptyList()),
         ))
         // 09jh's other constructor (tag 1) is the separately appended More/translation suffix.
-        captionMedia.addInstructionsWithLabels(
+        captionMedia.addInstructions(
             0,
             """
             instance-of v0, p0, LX/01Hl;

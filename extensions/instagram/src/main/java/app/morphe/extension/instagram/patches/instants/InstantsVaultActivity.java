@@ -856,7 +856,8 @@ public final class InstantsVaultActivity {
                 // When the posting time is unavailable, use the click time, not the vault capture time.
             }
             DownloadFileNameFormatter.Values values = new DownloadFileNameFormatter.Values(
-                    row[1], row[0], row[9], timestampMillis, isVideo ? "video" : "image", 0, ""
+                    row[1], row[0], row[9], timestampMillis, clickedAtMillis,
+                    isVideo ? "video" : "image", "instant", null, 0, ""
             );
             String fileName = DownloadFileNameFormatter.format(
                     Pref.downloadFileNameTemplate(), values, isVideo ? ".mp4" : ".jpg", ZoneId.systemDefault()

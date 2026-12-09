@@ -83,7 +83,12 @@ public final class AccountSettings {
             "hidden_chats",
             "hidden_chats_taps",
             "hidden_chats_mute",
-            "hidden_chats_hide_again"
+            "hidden_chats_hide_again",
+            "piko_app_icon",
+            // A settings import parks the flag choices here until the flag store has them.
+            "piko_backup_recommended_flags_v3",
+            "piko_backup_typed_flags",
+            "piko_flags_restore_id"
     ));
 
     enum Action { NONE, ADOPT, SWAP }
@@ -132,12 +137,33 @@ public final class AccountSettings {
         }
     }
 
-    /** Replaces the live file with an imported one, which the account active after the restart takes over. */
-    public static synchronized boolean replaceLiveFile(File source, File destination) {
-        boolean replaced = replaceUnderMarker(AccountSettings::adoptLiveFile, () -> source.renameTo(destination),
-                AccountSettings::clearAdoptMarker);
-        if (replaced) Pref.invalidateCaches();
-        return replaced;
+    /** A settings restore that writes the live file and calls {@code settingsCommitted} once it is saved. */
+    public interface LiveSettingsRestore {
+        void run(Runnable settingsCommitted) throws Exception;
+    }
+
+    /**
+     * Restores imported settings into the live file, which the account active after the restart takes over.
+     * True once the settings are saved, even if a later step such as restoring flag choices failed.
+     */
+    public static synchronized boolean restoreLiveSettings(LiveSettingsRestore restore) {
+        boolean restored = restoreUnderMarker(AccountSettings::adoptLiveFile, restore, AccountSettings::clearAdoptMarker);
+        if (restored) Pref.invalidateCaches();
+        return restored;
+    }
+
+    /** Keeps the marker, and stops account swaps, once the imported settings are live. */
+    static boolean restoreUnderMarker(BooleanSupplier setMarker, LiveSettingsRestore restore, Runnable clearMarker) {
+        boolean[] committed = {false};
+        return replaceUnderMarker(setMarker, () -> {
+            try {
+                restore.run(() -> committed[0] = true);
+                return true;
+            } catch (Exception e) {
+                logFailure("restoreLiveSettings failure", e);
+                return committed[0];
+            }
+        }, clearMarker);
     }
 
     /** Replaces only once the marker is on disk, and takes the marker back if either step fails. */

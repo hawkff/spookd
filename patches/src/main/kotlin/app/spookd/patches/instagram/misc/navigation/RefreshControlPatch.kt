@@ -13,7 +13,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -130,7 +129,7 @@ val refreshControlPatch =
 
             HomeBackgroundRefreshAlarmFingerprint.method.apply {
                 if (implementation!!.registerCount < 2) throw PatchException("Home background refresh has no free register")
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {}, $REFRESH_CONTROL->allowHomeBackgroundRefresh()Z

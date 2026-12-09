@@ -17,7 +17,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
@@ -136,7 +135,7 @@ private fun hookReelMenuSpeed(itemMedia: FieldReference) {
         val parameterBase = writer.implementation!!.registerCount - writer.parameterTypes.size
         require(AccessFlags.STATIC.isSet(writer.accessFlags) && parameterBase in 2..14)
         val item = classDefBy(helper).fields.single { it.type == ITEM }
-        writer.addInstructionsWithLabels(0, """
+        writer.addInstructions(0, """
             iget-object v0, p1, $item
             if-eqz v0, :stock
             iget-object v0, v0, $itemMedia
@@ -172,7 +171,7 @@ private fun hookReelMenuSpeed(itemMedia: FieldReference) {
             return-void
         """,
     )
-    sheet.method.addInstructionsWithLabels(delegate.index, """
+    sheet.method.addInstructions(delegate.index, """
         iget-object v$scratch, v$helper, $mediaSource
         if-eqz v$scratch, :stock
         invoke-interface {v$scratch}, LX/0mgm;->CrB()$MEDIA_CLASS_NAME
@@ -188,7 +187,7 @@ private fun MethodReference.parameters() = parameterTypes.map(CharSequence::toSt
 private fun replaceStub(name: String, smali: String) =
     Fingerprint(definingClass = PLAYBACK_SPEED_CLASS, name = name).method.apply {
         removeInstructions(0, instructions.size)
-        addInstructionsWithLabels(0, smali)
+        addInstructions(0, smali)
     }
 
 @Suppress("unused")

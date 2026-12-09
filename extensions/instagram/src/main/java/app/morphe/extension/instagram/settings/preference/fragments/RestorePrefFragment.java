@@ -17,7 +17,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Xml;
 
 import android.app.Fragment;
 
@@ -27,20 +26,18 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
-import java.util.Set;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
-import org.xmlpull.v1.XmlPullParser;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
-import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.patches.customise.emoji.EmojiFontStorage;
 import app.morphe.extension.instagram.patches.customise.font.FontStorage;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.AccountSettings;
+import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -60,7 +57,9 @@ public class RestorePrefFragment extends Fragment {
 
     private File destinationFile;
     private Context context;
+    private boolean isSettingsImport;
     private boolean isFontImport;
+    private boolean isEmojiFontImport;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -81,16 +80,19 @@ public class RestorePrefFragment extends Fragment {
                     finishHost();
                     return;
                 }
-                destinationFile = new File(context.getApplicationInfo().dataDir + "/shared_prefs", Constants.SPOOKD_SETTINGS + ".xml");
+                isSettingsImport = true;
             } else if (args.containsKey("spookd_pref_add_font")) {
                 // FontStorage decides where the font goes, and validates it first.
                 isFontImport = true;
+            } else if (args.containsKey("spookd_pref_add_emoji")) {
+                isFontImport = true;
+                isEmojiFontImport = true;
             }
         }
         if (savedInstanceState == null) {
-            if (destinationFile != null || isFontImport) {
+            if (destinationFile != null || isSettingsImport || isFontImport) {
                 // An imported file can turn Inbox lock off, so it has to be confirmed first while the lock is up.
-                if (args != null && args.containsKey("spookd_import_pref") && getActivity() != null) {
+                if (isSettingsImport && getActivity() != null) {
                     InboxLock.confirmIfLocked(getActivity(), this::requestFileForRestore, this::finishHost);
                 } else {
                     requestFileForRestore();
@@ -121,12 +123,13 @@ public class RestorePrefFragment extends Fragment {
     }
 
     /**
-     * Imports a picked font through {@link FontStorage}, off the main thread: a font can be several
+     * Imports a picked font off the main thread: a font can be several
      * megabytes and often comes from a cloud-backed provider, which could otherwise cause an ANR.
      */
     private void receiveFont(Context ctx, Uri uri) {
         new Thread(() -> {
-            FontStorage.ImportResult result = FontStorage.importFrom(ctx, uri);
+            FontStorage.ImportResult result = isEmojiFontImport
+                    ? EmojiFontStorage.importFrom(ctx, uri) : FontStorage.importFrom(ctx, uri);
 
             mainHandler.post(() -> {
                 switch (result) {
@@ -151,12 +154,12 @@ public class RestorePrefFragment extends Fragment {
     private void receiveFileForRestore(Context ctx, Uri uri) {
         File tempFile = null;
         try {
-            File parent = destinationFile.getParentFile();
+            File parent = isSettingsImport ? ctx.getCacheDir() : destinationFile.getParentFile();
             if (parent != null && !parent.exists()) {
                 parent.mkdirs();
             }
             // A temp file of its own, so an earlier restore still copying cannot write into it.
-            tempFile = File.createTempFile(destinationFile.getName(), ".tmp", parent);
+            tempFile = File.createTempFile("spookd-import-", ".tmp", parent);
             long total = 0;
             try (InputStream in = ctx.getContentResolver().openInputStream(uri);
                  FileOutputStream out = new FileOutputStream(tempFile)) {
@@ -170,37 +173,33 @@ public class RestorePrefFragment extends Fragment {
                 }
             }
 
-            // Don't touch the current file unless the whole picked file is what we restore.
-            if (!isValidRestoreFile(tempFile)) {
-                tempFile.delete();
-                toast(str("spookd_import_fail"));
-                return;
-            }
-            // A pending apply() would otherwise overwrite the restored file before the restart.
-            SharedPref.flush();
-            if (!(destinationFile.getName().equals(Constants.SPOOKD_SETTINGS + ".xml")
-                    ? AccountSettings.replaceLiveFile(tempFile, destinationFile)
-                    : tempFile.renameTo(destinationFile))) {
+            if (isSettingsImport) {
+                // A pending apply() would otherwise overwrite the restored settings before the restart.
+                SharedPref.flush();
+                File picked = tempFile;
+                if (!AccountSettings.restoreLiveSettings(settingsCommitted -> {
+                    try (InputStream in = new FileInputStream(picked)) {
+                        SettingsBackup.restore(ctx, in, settingsCommitted);
+                    }
+                })) {
+                    throw new IOException("Could not restore settings");
+                }
+            } else if (!isValidRestoreFile(tempFile) || !tempFile.renameTo(destinationFile)) {
                 throw new IOException("Could not replace " + destinationFile);
             }
-
-            toast(str("spookd_import_success"));
-            mainHandler.post(() -> InstaUtils.restartApp(ctx));
-
         } catch (Exception e) {
-            if (tempFile != null) tempFile.delete();
             toast(str("spookd_import_fail"));
             Logger.printException(() -> "import failure", e);
+            return;
+        } finally {
+            if (tempFile != null) tempFile.delete();
         }
+        toast(str("spookd_import_success"));
+        mainHandler.post(() -> InstaUtils.restartApp(ctx));
     }
 
     private boolean isValidRestoreFile(File file) {
         try {
-            if (destinationFile.getName().endsWith(".xml")) {
-                try (InputStream in = new FileInputStream(file)) {
-                    return isValidPreferences(in);
-                }
-            }
             byte[] bytes = new byte[(int) file.length()];
             try (InputStream in = new FileInputStream(file)) {
                 int offset = 0;
@@ -225,63 +224,6 @@ public class RestorePrefFragment extends Fragment {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    /** Checks the whole SharedPreferences document: every entry, its type and its value. */
-    private static boolean isValidPreferences(InputStream in) throws Exception {
-        XmlPullParser parser = Xml.newPullParser();
-        parser.setInput(in, null);
-        Set<String> names = new HashSet<>();
-        String setName = null;
-        boolean sawRoot = false;
-        int depth = 0;
-        boolean inPrimitive = false;
-        for (int event = parser.getEventType(); event != XmlPullParser.END_DOCUMENT; event = parser.next()) {
-            if (event == XmlPullParser.END_TAG) {
-                if (depth == 2) inPrimitive = false;
-                depth--;
-                continue;
-            }
-            // Android's reader throws on any text inside a primitive entry.
-            if (event == XmlPullParser.TEXT && inPrimitive) return false;
-            if (event != XmlPullParser.START_TAG) continue;
-            depth++;
-            String tag = parser.getName();
-            if (depth == 1) {
-                if (sawRoot || !"map".equals(tag)) return false;
-                sawRoot = true;
-            } else if (depth == 2) {
-                String name = parser.getAttributeValue(null, "name");
-                if (name == null || name.isEmpty() || !names.add(name)) return false;
-                String value = parser.getAttributeValue(null, "value");
-                setName = null;
-                switch (tag) {
-                    case "boolean":
-                        if (!"true".equals(value) && !"false".equals(value)) return false;
-                        break;
-                    case "int":
-                        Integer.parseInt(value);
-                        break;
-                    case "long":
-                        Long.parseLong(value);
-                        break;
-                    case "float":
-                        if (!Float.isFinite(Float.parseFloat(value))) return false;
-                        break;
-                    case "string":
-                        break;
-                    case "set":
-                        setName = name;
-                        break;
-                    default:
-                        return false;
-                }
-                inPrimitive = !"string".equals(tag) && !"set".equals(tag);
-            } else if (depth != 3 || setName == null || !"string".equals(tag)) {
-                return false;
-            }
-        }
-        return sawRoot && depth == 0;
     }
 
     @Override

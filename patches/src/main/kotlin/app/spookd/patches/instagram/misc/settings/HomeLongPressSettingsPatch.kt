@@ -18,7 +18,6 @@ import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchFirst
 import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -148,7 +147,7 @@ private fun planTabShortcuts(tabButton: Match, profileHold: MutableMethod): (() 
                 """.trimIndent(),
             )
         }
-        profileHold.addInstructionsWithLabels(
+        profileHold.addInstructions(
             0,
             """
                 iget-object v$scratchRegister, v$listenerRegister, $profileTabButtonField
@@ -184,7 +183,7 @@ val homeLongPressSettingsPatch =
                 val viewRegister = parameterRegisterStart(this) + 1
                 val resultRegister = findFreeRegister(0, viewRegister)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                         invoke-static/range {v$viewRegister .. v$viewRegister}, $PATCHES_DESCRIPTOR/HomeLongPress;->onLongClick(Landroid/view/View;)Z
@@ -200,7 +199,7 @@ val homeLongPressSettingsPatch =
                 val viewRegister = parameterRegisterStart(this) + 1
                 val resultRegister = findFreeRegister(0, viewRegister)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                         invoke-static/range {v$viewRegister .. v$viewRegister}, $PATCHES_DESCRIPTOR/CopiedLink;->onSearchLongClick(Landroid/view/View;)Z

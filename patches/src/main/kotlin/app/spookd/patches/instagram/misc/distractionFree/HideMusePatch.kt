@@ -14,7 +14,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -60,7 +59,7 @@ val hideMusePatch =
         execute {
             MuseProfileBannerFingerprint.method.apply {
                 val free = findFreeRegister(0)
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {}, $DISTRACTION_FREE_HIDES->hideMuseBanner()Z

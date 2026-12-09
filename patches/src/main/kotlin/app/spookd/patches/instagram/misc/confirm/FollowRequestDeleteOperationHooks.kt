@@ -6,7 +6,6 @@
 package app.spookd.patches.instagram.misc.confirm
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
@@ -80,7 +79,7 @@ internal fun installFollowRequestDeleteOperationHooks() {
             "LX/04WI;->A0O(LX/0GL1;ZZ)V"
     }
     if (dispatch.implementation!!.registerCount != 10) throw PatchException("Unexpected delayed delete frame")
-    dispatch.addInstructionsWithLabels(send, """
+    dispatch.addInstructions(send, """
         iget-object p1, v2, LX/04WI;->A01:$USER_SESSION_CLASS
         iget-object v7, p0, LX/0aEt;->A01:$OBJECT
         invoke-static {p0, p1, v1, v7}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
@@ -89,7 +88,7 @@ internal fun installFollowRequestDeleteOperationHooks() {
         sget-object p1, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
         return-object p1
     """.trimIndent(), ExternalLabel("delete_send", dispatch.getInstruction(send)))
-    dispatch.addInstructionsWithLabels(render, """
+    dispatch.addInstructions(render, """
         iget-object p1, v3, LX/04WI;->A01:$USER_SESSION_CLASS
         iget-object v7, p0, LX/0aEt;->A03:$STRING
         invoke-static {p0, p1, v7}, $FOLLOW_REQUEST_CONFIRM->continueDelete($OBJECT$OBJECT$STRING)Z

@@ -14,7 +14,7 @@ import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.addFlags
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
@@ -46,7 +46,7 @@ val reelsAutoScrollPatch =
             addFlags("reelsAutoScrollFlags")
             ReelsAutoScrollAvailableFingerprint.method.apply {
                 if (p0Register < 1) throw PatchException("Unexpected Reels auto-scroll check")
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $PREF_CALL_DESCRIPTOR->reelsAutoScrollOff()Z

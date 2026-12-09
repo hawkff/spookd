@@ -17,7 +17,6 @@ import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -102,7 +101,7 @@ val pinRecipientsPatch =
                     val key = parameters.indexOfFirst { it.type == "Lcom/instagram/model/direct/DirectThreadKey;" } + 1
                     if (button < 1 || key < 1) throw PatchException("Chat menu press has no button or chat key")
                     // Registers are fixed because the code goes first and nothing is live yet.
-                    addInstructionsWithLabels(
+                    addInstructions(
                         0,
                         """
                         move-object/from16 v0, p0

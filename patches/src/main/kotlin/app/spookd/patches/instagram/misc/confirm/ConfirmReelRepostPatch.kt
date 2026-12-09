@@ -11,7 +11,6 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
@@ -143,7 +142,7 @@ val confirmReelRepostPatch = patch(
             tap.replaceInstruction(callback, if (tap == direct)
                 "invoke-static/range {p5 .. p5}, $ACTION_CONFIRM->deferRepostOptimistic(Ljava/lang/String;)Z"
                 else "const/4 v1, 0x0")
-            tap.addInstructionsWithLabels(callback + 1, if (tap == direct) """
+            tap.addInstructions(callback + 1, if (tap == direct) """
                 move-result v0
                 if-nez v0, :repost_held
                 invoke-interface/range {v17 .. v17}, Lkotlin/jvm/functions/Function0;->invoke()Ljava/lang/Object;
@@ -161,7 +160,7 @@ val confirmReelRepostPatch = patch(
         core.addInstructions(dispatch, "invoke-static {v8}, $ACTION_CONFIRM->requireCapturedPostStillValid(Ljava/lang/Object;)V")
         // Approval uses the captured parent, child and index without reading the live carousel again.
         core.addInstructions(build + 2, "check-cast v8, LX/0KlT;")
-        core.addInstructionsWithLabels(build, """
+        core.addInstructions(build, """
             invoke-static {}, $ACTION_CONFIRM->capturedRepostRequest()Ljava/lang/Object;
             move-result-object v8
             if-nez v8, :repost_snapshot

@@ -488,4 +488,77 @@
     <string name="spookd_media_activity">aktivite</string>
     <string name="spookd_patch_theme">Tema</string>
     <string name="spookd_patch_settings">Ayar ekle</string>
+    <string name="spookd_pause_reels_watch_history">Reels izleme geçmişini duraklat</string>
+    <string name="spookd_app_icon">Uygulama simgesi</string>
+    <string name="spookd_app_icon_original">Orijinal</string>
+    <string name="spookd_app_icon_custom">Özel simge</string>
+    <string name="spookd_app_icon_kpop">K-pop</string>
+    <string name="spookd_app_icon_floral">Çiçekli</string>
+    <string name="spookd_app_icon_flame">Ateş</string>
+    <string name="spookd_app_icon_slime">Balçık</string>
+    <string name="spookd_app_icon_neon">Neon</string>
+    <string name="spookd_app_icon_metal">Metal</string>
+    <string name="spookd_app_icon_haruko">Haruko</string>
+    <string name="spookd_app_icon_felipe">Felipe</string>
+    <string name="spookd_app_icon_humberto">Humberto</string>
+    <string name="spookd_app_icon_zipeng">Zipeng</string>
+    <string name="spookd_app_icon_uzo">Uzo</string>
+    <string name="spookd_app_icon_ricky">Ricky</string>
+    <string name="spookd_app_icon_throwback">Geçmişe Bir Bakış</string>
+    <string name="spookd_hide_reels_comment_bar">Reels yorum çubuğunu gizle</string>
+    <string name="spookd_hide_reels_comment_bar_desc">Reels\'in alt kısmındaki yorum çubuğunu gizler</string>
+    <string name="spookd_disable_story_swipe_up_reply">Yukarı kaydırma ile hızlı tepkileri devre dışı bırak</string>
+    <string name="spookd_download_file_name_token_download_date">İndirme tarihi</string>
+    <string name="spookd_download_file_name_token_download_time">İndirme zamanı</string>
+    <string name="spookd_download_file_name_token_download_timestamp">İndirme zaman damgası</string>
+    <string name="spookd_download_file_name_token_post_type">Gönderi türü</string>
+    <string name="spookd_download_file_name_token_caption">Altyazı</string>
+    <string name="spookd_navigation_tab_following">Takip Edilen</string>
+    <string name="spookd_navigation_tab_favorites">Favoriler</string>
+    <string name="spookd_emoji_font">Emoji yazı tipi</string>
+    <string name="spookd_pref_add_emoji">Emoji ekle</string>
+    <string name="spookd_pref_delete_emoji">Emojiyi sil</string>
+    <string name="spookd_rec_flags_category_feed_posts">Akış ve gönderiler</string>
+    <string name="spookd_rec_flags_category_search">Arama ve Keşfet</string>
+    <string name="spookd_rec_flags_category_navigation">Ekran ve gezinme</string>
+    <string name="spookd_rec_flags_category_video_calls">Video aramaları</string>
+    <string name="spookd_rec_flags_invalid_decimal">Sonlu bir ondalık sayı girin</string>
+    <string name="spookd_rec_flags_empty_list">Boş liste</string>
+    <string name="spookd_rec_flag_117613_0_name" formatted="false">"Seçenekler menüsü için çizgili bir simge kullan"</string>
+    <string name="spookd_rec_flag_59117_1_name" formatted="false">"Öne Çıkanlara hikaye eklemeyi devre dışı bırak"</string>
+    <string name="spookd_rec_flag_59117_1_desc" formatted="false">"Yayınladığınız uygun hikayelerde Vurgu düğmesinin kullanılmasını sağlamak için bu seçeneği devre dışı bırakın"</string>
+    <string name="spookd_rec_flag_102504_0_name" formatted="false">"Reels yorumlarında emoji çubuğunu gizle"</string>
+    <string name="spookd_rec_flag_102504_0_desc" formatted="false">"Bu durum, Reel’in yorumların üzerinde görünür kaldığı zamanlarda geçerlidir"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Gönderileri veya Reels’ları kaydederken koleksiyon istemini göster"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"Koleksiyonunuz olmadığında istem penceresini gizlemek için bu seçeneği devre dışı bırakın ve varsa koleksiyon istem sınırını 0 olarak ayarlayın"</string>
+    <string name="spookd_rec_flag_146812_1_name" formatted="false">"Koleksiyonunuz yoksa koleksiyon uyarı sınırı"</string>
+    <string name="spookd_rec_flag_146812_1_desc" formatted="false">"0 olarak ayarlayın ve bir gönderi veya Reel kaydettiğinizde görüntülenmesini engellemek için toplama uyarısını devre dışı bırakın"</string>
+    <string name="spookd_rec_flag_107892_3_name" formatted="false">"Hikaye menüsünde ses kartını göster"</string>
+    <string name="spookd_rec_flag_107892_3_desc" formatted="false">"Bu seçeneği devre dışı bırakarak hikaye menüsünde şarkı adını, sanatçıyı ve albüm kapağını gizleyin"</string>
+    <string name="spookd_rec_flag_101583_3_name" formatted="false">"Reels'da kullanıcı adının üstünde ürün arama önerilerini göster"</string>
+    <string name="spookd_rec_flag_101583_6_name" formatted="false">"Yorumların en üstünde ürün arama önerilerini göster"</string>
+    <string name="spookd_rec_flag_97046_0_name" formatted="false">"Reels menüsünde Remix ve Sıra seçeneklerini gizle"</string>
+    <string name="spookd_rec_flag_79665_16_name" formatted="false">"Kaydırılabilir sekme düzeni"</string>
+    <string name="spookd_rec_flag_79665_16_desc" formatted="false">"Ana sekmeler arasında sola veya sağa kaydırmak için Etkinleştir seçeneğini seçin. Ana akışın sağ üst köşesindeki mesajlar düğmesinin bulunduğu klasik düzeni kullanmak için Devre Dışı Bırak seçeneğini seçin"</string>
+    <string name="spookd_rec_flag_155747_0_name" formatted="false">"Tall Reels sekme simgesi"</string>
+    <string name="spookd_rec_flag_155747_0_desc" formatted="false">"Kullanılabilirlik, gezinme düzenine bağlıdır"</string>
+    <string name="spookd_rec_flag_109125_1_name" formatted="false">"Ultra HDR ekran ayar aralığı"</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision video oynatma"</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"MCR oynatma ayarını, Dolby kodek geçersiz kılma ayarını ve Dolby Vision yapılandırması 18’i uygular."</string>
+    <string name="spookd_rec_flag_45757_49_name" formatted="false">"AV1 için HDR tuval işlemeyi devre dışı bırak"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR video kaydı"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"HDR çekim özelliğinin kullanılabilirliğini, kamera önizlemesini, renk aralığı desteğini ve MediaTek HDR kodlayıcısını kontrol eder."</string>
+    <string name="spookd_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR fotoğraf çekimi"</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Ultra HDR fotoğraf işleme seçenekleri"</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Yazılım katmanlarını, statik işlemeyi ve bitmap ipuçlarını kontrol eder."</string>
+    <string name="spookd_rec_flag_64571_5_name" formatted="false">"Ultra HDR ekran için minimum genişlik"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"Fotoğraf ekranlarında Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"Bir fotoğraf ekranı açıldığında HDR'yi etkinleştirir ve o ekranda etkin tutar."</string>
+    <string name="spookd_rec_flag_64571_14_name" formatted="false">"Ultra HDR aktivasyon gecikmesi (milisaniye)"</string>
+    <string name="spookd_rec_flag_110796_92_name" formatted="false">"Vito görüntü işleme hattındaki HDR görüntüleri tespit et"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR resim tarama düzeltmeleri"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Instagram ve Threads görüntü işleme hatlarına uygulanır. Instagram 456'da aynı zamanda Düzenlemeler görüntü işleme hattını da kapsar."</string>
+    <string name="spookd_rec_flag_97246_11_name" formatted="false">"Çözme sırasında video kapak fotoğraflarını tonla"</string>
+    <string name="spookd_rec_flag_107411_1_name" formatted="false">"Akışta yinelenen HDR içerikleri için Samsung düzeltmesini kullan"</string>
+    <string name="spookd_rec_flag_107732_12_name" formatted="false">"Hata raporlarında HDR ekran görüntülerini içer"</string>
 </resources>

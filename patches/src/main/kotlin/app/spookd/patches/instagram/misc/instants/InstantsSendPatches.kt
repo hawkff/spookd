@@ -13,7 +13,6 @@ import app.spookd.patches.instagram.utils.Constants.INSTANTS_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -178,7 +177,7 @@ val confirmInstantsPatch =
             )
 
             // p1 and p2 are null when Instagram resumes its own call, which the extension lets through.
-            react.addInstructionsWithLabels(
+            react.addInstructions(
                 0,
                 """
                 invoke-static/range {p0 .. p3}, $INSTANTS_REACTIONS_DESCRIPTOR->holdReaction(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/Object;

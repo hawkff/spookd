@@ -15,7 +15,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
@@ -168,7 +167,7 @@ val fakeLocationPatch =
             )
 
             ImmutableLocationFactoryFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {}, $FAKE_LOCATION_DESCRIPTOR->blocksFix()Z
@@ -202,7 +201,7 @@ val fakeLocationPatch =
 
             // p0 is the listener and p2 the provider; null means the request was answered with the chosen place.
             LocationUpdatesDetourFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {p0, p2}, $FAKE_LOCATION_DESCRIPTOR->requestUpdates(${LOCATION_LISTENER_CLASS}Ljava/lang/String;)$LOCATION_LISTENER_CLASS
@@ -223,7 +222,7 @@ val fakeLocationPatch =
             )
 
             LastKnownLocationDetourFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $replacesDevice
@@ -236,7 +235,7 @@ val fakeLocationPatch =
             }
 
             PluginLastLocationFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $replacesDevice
@@ -261,7 +260,7 @@ val fakeLocationPatch =
                     throw PatchException("Expected the plugin's update listener to take onLocationChanged(Location)")
                 }
                 val returnInstruction = getInstruction(indexOfFirstInstructionOrThrow(Opcode.RETURN_VOID))
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $replacesDevice
@@ -291,7 +290,7 @@ val fakeLocationPatch =
                     throw PatchException("Expected the shop finder's location callback to be a Function1 in v1..v15")
                 }
                 val returnInstruction = getInstruction(indexOfFirstInstructionOrThrow(Opcode.RETURN_VOID))
-                addInstructionsWithLabels(
+                addInstructions(
                     callbackIndex + 1,
                     """
                     $replacesDevice
@@ -315,7 +314,7 @@ val fakeLocationPatch =
             // Both collect device signals such as Wi-Fi scans, which would give the real location away.
             listOf(PluginPlaceSignatureCollectionFingerprint, PluginForegroundCollectionFingerprint).forEach {
                 it.method.apply {
-                    addInstructionsWithLabels(
+                    addInstructions(
                         0,
                         """
                         invoke-static {}, $FAKE_LOCATION_DESCRIPTOR->blocksCollection()Z

@@ -8,7 +8,7 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.spookd.patches.instagram.utils.feedUfiStateField
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -21,7 +21,7 @@ import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
@@ -145,7 +145,7 @@ private fun hideFeedLikedBy() {
     }
     // The flag register is overwritten on both paths before its next read.
     val flag = branch.instruction.registersUsed.single()
-    method.addInstructionsWithLabels(
+    method.addInstructions(
         read + 2,
         """
         invoke-static {}, $HIDE_COUNTS->hideLikedBy()Z
@@ -189,7 +189,7 @@ private fun hideReelCounts() {
     if (!AccessFlags.PRIVATE.isSet(method.accessFlags) || method.implementation!!.registerCount - parameterRegisters < 2) {
         throw PatchException("Unexpected Reel rail text builder")
     }
-    method.addInstructionsWithLabels(
+    method.addInstructions(
         0,
         """
         move-object/from16 v0, p1
@@ -246,7 +246,7 @@ private fun hideReelLikedBy() {
         """.trimIndent(),
     )
     // Past the type check the candidate register is overwritten on both paths, as Hide like buttons relies on too.
-    method.addInstructionsWithLabels(
+    method.addInstructions(
         candidate.index + 1,
         """
         invoke-static {}, $HIDE_COUNTS->hideLikedBy()Z

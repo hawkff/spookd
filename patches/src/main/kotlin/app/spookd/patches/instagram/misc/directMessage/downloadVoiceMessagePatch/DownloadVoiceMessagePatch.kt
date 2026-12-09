@@ -7,6 +7,7 @@
 package app.spookd.patches.instagram.misc.directMessage.downloadVoiceMessagePatch
 
 import app.spookd.patches.instagram.entity.mediadata.mediaDataEntity
+import app.spookd.patches.instagram.entity.messageInfoEntity.messageInfoEntity
 import app.spookd.patches.instagram.misc.download.directMessageDownloadPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
@@ -19,7 +20,7 @@ val downloadVoiceMessagePatch =
         description = "Enables ability to download voice messages",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(directMessageDownloadPatch, mediaDataEntity)
+        dependsOn(directMessageDownloadPatch, mediaDataEntity, messageInfoEntity)
         execute {
             enableSettings("downloadVoiceMessage")
         }

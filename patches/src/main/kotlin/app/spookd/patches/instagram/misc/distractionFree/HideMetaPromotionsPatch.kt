@@ -15,7 +15,7 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchFirst
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -56,7 +56,7 @@ private fun accountsCenterUpsellEligibleFingerprint(store: String) = Fingerprint
 
 private fun MutableMethod.returnFalseWhileHidingMetaPromotions() {
     val free = findFreeRegister(0)
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         $PREF_CALL_DESCRIPTOR->hideMetaPromotions()Z

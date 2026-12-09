@@ -13,7 +13,7 @@ import app.spookd.patches.instagram.misc.story.uniqueMatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -34,7 +34,7 @@ private fun MutableMethod.addDoubleTapGate(entry: String): Boolean {
     ) {
         return false
     }
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         invoke-static/range {p0 .. p1}, $ACTION_CONFIRM->$entry($DOUBLE_TAP_LISTENER$MOTION_EVENT)Z

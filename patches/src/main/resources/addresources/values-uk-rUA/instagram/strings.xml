@@ -488,4 +488,147 @@
     <string name="spookd_media_activity">активність</string>
     <string name="spookd_patch_theme">Тема</string>
     <string name="spookd_patch_settings">Додати налаштування</string>
+    <string name="spookd_pause_reels_watch_history">Призупинити історію переглядів Reels</string>
+    <string name="spookd_app_icon">Значок додатка</string>
+    <string name="spookd_app_icon_original">Оригінальний</string>
+    <string name="spookd_app_icon_custom">Власний значок</string>
+    <string name="spookd_app_icon_kpop">K-pop</string>
+    <string name="spookd_app_icon_floral">Квітковий</string>
+    <string name="spookd_app_icon_flame">Вогонь</string>
+    <string name="spookd_app_icon_slime">Слайм</string>
+    <string name="spookd_app_icon_neon">Неон</string>
+    <string name="spookd_app_icon_metal">Метал</string>
+    <string name="spookd_app_icon_haruko">Haruka</string>
+    <string name="spookd_app_icon_felipe">Felipe</string>
+    <string name="spookd_app_icon_humberto">Humberto</string>
+    <string name="spookd_app_icon_zipeng">Zipeng</string>
+    <string name="spookd_app_icon_uzo">Uzo</string>
+    <string name="spookd_app_icon_ricky">Ricky</string>
+    <string name="spookd_app_icon_throwback">Ретро</string>
+    <string name="spookd_hide_reels_comment_bar">Приховати панель коментарів у Reels</string>
+    <string name="spookd_hide_reels_comment_bar_desc">Приховує панель коментарів унизу Reels</string>
+    <string name="spookd_disable_story_swipe_up_reply">Вимкнути швидкі реакції проведенням угору</string>
+    <string name="spookd_download_file_name_token_download_date">Дата завантаження</string>
+    <string name="spookd_download_file_name_token_download_time">Час завантаження</string>
+    <string name="spookd_download_file_name_token_download_timestamp">Часова позначка завантаження</string>
+    <string name="spookd_download_file_name_token_post_type">Тип допису</string>
+    <string name="spookd_download_file_name_token_caption">Підпис</string>
+    <string name="spookd_navigation_tab_following">Відстежувані</string>
+    <string name="spookd_navigation_tab_favorites">Уподобане</string>
+    <string name="spookd_emoji_font">Шрифт емодзі</string>
+    <string name="spookd_pref_add_emoji">Додати емодзі</string>
+    <string name="spookd_pref_delete_emoji">Видалити емодзі</string>
+    <string name="spookd_rec_flags_category_feed_posts">Стрічка та дописи</string>
+    <string name="spookd_rec_flags_category_search">Пошук і «Цікаве»</string>
+    <string name="spookd_rec_flags_category_navigation">Відображення та навігація</string>
+    <string name="spookd_rec_flags_category_video_calls">Відеовиклики</string>
+    <string name="spookd_rec_flags_invalid_decimal">Введіть скінченне десяткове число</string>
+    <string name="spookd_rec_flags_empty_list">Порожній список</string>
+    <string name="spookd_rec_flag_117613_0_name" formatted="false">"Використовувати контурний значок для меню параметрів"</string>
+    <string name="spookd_rec_flag_59117_1_name" formatted="false">"Вимкнути додавання історій в актуальне"</string>
+    <string name="spookd_rec_flag_59117_1_desc" formatted="false">"Вимкніть цей параметр, щоб дозволити кнопку «Актуальне» на відповідних опублікованих вами історіях"</string>
+    <string name="spookd_rec_flag_102504_0_name" formatted="false">"Приховати панель емодзі в коментарях Reels"</string>
+    <string name="spookd_rec_flag_102504_0_desc" formatted="false">"Застосовується, коли Reel залишається видимим над коментарями"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Показувати запит вибору добірки під час збереження дописів або Reels"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"Щоб приховати запит, коли у вас немає добірок, вимкніть цей параметр і встановіть для ліміту запитів добірок значення 0, якщо доступно"</string>
+    <string name="spookd_rec_flag_146812_1_name" formatted="false">"Ліміт запитів добірок, коли у вас немає добірок"</string>
+    <string name="spookd_rec_flag_146812_1_desc" formatted="false">"Встановіть значення 0 і вимкніть запит вибору добірки, щоб він не з'являвся під час збереження допису або Reel"</string>
+    <string name="spookd_rec_flag_107892_3_name" formatted="false">"Показувати картку аудіо в меню історії"</string>
+    <string name="spookd_rec_flag_107892_3_desc" formatted="false">"Вимкніть, щоб приховати назву пісні, виконавця та обкладинку в меню історії"</string>
+    <string name="spookd_rec_flag_101583_3_name" formatted="false">"Показувати підказки пошуку товарів над іменем користувача в Reels"</string>
+    <string name="spookd_rec_flag_101583_6_name" formatted="false">"Показувати підказки пошуку товарів угорі коментарів"</string>
+    <string name="spookd_rec_flag_97046_0_name" formatted="false">"Приховати «Ремікс» і «Послідовність» у меню Reels"</string>
+    <string name="spookd_rec_flag_79665_16_name" formatted="false">"Макет вкладок із перегортанням"</string>
+    <string name="spookd_rec_flag_79665_16_desc" formatted="false">"Виберіть «Увімкнути», щоб перемикатися між основними вкладками проведенням ліворуч або праворуч. Виберіть «Вимкнути», щоб використовувати класичний макет із кнопкою повідомлень у верхньому правому куті головної стрічки"</string>
+    <string name="spookd_rec_flag_155747_0_name" formatted="false">"Високий значок вкладки Reels"</string>
+    <string name="spookd_rec_flag_155747_0_desc" formatted="false">"Доступність залежить від макета навігації"</string>
+    <string name="spookd_rec_flag_109125_1_name" formatted="false">"Запас яскравості дисплея Ultra HDR"</string>
+    <string name="spookd_rec_flag_109125_1_desc" formatted="false">"Введіть від 1 до 10000 або 0 для резервного значення Instagram. Значення 1 вимикає додаткову яскравість для вікна."</string>
+    <string name="spookd_rec_flag_64571_4_name" formatted="false">"Ймовірність відображення фотографій Ultra HDR"</string>
+    <string name="spookd_rec_flag_64571_9_name" formatted="false">"Ймовірність фіктивної карти підсилення Ultra HDR"</string>
+    <string name="spookd_rec_flag_90917_0_name" formatted="false">"Моделі пристроїв із примусовим записом у SDR"</string>
+    <string name="spookd_rec_flag_90917_0_desc" formatted="false">"Введіть список моделей у форматі Instagram. Збережіть порожнє поле для порожнього списку або виберіть «За замовчуванням», щоб використовувати список Instagram."</string>
+    <string name="spookd_rec_flag_141766_2_name" formatted="false">"Чипи, які не можуть імпортувати відео HDR HEVC"</string>
+    <string name="spookd_rec_flag_141766_2_desc" formatted="false">"Введіть список моделей чипів у форматі Instagram. Збережіть порожнє поле для порожнього списку або виберіть «За замовчуванням», щоб використовувати список Instagram."</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Відтворення відео Dolby Vision"</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"Застосовує налаштування відтворення MCR, перевизначення кодека Dolby та конфігурацію Dolby Vision 18."</string>
+    <string name="spookd_rec_flag_45757_49_name" formatted="false">"Вимкнути HDR-рендеринг полотна для AV1"</string>
+    <string name="spookd_rec_flag_45757_49_desc" formatted="false">"Застосовується до відео, що відтворюються за допомогою декодера dav1d."</string>
+    <string name="spookd_rec_flag_74463_20_name" formatted="false">"Використовувати співвідношення яскравості HDR до SDR для відтворення відео"</string>
+    <string name="spookd_rec_flag_78165_369_name" formatted="false">"Пропускати встановлення колірного простору для відтворення відео SDR"</string>
+    <string name="spookd_rec_flag_120903_0_name" formatted="false">"Визначати HDR для супербілого за тегом кодування"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"Запис відео HDR"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"Керує доступністю запису HDR, попереднім переглядом камери, підтримкою колірного діапазону та кодувальником MediaTek HDR."</string>
+    <string name="spookd_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Зйомка фотографій Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"Застосовується до камери Instagram, включно з фотографіями, зробленими з екрана блокування."</string>
+    <string name="spookd_rec_flag_64894_3_name" formatted="false">"Редагувати фотографії Ultra HDR для стрічки"</string>
+    <string name="spookd_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"Завантаження фотографій і Reels у HDR"</string>
+    <string name="spookd_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"Завантажувати фотографії в Ultra HDR (JPEG/R), а Reels — у HDR."</string>
+    <string name="spookd_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Виправлення сумісності фотографій Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"Охоплює багатоплощинні фотографії, рендеринг емодзі, повторно використовувані растрові зображення карт підсилення та швидкі фото в особистих повідомленнях."</string>
+    <string name="spookd_rec_flag_63277_7_name" formatted="false">"Тональна компресія відео HDR у SDR в особистих повідомленнях"</string>
+    <string name="spookd_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"Транскодування відео HLG HDR"</string>
+    <string name="spookd_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"Включає відеоефекти, оброблені конвеєром Edits."</string>
+    <string name="spookd_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"Виправлення транскодування відео HDR"</string>
+    <string name="spookd_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Застосовує виправлення Samsung HLG та виправлення динамічного медіаграфа для конвеєрів Instagram та Edits."</string>
+    <string name="spookd_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"Вікна відеоредактора HDR"</string>
+    <string name="spookd_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"Встановлює атрибути вікна HDR у відеоредакторах Instagram та Edits."</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Параметри рендерингу фотографій Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Керує програмними шарами, статичним рендерингом і підказками растрових зображень."</string>
+    <string name="spookd_rec_flag_64571_5_name" formatted="false">"Мінімальна ширина для відображення Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"Ultra HDR на екранах фотографій"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"Вмикає HDR під час відкриття екрана фотографії та залишає його ввімкненим на цьому екрані."</string>
+    <string name="spookd_rec_flag_64571_14_name" formatted="false">"Затримка активації Ultra HDR (мілісекунди)"</string>
+    <string name="spookd_rec_flag_110796_92_name" formatted="false">"Виявляти зображення HDR у конвеєрі зображень Vito"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"Виправлення сканування зображень HDR"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Застосовується до конвеєрів зображень Instagram і Threads. В Instagram 456 також охоплює конвеєр зображень Edits."</string>
+    <string name="spookd_rec_flag_84843_1_name" formatted="false">"Використовувати реалізацію карти значень фільтра карти підсилення"</string>
+    <string name="spookd_rec_flag_97246_11_name" formatted="false">"Тональна компресія мініатюр відео під час декодування"</string>
+    <string name="spookd_rec_flag_107411_1_name" formatted="false">"Використовувати виправлення Samsung для дубльованого HDR-вмісту у стрічці"</string>
+    <string name="spookd_rec_flag_107732_12_name" formatted="false">"Додавати HDR-знімки екрана до звітів про помилки"</string>
+    <string name="spookd_rec_flag_50359_55_name" formatted="false">"Використовувати передавання кольору SDR для прямого відео з окулярів"</string>
+    <string name="spookd_rec_flag_127939_11_name" formatted="false">"Показувати іскри HDR на значку «Найкраще в Threads»"</string>
+    <string name="spookd_rec_flag_77821_42_name" formatted="false">"Показувати перемикач якості HDR-камери в конвеєрі Edits"</string>
+    <string name="spookd_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"Перетворення SDR у HDR в Edits"</string>
+    <string name="spookd_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"Підвищує яскравість попереднього перегляду. В Instagram 456 також вмикає фільтр надвисокої роздільної здатності на пристрої."</string>
+    <string name="spookd_rec_flag_87564_59_name" formatted="false">"Записувати відео SDR у HEVC у конвеєрі Edits"</string>
+    <string name="spookd_rec_flag_101178_102_name" formatted="false">"Використовувати проксі-медіа HDR у конвеєрі Edits"</string>
+    <string name="spookd_rec_flag_117873_23_name" formatted="false">"Дозволити HDR під час уповільненої інтерполяції кадрів (конвеєр Edits)"</string>
+    <string name="spookd_rec_flag_141766_3_name" formatted="false">"Пропускати імпорт HDR HEVC на непідтримуваних чипах у конвеєрі Edits"</string>
+    <string name="spookd_rec_flag_106214_41_name" formatted="false">"Метод зворотної тональної компресії (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_43_name" formatted="false">"Зворотна тональна компресія для відео I420 (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_48_name" formatted="false">"Режим відображення HDR (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_49_name" formatted="false">"Режим буфера, сумісного з HDR (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_51_name" formatted="false">"Призупиняти зворотну тональну компресію в режимі «Картинка в картинці» (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_53_name" formatted="false">"Цільова пікова яскравість (ніт) (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_54_name" formatted="false">"Призупиняти зворотну тональну компресію за низького заряду акумулятора (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_55_name" formatted="false">"Зворотна тональна компресія під час демонстрації екрана (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_59_name" formatted="false">"Наскрізний режим зворотної тональної компресії (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_64_name" formatted="false">"Регулювати пікову яскравість відповідно до навколишнього освітлення (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_65_name" formatted="false">"Цільова пікова яскравість у темряві (ніт) (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_67_name" formatted="false">"Поріг світлих ділянок за яскравого освітлення (%) (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_68_name" formatted="false">"Межа світлих ділянок у темряві (%) (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_106214_77_name" formatted="false">"Обмежити зворотну тональну компресію пристроями з підтримкою HD (процесор відео викликів)"</string>
+    <string name="spookd_rec_flag_159126_0_name" formatted="false">"Поріг низького заряду акумулятора (%) (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_1_name" formatted="false">"Рівень заряду акумулятора для відновлення (%) (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_2_name" formatted="false">"Режим відображення HDR (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_3_name" formatted="false">"Наскрізний режим зворотної тональної компресії (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_4_name" formatted="false">"Регулювати пікову яскравість відповідно до навколишнього освітлення (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_5_name" formatted="false">"Цільова пікова яскравість у темряві (ніт) (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_6_name" formatted="false">"Зворотна тональна компресія для відео I420 (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_7_name" formatted="false">"Метод зворотної тональної компресії (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_8_name" formatted="false">"Обмежити зворотну тональну компресію пристроями з підтримкою HD (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_9_name" formatted="false">"Поріг світлих ділянок за яскравого освітлення (%) (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_10_name" formatted="false">"Межа світлих ділянок у темряві (%) (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_11_name" formatted="false">"Зворотна тональна компресія під час демонстрації екрана (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_12_name" formatted="false">"Призупиняти зворотну тональну компресію за низького заряду акумулятора (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_13_name" formatted="false">"Цільова пікова яскравість (ніт) (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_14_name" formatted="false">"Призупиняти зворотну тональну компресію в режимі «Картинка в картинці» (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_159126_15_name" formatted="false">"Режим буфера, сумісного з HDR (тональний компресор викликів)"</string>
+    <string name="spookd_rec_flag_110097_3_name" formatted="false">"Перемістити кнопку камери в Direct до меню «+»"</string>
+    <string name="spookd_rec_flag_110097_4_name" formatted="false">"Перемістити кнопку галереї в Direct до меню «+»"</string>
+    <string name="spookd_rec_flag_110097_4_desc" formatted="false">"Кнопка галереї все одно може з'являтися в полі повідомлення, коли ви відповідаєте на конкретне повідомлення"</string>
+    <string name="spookd_rec_flag_110097_5_name" formatted="false">"Перемістити кнопку наліпок у Direct до меню «+»"</string>
+    <string name="spookd_rec_flag_87754_2_name" formatted="false">"Показувати інструмент малювання в меню «+» у Direct"</string>
+    <string name="spookd_rec_flag_87754_2_desc" formatted="false">"Вимкніть, щоб прибрати інструмент малювання. Кнопка «+» зникне, якщо меню буде порожнім"</string>
 </resources>

@@ -154,7 +154,7 @@ public class StoryAutoSaveTest {
     // The file name auto-save gives a story of alice.
     private static String name(String template, String mediaId) {
         return DownloadFileNameFormatter.format(template,
-                new DownloadFileNameFormatter.Values("alice", mediaId, "", null, "image", 0, ""),
+                new DownloadFileNameFormatter.Values("alice", mediaId, "", null, null, "image", "story", null, 0, ""),
                 true, ".jpg", ZoneOffset.UTC);
     }
 

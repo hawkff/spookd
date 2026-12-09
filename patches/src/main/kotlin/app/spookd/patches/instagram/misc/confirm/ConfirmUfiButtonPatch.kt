@@ -11,7 +11,7 @@ import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
@@ -150,7 +150,7 @@ private fun hookStoryLikeClick(): Boolean {
     // Both publishers call A0S; keep its first item-model read, not a second read at delivery.
     for (index in modelReturns.asReversed()) {
         // Untagged models retain the stock comparison when confirmation is off.
-        producer.addInstructionsWithLabels(index, """
+        producer.addInstructions(index, """
             invoke-static {}, $PREF_DESCRIPTOR->confirmStoryLike()Z
             move-result v3
             if-eqz v3, :return_model
@@ -163,7 +163,7 @@ private fun hookStoryLikeClick(): Boolean {
     // StateFlow must not keep the previous model when a different item produces the same visual state.
     val equalsMethod = modelEquals.method
     val equalsResume = equalsMethod.getInstruction(equalsCast.index + 1)
-    equalsMethod.addInstructionsWithLabels(equalsCast.index + 1, """
+    equalsMethod.addInstructions(equalsCast.index + 1, """
         iget-object v0, p0, $sourceItem
         iget-object v1, p1, $sourceItem
         if-eq v0, v1, :story_model_equal
@@ -173,7 +173,7 @@ private fun hookStoryLikeClick(): Boolean {
 
     val start = click.instructionMatches.first().index
     val nativeStart = clickMethod.getInstruction(start)
-    clickMethod.addInstructionsWithLabels(
+    clickMethod.addInstructions(
         start,
         """
         invoke-static {}, $ACTION_CONFIRM->shouldCheckStoryLikeClick()Z

@@ -11,7 +11,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
@@ -44,7 +44,7 @@ val stopVisualMessageAutoAdvancePatch =
                 if (!AccessFlags.STATIC.isSet(accessFlags) || p0Register < 1) {
                     throw PatchException("Unexpected visual message advance method")
                 }
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     if-nez p1, :spookd_advance

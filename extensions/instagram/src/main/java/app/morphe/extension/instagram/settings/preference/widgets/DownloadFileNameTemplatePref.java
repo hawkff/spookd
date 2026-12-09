@@ -31,7 +31,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.time.ZoneId;
+import java.time.ZonedDateTime;
 
 import app.morphe.extension.instagram.patches.download.DownloadFileNameFormatter;
 
@@ -98,6 +98,8 @@ public final class DownloadFileNameTemplatePref extends EditTextPref {
         tokenRow.setPadding(0, 0, InstagramPreferenceStyle.dp(context, 12), 0);
         DownloadFileNameFormatter.Token[] tokens = DownloadFileNameFormatter.Token.values();
         for (DownloadFileNameFormatter.Token token : tokens) {
+            // {post_date} reads the same as {upload_date}; templates saved with it keep working.
+            if (token == DownloadFileNameFormatter.Token.POST_DATE) continue;
             String label = str("spookd_download_file_name_token_" + token.key());
             TextView field = createInsertButton(context, label, token.placeholder());
             LinearLayout.LayoutParams fieldParams = new LinearLayout.LayoutParams(
@@ -323,22 +325,25 @@ public final class DownloadFileNameTemplatePref extends EditTextPref {
         }
         getEditText().setError(null);
         boolean empty = template.isEmpty();
+        ZonedDateTime downloaded = ZonedDateTime.now();
         DownloadFileNameFormatter.Values previewValues =
                 new DownloadFileNameFormatter.Values(
                         "username",
                         "123456",
                         "ABC123",
-                        System.currentTimeMillis(),
+                        downloaded.minusDays(1).minusHours(1).toInstant().toEpochMilli(),
+                        downloaded.toInstant().toEpochMilli(),
                         "image",
+                        "post",
+                        str("spookd_download_file_name_token_caption"),
                         0,
                         "1080x1440"
                 );
-        ZoneId zoneId = ZoneId.systemDefault();
         boolean valid = DownloadFileNameFormatter.isValidTemplate(
                 template,
                 previewValues,
                 ".jpg",
-                zoneId
+                downloaded.getZone()
         );
         if (positiveButton != null) {
             positiveButton.setEnabled(valid);
@@ -357,7 +362,7 @@ public final class DownloadFileNameTemplatePref extends EditTextPref {
                 template,
                 previewValues,
                 ".jpg",
-                zoneId
+                downloaded.getZone()
         );
         previewView.setText(example);
         previewView.setTextColor(InstagramPreferenceStyle.primaryTextColor());

@@ -11,12 +11,11 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.patcher.util.getFreeRegisterProvider
 
 @Suppress("unused")
 val viewDmAnonymouslyPatch =
@@ -35,18 +34,12 @@ val viewDmAnonymouslyPatch =
                 ) {
                     throw PatchException("Unexpected DM seen request parameters")
                 }
-                val shouldDisableRegister =
-                    getFreeRegisterProvider(
-                        index = 1,
-                        numberOfFreeRegistersNeeded = 1,
-                    ).getFreeRegister()
-
-                addInstructionsWithLabels(
+                addInstructions(
                     1,
                     """
                     invoke-static/range {p0 .. p2}, $PATCHES_DESCRIPTOR/dm/DmGhostChats;->blocksSeen(${USER_SESSION_CLASS}Ljava/lang/Object;Ljava/lang/String;)Z
-                    move-result v$shouldDisableRegister
-                    if-eqz v$shouldDisableRegister, :spookd_continue
+                    move-result t0
+                    if-eqz t0, :spookd_continue
                     return-void
                     """.trimIndent(),
                     ExternalLabel("spookd_continue", getInstruction(1)),

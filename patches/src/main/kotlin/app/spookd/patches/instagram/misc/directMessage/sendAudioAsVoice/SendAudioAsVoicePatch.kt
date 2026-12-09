@@ -13,7 +13,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -439,7 +438,7 @@ val sendAudioAsVoicePatch = patch(
             if (method.implementation!!.registerCount < 3) throw PatchException("No free register in $method")
 
             // Its release ignores the recovering state, so neither hold-to-record nor tap-to-record starts.
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 0,
                 """
                 iget-object v0, p0, $relayField

@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Set;
 
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.settings.SafeStartup;
+import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.entity.ReelResponseItem;
 import app.morphe.extension.instagram.entity.UserData;
 
@@ -21,12 +23,12 @@ import app.morphe.extension.crimera.PikoUtils;
 public class FilterStory {
 
     public static List<Object> filter(List<Object> items) {
-        if (items == null || items.isEmpty()) return items;
+        if (items == null || items.isEmpty() || SafeStartup.featuresOff()) return items;
 
         Set<String> reelTypes = Pref.filterStoryByType();
         Set<String> userTypes = Pref.filterStoryByUserType();
-        int minStoryItems = Pref.filterStoryByMinStoryItems();
-        int maxStoryItems = Pref.filterStoryByMaxStoryItems();
+        int minStoryItems = Pref.storyItemCount(Settings.FILTER_STORY_MIN_STORY_ITEMS);
+        int maxStoryItems = Pref.storyItemCount(Settings.FILTER_STORY_MAX_STORY_ITEMS);
         List<Object> filtered = new ArrayList<>(items.size());
         for (Object item : items) {
             try {

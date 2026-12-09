@@ -25,7 +25,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.spookd.patches.instagram.utils.addFlags
 import app.spookd.patches.instagram.utils.enableSettings
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -33,8 +33,12 @@ import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 
+internal val downloadCachePatch = patch {
+    dependsOn(instagramImageCachePatch, instagramVideoCachePatch)
+}
+
 internal val directMessageDownloadPatch = patch {
-    dependsOn(settingsPatch, saveAllMessagesPatch)
+    dependsOn(settingsPatch, saveAllMessagesPatch, downloadCachePatch)
 
     execute {
         val saverClass = GetDirectThreadMediaSaverModuleNameFingerprint.originalClassDef
@@ -47,7 +51,7 @@ internal val directMessageDownloadPatch = patch {
             if (p0Register < 2 || parameterTypes[1].toString() != activity.definingClass) {
                 throw PatchException("Unexpected DM media saver parameters or local registers")
             }
-            addInstructionsWithLabels(
+            addInstructions(
                 0,
                 """
                 move-object/from16 v0, p1
