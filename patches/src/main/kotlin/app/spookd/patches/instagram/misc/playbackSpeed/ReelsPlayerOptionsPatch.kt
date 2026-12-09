@@ -14,7 +14,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.classDefBy
@@ -228,7 +227,7 @@ private fun guardAutomaticSoundOn(store: String): MethodReference {
         }
         require(scratch in 0..15 && code[check].location.labels.isEmpty()) { "Unexpected automatic sound write" }
         // Keep the setter call visible for Keep other audio playing regardless of patch order.
-        write.method.addInstructionsWithLabels(check, """
+        write.method.addInstructions(check, """
             invoke-static {}, $OPTIONS->startMuted()Z
             move-result v$scratch
             if-nez v$scratch, :spookd_sound_write_done
@@ -383,7 +382,7 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
     fun branch(index: Int, target: Int, register: Int, invoke: MethodReference, loadController: Boolean = true) {
         val load = if (loadController) "iget-object v$register, v$navigator, $controllerField" else ""
         val receiver = if (loadController) register else focusController
-        tap.addInstructionsWithLabels(index, """
+        tap.addInstructions(index, """
             $load
             invoke-virtual {v$receiver, v$tapItem}, $invoke
             move-result v$register

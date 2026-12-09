@@ -13,7 +13,7 @@ import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.spookd.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -47,7 +47,7 @@ private fun hookCaptionLongPress() {
     val text = classDefBy(caption.returnType).methods.single {
         it.name == textName && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
     }
-    CaptionTextExtensionFingerprint.method.addInstructionsWithLabels(
+    CaptionTextExtensionFingerprint.method.addInstructions(
         0,
         """
         check-cast p0, ${caption.definingClass}
@@ -67,7 +67,7 @@ private fun hookCaptionLongPress() {
     if ((touch.implementation?.registerCount ?: 0) !in 3..16) {
         throw PatchException("Unexpected feed caption touch register count")
     }
-    touch.addInstructionsWithLabels(
+    touch.addInstructions(
         0,
         """
         invoke-virtual { p0 }, $IG_TEXT_LAYOUT_VIEW->getTextLayout()Landroid/text/Layout;

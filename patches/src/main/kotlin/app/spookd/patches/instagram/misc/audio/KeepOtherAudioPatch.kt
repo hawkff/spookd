@@ -13,7 +13,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -129,7 +128,7 @@ private fun MutableMethod.reference(index: Int) = getInstruction<ReferenceInstru
 
 // Skips a request when not allowed, jumping to skipTo; temp is a register that is not read before it is written.
 private fun MutableMethod.gatePipFocus(index: Int, pip: Int, temp: Int, skipTo: Int) {
-    addInstructionsWithLabels(
+    addInstructions(
         index,
         """
         invoke-static/range {v$pip .. v$pip}, $EXTENSION_CLASS->allowPipFocusRequest(Ljava/lang/Object;)Z
@@ -247,7 +246,7 @@ val keepOtherAudioPatch =
 
             listOf(AudioFocusRequestFingerprint.method, sharedRequest, router).forEach { request ->
                 if (request.p0Register < 1) throw PatchException("Unexpected audio focus request")
-                request.addInstructionsWithLabels(
+                request.addInstructions(
                     0,
                     """
                     invoke-static {}, $EXTENSION_CLASS->allowFocusRequest()Z
@@ -270,7 +269,7 @@ val keepOtherAudioPatch =
                     scratch == getInstruction<OneRegisterInstruction>(check - 1).registerA &&
                     scratch == getInstruction<OneRegisterInstruction>(check + 1).registerA &&
                     scratch != managerCast.registerA && scratch != state) { "Unexpected foreground sound check" }
-                addInstructionsWithLabels(
+                addInstructions(
                     check - 1,
                     """
                     invoke-static {v$state, v${managerCast.registerA}}, $EXTENSION_CLASS->onForeground(Ljava/lang/Object;$AUDIO_MANAGER)Z
@@ -283,7 +282,7 @@ val keepOtherAudioPatch =
 
             timedSoundOn.apply {
                 if (p0Register < 1) throw PatchException("Unexpected timed sound on")
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {}, $EXTENSION_CLASS->skipTimedSoundOn()Z
@@ -357,7 +356,7 @@ val keepOtherAudioPatch =
                 val stubReturn = getInstruction(0)
                 if (stubReturn.opcode != Opcode.RETURN_VOID) throw PatchException("Unexpected picture-in-picture retry stub")
                 // The direct request, reached from the block below once the fragment was cast.
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     iget-boolean p1, p0, $focusHeld
@@ -374,7 +373,7 @@ val keepOtherAudioPatch =
                     ExternalLabel("spookd_pip_retry_done", stubReturn),
                 )
                 val direct = getInstruction(0)
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     check-cast p0, $pipType

@@ -11,7 +11,6 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
@@ -82,7 +81,7 @@ val confirmFeedLikePatch = patch(
         // Replace the boundary instruction so native branches also enter the gate.
         method.replaceInstruction(split, "filled-new-array/range {p0 .. p4}, [Ljava/lang/Object;")
         method.addInstructions(split + 1, "invoke-direct {p0, p2}, $preAction")
-        method.addInstructionsWithLabels(split + 1, """
+        method.addInstructions(split + 1, """
             move-result-object v0
             invoke-static {v0}, $ACTION_CONFIRM->allowCapturedFeedLike([Ljava/lang/Object;)Z
             move-result v0

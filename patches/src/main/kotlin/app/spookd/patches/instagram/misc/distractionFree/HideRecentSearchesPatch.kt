@@ -11,7 +11,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.findFreeRegister
@@ -42,7 +42,7 @@ val hideRecentSearchesPatch =
         execute {
             RecentSearchResultsFingerprint.method.apply {
                 val free = findFreeRegister(0)
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {}, $DISTRACTION_FREE_HIDES->hideRecentSearches()Z

@@ -12,7 +12,7 @@ import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
@@ -152,7 +152,7 @@ val hideReelsCommentBarPatch =
                 val (viewer, excluded) = branch.instruction.registersUsed
                 require(excluded == scratch && viewer != scratch)
                 val hidden = match.method.getInstruction<BuilderOffsetInstruction>(branch.index).target.location.index
-                match.method.addInstructionsWithLabels(read.index, """
+                match.method.addInstructions(read.index, """
                     invoke-static {}, $SHOULD_HIDE
                     move-result v$scratch
                     if-nez v$scratch, :hidden

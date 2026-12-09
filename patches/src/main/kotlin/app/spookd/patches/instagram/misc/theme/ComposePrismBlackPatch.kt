@@ -9,7 +9,7 @@ package app.spookd.patches.instagram.misc.theme
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
 import app.morphe.patcher.Match
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -190,7 +190,7 @@ internal fun installComposePrismBlackRuntime(legacyAmoled: Boolean) {
         }
 
         // The native const-wide kills both scratch registers before the shared packing shift.
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             nativeColor.index,
             """
             sget v$register, Landroid/os/Build${'$'}VERSION;->SDK_INT:I

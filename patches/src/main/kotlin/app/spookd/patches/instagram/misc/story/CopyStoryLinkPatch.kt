@@ -20,7 +20,6 @@ import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
@@ -136,7 +135,7 @@ private fun addOwnerHighlightMenuHooks(reelType: String) {
         "invoke-static/range {v$listRegister .. v$listRegister}, $STORY_LINK_CLASS->addOwnerHighlightMenuItem($listType)V",
     )
     // Like Instagram's own entries, a handled entry clears the menu's dismiss listener and resumes the story itself.
-    click.addInstructionsWithLabels(
+    click.addInstructions(
         0,
         """
         move-object/from16 v0, p$textParameter

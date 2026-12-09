@@ -6,7 +6,6 @@
 package app.spookd.patches.instagram.misc.confirm
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
@@ -136,7 +135,7 @@ internal fun installUnfollowClickHooks() {
         val (array, tail, kind) = click.reserveFreeRegisters(site, 3, 15, reserved)
         if (click.implementation!!.registerCount != 26) throw PatchException("Unfollow gate changed the native frame")
         val readTail = if (route < 3) "iget-object v$tail, v0, $BUTTON->${tails[route]}" else "const/4 v$tail, 0x0"
-        click.addInstructionsWithLabels(site, """
+        click.addInstructions(site, """
             filled-new-array {$args}, [Ljava/lang/Object;
             move-result-object v$array
             $readTail
@@ -183,7 +182,7 @@ private fun installUnfollowNativeHandoff(): String {
     val lookup = (0 until render).singleOrNull {
         a09Body[it].hasReference(Opcode.INVOKE_STATIC, NATIVE_RELATIONSHIP) && a09Body[it].registers() == listOf(7, 9, 10)
     } ?: throw PatchException("Expected pre-render unfollow relationship read")
-    a09Check.addInstructionsWithLabels(render, """
+    a09Check.addInstructions(render, """
         invoke-static {v11}, $UNFOLLOW_CLICK->renderAllowed($OBJECT)Z
         move-result v1
         if-nez v1, :render
@@ -191,7 +190,7 @@ private fun installUnfollowNativeHandoff(): String {
         :render
         nop
     """.trimIndent(), ExternalLabel("after_render", a09Check.getInstruction(render + 1)))
-    a09Check.addInstructionsWithLabels(lookup + 4, """
+    a09Check.addInstructions(lookup + 4, """
         iget-object v1, v0, $RELATIONSHIP->A01:$PRIVACY
         ${relationshipCheck(11, 9, 10, 6, 1)}
     """.trimIndent())
@@ -199,7 +198,7 @@ private fun installUnfollowNativeHandoff(): String {
 
     val nativeAction = buttonCheck.unfollowSite(Opcode.INVOKE_STATIC_RANGE, actionEntry.unfollowDescriptor())
     // The remaining body only renders/announces the result; a rebound button belongs to another target.
-    buttonCheck.addInstructionsWithLabels(nativeAction + 3, """
+    buttonCheck.addInstructions(nativeAction + 3, """
         invoke-static {v5}, $UNFOLLOW_CLICK->renderAllowed($OBJECT)Z
         move-result v0
         if-nez v0, :render
@@ -215,7 +214,7 @@ private fun installUnfollowNativeHandoff(): String {
         nativeBody[nativeRead + 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
         !nativeBody[nativeRead + 2].hasReference(Opcode.INVOKE_VIRTUAL, "Ljava/lang/Enum;->ordinal()I")
     ) throw PatchException("Missing unfollow final ordinal")
-    operationCheck.addInstructionsWithLabels(nativeRead + 2, """
+    operationCheck.addInstructions(nativeRead + 2, """
         move-object/from16 v16, v5
         move-object/from16 v17, v15
         invoke-virtual {v6}, $USER->CnA()$STRING

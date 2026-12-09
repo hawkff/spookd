@@ -13,7 +13,6 @@ import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -135,7 +134,7 @@ private fun hookStoryToolbarBinder() {
         """.trimIndent(),
     )
     // Inserted before the call above; a story without media skips the media read and goes straight to it.
-    binder.addInstructionsWithLabels(
+    binder.addInstructions(
         0,
         """
         ${moveObject(container, binder.parameterRegister(holder.originalClassDef.type))}

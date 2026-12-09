@@ -14,7 +14,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
@@ -106,7 +105,7 @@ internal fun MutableMethod.addConfirmGate(locals: Int, gate: String): Boolean {
     val parameterRegisters = parameterTypes.sumOf { if (it.toString() == "J" || it.toString() == "D") 2 else 1 } +
         if (AccessFlags.STATIC.isSet(accessFlags)) 0 else 1
     if (registers - parameterRegisters < locals) return false
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         gate.trimIndent() + "\n" +
             """

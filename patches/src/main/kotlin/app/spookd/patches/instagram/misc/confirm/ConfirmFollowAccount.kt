@@ -6,7 +6,7 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -43,7 +43,7 @@ internal fun MutableMethod.addFollowAccountHook(button: String): Boolean {
     val parameterRegisters = parameterTypes.sumOf { if (it.toString() == "J" || it.toString() == "D") 2 else 1 } + 1
     if (implementation!!.registerCount - parameterRegisters < 2) return false
 
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         move-object/from16 v1, p0

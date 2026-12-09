@@ -10,7 +10,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -134,7 +133,7 @@ val hideProfileGridReelsPatch =
                 val returnIndex = bridge.instructionMatches.last().index
                 val keep = getInstruction<OneRegisterInstruction>(returnIndex).registerA
                 if (p0Register !in 1..14 || keep >= p0Register) throw PatchException("Unexpected profile grid filter bridge")
-                addInstructionsWithLabels(
+                addInstructions(
                     returnIndex,
                     """
                     instance-of p0, p0, ${wrappedFilter.originalClassDef.type}
@@ -225,7 +224,7 @@ val hideProfileGridReelsPatch =
                 }
 
                 // An emptied page leaves nothing to scroll, so Instagram's scroll-driven loader never asks for the next.
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     iget-object v0, p0, $PROFILE_MEDIA_TAB->${loaderField.name}:$loader

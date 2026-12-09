@@ -24,7 +24,6 @@ import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
@@ -282,7 +281,7 @@ val activityNotificationsPatch =
                     val button = parameters.indexOfFirst { it.type == buttonEnum } + 1
                     if (button < 1) throw PatchException("Chat menu press has no button")
                     // Registers are fixed because the code goes first and nothing is live yet.
-                    addInstructionsWithLabels(
+                    addInstructions(
                         0,
                         """
                         move-object/from16 v0, p0

@@ -6,7 +6,6 @@
 package app.spookd.patches.instagram.misc.confirm
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
@@ -212,7 +211,7 @@ private fun installFollowRequestDispatchHooks() {
     if (accepts.size != 2) throw PatchException("Unexpected Activity follow request optimistic dispatches")
     for (accept in accepts.asReversed()) {
         val user = (activityBody[accept] as com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction).registerE
-        activity.addInstructionsWithLabels(accept, """
+        activity.addInstructions(accept, """
             invoke-static {v$user}, $FOLLOW_REQUEST_CONFIRM->allowActivityUser($OBJECT)Z
             move-result v14
             if-nez v14, :accept
@@ -225,7 +224,7 @@ private fun installFollowRequestDispatchHooks() {
         (it as? ReferenceInstruction)?.reference.toString() == "LX/022R;->A0g($USER_SESSION_CLASS$STRING)$USER"
     }
     if (lookup < 0) throw PatchException("Missing Bloks follow requester lookup")
-    handler.addInstructionsWithLabels(lookup, """
+    handler.addInstructions(lookup, """
         invoke-static {v7, v6, v5, v3}, $FOLLOW_REQUEST_CONFIRM->allowBloks($OBJECT${STRING}I$OBJECT)Z
         move-result v0
         if-nez v0, :lookup
@@ -302,7 +301,7 @@ private fun installFollowRequestDispatchHooks() {
         callbackBody[index].opcode == Opcode.CHECK_CAST &&
             (callbackBody[index] as? ReferenceInstruction)?.reference.toString() == USER
     } ?: throw PatchException("Missing user callback follow requester")
-    callback.addInstructionsWithLabels(userCast + 1, """
+    callback.addInstructions(userCast + 1, """
         invoke-static {p0, v6}, $FOLLOW_REQUEST_CONFIRM->allowCallback($OBJECT$OBJECT)Z
         move-result v0
         if-nez v0, :native
@@ -339,7 +338,7 @@ private fun installFollowRequestDispatchHooks() {
         modelBody[requester + 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
         (modelBody[requester + 1] as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA != 3
     ) throw PatchException("Unexpected model callback requester registers")
-    modelCallback.addInstructionsWithLabels(requester + 2, """
+    modelCallback.addInstructions(requester + 2, """
         invoke-static {p0, v6, v9, v3}, $FOLLOW_REQUEST_CONFIRM->allowModelCallback(${OBJECT.repeat(4)})Z
         move-result v0
         if-nez v0, :model_callback
@@ -387,7 +386,7 @@ private fun installFollowRequestDispatchHooks() {
         eventBody[index].opcode == Opcode.CHECK_CAST &&
             (eventBody[index] as? ReferenceInstruction)?.reference.toString() == requestUseCase
     }
-    eventDelivery.addInstructionsWithLabels(eventOwner + 1, """
+    eventDelivery.addInstructions(eventOwner + 1, """
         invoke-static {v8, v10}, $FOLLOW_REQUEST_CONFIRM->allowUseCaseEvent($OBJECT$OBJECT)Z
         move-result v0
         if-nez v0, :accept_event
@@ -401,7 +400,7 @@ private fun installFollowRequestDispatchHooks() {
         (instruction as? ReferenceInstruction)?.reference.toString() ==
             "$UTIL->A06(Landroid/content/Context;$USER_SESSION_CLASS${CALLBACK}LX/0Pfj;LX/0Yza;Lkotlin/jvm/functions/Function3;Z)$OBJECT"
     }?.index ?: throw PatchException("Missing list follow request coroutine handoff")
-    useCase.addInstructionsWithLabels(useCaseCall, """
+    useCase.addInstructions(useCaseCall, """
         invoke-static {v7, p2, v9, v8}, $FOLLOW_REQUEST_CONFIRM->bindServiceTarget($OBJECT$STRING$OBJECT$OBJECT)Z
         move-result v0
         if-nez v0, :continue_accept
@@ -416,7 +415,7 @@ private fun installFollowRequestDispatchHooks() {
         return-object v0
     """)
     val delete = mutableClassDefBy(requestUseCase).methods.single { it.name == "A01" }
-    delete.addInstructionsWithLabels(0, """
+    delete.addInstructions(0, """
         invoke-static {p0, p1, p2, p3}, $FOLLOW_REQUEST_CONFIRM->allowDeleteStart($OBJECT$STRING${OBJECT}Z)Z
         move-result v0
         if-nez v0, :delete_start
@@ -428,7 +427,7 @@ private fun installFollowRequestDispatchHooks() {
         (instruction as? ReferenceInstruction)?.reference.toString() ==
             "$dataSource->A01(LX/0GL1;LX/0Yza;Lkotlin/jvm/functions/Function0;Z)$OBJECT"
     }?.index ?: throw PatchException("Missing list delete handoff")
-    delete.addInstructionsWithLabels(deleteHandoff, """
+    delete.addInstructions(deleteHandoff, """
         invoke-static {p0, p1, v2, p2, v0}, $FOLLOW_REQUEST_CONFIRM->bindDeleteModel($OBJECT$STRING$OBJECT$OBJECT$OBJECT)Z
         move-result v1
         if-nez v1, :delete_handoff
@@ -440,7 +439,7 @@ private fun installFollowRequestDispatchHooks() {
         (instruction as? ReferenceInstruction)?.reference.toString() ==
             "LX/04WI;->A0D($STRING${STRING}LX/0Yza;)$OBJECT"
     }?.index ?: throw PatchException("Missing list delete dispatch")
-    deleteCoroutine.addInstructionsWithLabels(deleteSend, """
+    deleteCoroutine.addInstructions(deleteSend, """
         move-object/from16 v11, p0
         iget-object v11, v11, $dataSource->A02:$USER_SESSION_CLASS
         invoke-static {v13, v11, v1, p1}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
@@ -459,7 +458,7 @@ private fun installFollowRequestDispatchHooks() {
         legacyDeleteBody[index].opcode == Opcode.CHECK_CAST &&
             (legacyDeleteBody[index] as? ReferenceInstruction)?.reference.toString() == USER
     }
-    legacyDelete.addInstructionsWithLabels(legacySend, """
+    legacyDelete.addInstructions(legacySend, """
         const/4 v9, 0x0
         invoke-static {v0, v8, v3, v9}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
         move-result v10
@@ -467,7 +466,7 @@ private fun installFollowRequestDispatchHooks() {
         sget-object v10, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
         return-object v10
     """.trimIndent(), ExternalLabel("legacy_delete_send", legacyDelete.getInstruction(legacySend)))
-    legacyDelete.addInstructionsWithLabels(legacyUser + 1, """
+    legacyDelete.addInstructions(legacyUser + 1, """
         iget-object v8, v0, LX/0AvE;->A02:$OBJECT
         check-cast v8, LX/0Bs2;
         iget-object v8, v8, LX/0Bs2;->A02:$USER_SESSION_CLASS
@@ -492,7 +491,7 @@ private fun installFollowRequestDispatchHooks() {
     val preflight = acceptCoroutine.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() == "$CALLBACK->FWL(${STRING}LX/0Yza;)$OBJECT"
     }?.index ?: throw PatchException("Missing follow request preflight callback")
-    acceptCoroutine.addInstructionsWithLabels(preflight, """
+    acceptCoroutine.addInstructions(preflight, """
         invoke-static {v4}, $FOLLOW_REQUEST_CONFIRM->shouldCheckAccept($OBJECT)Z
         move-result v14
         if-eqz v14, :preflight
@@ -508,7 +507,7 @@ private fun installFollowRequestDispatchHooks() {
         (it as? ReferenceInstruction)?.reference.toString() == "LX/04WI;->A0C(Ljava/lang/Boolean;Ljava/lang/Boolean;${STRING}LX/0Yza;)$OBJECT"
     }
     if (service < 0) throw PatchException("Missing follow request accept service")
-    acceptCoroutine.addInstructionsWithLabels(service, """
+    acceptCoroutine.addInstructions(service, """
         move-object/from16 v12, v14
         invoke-static {v3, v12, v4}, $FOLLOW_REQUEST_CONFIRM->allowService($OBJECT$STRING$OBJECT)Z
         move-result v12

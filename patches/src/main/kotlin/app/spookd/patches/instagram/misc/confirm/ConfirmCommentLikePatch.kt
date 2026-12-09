@@ -11,7 +11,7 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
@@ -102,7 +102,7 @@ private fun MutableMethod.gateLikeTap(action: MethodReference) {
     val unit = field(unitRead)!!
     if (implementation!!.registerCount - 2 < 5) throw PatchException("Comment like tap has too few registers")
 
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         move-object/from16 v0, p0

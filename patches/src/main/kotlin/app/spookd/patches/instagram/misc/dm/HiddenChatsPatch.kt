@@ -15,7 +15,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -211,7 +210,7 @@ val hiddenChatsPatch =
                     val button = parameters.indexOfFirst { it.type == buttonEnum } + 1
                     val key = parameters.indexOfFirst { it.type == "Lcom/instagram/model/direct/DirectThreadKey;" } + 1
                     // Registers are fixed because the code goes first and nothing is live yet.
-                    addInstructionsWithLabels(
+                    addInstructions(
                         0,
                         """
                         move-object/from16 v0, p0
@@ -229,7 +228,7 @@ val hiddenChatsPatch =
             }
 
             MessageNotificationFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static/range {p1 .. p3}, $EXTENSION_CLASS->shouldMuteNotification(Ljava/lang/Object;Ljava/lang/Runnable;Ljava/lang/String;)Z
@@ -245,7 +244,7 @@ val hiddenChatsPatch =
                 badgeType = parameters.first().type
                 stateType = badgeStateType(badgeType)
                 val first = instructions.first()
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {p0, p1}, $EXTENSION_CLASS->onBadge(Ljava/lang/Object;Ljava/lang/Object;)Z

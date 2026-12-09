@@ -12,7 +12,7 @@ import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -54,7 +54,7 @@ val hideReelsVisualSearchPatch =
                 if (state != test.registerB || state == scratch) throw PatchException("Unexpected Reels visual search state")
                 it.method.apply {
                     // Without a state the button is skipped, as Instagram does when it is unavailable.
-                    addInstructionsWithLabels(
+                    addInstructions(
                         check.index,
                         """
                         $PREF_CALL_DESCRIPTOR->hideReelsVisualSearch()Z

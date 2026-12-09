@@ -12,7 +12,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.INSTANTS_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -50,7 +50,7 @@ val instantsSeenPatch =
             // p1 is the media ids; Instagram passes null when it resumes the call, which goes on untouched.
             // A null result reports none, which Instagram handles as a failed report.
             val report = InstantsSeenReportFingerprint.method
-            report.addInstructionsWithLabels(
+            report.addInstructions(
                 0,
                 """
                 if-eqz p1, :instants_seen_report
