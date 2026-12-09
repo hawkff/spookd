@@ -489,12 +489,8 @@
     <string name="spookd_patch_theme">Motyw</string>
     <string name="spookd_patch_settings">Dodaj ustawienia</string>
     <string name="spookd_pause_reels_watch_history">Wstrzymaj historię oglądania rolek</string>
-    <string name="spookd_category_appearance">Wygląd</string>
-    <string name="spookd_category_posts">Posty</string>
     <string name="spookd_hide_reels_comment_bar">Ukryj pasek komentarzy w rolkach</string>
     <string name="spookd_hide_reels_comment_bar_desc">Ukrywa pasek komentarzy na dole rolek</string>
-    <string name="spookd_hidden_chats_unavailable">Nie udało się otworzyć ukrytych czatów</string>
-    <string name="spookd_view_hidden_chats">Wyświetl ukryte czaty</string>
     <string name="spookd_disable_story_swipe_up_reply">Wyłącz szybkie reakcje po przesunięciu w górę</string>
     <string name="spookd_download_file_name_token_download_date">Godzina pobrania</string>
     <string name="spookd_download_file_name_token_download_time">Godzina pobrania</string>

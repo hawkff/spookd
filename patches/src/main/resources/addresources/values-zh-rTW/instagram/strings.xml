@@ -489,7 +489,6 @@
     <string name="spookd_patch_theme">佈景主題</string>
     <string name="spookd_patch_settings">新增設定</string>
     <string name="spookd_pause_reels_watch_history">暫停 Reels 觀看紀錄</string>
-    <string name="spookd_category_appearance">外觀</string>
     <string name="spookd_app_icon">應用程式圖示</string>
     <string name="spookd_app_icon_original">原始</string>
     <string name="spookd_app_icon_custom">自訂圖示</string>
@@ -506,11 +505,8 @@
     <string name="spookd_app_icon_uzo">Uzo</string>
     <string name="spookd_app_icon_ricky">Ricky</string>
     <string name="spookd_app_icon_throwback">懷舊</string>
-    <string name="spookd_category_posts">貼文</string>
     <string name="spookd_hide_reels_comment_bar">隱藏 Reels 留言列</string>
     <string name="spookd_hide_reels_comment_bar_desc">隱藏 Reels 底部的留言列</string>
-    <string name="spookd_hidden_chats_unavailable">無法開啟隱藏的對話</string>
-    <string name="spookd_view_hidden_chats">檢視隱藏的對話</string>
     <string name="spookd_disable_story_swipe_up_reply">停用向上滑動快速表情回覆</string>
     <string name="spookd_download_file_name_token_download_date">下載日期</string>
     <string name="spookd_download_file_name_token_download_time">下載時間</string>

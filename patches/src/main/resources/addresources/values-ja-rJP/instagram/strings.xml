@@ -482,7 +482,6 @@
     <string name="spookd_patch_theme">テーマ</string>
     <string name="spookd_patch_settings">設定を追加</string>
     <string name="spookd_pause_reels_watch_history">リールの視聴履歴を保存しない</string>
-    <string name="spookd_category_appearance">外観</string>
     <string name="spookd_app_icon">アプリアイコン</string>
     <string name="spookd_app_icon_original">	オリジナル</string>
     <string name="spookd_app_icon_custom">カスタムアイコン</string>
@@ -499,11 +498,8 @@
     <string name="spookd_app_icon_uzo">Uzo</string>
     <string name="spookd_app_icon_ricky">Ricky</string>
     <string name="spookd_app_icon_throwback">	レトロ</string>
-    <string name="spookd_category_posts">投稿</string>
     <string name="spookd_hide_reels_comment_bar">リールのコメントバーを非表示</string>
     <string name="spookd_hide_reels_comment_bar_desc">リールの下部にあるコメントバーを非表示にします</string>
-    <string name="spookd_hidden_chats_unavailable">非表示のチャットを開けませんでした</string>
-    <string name="spookd_view_hidden_chats">非表示のチャットを表示</string>
     <string name="spookd_disable_story_swipe_up_reply">上にスワイプしてクイックリアクションを無効化</string>
     <string name="spookd_download_file_name_token_download_date">保存日</string>
     <string name="spookd_download_file_name_token_download_time">保存時刻</string>

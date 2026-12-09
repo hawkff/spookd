@@ -1345,7 +1345,6 @@
     <string name="spookd_rec_flag_55416_1_name" formatted="false">"Heic uploads compression"</string>
     <string name="spookd_rec_flag_55416_1_desc" formatted="false">"Set this to 100 for highest quality of regular heic uploads."</string>
     <string name="spookd_pause_reels_watch_history">Pause Reels watch history</string>
-    <string name="spookd_category_appearance">Appearance</string>
     <string name="spookd_app_icon">App icon</string>
     <string name="spookd_app_icon_original">Original</string>
     <string name="spookd_app_icon_custom">Custom icon</string>
@@ -1362,9 +1361,6 @@
     <string name="spookd_app_icon_uzo">Uzo</string>
     <string name="spookd_app_icon_ricky">Ricky</string>
     <string name="spookd_app_icon_throwback">Throwback</string>
-    <string name="spookd_category_posts">Posts</string>
-    <string name="spookd_hidden_chats_unavailable">Could not open hidden chats</string>
-    <string name="spookd_view_hidden_chats">View hidden chats</string>
     <string name="spookd_disable_story_swipe_up_reply">Disable swipe-up quick reactions</string>
     <string name="spookd_download_file_name_token_download_time">Download time</string>
     <string name="spookd_download_file_name_token_download_timestamp">Download timestamp</string>

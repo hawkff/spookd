@@ -489,7 +489,6 @@
     <string name="spookd_patch_theme">Тема</string>
     <string name="spookd_patch_settings">Додати налаштування</string>
     <string name="spookd_pause_reels_watch_history">Призупинити історію переглядів Reels</string>
-    <string name="spookd_category_appearance">Зовнішній вигляд</string>
     <string name="spookd_app_icon">Значок додатка</string>
     <string name="spookd_app_icon_original">Оригінальний</string>
     <string name="spookd_app_icon_custom">Власний значок</string>
@@ -506,11 +505,8 @@
     <string name="spookd_app_icon_uzo">Uzo</string>
     <string name="spookd_app_icon_ricky">Ricky</string>
     <string name="spookd_app_icon_throwback">Ретро</string>
-    <string name="spookd_category_posts">Дописи</string>
     <string name="spookd_hide_reels_comment_bar">Приховати панель коментарів у Reels</string>
     <string name="spookd_hide_reels_comment_bar_desc">Приховує панель коментарів унизу Reels</string>
-    <string name="spookd_hidden_chats_unavailable">Не вдалося відкрити приховані чати</string>
-    <string name="spookd_view_hidden_chats">Переглянути приховані чати</string>
     <string name="spookd_disable_story_swipe_up_reply">Вимкнути швидкі реакції проведенням угору</string>
     <string name="spookd_download_file_name_token_download_date">Дата завантаження</string>
     <string name="spookd_download_file_name_token_download_time">Час завантаження</string>

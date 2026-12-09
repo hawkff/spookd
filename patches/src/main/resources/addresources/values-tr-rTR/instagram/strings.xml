@@ -489,7 +489,6 @@
     <string name="spookd_patch_theme">Tema</string>
     <string name="spookd_patch_settings">Ayar ekle</string>
     <string name="spookd_pause_reels_watch_history">Reels izleme geçmişini duraklat</string>
-    <string name="spookd_category_appearance">Görünüm</string>
     <string name="spookd_app_icon">Uygulama simgesi</string>
     <string name="spookd_app_icon_original">Orijinal</string>
     <string name="spookd_app_icon_custom">Özel simge</string>
@@ -506,11 +505,8 @@
     <string name="spookd_app_icon_uzo">Uzo</string>
     <string name="spookd_app_icon_ricky">Ricky</string>
     <string name="spookd_app_icon_throwback">Geçmişe Bir Bakış</string>
-    <string name="spookd_category_posts">Gönderiler</string>
     <string name="spookd_hide_reels_comment_bar">Reels yorum çubuğunu gizle</string>
     <string name="spookd_hide_reels_comment_bar_desc">Reels\'in alt kısmındaki yorum çubuğunu gizler</string>
-    <string name="spookd_hidden_chats_unavailable">Gizli sohbetler açılamadı</string>
-    <string name="spookd_view_hidden_chats">Gizli sohbetleri görüntüle</string>
     <string name="spookd_disable_story_swipe_up_reply">Yukarı kaydırma ile hızlı tepkileri devre dışı bırak</string>
     <string name="spookd_download_file_name_token_download_date">İndirme tarihi</string>
     <string name="spookd_download_file_name_token_download_time">İndirme zamanı</string>

@@ -489,7 +489,6 @@
     <string name="spookd_patch_theme">Tema</string>
     <string name="spookd_patch_settings">Añadir ajustes</string>
     <string name="spookd_pause_reels_watch_history">Pausar el historial de Reels vistos</string>
-    <string name="spookd_category_appearance">Apariencia</string>
     <string name="spookd_app_icon">Icono de la app</string>
     <string name="spookd_app_icon_original">Original</string>
     <string name="spookd_app_icon_custom">Icono personalizado</string>
@@ -506,11 +505,8 @@
     <string name="spookd_app_icon_uzo">Uzo</string>
     <string name="spookd_app_icon_ricky">Ricky</string>
     <string name="spookd_app_icon_throwback">Retro</string>
-    <string name="spookd_category_posts">Publicaciones</string>
     <string name="spookd_hide_reels_comment_bar">Ocultar barra de comentarios de Reels</string>
     <string name="spookd_hide_reels_comment_bar_desc">Oculta la barra de comentarios en la parte inferior de Reels</string>
-    <string name="spookd_hidden_chats_unavailable">No se pudieron abrir chats ocultos</string>
-    <string name="spookd_view_hidden_chats">Ver chats ocultos</string>
     <string name="spookd_disable_story_swipe_up_reply">Desactivar las reacciones rápidas deslizando hacia arriba</string>
     <string name="spookd_download_file_name_token_download_date">Fecha de descarga</string>
     <string name="spookd_download_file_name_token_download_time">Hora de descarga</string>

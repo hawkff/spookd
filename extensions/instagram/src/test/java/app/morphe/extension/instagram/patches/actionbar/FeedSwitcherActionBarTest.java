@@ -48,6 +48,8 @@ public class FeedSwitcherActionBarTest {
     public void setUp() {
         context = RuntimeEnvironment.getApplication();
         Utils.setContext(context);
+        // Each test has a new application; cached settings would still follow the previous one.
+        Pref.invalidateCaches();
         Pref.mainFeedActionBarButtons();
         Pref.setFirstTimeSpookd(false);
         bar = new LinearLayout(context);
