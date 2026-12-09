@@ -480,4 +480,6 @@
     <string name="spookd_media_activity">活动</string>
     <string name="spookd_patch_theme">主题</string>
     <string name="spookd_patch_settings">添加设置</string>
+    <string name="spookd_category_appearance">外观</string>
+    <string name="spookd_category_posts">帖子</string>
 </resources>

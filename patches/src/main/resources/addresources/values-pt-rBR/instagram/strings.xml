@@ -488,4 +488,151 @@
     <string name="spookd_media_activity">atividade</string>
     <string name="spookd_patch_theme">Tema</string>
     <string name="spookd_patch_settings">Adicionar configurações</string>
+    <string name="spookd_pause_reels_watch_history">Pausar histórico de Reels assistidos</string>
+    <string name="spookd_category_appearance">Aparência</string>
+    <string name="spookd_app_icon">Ícone do aplicativo</string>
+    <string name="spookd_app_icon_original">Original</string>
+    <string name="spookd_app_icon_custom">Ícone personalizado</string>
+    <string name="spookd_app_icon_kpop">K-pop</string>
+    <string name="spookd_app_icon_floral">Floral</string>
+    <string name="spookd_app_icon_flame">Fire</string>
+    <string name="spookd_app_icon_slime">Slime</string>
+    <string name="spookd_app_icon_neon">Neon</string>
+    <string name="spookd_app_icon_metal">Metal</string>
+    <string name="spookd_app_icon_haruko">Haruko</string>
+    <string name="spookd_app_icon_felipe">Felipe</string>
+    <string name="spookd_app_icon_humberto">Humberto</string>
+    <string name="spookd_app_icon_zipeng">Zipeng</string>
+    <string name="spookd_app_icon_uzo">Uzo</string>
+    <string name="spookd_app_icon_ricky">Ricky</string>
+    <string name="spookd_app_icon_throwback">Throwback</string>
+    <string name="spookd_category_posts">Postagens</string>
+    <string name="spookd_hide_reels_comment_bar">Ocultar barra de comentários Reels</string>
+    <string name="spookd_hide_reels_comment_bar_desc">Oculta a barra de comentários na parte inferior do Reels</string>
+    <string name="spookd_hidden_chats_unavailable">Não foi possível abrir o chats ocultos</string>
+    <string name="spookd_view_hidden_chats">Ver conversas ocultas</string>
+    <string name="spookd_disable_story_swipe_up_reply">Desativar reações rápidas aceleradas</string>
+    <string name="spookd_download_file_name_token_download_date">Data de download</string>
+    <string name="spookd_download_file_name_token_download_time">Tempo de download</string>
+    <string name="spookd_download_file_name_token_download_timestamp">Data de download</string>
+    <string name="spookd_download_file_name_token_post_type">Tipo de postagem</string>
+    <string name="spookd_download_file_name_token_caption">Legenda</string>
+    <string name="spookd_navigation_tab_following">Seguindo</string>
+    <string name="spookd_navigation_tab_favorites">Favoritos</string>
+    <string name="spookd_emoji_font">Fonte Emoji</string>
+    <string name="spookd_pref_add_emoji">Adicionar emoji</string>
+    <string name="spookd_pref_delete_emoji">Excluir emoji</string>
+    <string name="spookd_rec_flags_category_feed_posts">Feed e publicações</string>
+    <string name="spookd_rec_flags_category_search">Pesquisa e Explorar</string>
+    <string name="spookd_rec_flags_category_navigation">Exibição e navegação</string>
+    <string name="spookd_rec_flags_category_video_calls">Chamadas de vídeo</string>
+    <string name="spookd_rec_flags_invalid_decimal">Insira um número decimal finito</string>
+    <string name="spookd_rec_flags_empty_list">Lista vazia</string>
+    <string name="spookd_rec_flag_117613_0_name" formatted="false">"Use um ícone com linhas para o menu de opções"</string>
+    <string name="spookd_rec_flag_59117_1_name" formatted="false">"Desative a adição de notícias aos destaques"</string>
+    <string name="spookd_rec_flag_59117_1_desc" formatted="false">"Desative para permitir o botão Destaque nos stories elegíveis que você publicou"</string>
+    <string name="spookd_rec_flag_102504_0_name" formatted="false">"Ocultar a barra de emojis nos comentários do Reels"</string>
+    <string name="spookd_rec_flag_102504_0_desc" formatted="false">"Aplica-se quando o Reel permanece visível acima dos comentários"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Exibir a sugestão de coleção ao salvar publicações ou Reels"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"Para ocultar o aviso quando você não tiver coleções, desative esta opção e defina o limite de avisos de coleção para 0, se disponível"</string>
+    <string name="spookd_rec_flag_146812_1_name" formatted="false">"Limite de solicitações de coleção quando você não tem coleções"</string>
+    <string name="spookd_rec_flag_146812_1_desc" formatted="false">"Defina como 0 e desative o aviso de coleção para que ele não apareça quando você salvar uma publicação ou um Reel"</string>
+    <string name="spookd_rec_flag_107892_3_name" formatted="false">"Exibir o cartão de áudio no menu da história"</string>
+    <string name="spookd_rec_flag_107892_3_desc" formatted="false">"Desative para ocultar o título da música, o artista e a capa no menu de história"</string>
+    <string name="spookd_rec_flag_101583_3_name" formatted="false">"Exibir sugestões de pesquisa de produtos acima do nome de usuário nos Reels"</string>
+    <string name="spookd_rec_flag_101583_6_name" formatted="false">"Exibir sugestões de busca de produtos no topo dos comentários"</string>
+    <string name="spookd_rec_flag_97046_0_name" formatted="false">"Ocultar Remix e Sequência no menu de reels"</string>
+    <string name="spookd_rec_flag_79665_16_name" formatted="false">"Layout de abas deslizável"</string>
+    <string name="spookd_rec_flag_79665_16_desc" formatted="false">"Selecione Ativar para deslizar para a esquerda ou para a direita entre as abas principais. Selecione Desativar para usar o layout clássico com o botão de mensagens no canto superior direito do feed inicial"</string>
+    <string name="spookd_rec_flag_155747_0_name" formatted="false">"Ícone da aba Reels Alta"</string>
+    <string name="spookd_rec_flag_155747_0_desc" formatted="false">"A disponibilidade depende do layout de navegação"</string>
+    <string name="spookd_rec_flag_109125_1_name" formatted="false">"Espaço livre para telas Ultra HDR"</string>
+    <string name="spookd_rec_flag_109125_1_desc" formatted="false">"Insira um número de 1 a 10000 ou 0 para o modo alternativo do Instagram. O valor 1 desativa o brilho extra da janela."</string>
+    <string name="spookd_rec_flag_64571_4_name" formatted="false">"Probabilidade de exibição de fotos Ultra HDR"</string>
+    <string name="spookd_rec_flag_64571_9_name" formatted="false">"Probabilidade do mapa de ganho fictício Ultra HDR"</string>
+    <string name="spookd_rec_flag_90917_0_name" formatted="false">"Modelos de dispositivos forçados a gravar em SDR"</string>
+    <string name="spookd_rec_flag_90917_0_desc" formatted="false">"Insira a lista de modelos no formato do Instagram. Salve um campo em branco para uma lista vazia ou escolha \"Padrão\" para usar a lista do Instagram."</string>
+    <string name="spookd_rec_flag_141766_2_name" formatted="false">"Chips que não conseguem importar vídeo HDR HEVC"</string>
+    <string name="spookd_rec_flag_141766_2_desc" formatted="false">"Insira a lista de modelos de chips no formato do Instagram. Salve um campo em branco para uma lista vazia ou selecione \"Padrão\" para usar a lista do Instagram."</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Reprodução de vídeo Dolby Vision"</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"Aplica a configuração de reprodução MCR, a substituição do codec Dolby e a configuração Dolby Vision 18."</string>
+    <string name="spookd_rec_flag_45757_49_name" formatted="false">"Desative a renderização de tela HDR para AV1"</string>
+    <string name="spookd_rec_flag_45757_49_desc" formatted="false">"Aplica-se a vídeos reproduzidos com o decodificador dav1d."</string>
+    <string name="spookd_rec_flag_74463_20_name" formatted="false">"Use a relação de brilho HDR para SDR para reprodução de vídeo"</string>
+    <string name="spookd_rec_flag_78165_369_name" formatted="false">"Ignore a configuração do espaço de cores para reprodução de vídeo SDR"</string>
+    <string name="spookd_rec_flag_120903_0_name" formatted="false">"Identifique o HDR para branco super brilhante usando a tag de codificação"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"Captura de vídeo HDR"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"Controla a disponibilidade de captura HDR, a pré-visualização da câmera, o suporte à gama de cores e o codificador HDR da MediaTek."</string>
+    <string name="spookd_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Captura de fotos Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"Aplica-se à câmera do Instagram, incluindo fotos tiradas com a tela de bloqueio."</string>
+    <string name="spookd_rec_flag_64894_3_name" formatted="false">"Edite fotos Ultra HDR para o feed"</string>
+    <string name="spookd_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"Uploads HDR para fotos e vídeos"</string>
+    <string name="spookd_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"Faça upload de fotos em Ultra HDR (JPEG/R) e vídeos em HDR."</string>
+    <string name="spookd_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Correções de compatibilidade com fotos Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"Abrange fotos com múltiplas camadas, renderização de emojis, bitmaps de ganho reciclados e fotos tiradas rapidamente em mensagens diretas."</string>
+    <string name="spookd_rec_flag_63277_7_name" formatted="false">"Mapear tons de vídeo HDR para SDR em mensagens diretas"</string>
+    <string name="spookd_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"Transcodificação de vídeo HLG HDR"</string>
+    <string name="spookd_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"Inclui efeitos de vídeo processados pelo pipeline de edição."</string>
+    <string name="spookd_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"Correções de transcodificação de vídeo HDR"</string>
+    <string name="spookd_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Aplica a correção do Samsung HLG e as correções do gráfico de mídia dinâmico para os fluxos de trabalho do Instagram e de Edições."</string>
+    <string name="spookd_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"Editor de vídeo HDR para Windows"</string>
+    <string name="spookd_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"Define os atributos da janela HDR nos editores de vídeo do Instagram e do Edits."</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Opções de renderização de fotos Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Controla camadas de software, renderização estática e dicas de bitmap."</string>
+    <string name="spookd_rec_flag_64571_5_name" formatted="false">"Largura mínima para tela Ultra HDR"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"Ultra HDR em telas fotográficas"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"Ativa o HDR quando uma tela de fotos é aberta e o mantém ativado nessa tela."</string>
+    <string name="spookd_rec_flag_64571_14_name" formatted="false">"Atraso de ativação do Ultra HDR (milissegundos)"</string>
+    <string name="spookd_rec_flag_110796_92_name" formatted="false">"Detectar imagens HDR no pipeline de imagens Vito"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"Correções de digitalização de imagens HDR"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Aplica-se aos fluxos de trabalho de imagens do Instagram e do Threads. No Instagram 456, também abrange o fluxo de trabalho de imagens do Edits."</string>
+    <string name="spookd_rec_flag_84843_1_name" formatted="false">"Utilize a implementação do mapa de valores do filtro de mapa de ganho"</string>
+    <string name="spookd_rec_flag_97246_11_name" formatted="false">"Miniaturas de vídeo com mapeamento de tons durante a decodificação"</string>
+    <string name="spookd_rec_flag_107411_1_name" formatted="false">"Use a solução da Samsung para conteúdo HDR duplicado no feed"</string>
+    <string name="spookd_rec_flag_107732_12_name" formatted="false">"Inclua capturas de tela HDR em relatórios de erros"</string>
+    <string name="spookd_rec_flag_50359_55_name" formatted="false">"Use a transferência de cores SDR para vídeo ao vivo em óculos"</string>
+    <string name="spookd_rec_flag_127939_11_name" formatted="false">"Exiba o brilho HDR na joia Best of Threads"</string>
+    <string name="spookd_rec_flag_77821_42_name" formatted="false">"Exibir o seletor de qualidade da câmera HDR no pipeline de edição"</string>
+    <string name="spookd_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"Conversão de SDR para HDR em Edições"</string>
+    <string name="spookd_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"Aumenta o brilho da pré-visualização. No Instagram 456, também ativa o filtro de super-resolução no dispositivo."</string>
+    <string name="spookd_rec_flag_87564_59_name" formatted="false">"Grave vídeo SDR com HEVC no pipeline de edição"</string>
+    <string name="spookd_rec_flag_101178_102_name" formatted="false">"Utilize mídia proxy HDR no pipeline de edição"</string>
+    <string name="spookd_rec_flag_117873_23_name" formatted="false">"Permitir HDR durante a interpolação de quadros em câmera lenta (pipeline de edição)"</string>
+    <string name="spookd_rec_flag_141766_3_name" formatted="false">"Ignore as importações HDR HEVC em chips não suportados no pipeline de edições"</string>
+    <string name="spookd_rec_flag_106214_41_name" formatted="false">"Método de mapeamento de tons inverso (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_43_name" formatted="false">"Mapeamento de tons inverso para vídeo I420 (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_48_name" formatted="false">"Modo de exibição HDR (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_49_name" formatted="false">"Modo buffer compatível com HDR (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_51_name" formatted="false">"Pausa no mapeamento de tons inversos em modo picture-in-picture (chamar processador de vídeo)"</string>
+    <string name="spookd_rec_flag_106214_53_name" formatted="false">"Brilho máximo alvo (nits) (consulte o processador de vídeo)"</string>
+    <string name="spookd_rec_flag_106214_54_name" formatted="false">"Suspender o mapeamento de tons inversos em caso de bateria fraca (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_55_name" formatted="false">"Mapeamento de tons inverso durante o compartilhamento de tela (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_59_name" formatted="false">"Modo de passagem de mapeamento de tom inverso (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_64_name" formatted="false">"Ajuste o brilho máximo de acordo com a luz ambiente (consulte o processador de vídeo)"</string>
+    <string name="spookd_rec_flag_106214_65_name" formatted="false">"Brilho máximo alvo no escuro (nits) (consulte o processador de vídeo)"</string>
+    <string name="spookd_rec_flag_106214_67_name" formatted="false">"Limiar de realce em condições de muita luminosidade (%) (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_106214_68_name" formatted="false">"Destaque do teto em condições de pouca luz (%) (chamar processador de vídeo)"</string>
+    <string name="spookd_rec_flag_106214_77_name" formatted="false">"Limitar o mapeamento de tons inversos a dispositivos com capacidade HD (processador de vídeo de chamada)"</string>
+    <string name="spookd_rec_flag_159126_0_name" formatted="false">"Limiar de bateria fraca (%) (mapeador de tom de chamada)"</string>
+    <string name="spookd_rec_flag_159126_1_name" formatted="false">"Nível de bateria para retomar a chamada (%) (mapeador de tom de chamada)"</string>
+    <string name="spookd_rec_flag_159126_2_name" formatted="false">"Modo de exibição HDR (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_159126_3_name" formatted="false">"Modo de passagem de mapeamento de tom inverso (mapeador de tom de chamada)"</string>
+    <string name="spookd_rec_flag_159126_4_name" formatted="false">"Ajuste o brilho máximo à luz ambiente (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_159126_5_name" formatted="false">"Brilho máximo alvo no escuro (nits) (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_159126_6_name" formatted="false">"Mapeamento de tons inverso para vídeo I420 (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_159126_7_name" formatted="false">"Método de mapeamento de tons inverso (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_159126_8_name" formatted="false">"Limitar o mapeamento de tons inversos a dispositivos compatíveis com HD (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_159126_9_name" formatted="false">"Limiar de destaque em condições de muita luminosidade (%) (mapeador de tom de chamada)"</string>
+    <string name="spookd_rec_flag_159126_10_name" formatted="false">"Destaque do teto em condições de pouca luz (%) (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_159126_11_name" formatted="false">"Mapeamento de tom inverso durante o compartilhamento de tela (mapeador de tom de chamada)"</string>
+    <string name="spookd_rec_flag_159126_12_name" formatted="false">"Suspender o mapeamento de tons inversos quando a bateria estiver fraca (chamar o mapeador de tons)"</string>
+    <string name="spookd_rec_flag_159126_13_name" formatted="false">"Brilho máximo alvo (nits) (mapeador de tom de chamada)"</string>
+    <string name="spookd_rec_flag_159126_14_name" formatted="false">"Pausa o mapeamento de tons inversos em modo picture-in-picture (chama o mapeador de tons)"</string>
+    <string name="spookd_rec_flag_159126_15_name" formatted="false">"Modo buffer compatível com HDR (mapeador de tons de chamada)"</string>
+    <string name="spookd_rec_flag_110097_3_name" formatted="false">"Mover o botão de câmera das mensagens diretas para o menu +"</string>
+    <string name="spookd_rec_flag_110097_4_name" formatted="false">"Mover o botão de galeria das mensagens diretas para o menu +"</string>
+    <string name="spookd_rec_flag_110097_4_desc" formatted="false">"O botão de galeria ainda pode aparecer no campo de mensagem quando você responde a uma mensagem específica"</string>
+    <string name="spookd_rec_flag_110097_5_name" formatted="false">"Mover o botão de figurinhas das mensagens diretas para o menu +"</string>
+    <string name="spookd_rec_flag_87754_2_name" formatted="false">"Mostrar a ferramenta de desenho no menu + das mensagens diretas"</string>
+    <string name="spookd_rec_flag_87754_2_desc" formatted="false">"Desative para remover a ferramenta de desenho. O botão + desaparece se o menu ficar vazio"</string>
 </resources>

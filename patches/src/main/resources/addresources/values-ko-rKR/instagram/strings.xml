@@ -488,4 +488,77 @@
     <string name="spookd_media_activity">활동</string>
     <string name="spookd_patch_theme">테마</string>
     <string name="spookd_patch_settings">설정 추가</string>
+    <string name="spookd_pause_reels_watch_history">릴스 시청 기록 일시 중지</string>
+    <string name="spookd_category_appearance">디자인</string>
+    <string name="spookd_app_icon">앱 아이콘</string>
+    <string name="spookd_app_icon_original">원본</string>
+    <string name="spookd_app_icon_custom">사용자 정의 아이콘</string>
+    <string name="spookd_app_icon_kpop">K-Pop</string>
+    <string name="spookd_app_icon_floral">플로럴</string>
+    <string name="spookd_app_icon_flame">파이어</string>
+    <string name="spookd_app_icon_slime">슬라임</string>
+    <string name="spookd_app_icon_neon">네온</string>
+    <string name="spookd_app_icon_metal">메탈</string>
+    <string name="spookd_app_icon_haruko">하루코</string>
+    <string name="spookd_app_icon_felipe">펠리페</string>
+    <string name="spookd_app_icon_humberto">움베르토</string>
+    <string name="spookd_app_icon_zipeng">지펭</string>
+    <string name="spookd_app_icon_uzo">우조</string>
+    <string name="spookd_app_icon_ricky">리키</string>
+    <string name="spookd_app_icon_throwback">추억</string>
+    <string name="spookd_category_posts">게시물</string>
+    <string name="spookd_hide_reels_comment_bar">릴스 댓글바 숨기기</string>
+    <string name="spookd_hide_reels_comment_bar_desc">릴스 하단에서 댓글바를 숨깁니다</string>
+    <string name="spookd_hidden_chats_unavailable">숨겨진 채팅을 열 수 없습니다</string>
+    <string name="spookd_view_hidden_chats">숨겨진 채팅 보기</string>
+    <string name="spookd_disable_story_swipe_up_reply">스와이프 업 빠른 반응 비활성화</string>
+    <string name="spookd_download_file_name_token_download_date">다운로드 날짜</string>
+    <string name="spookd_download_file_name_token_download_time">다운로드 시간</string>
+    <string name="spookd_download_file_name_token_download_timestamp">다운로드 타임스탬프</string>
+    <string name="spookd_download_file_name_token_post_type">게시 유형</string>
+    <string name="spookd_download_file_name_token_caption">자막</string>
+    <string name="spookd_navigation_tab_following">팔로잉</string>
+    <string name="spookd_navigation_tab_favorites">즐겨찾기</string>
+    <string name="spookd_emoji_font">이모지 폰트</string>
+    <string name="spookd_pref_add_emoji">이모지 추가</string>
+    <string name="spookd_pref_delete_emoji">이모지 삭제</string>
+    <string name="spookd_rec_flags_category_feed_posts">피드 및 게시물</string>
+    <string name="spookd_rec_flags_category_search">검색 및 탐색</string>
+    <string name="spookd_rec_flags_category_navigation">디스플레이 및 네비게이션</string>
+    <string name="spookd_rec_flags_category_video_calls">영상 통화</string>
+    <string name="spookd_rec_flags_invalid_decimal">유한 소수를 입력하세요</string>
+    <string name="spookd_rec_flags_empty_list">빈 목록</string>
+    <string name="spookd_rec_flag_117613_0_name" formatted="false">"옵션 메뉴에 줄이 있는 아이콘 사용"</string>
+    <string name="spookd_rec_flag_59117_1_name" formatted="false">"하이라이트에 스토리 추가 비활성화"</string>
+    <string name="spookd_rec_flag_59117_1_desc" formatted="false">"이 플래그를 활성화하면 게시한 스토리 중 하이라이트 기능을 사용할 수 있는 스토리에서 하이라이트 버튼을 허용할 수 있습니다"</string>
+    <string name="spookd_rec_flag_102504_0_name" formatted="false">"릴스 댓글에서 이모지바 숨기기"</string>
+    <string name="spookd_rec_flag_102504_0_desc" formatted="false">"릴스가 댓글 위에 계속 표시될 때 적용됩니다"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"게시물 또는 릴스를 저장할 때 컬렉션 프롬프트 표시"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"컬렉션이 없을 경우에 표시되는 프롬프트를 숨기려면 이 기능을 비활성화하고, 사용할 수 있는 경우 컬렉션 프롬프트 횟수 제한을 0 으로 설정하세요"</string>
+    <string name="spookd_rec_flag_146812_1_name" formatted="false">"컬렉션이 없을 경우에 컬렉션 프롬프트 횟수 제한"</string>
+    <string name="spookd_rec_flag_146812_1_desc" formatted="false">"게시물이나 릴을 저장할 경우 컬렉션 프롬프트가 표시되지 않도록 0 으로 설정하고 비활성화하세요"</string>
+    <string name="spookd_rec_flag_107892_3_name" formatted="false">"스토리 메뉴에 오디오 카드 표시"</string>
+    <string name="spookd_rec_flag_107892_3_desc" formatted="false">"이 플래그를 비활성화하면 스토리 메뉴에서 노래 제목, 아티스트 및 아트워크를 숨길 수 있습니다"</string>
+    <string name="spookd_rec_flag_101583_3_name" formatted="false">"릴스에서 사용자 이름 위에 제품 검색 추천 표시"</string>
+    <string name="spookd_rec_flag_101583_6_name" formatted="false">"댓글 상단에 제품 검색 추천 표시"</string>
+    <string name="spookd_rec_flag_97046_0_name" formatted="false">"메뉴에서 리믹스 및 시퀀스 숨기기"</string>
+    <string name="spookd_rec_flag_79665_16_name" formatted="false">"스와이프 가능한 탭 레이아웃"</string>
+    <string name="spookd_rec_flag_79665_16_desc" formatted="false">"메인 탭 사이를 왼쪽 또는 오른쪽으로 스와이프하려면 '활성화'를 선택하세요. 홈 피드 오른쪽 상단에 메시지 버튼이 있는 기존 레이아웃을 사용하려면 '비활성화'를 선택하세요"</string>
+    <string name="spookd_rec_flag_155747_0_name" formatted="false">"세로형 릴스 탭 아이콘"</string>
+    <string name="spookd_rec_flag_155747_0_desc" formatted="false">"사용 가능 여부는 네비게이션 레이아웃에 따라 다릅니다"</string>
+    <string name="spookd_rec_flag_109125_1_name" formatted="false">"울트라 HDR 디스플레이 여유 공간"</string>
+    <string name="spookd_rec_flag_109125_1_desc" formatted="false">"1-10000 사이의 값을 입력하거나, Instagram 기본 대체 설정을 사용하려면 0을 입력하세요. 값이 1이면 해당 창의 추가 밝기 기능이 비활성화됩니다"</string>
+    <string name="spookd_rec_flag_64571_4_name" formatted="false">"울트라 HDR 사진 표시 확률"</string>
+    <string name="spookd_rec_flag_64571_9_name" formatted="false">"울트라 HDR 더미 게인 맵 생성 확률"</string>
+    <string name="spookd_rec_flag_90917_0_name" formatted="false">"SDR로 강제로 녹화되는 기기 모델"</string>
+    <string name="spookd_rec_flag_90917_0_desc" formatted="false">"Instagram 형식에 맞춰 모델 목록을 입력하세요. 빈 목록으로 설정하려면 입력란을 비워 두고, Instagram의 기본 목록을 사용하려면 '기본값'을 선택하세요"</string>
+    <string name="spookd_rec_flag_141766_2_name" formatted="false">"HDR HEVC 비디오를 가져올 수 없는 칩"</string>
+    <string name="spookd_rec_flag_141766_2_desc" formatted="false">"Instagram 형식에 맞춰 칩 모델 목록을 입력하세요. 빈 목록으로 설정하려면 입력란을 비워 두고, Instagram의 기본 목록을 사용하려면 '기본값'을 선택하세요"</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision 동영상 재생"</string>
+    <string name="spookd_rec_flag_45757_49_name" formatted="false">"AV1에 대한 HDR 캔버스 렌더링 비활성화"</string>
+    <string name="spookd_rec_flag_45757_49_desc" formatted="false">"dav1d 디코더로 재생되는 비디오에 적용됩니다"</string>
+    <string name="spookd_rec_flag_74463_20_name" formatted="false">"동영상 재생 시 HDR-to-SDR 밝기 비율 사용"</string>
+    <string name="spookd_rec_flag_78165_369_name" formatted="false">"SDR 비디오 재생을 위한 색 공간 설정 건너뛰기"</string>
+    <string name="spookd_rec_flag_120903_0_name" formatted="false">"인코딩 태그를 사용하여 슈퍼 화이트용 HDR 식별"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR 동영상 캡처"</string>
 </resources>

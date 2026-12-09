@@ -1295,7 +1295,7 @@ public final class PrivateGalleryActivity {
         /** The download writer copies the item into the download folder, or asks for the folder first. */
         private static DownloadRequest exportRequest(Item item) {
             DownloadRequest request = DownloadUtils.createDownloadRequest(null, item.subFolder, item.fileName, null);
-            request.localSource = () -> GalleryActions.open(item.vault, item.id, item.file);
+            request.localFile = () -> GalleryActions.open(item.vault, item.id, item.file);
             return request;
         }
 

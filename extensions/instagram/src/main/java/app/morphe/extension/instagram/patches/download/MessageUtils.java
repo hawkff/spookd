@@ -9,6 +9,8 @@ package app.morphe.extension.instagram.patches.download;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
+import static app.morphe.extension.instagram.utils.IgStr.str;
+
 import android.content.Context;
 
 import app.morphe.extension.instagram.entity.MessageInfo;

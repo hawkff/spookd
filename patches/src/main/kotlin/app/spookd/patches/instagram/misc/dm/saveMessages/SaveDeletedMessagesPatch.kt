@@ -16,7 +16,9 @@ import app.spookd.patches.instagram.entity.directItem.ReactionWriterFingerprint
 import app.spookd.patches.instagram.entity.directItem.directItemEntity
 import app.spookd.patches.instagram.entity.directItem.jsonKeyFieldFingerprint
 import app.spookd.patches.instagram.entity.directItem.reactionListsFingerprint
+import app.spookd.patches.instagram.entity.mediadata.mediaUrlPatch
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
+import app.spookd.patches.instagram.misc.download.downloadCachePatch
 import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -33,8 +35,8 @@ import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.registersUsed
-import app.morphe.util.addInstructionsAtControlFlowLabel
 import app.morphe.util.findInstructionIndicesReversedOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -49,7 +51,7 @@ val saveDeletedMessagesPatch =
         description = "Captures incoming DMs locally as they arrive from the server and marks them when the sender deletes them.",
         default = true,
     ) {
-        dependsOn(settingsPatch, directItemEntity, userDataEntity)
+        dependsOn(settingsPatch, downloadCachePatch, directItemEntity, userDataEntity, mediaUrlPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {

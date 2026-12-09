@@ -12,7 +12,7 @@ import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
@@ -36,7 +36,7 @@ val disableVideoAutoplayPatch =
 
         execute {
             DisableVideoAutoplayMethodFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $PREF_CALL_DESCRIPTOR->disableVideoAutoplay()Z

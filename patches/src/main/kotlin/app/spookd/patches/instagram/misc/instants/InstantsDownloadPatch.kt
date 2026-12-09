@@ -9,6 +9,7 @@ package app.spookd.patches.instagram.misc.instants
 import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.entity.mediadata.mediaDataEntity
 import app.spookd.patches.instagram.misc.settings.accountSettingsPatch
+import app.spookd.patches.instagram.misc.download.downloadCachePatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.INSTANTS_DESCRIPTOR
@@ -72,7 +73,7 @@ val instantsDownloadPatch = patch(
     name = "Save Instants",
     description = "Retains photos and videos from Instants you view so saved files stay available offline.",
 ) {
-    dependsOn(settingsPatch, accountSettingsPatch, mediaDataEntity)
+    dependsOn(settingsPatch, accountSettingsPatch, downloadCachePatch, mediaDataEntity)
     compatibleWith(COMPATIBILITY_INSTAGRAM)
 
     execute {

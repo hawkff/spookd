@@ -83,7 +83,12 @@ public final class AccountSettings {
             "hidden_chats",
             "hidden_chats_taps",
             "hidden_chats_mute",
-            "hidden_chats_hide_again"
+            "hidden_chats_hide_again",
+            "piko_app_icon",
+            // A settings import parks the flag choices here until the flag store has them.
+            "piko_backup_recommended_flags_v3",
+            "piko_backup_typed_flags",
+            "piko_flags_restore_id"
     ));
 
     enum Action { NONE, ADOPT, SWAP }
@@ -132,12 +137,24 @@ public final class AccountSettings {
         }
     }
 
-    /** Replaces the live file with an imported one, which the account active after the restart takes over. */
-    public static synchronized boolean replaceLiveFile(File source, File destination) {
-        boolean replaced = replaceUnderMarker(AccountSettings::adoptLiveFile, () -> source.renameTo(destination),
-                AccountSettings::clearAdoptMarker);
-        if (replaced) Pref.invalidateCaches();
-        return replaced;
+    /** A settings restore that writes the live file through its preferences editor. */
+    public interface LiveSettingsRestore {
+        void run() throws Exception;
+    }
+
+    /** Restores imported settings into the live file, which the account active after the restart takes over. */
+    public static synchronized boolean restoreLiveSettings(LiveSettingsRestore restore) {
+        boolean restored = replaceUnderMarker(AccountSettings::adoptLiveFile, () -> {
+            try {
+                restore.run();
+                return true;
+            } catch (Exception e) {
+                logFailure("restoreLiveSettings failure", e);
+                return false;
+            }
+        }, AccountSettings::clearAdoptMarker);
+        if (restored) Pref.invalidateCaches();
+        return restored;
     }
 
     /** Replaces only once the marker is on disk, and takes the marker back if either step fails. */

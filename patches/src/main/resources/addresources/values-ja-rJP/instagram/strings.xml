@@ -481,4 +481,151 @@
     <string name="spookd_media_activity">アクティビティ</string>
     <string name="spookd_patch_theme">テーマ</string>
     <string name="spookd_patch_settings">設定を追加</string>
+    <string name="spookd_pause_reels_watch_history">リールの視聴履歴を保存しない</string>
+    <string name="spookd_category_appearance">外観</string>
+    <string name="spookd_app_icon">アプリアイコン</string>
+    <string name="spookd_app_icon_original">	オリジナル</string>
+    <string name="spookd_app_icon_custom">カスタムアイコン</string>
+    <string name="spookd_app_icon_kpop">	K-POP</string>
+    <string name="spookd_app_icon_floral">	フローラル</string>
+    <string name="spookd_app_icon_flame">炎</string>
+    <string name="spookd_app_icon_slime">スライム</string>
+    <string name="spookd_app_icon_neon">ネオン</string>
+    <string name="spookd_app_icon_metal">	メタル</string>
+    <string name="spookd_app_icon_haruko">	Haruko</string>
+    <string name="spookd_app_icon_felipe">Felipe</string>
+    <string name="spookd_app_icon_humberto">	Humberto</string>
+    <string name="spookd_app_icon_zipeng">Zipeng</string>
+    <string name="spookd_app_icon_uzo">Uzo</string>
+    <string name="spookd_app_icon_ricky">Ricky</string>
+    <string name="spookd_app_icon_throwback">	レトロ</string>
+    <string name="spookd_category_posts">投稿</string>
+    <string name="spookd_hide_reels_comment_bar">リールのコメントバーを非表示</string>
+    <string name="spookd_hide_reels_comment_bar_desc">リールの下部にあるコメントバーを非表示にします</string>
+    <string name="spookd_hidden_chats_unavailable">非表示のチャットを開けませんでした</string>
+    <string name="spookd_view_hidden_chats">非表示のチャットを表示</string>
+    <string name="spookd_disable_story_swipe_up_reply">上にスワイプしてクイックリアクションを無効化</string>
+    <string name="spookd_download_file_name_token_download_date">保存日</string>
+    <string name="spookd_download_file_name_token_download_time">保存時刻</string>
+    <string name="spookd_download_file_name_token_download_timestamp">保存日時</string>
+    <string name="spookd_download_file_name_token_post_type">投稿の種類</string>
+    <string name="spookd_download_file_name_token_caption">キャプション</string>
+    <string name="spookd_navigation_tab_following">フォロー中</string>
+    <string name="spookd_navigation_tab_favorites">お気に入り</string>
+    <string name="spookd_emoji_font">絵文字フォント</string>
+    <string name="spookd_pref_add_emoji">絵文字フォントを追加</string>
+    <string name="spookd_pref_delete_emoji">絵文字フォントを削除</string>
+    <string name="spookd_rec_flags_category_feed_posts">フィードと投稿</string>
+    <string name="spookd_rec_flags_category_search">	検索と発見タブ</string>
+    <string name="spookd_rec_flags_category_navigation">画面表示とナビゲーション</string>
+    <string name="spookd_rec_flags_category_video_calls">ビデオ通話</string>
+    <string name="spookd_rec_flags_invalid_decimal">有限の数値を入力してください</string>
+    <string name="spookd_rec_flags_empty_list">空のリスト</string>
+    <string name="spookd_rec_flag_117613_0_name" formatted="false">"横線のメニューアイコン"</string>
+    <string name="spookd_rec_flag_59117_1_name" formatted="false">"ストーリーズのハイライトへの追加を無効化"</string>
+    <string name="spookd_rec_flag_59117_1_desc" formatted="false">"「無効」を選ぶと、自分が投稿したストーリーズのうち、ハイライトに追加できるものに「ハイライト」ボタンが表示されます"</string>
+    <string name="spookd_rec_flag_102504_0_name" formatted="false">"リールのコメント入力欄の上にある絵文字バーを非表示"</string>
+    <string name="spookd_rec_flag_102504_0_desc" formatted="false">"コメント欄の上にリールが表示される画面で有効です"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"	投稿やリールの保存時にコレクションの案内を表示"</string>
+    <string name="spookd_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"コレクションがないときに案内を非表示にするには、この設定を無効にしてください。表示回数の上限も設定できる場合は、0にしてください"</string>
+    <string name="spookd_rec_flag_146812_1_name" formatted="false">"	コレクションがないときの案内の表示回数上限"</string>
+    <string name="spookd_rec_flag_146812_1_desc" formatted="false">"この値を「0」に設定し、コレクションの案内を「無効」にすると、投稿やリールを保存するときに案内が表示されなくなります"</string>
+    <string name="spookd_rec_flag_107892_3_name" formatted="false">"ストーリーメニューのオーディオカードを表示"</string>
+    <string name="spookd_rec_flag_107892_3_desc" formatted="false">"無効にすると、ストーリーメニューの曲名・アーティスト名・ジャケット画像を非表示にします"</string>
+    <string name="spookd_rec_flag_101583_3_name" formatted="false">"リールの投稿者名の上に商品検索の候補を表示"</string>
+    <string name="spookd_rec_flag_101583_6_name" formatted="false">"コメント欄の先頭に商品検索候補を表示"</string>
+    <string name="spookd_rec_flag_97046_0_name" formatted="false">"リールメニューの「リミックス」と「シーケンス」を非表示"</string>
+    <string name="spookd_rec_flag_79665_16_name" formatted="false">"スワイプ式のタブレイアウト"</string>
+    <string name="spookd_rec_flag_79665_16_desc" formatted="false">"有効にすると、左右にスワイプしてメインタブを切り替えられます。無効にすると、ホーム画面の右上にメッセージボタンがある古いUIに戻ります"</string>
+    <string name="spookd_rec_flag_155747_0_name" formatted="false">"縦長のリールタブアイコン"</string>
+    <string name="spookd_rec_flag_155747_0_desc" formatted="false">"ナビゲーションバーのレイアウトによっては動作しない場合があります"</string>
+    <string name="spookd_rec_flag_109125_1_name" formatted="false">"Ultra HDR表示の輝度倍率"</string>
+    <string name="spookd_rec_flag_109125_1_desc" formatted="false">"1～10000の値を入力してください。0でInstagramの既定値を使います。1にすると、この画面の輝度を引き上げません。"</string>
+    <string name="spookd_rec_flag_64571_4_name" formatted="false">"写真をUltra HDRで表示する確率"</string>
+    <string name="spookd_rec_flag_64571_9_name" formatted="false">"Ultra HDRでダミーのゲインマップを使う確率"</string>
+    <string name="spookd_rec_flag_90917_0_name" formatted="false">"常にSDRで撮影する端末モデル"</string>
+    <string name="spookd_rec_flag_90917_0_desc" formatted="false">"Instagramの形式で端末モデルの一覧を入力してください。空欄で保存すると一覧が空になります。「デフォルト」を選ぶとInstagramの一覧を使います。"</string>
+    <string name="spookd_rec_flag_141766_2_name" formatted="false">"HDRのHEVC動画を読み込めないチップ"</string>
+    <string name="spookd_rec_flag_141766_2_desc" formatted="false">"Instagramの形式でチップの型番の一覧を入力してください。空欄で保存すると一覧が空になります。「デフォルト」を選ぶとInstagramの一覧を使います。"</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision動画の再生"</string>
+    <string name="spookd_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"MCRの再生設定、Dolbyコーデックの上書き、Dolby Visionの構成18を適用します。"</string>
+    <string name="spookd_rec_flag_45757_49_name" formatted="false">"AV1のHDRキャンバス描画を無効にする"</string>
+    <string name="spookd_rec_flag_45757_49_desc" formatted="false">"dav1dデコーダーで再生する動画に適用します。"</string>
+    <string name="spookd_rec_flag_74463_20_name" formatted="false">"動画再生にHDRとSDRの輝度比を使う"</string>
+    <string name="spookd_rec_flag_78165_369_name" formatted="false">"SDR動画の再生時に色空間の設定をスキップする"</string>
+    <string name="spookd_rec_flag_120903_0_name" formatted="false">"スーパーホワイト用のHDR判定にエンコーディングタグを使う"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR動画の撮影"</string>
+    <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"HDR撮影の可否、カメラのプレビュー、色範囲のサポート、MediaTekのHDRエンコーダーを制御します。"</string>
+    <string name="spookd_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR写真の撮影"</string>
+    <string name="spookd_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"ロック画面からの撮影を含め、Instagramのカメラに適用します。"</string>
+    <string name="spookd_rec_flag_64894_3_name" formatted="false">"フィード用のUltra HDR写真を編集する"</string>
+    <string name="spookd_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"写真とリールのHDR投稿"</string>
+    <string name="spookd_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"写真はUltra HDR（JPEG/R）、リールはHDRで投稿します。"</string>
+    <string name="spookd_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Ultra HDR写真の互換性修正"</string>
+    <string name="spookd_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"複数のプレーンを持つ写真、絵文字の描画、解放済みのゲインマップ画像、ダイレクトメッセージで素早く撮影した写真に関する問題を修正します。"</string>
+    <string name="spookd_rec_flag_63277_7_name" formatted="false">"ダイレクトメッセージのHDR動画をSDRにトーンマッピングする"</string>
+    <string name="spookd_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"HLG方式のHDR動画の変換"</string>
+    <string name="spookd_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"Editsで処理する動画エフェクトにも適用します。"</string>
+    <string name="spookd_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"HDR動画の変換に関する修正"</string>
+    <string name="spookd_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Samsung端末のHLG処理と、InstagramおよびEditsの動的メディアグラフに関する問題を修正します。"</string>
+    <string name="spookd_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"動画編集画面のHDR表示"</string>
+    <string name="spookd_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"InstagramとEditsの動画編集画面にHDR用のウィンドウ属性を設定します。"</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Ultra HDR写真の描画設定"</string>
+    <string name="spookd_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"ソフトウェアレイヤー、静的描画、ビットマップのヒントを制御します。"</string>
+    <string name="spookd_rec_flag_64571_5_name" formatted="false">"Ultra HDRで表示する最小幅"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"写真画面のUltra HDR表示"</string>
+    <string name="spookd_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"写真画面を開いたときにHDRを有効にし、その画面では有効な状態を保ちます。"</string>
+    <string name="spookd_rec_flag_64571_14_name" formatted="false">"Ultra HDRを有効にするまでの時間（ミリ秒）"</string>
+    <string name="spookd_rec_flag_110796_92_name" formatted="false">"Vitoの画像処理でHDR画像を検出する"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR画像のスキャンに関する修正"</string>
+    <string name="spookd_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"InstagramとThreadsの画像処理に適用します。Instagram 456ではEditsの画像処理にも適用します。"</string>
+    <string name="spookd_rec_flag_84843_1_name" formatted="false">"ゲインマップフィルターに値マップ方式を使う"</string>
+    <string name="spookd_rec_flag_97246_11_name" formatted="false">"デコード時に動画のサムネイルをトーンマッピングする"</string>
+    <string name="spookd_rec_flag_107411_1_name" formatted="false">"Samsung端末でフィードのHDRコンテンツが重複する問題を修正する"</string>
+    <string name="spookd_rec_flag_107732_12_name" formatted="false">"不具合報告にHDRスクリーンショットを含める"</string>
+    <string name="spookd_rec_flag_50359_55_name" formatted="false">"メガネ型端末からのライブ映像にSDRの伝達特性を使う"</string>
+    <string name="spookd_rec_flag_127939_11_name" formatted="false">"「Best of Threads」の宝石にHDRのきらめきを表示する"</string>
+    <string name="spookd_rec_flag_77821_42_name" formatted="false">"EditsのカメラにHDR画質の選択項目を表示する"</string>
+    <string name="spookd_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"EditsでのSDRからHDRへの変換"</string>
+    <string name="spookd_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"プレビューの輝度を引き上げます。Instagram 456では、端末上で動作する超解像フィルターも有効にします。"</string>
+    <string name="spookd_rec_flag_87564_59_name" formatted="false">"EditsでSDR動画をHEVC形式で撮影する"</string>
+    <string name="spookd_rec_flag_101178_102_name" formatted="false">"EditsでHDRのプロキシメディアを使う"</string>
+    <string name="spookd_rec_flag_117873_23_name" formatted="false">"Editsのスローモーション用フレーム補間でHDRを許可する"</string>
+    <string name="spookd_rec_flag_141766_3_name" formatted="false">"Editsで非対応チップへのHDR HEVC動画の読み込みをスキップする"</string>
+    <string name="spookd_rec_flag_106214_41_name" formatted="false">"逆トーンマッピング方式（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_43_name" formatted="false">"I420動画の逆トーンマッピング（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_48_name" formatted="false">"HDR表示モード（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_49_name" formatted="false">"HDR対応バッファーモード（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_51_name" formatted="false">"ピクチャーインピクチャー中に逆トーンマッピングを一時停止する（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_53_name" formatted="false">"目標ピーク輝度（ニト）（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_54_name" formatted="false">"バッテリー残量が少ないときに逆トーンマッピングを一時停止する（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_55_name" formatted="false">"画面共有中の逆トーンマッピング（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_59_name" formatted="false">"逆トーンマッピングのパススルーモード（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_64_name" formatted="false">"周囲の明るさに合わせてピーク輝度を調整する（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_65_name" formatted="false">"暗い環境での目標ピーク輝度（ニト）（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_67_name" formatted="false">"明るい環境でのハイライトのしきい値（%）（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_68_name" formatted="false">"暗い環境でのハイライトの上限（%）（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_106214_77_name" formatted="false">"逆トーンマッピングをHD対応端末に限定する（通話映像プロセッサー）"</string>
+    <string name="spookd_rec_flag_159126_0_name" formatted="false">"低残量と判定するバッテリー残量（%）（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_1_name" formatted="false">"処理を再開するバッテリー残量（%）（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_2_name" formatted="false">"HDR表示モード（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_3_name" formatted="false">"逆トーンマッピングのパススルーモード（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_4_name" formatted="false">"周囲の明るさに合わせてピーク輝度を調整する（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_5_name" formatted="false">"暗い環境での目標ピーク輝度（ニト）（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_6_name" formatted="false">"I420動画の逆トーンマッピング（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_7_name" formatted="false">"逆トーンマッピング方式（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_8_name" formatted="false">"逆トーンマッピングをHD対応端末に限定する（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_9_name" formatted="false">"明るい環境でのハイライトのしきい値（%）（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_10_name" formatted="false">"暗い環境でのハイライトの上限（%）（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_11_name" formatted="false">"画面共有中の逆トーンマッピング（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_12_name" formatted="false">"バッテリー残量が少ないときに逆トーンマッピングを一時停止する（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_13_name" formatted="false">"目標ピーク輝度（ニト）（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_14_name" formatted="false">"ピクチャーインピクチャー中に逆トーンマッピングを一時停止する（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_159126_15_name" formatted="false">"HDR対応バッファーモード（通話用トーンマッパー）"</string>
+    <string name="spookd_rec_flag_110097_3_name" formatted="false">"DMのカメラボタンを「＋」メニューに移動"</string>
+    <string name="spookd_rec_flag_110097_4_name" formatted="false">"DMのギャラリーボタンを「＋」メニューに移動"</string>
+    <string name="spookd_rec_flag_110097_4_desc" formatted="false">"特定のメッセージに返信するときは、入力欄にもギャラリーボタンが表示される場合があります"</string>
+    <string name="spookd_rec_flag_110097_5_name" formatted="false">"DMのスタンプボタンを「＋」メニューに移動"</string>
+    <string name="spookd_rec_flag_87754_2_name" formatted="false">"	DMの「＋」メニューにお絵描きツールを表示"</string>
+    <string name="spookd_rec_flag_87754_2_desc" formatted="false">"「無効」を選ぶと、お絵描きツールが非表示になります。ほかに項目がなければ「＋」ボタンも非表示になります"</string>
 </resources>

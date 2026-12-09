@@ -6,6 +6,8 @@
 
 package app.morphe.extension.instagram.settings;
 
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
+import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
 
 import app.morphe.extension.instagram.patches.location.FakePlaces;
@@ -55,6 +57,10 @@ public class SettingsStatus {
     public static void markEarlierStoriesSeen() { markEarlierStoriesSeen = true; }
     public static boolean advanceStory = false;
     public static void advanceStory() { advanceStory = true; }
+    public static boolean pauseReelsWatchHistory = false;
+    public static void pauseReelsWatchHistory() {
+        pauseReelsWatchHistory = true;
+    }
     public static boolean viewLiveAnonymously = false;
     public static void viewLiveAnonymously() {
         viewLiveAnonymously = true;
@@ -91,7 +97,7 @@ public class SettingsStatus {
         FakePlaces.preload();
     }
     public static boolean ghostSection() {
-        return (viewStoriesAnonymously || viewLiveAnonymously || disableScreenshotDetection || disableTypingStatus || viewDmAnonymously || markAsReadAfterReply || keepSeenLocally || fakeLocation);
+        return (viewStoriesAnonymously || pauseReelsWatchHistory || viewLiveAnonymously || disableScreenshotDetection || disableTypingStatus || viewDmAnonymously || markAsReadAfterReply || keepSeenLocally || fakeLocation);
     }
 
     //DM section
@@ -136,6 +142,10 @@ public class SettingsStatus {
     public static void disableStoryFlipping() {
         disableStoryFlipping = true;
     }
+    public static boolean disableStorySwipeUpReply = false;
+    public static void disableStorySwipeUpReply() {
+        disableStorySwipeUpReply = true;
+    }
     public static boolean loopStory = false;
     public static void loopStory() {
         loopStory = true;
@@ -159,7 +169,7 @@ public class SettingsStatus {
     public static boolean storyStickerVideos = false;
     public static void storyStickerVideos() { storyStickerVideos = true; }
     public static boolean storySection() {
-        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos);
+        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos);
     }
 
     //Links section.
@@ -296,15 +306,16 @@ public class SettingsStatus {
     public static boolean hideCounts = false;
     public static void hideCounts() { hideCounts = true; }
     public static boolean distractionFreeSection() {
-        return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
+        return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
                 || hideCommentEmojiBar || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
                 || hideRecentSearches || squareExploreGrid || hideReelsCommentBar || hideChatBlendButton || hideInboxInstants || hideReelsTabHeader
                 || restoreAccountSearch || hideMuse || hideCounts || hideMetaPromotions || hideAudioUnavailableToast);
     }
 
-    //Misc section.
     public static boolean changeLikeAnimation = false;
     public static void changeLikeAnimation() { changeLikeAnimation = true; }
+    public static boolean changeAppIcon = false;
+    public static void changeAppIcon() { changeAppIcon = true; }
     public static boolean followBackIndicator = false;
     public static void followBackIndicator() { followBackIndicator = true; }
     public static boolean followListNonFollowerBadge = false;
@@ -412,12 +423,14 @@ public class SettingsStatus {
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean disableAppHaptics = false;
     public static void disableAppHaptics() { disableAppHaptics = true; }
-    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || customFont || keepOtherAudio);}
+    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || fontSection() || keepOtherAudio);}
 
     //Font section.
     public static boolean customFont = false;
     public static void customFont() { customFont = true; }
-    public static boolean fontSection(){ return customFont; }
+    public static boolean customEmojiFont = false;
+    public static void customEmojiFont() { customEmojiFont = true; }
+    public static boolean fontSection(){ return customFont || customEmojiFont; }
 
     //Download section.
     public static boolean downloadMedia = false;
@@ -442,7 +455,7 @@ public class SettingsStatus {
     public static void downloadVoiceMessage() { downloadVoiceMessage = true; }
     public static boolean downloadWithExternalDownloader = false;
     public static void downloadWithExternalDownloader() { downloadWithExternalDownloader = true; }
-    public static boolean downloadSection(){return (SettingsStatus.downloadMedia || saveMediaCommentButton || SettingsStatus.downloadWithExternalDownloader || instantsDownload);}
+    public static boolean downloadSection(){return (SettingsStatus.downloadMedia || saveMediaCommentButton || downloadVoiceMessage || SettingsStatus.downloadWithExternalDownloader || instantsDownload);}
 
     //Instants Section
     public static boolean instantsDownload = false;
@@ -466,7 +479,12 @@ public class SettingsStatus {
 
     //Navigation Section
     public static boolean hideNavigationButtons = false;
-    public static void hideNavigationButtons() { hideNavigationButtons = true; }
+    public static void hideNavigationButtons() {
+        // Registering the callback during navigation patch initialization avoids an extra Instagram startup hook.
+        if (!hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
+        hideNavigationButtons = true;
+    }
+
     public static boolean floatingTabBar = false;
     public static void floatingTabBar() { floatingTabBar = true; }
     public static boolean swipeBetweenTabs = false;
@@ -528,6 +546,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_pip_for_videos"), SettingsStatus.pipForVideos);
         FLAGS.put(str("spookd_keep_other_audio"), SettingsStatus.keepOtherAudio);
         FLAGS.put(str("spookd_add_by_link"), SettingsStatus.addByLink);
+        FLAGS.put(str("spookd_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         FLAGS.put(str("spookd_unlimited_replays"),SettingsStatus.unlimitedReplaysOnEphemeralMedia);
         FLAGS.put(str("spookd_disable_disappearing_messages_gesture"), SettingsStatus.disableDisappearingMessagesGesture);
         FLAGS.put(str("spookd_send_keyboard_gifs"), SettingsStatus.sendKeyboardGifs);
@@ -539,6 +558,7 @@ public class SettingsStatus {
 
         FLAGS.put(str("spookd_customise_story_timestamp"),SettingsStatus.customiseStoryTimestamp);
         FLAGS.put(str("spookd_disable_story_flipping"),SettingsStatus.disableStoryFlipping);
+        FLAGS.put(str("spookd_disable_story_swipe_up_reply"), SettingsStatus.disableStorySwipeUpReply);
         FLAGS.put(str("spookd_loop_story"),SettingsStatus.loopStory);
         FLAGS.put(str("spookd_hide_story_follow_button"),SettingsStatus.hideStoryFollowButton);
         FLAGS.put(str("spookd_view_story_mentions"),SettingsStatus.viewStoryMentions);
@@ -580,6 +600,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_disable_discover_people"),SettingsStatus.disableDiscoverPeople);
         FLAGS.put(str("spookd_customise_story_ring_size"),SettingsStatus.customiseStoryRingSize);
 
+        FLAGS.put(str("spookd_app_icon"), SettingsStatus.changeAppIcon);
         FLAGS.put(str("spookd_change_like_animation"),SettingsStatus.changeLikeAnimation);
         FLAGS.put(str("spookd_inbox_lock"),SettingsStatus.inboxLock);
         FLAGS.put(str("spookd_hidden_chats"),SettingsStatus.hiddenChats);
@@ -627,6 +648,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_view_live_anonymously"),SettingsStatus.viewLiveAnonymously);
         FLAGS.put(str("spookd_view_stories_anonymously"),SettingsStatus.viewStoriesAnonymously);
         FLAGS.put(str("spookd_fake_location"), SettingsStatus.fakeLocation);
+        FLAGS.put(str("spookd_pause_reels_watch_history"), SettingsStatus.pauseReelsWatchHistory);
         FLAGS.put(str("spookd_instants_title"),SettingsStatus.instantsDownload);
         FLAGS.put(str("spookd_patch_instants_seen"), SettingsStatus.instantsSeen);
         FLAGS.put(str("spookd_disable_instants_creation"), SettingsStatus.disableInstantsCreation);
@@ -645,6 +667,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_category_filter_content"),SettingsStatus.storyFilters);
         FLAGS.put(str("spookd_category_rec_flags"),SettingsStatus.recommendedFlags);
         FLAGS.put(str("spookd_custom_font"),SettingsStatus.customFont);
+        FLAGS.put(str("spookd_emoji_font"),SettingsStatus.customEmojiFont);
 
     }
 

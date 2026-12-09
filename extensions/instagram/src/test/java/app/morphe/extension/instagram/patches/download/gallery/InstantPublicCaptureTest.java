@@ -131,7 +131,7 @@ public final class InstantPublicCaptureTest {
         releases.add(release);
         Result result = new Result(2);
         DownloadRequest first = request("first.jpg", result);
-        first.localSource = () -> {
+        first.localFile = () -> {
             fetching.countDown();
             if (!release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw new IOException("Timed out");
             return new ByteArrayInputStream(BYTES);
@@ -190,7 +190,7 @@ public final class InstantPublicCaptureTest {
         Result repeated = new Result(1);
         DownloadRequest second = request("saved.jpg", repeated);
         AtomicInteger sourceCalls = new AtomicInteger();
-        second.localSource = () -> {
+        second.localFile = () -> {
             sourceCalls.incrementAndGet();
             throw new IOException("Expired source must not be opened");
         };
@@ -245,7 +245,7 @@ public final class InstantPublicCaptureTest {
         DownloadHistory.instance = testHistory;
         DownloadRequest request = new DownloadRequest("https://example.com/retry.jpg", null, "retry.jpg");
         request.quiet = true;
-        request.localSource = () -> new ByteArrayInputStream(BYTES);
+        request.localFile = () -> new ByteArrayInputStream(BYTES);
         long epoch = GalleryStore.captureEpoch();
         DownloadRequest.PublicationGuard guard = publication -> store.publishCapture(epoch, publication);
         request.publicationGuard = guard;
@@ -324,7 +324,7 @@ public final class InstantPublicCaptureTest {
         DownloadRequest request = new DownloadRequest(null, null, name);
         request.quiet = true;
         request.conflictPolicy = DownloadRequest.ConflictPolicy.SKIP;
-        request.localSource = () -> new ByteArrayInputStream(BYTES);
+        request.localFile = () -> new ByteArrayInputStream(BYTES);
         request.publicationGuard = publication -> store.publishCapture(epoch, publication);
         request.tracker = result;
         return request;

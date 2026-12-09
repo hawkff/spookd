@@ -36,7 +36,6 @@ public class Settings {
     public static final BooleanSetting HIDE_META_AI = new BooleanSetting("hide_meta_ai", true, REQUIRED);
     public static final BooleanSetting DEVELOPER_OPTIONS = new BooleanSetting("enable_developer_options", false, NOT_REQUIRED);
     public static final BooleanSetting DIRECTLY_OPEN_METACONFIG = new BooleanSetting("directly_open_metaconfig",true, NOT_REQUIRED);
-    public static final BooleanSetting DISABLE_DISCOVER_PEOPLE = new BooleanSetting("disable_discover_people", true, REQUIRED);
     public static final BooleanSetting LIMIT_FOLLOWING_FEED = new BooleanSetting("limit_following_feed", false, REQUIRED);
     public static final BooleanSetting HIDE_FEED_POSTS = new BooleanSetting("hide_feed_posts", false, REQUIRED);
     public static final BooleanSetting TURN_ON_ALL_GHOST_MODES = new BooleanSetting("turn_on_all_ghost_modes", false, NOT_REQUIRED);
@@ -48,6 +47,7 @@ public class Settings {
     public static final BooleanSetting ADVANCE_STORY_ON_MARK_SEEN = new BooleanSetting("advance_story_on_mark_seen", false, NOT_REQUIRED);
     public static final BooleanSetting ADVANCE_STORY_ON_LIKE = new BooleanSetting("advance_story_on_like", false, NOT_REQUIRED);
     public static final BooleanSetting ADVANCE_STORY_ON_REPLY = new BooleanSetting("advance_story_on_reply", false, NOT_REQUIRED);
+    public static final BooleanSetting PAUSE_REELS_WATCH_HISTORY = new BooleanSetting("pause_reels_watch_history", false, NOT_REQUIRED);
     public static final BooleanSetting VIEW_LIVE_ANONYMOUSLY = new BooleanSetting("view_live_anonymously", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_SCREENSHOT_DETECTION = new BooleanSetting("disable_screenshot_detection", false, NOT_REQUIRED);
     public static final BooleanSetting VIEW_DM_ANONYMOUSLY = new BooleanSetting("view_dm_anonymously", false, NOT_REQUIRED);
@@ -106,6 +106,7 @@ public class Settings {
     public static final BooleanSetting DISABLE_REELS_TAB_REFRESH = new BooleanSetting("disable_reels_tab_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting VIEW_STORY_MENTIONS = new BooleanSetting("view_story_mentions", true, REQUIRED);
     public static final BooleanSetting DISABLE_STORY_FLIPPING = new BooleanSetting("disable_story_flipping", false, NOT_REQUIRED);
+    public static final BooleanSetting DISABLE_STORY_SWIPE_UP_REPLY = new BooleanSetting("disable_story_swipe_up_reply", false, NOT_REQUIRED);
     public static final BooleanSetting LOOP_STORY = new BooleanSetting("loop_story", false, NOT_REQUIRED);
     public static final BooleanSetting MUTE_STORIES = new BooleanSetting("mute_stories", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_STORY_FOLLOW_BUTTON = new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
@@ -122,12 +123,14 @@ public class Settings {
     public static final BooleanSetting EPHEMERAL_MEDIA_CAPTION = new BooleanSetting("ephemeral_media_caption", false, NOT_REQUIRED);
     public static final BooleanSetting STOP_VISUAL_MESSAGE_AUTO_ADVANCE = new BooleanSetting("stop_visual_message_auto_advance", false, NOT_REQUIRED);
     public static final BooleanSetting MARK_VISUAL_MESSAGES_SEEN_MANUALLY = new BooleanSetting("mark_visual_messages_seen_manually", false, NOT_REQUIRED);
-    public static final BooleanSetting HIDE_LIKES = new BooleanSetting("hide_likes", false, REQUIRED);
-    public static final BooleanSetting HIDE_SHARE_BUTTON = new BooleanSetting("hide_share_button", false, NOT_REQUIRED);
-    public static final StringSetting HIDE_SAVE_BUTTON_SURFACES = new StringSetting("hide_save_button_surfaces", "", NOT_REQUIRED);
-    // Pre-per-surface key; migrated once to the surfaces selection in Pref.
-    public static final BooleanSetting HIDE_SAVE_BUTTONS_LEGACY = new BooleanSetting("hide_save_buttons", false, NOT_REQUIRED);
-    public static final BooleanSetting HIDE_RESHARE_BUTTON = new BooleanSetting("hide_reshare_button", false, NOT_REQUIRED);
+    public static final ButtonLocationSetting HIDE_LIKE_BUTTON_SURFACES =
+            new ButtonLocationSetting("hide_like_button_surfaces", "hide_likes", REQUIRED, true);
+    public static final ButtonLocationSetting HIDE_SHARE_BUTTON_SURFACES =
+            new ButtonLocationSetting("hide_share_button_surfaces", "hide_share_button", NOT_REQUIRED, true);
+    public static final ButtonLocationSetting HIDE_SAVE_BUTTON_SURFACES =
+            new ButtonLocationSetting("hide_save_button_surfaces", "hide_save_buttons", NOT_REQUIRED, false);
+    public static final ButtonLocationSetting HIDE_RESHARE_BUTTON_SURFACES =
+            new ButtonLocationSetting("hide_reshare_button_surfaces", "hide_reshare_button", NOT_REQUIRED, false);
     // "likes", "comments", "reposts", "shares", "saves"; Instagram keeps liked-by text it built until restart.
     public static final StringSetting HIDE_COUNTS = new StringSetting("hide_counts", "", REQUIRED);
     public static final BooleanSetting INBOX_LOCK = new BooleanSetting("inbox_lock", false, REQUIRED);
@@ -139,6 +142,7 @@ public class Settings {
     public static final StringSetting HIDDEN_CHATS_HIDE_AGAIN = new StringSetting("hidden_chats_hide_again", "background", NOT_REQUIRED);
     public static final BooleanSetting PIN_RECIPIENTS = new BooleanSetting("pin_recipients", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON = new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
+    public static final BooleanSetting HIDE_REELS_COMMENT_BAR = new BooleanSetting("hide_reels_comment_bar", false, NOT_REQUIRED);
     public static final BooleanSetting IMPROVE_IMAGE_VIEWING = new BooleanSetting("improve_image_viewing", false, REQUIRED);
     public static final BooleanSetting RESUME_REELS_AFTER_SCROLLING = new BooleanSetting("resume_reels_after_scrolling", false, NOT_REQUIRED);
     public static final BooleanSetting PLAYBACK_SPEED_CONTROLS = new BooleanSetting("playback_speed_controls", true, REQUIRED);
@@ -250,7 +254,6 @@ public class Settings {
     public static final BooleanSetting HIDE_FRIENDS_MAP = new BooleanSetting("hide_friends_map", false, REQUIRED);
     public static final BooleanSetting HIDE_RECENT_SEARCHES = new BooleanSetting("hide_recent_searches", false, NOT_REQUIRED);
     public static final BooleanSetting SQUARE_EXPLORE_GRID = new BooleanSetting("square_explore_grid", false, REQUIRED);
-    public static final BooleanSetting HIDE_REELS_COMMENT_BAR = new BooleanSetting("hide_reels_comment_bar", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_CHAT_BLEND_BUTTON = new BooleanSetting("hide_chat_blend_button", false, REQUIRED);
     public static final BooleanSetting HIDE_INBOX_INSTANTS = new BooleanSetting("hide_inbox_instants", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_REELS_TAB_HEADER = new BooleanSetting("hide_reels_tab_header", false, REQUIRED);
@@ -309,4 +312,9 @@ public class Settings {
             "spookd_request_feature",
             "spookd_gallery_backup"
     )));
+
+    public static BooleanSetting hideSuggestedAccounts() {
+        // Only the dedicated patch hides accounts by default.
+        return new BooleanSetting("disable_discover_people", SettingsStatus.disableDiscoverPeople, REQUIRED);
+    }
 }

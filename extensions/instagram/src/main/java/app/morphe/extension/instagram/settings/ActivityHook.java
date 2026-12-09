@@ -308,7 +308,8 @@ public class ActivityHook {
         if (bundleKey.equals("spookd_export_dev_overrides") || bundleKey.equals("spookd_export_pref")) {
             launchType = LAUNCH_TYPE_BACKUP;
         } else if (bundleKey.equals("spookd_import_dev_overrides") || bundleKey.equals("spookd_import_id_mapping")
-                || bundleKey.equals("spookd_import_pref") || bundleKey.equals("spookd_pref_add_font")) {
+                || bundleKey.equals("spookd_import_pref") || bundleKey.equals("spookd_pref_add_font")
+                || bundleKey.equals("spookd_pref_add_emoji")) {
             launchType = LAUNCH_TYPE_RESTORE;
         } else if (bundleKey.equals("spookd_download_set_path")) {
             launchType = LAUNCH_TYPE_FOLDER_PICKER;

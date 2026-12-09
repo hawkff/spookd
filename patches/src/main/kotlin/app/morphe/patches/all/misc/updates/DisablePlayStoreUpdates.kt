@@ -37,7 +37,6 @@ import app.morphe.patcher.patch.InstallerType
 import app.morphe.patcher.patch.PatchAvailability
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
-import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.matchAllMethodIndicesForEach
 import app.morphe.patcher.util.returnEarly
 import com.android.tools.smali.dexlib2.Opcode
@@ -89,6 +88,11 @@ internal val disablePlayStoreUpdatesPatch = patch(
 
         val logger by lazy { Logger.getLogger(this::class.java.name) }
 
+        // The extension class must read the real version code, otherwise the hooks call themselves.
+        // R8 can move the reads into synthetic classes (such as
+        // DisablePlayStoreUpdatesPatch$$ExternalSyntheticApiModelOutline0), so exclude those too.
+        val extensionClassPrefix = EXTENSION_CLASS.removeSuffix(";")
+
         Fingerprint(
             filters = listOf(
                 fieldAccess(
@@ -97,7 +101,7 @@ internal val disablePlayStoreUpdatesPatch = patch(
                 )
             ),
             custom = { _, classDef ->
-                !classDef.type.startsWith("Lapp/morphe/extension")
+                !classDef.type.startsWith(extensionClassPrefix)
             }
         ).matchAllMethodIndicesForEach(requireMatches = false) { index ->
             val instruction = this.getInstruction<TwoRegisterInstruction>(index)
@@ -106,26 +110,11 @@ internal val disablePlayStoreUpdatesPatch = patch(
             val moveResultIndex = index + 1
 
             if (moveResultRegister >= 16) {
-                val provider = getFreeRegisterProvider(
-                    moveResultIndex,
-                    moveResultRegister,
-                    packageInfoRegister
-                )
-                if (!provider.hasFreeRegisters()) {
-                    logger.warning("Method does not have enough free registers, version code may not be overridden for: $this")
-                    return@matchAllMethodIndicesForEach
-                }
-                val free = provider.getFreeRegister()
-                if (free >= 16) {
-                    logger.warning("No 4-bit register available, version code may not be overridden for: $this")
-                    return@matchAllMethodIndicesForEach
-                }
-
                 addInstruction(
                     moveResultIndex,
                     """
-                        move-result v$free
-                        move/from16 v$moveResultRegister, v$free
+                        move-result t0
+                        move/from16 v$moveResultRegister, t0
                     """
                 )
             } else {
@@ -152,7 +141,7 @@ internal val disablePlayStoreUpdatesPatch = patch(
                 )
             ),
             custom = { _, classDef ->
-                !classDef.type.startsWith("Lapp/morphe/extension")
+                !classDef.type.startsWith(extensionClassPrefix)
             }
         ).matchAllMethodIndicesForEach(requireMatches = false) { index ->
             if (getInstruction(index + 1).opcode != Opcode.MOVE_RESULT_WIDE) {
