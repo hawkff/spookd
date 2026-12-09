@@ -22,7 +22,11 @@ import android.view.ViewParent;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.lang.reflect.Field;
 import java.time.ZoneId;
 import java.util.List;
@@ -389,18 +393,34 @@ public class DownloadUtils {
             );
             if (mediaType == MediaType.IMAGE && mediaData.isVideo()) {
                 request.readDashIndexes = mediaData.getDashIndexReader();
-                request.firstFrameVideo = () -> openCachedCoverVideo(mediaData, request);
+                boolean single = mediaInfo.getCarouselSize() == 1;
+                String shortcode = mediaData.getShortcode();
+                request.firstFrameVideo = () -> openCoverVideo(mediaData, request, single, shortcode);
             }
             enqueueDownload(context, request);
         }
     }
 
-    private static InputStream openCachedCoverVideo(MediaData media, DownloadRequest request) throws Exception {
-        if (!media.isFirstFrameCover()) return null;
+    /**
+     * For download as image of a video: a larger picture of a single post found by its shortcode replaces
+     * the cover, and a first-frame cover's video above that size is opened, Instagram's cached copy first,
+     * else the largest rendition over the network. Runs on the download thread.
+     */
+    private static InputStream openCoverVideo(MediaData media, DownloadRequest request, boolean single,
+                                              String shortcode) throws Exception {
         MediaInterface cover = media.getBestImage();
-        if (cover == null) return null;
-        long coverPixels = (long) cover.getWidth() * cover.getHeight();
-        if (coverPixels <= 0) return null;
+        // A picture lookup by shortcode addresses a post, never a carousel's child.
+        MediaPicture picture = single && shortcode != null
+                ? MediaPicture.largerThan(shortcode, cover == null ? 0 : cover.shortSide()) : null;
+        if (picture != null) {
+            if (request.url != null && !request.url.trim().isEmpty()) {
+                request.fallbackSources.add(0, new DownloadRequest.Source(request.url, null));
+            }
+            request.url = picture.url;
+        }
+        long coverPixels = picture != null ? (long) picture.width * picture.height
+                : cover == null ? 0 : (long) cover.getWidth() * cover.getHeight();
+        if (coverPixels <= 0 || !media.isFirstFrameCover()) return null;
         request.firstFrameMinPixels = coverPixels;
 
         List<VideoVariant> variants = new ArrayList<>();
@@ -409,17 +429,45 @@ public class DownloadUtils {
         variants.addAll(media.getDashVideos());
         long threshold = (long) (coverPixels * (1 + MediaData.ROUNDING_TOLERANCE));
         Set<String> seen = new HashSet<>();
+        String largest = null;
+        long largestPixels = threshold;
         for (VideoResolution resolution : VideoResolution.group(variants)) {
             for (VideoVariant candidate : resolution.getCandidates()) {
                 Integer width = candidate.getWidth(), height = candidate.getHeight();
                 if (width == null || height == null || (long) width * height <= threshold) continue;
                 String url = candidate.getUrl();
-                if (!seen.add(url)) continue;
+                if (url == null || !seen.add(url)) continue;
                 InputStream video = InstagramVideoCache.openTrack(url, request.dashIndex(url));
                 if (video != null) return video;
+                if ((long) width * height > largestPixels) {
+                    largest = url;
+                    largestPixels = (long) width * height;
+                }
             }
         }
-        return null;
+        return largest == null ? null : openVideo(largest);
+    }
+
+    private static InputStream openVideo(String url) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            connection.setConnectTimeout(15_000);
+            connection.setReadTimeout(30_000);
+            InputStream input = connection.getInputStream();
+            return new FilterInputStream(input) {
+                @Override
+                public void close() throws IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        connection.disconnect();
+                    }
+                }
+            };
+        } catch (IOException | RuntimeException e) {
+            connection.disconnect();
+            throw e;
+        }
     }
 
     private static DownloadRequest buildMediaRequest(
