@@ -488,7 +488,8 @@ public class MediaDownloader {
             return;
         }
         boolean ranked = !request.qualitySources.isEmpty();
-        List<DownloadRequest.Source> sources = ranked ? request.sourcesByNetworkCost() : legacySources(request);
+        List<DownloadRequest.Source> sources = ranked
+                ? withFinalFallback(request, request.sourcesByNetworkCost(), null) : legacySources(request);
         if (sources.isEmpty()) throw new IOException("No available download source");
         Map<String, File> staged = new HashMap<>();
         try {
@@ -511,7 +512,8 @@ public class MediaDownloader {
                         return true;
                     });
                     if (!staged.isEmpty()) {
-                        List<DownloadRequest.Source> next = request.sourcesByNetworkCost(new HashSet<>(remaining), staged.keySet());
+                        List<DownloadRequest.Source> next = withFinalFallback(request,
+                                request.sourcesByNetworkCost(new HashSet<>(remaining), staged.keySet()), remaining);
                         if (next.isEmpty()) throw e;
                         remaining.clear();
                         remaining.addAll(next);
@@ -522,6 +524,19 @@ public class MediaDownloader {
         } finally {
             for (File file : staged.values()) deleteCacheFile(file);
         }
+    }
+
+    /**
+     * Ranked renditions, then {@link DownloadRequest#fallbackUrl} as the last try, so an automatic download still
+     * saves the complete progressive file when every ranked rendition fails. Null {@code allowed} allows it.
+     */
+    private static List<DownloadRequest.Source> withFinalFallback(DownloadRequest request,
+                                                                  List<DownloadRequest.Source> ranked,
+                                                                  List<DownloadRequest.Source> allowed) {
+        if (request.fallbackUrl == null || request.fallbackUrl.trim().isEmpty()) return ranked;
+        DownloadRequest.Source fallback = new DownloadRequest.Source(request.fallbackUrl, null);
+        if ((allowed == null || allowed.contains(fallback)) && !ranked.contains(fallback)) ranked.add(fallback);
+        return ranked;
     }
 
     private static List<DownloadRequest.Source> legacySources(DownloadRequest request) {

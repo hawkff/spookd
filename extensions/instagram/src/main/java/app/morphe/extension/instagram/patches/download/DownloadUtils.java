@@ -460,7 +460,10 @@ public class DownloadUtils {
                 || (mediaType.equals(MediaType.ANY) && childMediaData.isVideo());
         String fileName = fallbackFileName;
         String variantTag = variant == null ? null : variant.getVariantTag();
+        // An automatic download keeps the complete progressive file as its last try; a chosen resolution does not.
+        String progressiveUrl = null;
         if (isVideo && variant == null) {
+            progressiveUrl = childMediaData.getMediaLink();
             List<VideoResolution> resolutions = DownloadSources.videoResolutions(childMediaData);
             if (!resolutions.isEmpty()) variant = resolutions.get(0);
         }
@@ -527,6 +530,9 @@ public class DownloadUtils {
             request.readDashIndexes = childMediaData.getDashIndexReader();
             request.audioToAacLc = Pref.dashAudioAacLc();
             DownloadSources.addVideoSources(request, childMediaData, variant);
+            if (progressiveUrl != null && !progressiveUrl.trim().isEmpty() && !progressiveUrl.equals(mediaUrl)) {
+                request.fallbackUrl = progressiveUrl;
+            }
         } else if (variant instanceof ImageResolution) {
             List<String> urls = ((ImageResolution) variant).getCandidateUrls();
             for (int i = 1; i < urls.size(); i++) {
