@@ -69,6 +69,10 @@ public interface AudioMediaInterface {
                 request.qualitySources.add(new DownloadRequest.Source(url, null));
             }
         });
+        // The original file stays the last try when every higher-bitrate rendition fails.
+        if (request.url != null && !request.url.isEmpty() && request.fallbackUrl == null) {
+            request.fallbackUrl = request.url;
+        }
     }
 
     private static long cachedAudioBitrate(DownloadRequest request, String url) {
