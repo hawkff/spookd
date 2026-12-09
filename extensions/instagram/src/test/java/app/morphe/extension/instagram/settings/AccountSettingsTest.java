@@ -112,6 +112,31 @@ public class AccountSettingsTest {
     }
 
     @Test
+    public void aFailureAfterTheImportedSettingsAreSavedKeepsTheMarkerAndStopsSwaps() {
+        Map<String, Object> accounts = new HashMap<>();
+        assertTrue(AccountSettings.restoreUnderMarker(() -> accounts.put("adopt_live_file", true) == null,
+                settingsCommitted -> {
+                    settingsCommitted.run();
+                    throw new java.io.IOException("Could not finish restoring recommended flags");
+                }, () -> accounts.remove("adopt_live_file")));
+        assertEquals(map("adopt_live_file", true), accounts);
+        assertTrue(AccountSettings.liveFileReplaced);
+        // The imported owner differs from the account that becomes current; its settings must not be parked.
+        assertEquals(AccountSettings.Action.NONE, AccountSettings.action("exported", "current", true, false));
+    }
+
+    @Test
+    public void aFailureBeforeTheImportedSettingsAreSavedLeavesNoMarker() {
+        Map<String, Object> accounts = new HashMap<>();
+        assertFalse(AccountSettings.restoreUnderMarker(() -> accounts.put("adopt_live_file", true) == null,
+                settingsCommitted -> { throw new java.io.IOException("Invalid backup"); },
+                () -> accounts.remove("adopt_live_file")));
+        assertTrue(accounts.isEmpty());
+        assertFalse(AccountSettings.liveFileReplaced);
+        assertEquals(AccountSettings.Action.SWAP, AccountSettings.action("1", "2", false, false));
+    }
+
+    @Test
     public void sessionEventAfterReplacementChangesNothing() {
         assertTrue(AccountSettings.replaceUnderMarker(() -> true, () -> true, () -> {}));
         assertEquals(AccountSettings.Action.NONE, AccountSettings.action(null, "1", true, false));

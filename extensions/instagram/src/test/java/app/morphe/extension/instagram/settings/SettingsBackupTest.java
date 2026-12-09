@@ -57,6 +57,23 @@ public class SettingsBackupTest {
     }
 
     @Test
+    public void restoreReportsTheSavedSettingsBeforeTheirFlagChoices() throws Exception {
+        settings.edit().clear().putBoolean("dark", true).commit();
+        flags.edit().clear().putString("1::0", "enable").commit();
+        ByteArrayOutputStream backup = new ByteArrayOutputStream();
+        SettingsBackup.write(context, backup);
+        settings.edit().clear().commit();
+        flags.edit().clear().commit();
+        boolean[] savedBeforeFlags = {false};
+
+        SettingsBackup.restore(context, new ByteArrayInputStream(backup.toByteArray()),
+                () -> savedBeforeFlags[0] = settings.getBoolean("dark", false) && !flags.contains("1::0"));
+
+        assertEquals(true, savedBeforeFlags[0]);
+        assertEquals("enable", flags.getString("1::0", null));
+    }
+
+    @Test
     public void upgradeAfterRestoringOnOlderVersionKeepsTypedAndNewerChoices() throws Exception {
         settings.edit().putString("piko_backup_typed_flags", "{\"90917::0\":\"string:42\"}").commit();
         flags.edit().putString("1::0", "disable").commit();

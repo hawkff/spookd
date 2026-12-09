@@ -177,9 +177,9 @@ public class RestorePrefFragment extends Fragment {
                 // A pending apply() would otherwise overwrite the restored settings before the restart.
                 SharedPref.flush();
                 File picked = tempFile;
-                if (!AccountSettings.restoreLiveSettings(() -> {
+                if (!AccountSettings.restoreLiveSettings(settingsCommitted -> {
                     try (InputStream in = new FileInputStream(picked)) {
-                        SettingsBackup.restore(ctx, in);
+                        SettingsBackup.restore(ctx, in, settingsCommitted);
                     }
                 })) {
                     throw new IOException("Could not restore settings");

@@ -137,24 +137,33 @@ public final class AccountSettings {
         }
     }
 
-    /** A settings restore that writes the live file through its preferences editor. */
+    /** A settings restore that writes the live file and calls {@code settingsCommitted} once it is saved. */
     public interface LiveSettingsRestore {
-        void run() throws Exception;
+        void run(Runnable settingsCommitted) throws Exception;
     }
 
-    /** Restores imported settings into the live file, which the account active after the restart takes over. */
+    /**
+     * Restores imported settings into the live file, which the account active after the restart takes over.
+     * True once the settings are saved, even if a later step such as restoring flag choices failed.
+     */
     public static synchronized boolean restoreLiveSettings(LiveSettingsRestore restore) {
-        boolean restored = replaceUnderMarker(AccountSettings::adoptLiveFile, () -> {
+        boolean restored = restoreUnderMarker(AccountSettings::adoptLiveFile, restore, AccountSettings::clearAdoptMarker);
+        if (restored) Pref.invalidateCaches();
+        return restored;
+    }
+
+    /** Keeps the marker, and stops account swaps, once the imported settings are live. */
+    static boolean restoreUnderMarker(BooleanSupplier setMarker, LiveSettingsRestore restore, Runnable clearMarker) {
+        boolean[] committed = {false};
+        return replaceUnderMarker(setMarker, () -> {
             try {
-                restore.run();
+                restore.run(() -> committed[0] = true);
                 return true;
             } catch (Exception e) {
                 logFailure("restoreLiveSettings failure", e);
-                return false;
+                return committed[0];
             }
-        }, AccountSettings::clearAdoptMarker);
-        if (restored) Pref.invalidateCaches();
-        return restored;
+        }, clearMarker);
     }
 
     /** Replaces only once the marker is on disk, and takes the marker back if either step fails. */

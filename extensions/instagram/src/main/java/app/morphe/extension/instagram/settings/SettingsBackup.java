@@ -110,6 +110,11 @@ public final class SettingsBackup {
     }
 
     public static synchronized void restore(Context context, InputStream in) throws Exception {
+        restore(context, in, () -> {});
+    }
+
+    /** {@code settingsCommitted} runs once the settings are saved, before their flag choices are. */
+    public static synchronized void restore(Context context, InputStream in, Runnable settingsCommitted) throws Exception {
         SharedPreferences settings = context.getSharedPreferences(Constants.SPOOKD_SETTINGS, Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = settings.edit().clear();
         XmlPullParser xml = Xml.newPullParser();
@@ -145,15 +150,16 @@ public final class SettingsBackup {
         boolean hasFlags = names.contains(FLAG_SNAPSHOT);
         if (names.contains(EXTENDED_FLAGS) && !hasFlags) throw new IOException("Missing flag snapshot");
         if (hasFlags) editor.putString(FLAG_SNAPSHOT, choices.toString());
-        commitSettings(context, editor, hasFlags);
+        commitSettings(context, editor, hasFlags, settingsCommitted);
     }
 
     public static synchronized void reset(Context context) throws IOException, JSONException {
         SharedPreferences settings = context.getSharedPreferences(Constants.SPOOKD_SETTINGS, Context.MODE_PRIVATE);
-        commitSettings(context, settings.edit().clear().putString(FLAG_SNAPSHOT, "{}"), true);
+        commitSettings(context, settings.edit().clear().putString(FLAG_SNAPSHOT, "{}"), true, () -> {});
     }
 
-    private static void commitSettings(Context context, SharedPreferences.Editor editor, boolean hasFlagSnapshot)
+    private static void commitSettings(Context context, SharedPreferences.Editor editor, boolean hasFlagSnapshot,
+                                       Runnable settingsCommitted)
             throws IOException, JSONException {
         if (hasFlagSnapshot) {
             editor.putString(RESTORE_ID, UUID.randomUUID().toString());
@@ -161,6 +167,7 @@ public final class SettingsBackup {
             finishPendingFlagRestore(context);
         }
         if (!editor.commit()) throw new IOException("Could not save settings");
+        settingsCommitted.run();
         finishPendingFlagRestore(context);
     }
 
