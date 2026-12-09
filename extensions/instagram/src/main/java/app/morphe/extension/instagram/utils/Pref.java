@@ -138,7 +138,7 @@ public class Pref {
     }
 
     public static boolean pauseReelsWatchHistory() {
-        return SharedPref.getBooleanPref(Settings.PAUSE_REELS_WATCH_HISTORY) || getTurnOnAllGhostModes();
+        return on(Settings.PAUSE_REELS_WATCH_HISTORY) || getTurnOnAllGhostModes();
     }
 
     public static boolean disableScreenshotDetection() {
@@ -853,7 +853,7 @@ public class Pref {
     }
 
     public static boolean disableStorySwipeUpReply() {
-        return SharedPref.getBooleanPref(Settings.DISABLE_STORY_SWIPE_UP_REPLY);
+        return on(Settings.DISABLE_STORY_SWIPE_UP_REPLY);
     }
 
     public static boolean loopStory() {

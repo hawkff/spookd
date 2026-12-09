@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
+import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.shared.Logger;
 
 /**
@@ -72,8 +73,9 @@ public final class EmojiFont {
         }
     }
 
-    /** The emoji font, loaded on first use. It only changes on a restart. */
+    /** The emoji font, loaded on first use. It only changes on a restart. None while features are off. */
     private static Typeface typeface() {
+        if (SafeStartup.featuresOff()) return null;
         if (!loaded) {
             synchronized (EmojiFont.class) {
                 if (!loaded) {
