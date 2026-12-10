@@ -236,7 +236,7 @@ public class DownloadRequest {
     // Each run starts RUNNING; a cancel and the download thread's move to saving race on one compare-and-set.
     private final AtomicInteger runState = new AtomicInteger();
     // The connection the running attempt reads from, so a cancel can disconnect a stalled read.
-    volatile HttpURLConnection connection;
+    private volatile HttpURLConnection connection;
 
     /**
      * Any thread: stops the running request before it saves anything; false when it is already saving its
@@ -263,8 +263,18 @@ public class DownloadRequest {
         runState.set(RUNNING);
     }
 
-    void throwIfCancelled() throws Cancelled {
+    public void throwIfCancelled() throws Cancelled {
         if (cancelled()) throw new Cancelled();
+    }
+
+    /**
+     * Download thread: a cancel from now on disconnects {@code reading}; null when the read ended. Throws when it was
+     * cancelled already, so a cancel either sees the connection or is seen here. Call again once it connected: a
+     * disconnect before then may do nothing.
+     */
+    public void readingFrom(HttpURLConnection reading) throws Cancelled {
+        connection = reading;
+        if (reading != null) throwIfCancelled();
     }
 
     /** Download thread, right before the finished file is saved: from here on a cancel does nothing. */

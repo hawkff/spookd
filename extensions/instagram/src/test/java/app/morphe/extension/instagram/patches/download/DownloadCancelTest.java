@@ -1,5 +1,6 @@
 package app.morphe.extension.instagram.patches.download;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -25,6 +26,9 @@ import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -74,6 +78,48 @@ public final class DownloadCancelTest {
             // The read timeout is 30 seconds, so ending sooner means the read was disconnected.
             assertTrue("Download ended", ended.await(5, TimeUnit.SECONDS));
             assertCancelledWithoutAFile();
+        }
+    }
+
+    @Test(timeout = 30_000)
+    public void cancellingAStalledCoverFetchDisconnectsItAndFetchesNothingElse() throws Exception {
+        try (ServerSocket server = new ServerSocket(0)) {
+            CountDownLatch bodyStarted = new CountDownLatch(1);
+            List<String> paths = Collections.synchronizedList(new ArrayList<>());
+            Thread responses = new Thread(() -> {
+                try {
+                    while (true) {
+                        Socket socket = server.accept();
+                        socket.setSoTimeout(5000);
+                        BufferedReader input = new BufferedReader(
+                                new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                        paths.add(input.readLine().split(" ")[1]);
+                        for (String line; (line = input.readLine()) != null && !line.isEmpty(); ) {}
+                        // The cover's body has no length and stalls; it ends only when the connection closes.
+                        socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nhello"
+                                .getBytes(StandardCharsets.US_ASCII));
+                        socket.getOutputStream().flush();
+                        bodyStarted.countDown();
+                    }
+                } catch (Exception ignored) {
+                    // The test closed the server.
+                }
+            });
+            responses.setDaemon(true);
+            responses.start();
+            String base = "http://127.0.0.1:" + server.getLocalPort();
+            DownloadRequest request = request(base + "/cover.jpg");
+            request.firstFrameVideo = () -> DownloadUtils.openVideo(request, base + "/video.mp4");
+            new MediaDownloader(RuntimeEnvironment.getApplication()).enqueue(request);
+            assertTrue(bodyStarted.await(10, TimeUnit.SECONDS));
+            Thread.sleep(300);
+
+            assertTrue(request.cancel());
+
+            // The read timeout is 30 seconds, so ending sooner means the cover fetch was disconnected.
+            assertTrue("Download ended", ended.await(5, TimeUnit.SECONDS));
+            assertCancelledWithoutAFile();
+            assertEquals(Collections.singletonList("/video.mp4"), paths);
         }
     }
 

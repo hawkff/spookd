@@ -412,6 +412,7 @@ public class DownloadUtils {
         // A picture lookup by shortcode addresses a post, never a carousel's child.
         MediaPicture picture = single && shortcode != null
                 ? MediaPicture.largerThan(shortcode, cover == null ? 0 : cover.shortSide()) : null;
+        request.throwIfCancelled();
         if (picture != null) promoteCover(request, picture.url);
         long coverPixels = picture != null ? (long) picture.width * picture.height
                 : cover == null ? 0 : (long) cover.getWidth() * cover.getHeight();
@@ -440,7 +441,7 @@ public class DownloadUtils {
                 }
             }
         }
-        return largest == null ? null : openVideo(largest);
+        return largest == null ? null : openVideo(request, largest);
     }
 
     /** Saves {@code pictureUrl} first, then the original cover and its peers. */
@@ -453,23 +454,28 @@ public class DownloadUtils {
         request.sameResolutionFallbacks = 0;
     }
 
-    private static InputStream openVideo(String url) throws IOException {
+    /** Opens {@code url} for {@code request}'s cover; cancelling the request disconnects it until it is closed. */
+    static InputStream openVideo(DownloadRequest request, String url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
+            request.readingFrom(connection);
             connection.setConnectTimeout(15_000);
             connection.setReadTimeout(30_000);
             InputStream input = connection.getInputStream();
+            request.throwIfCancelled();
             return new FilterInputStream(input) {
                 @Override
                 public void close() throws IOException {
                     try {
                         super.close();
                     } finally {
+                        request.readingFrom(null);
                         connection.disconnect();
                     }
                 }
             };
         } catch (IOException | RuntimeException e) {
+            request.readingFrom(null);
             connection.disconnect();
             throw e;
         }
