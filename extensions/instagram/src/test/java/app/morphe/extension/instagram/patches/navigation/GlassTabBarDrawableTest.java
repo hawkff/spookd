@@ -6,7 +6,10 @@ import static org.junit.Assert.assertSame;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.View;
 
 import org.junit.Test;
@@ -38,6 +41,20 @@ public final class GlassTabBarDrawableTest {
 
         GlassTabBarDrawable.repaintActivePills(false);
         assertEquals(instagramColor, pill.getColor().getDefaultColor());
+    }
+
+    @Test
+    public void glassChangesRepaintTheHighlightInsideInstagramsContainers() {
+        GradientDrawable pill = new GradientDrawable();
+        GlassTabBarDrawable.paintActivePill(pill, 0xff25292e, false);
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{pill});
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_selected}, layer);
+
+        GlassTabBarDrawable.repaintActivePills(true);
+
+        assertEquals(Color.argb(36, 255, 255, 255),
+                ((GradientDrawable) layer.getDrawable(0)).getColor().getDefaultColor());
     }
 
     @Test
