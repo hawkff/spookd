@@ -55,8 +55,8 @@ final class DownloadDuplicates {
 
     /**
      * Main thread: hands {@code requests} to {@code enqueue}. Under {@link #SKIP_DOWNLOADED} a background thread
-     * first drops the ones saved before, then the rest are enqueued on the main thread and a skip shows a message
-     * with Open.
+     * first drops the ones saved before or downloading now, then the rest are enqueued on the main thread; a skip
+     * of a saved one shows a message with Open, of a downloading one a toast.
      */
     static void enqueue(List<DownloadRequest> requests, Consumer<List<DownloadRequest>> enqueue) {
         if (!SKIP_DOWNLOADED.equals(SharedPref.getStringPref(Settings.DOWNLOAD_CONFLICT_POLICY))) {
@@ -66,15 +66,34 @@ final class DownloadDuplicates {
         Utils.runOnBackgroundThread(() -> {
             List<DownloadRequest> fresh = new ArrayList<>();
             DownloadHistory.Saved firstSkipped = null;
+            boolean downloading = false;
             for (DownloadRequest request : requests) {
+                // Claimed first: a download that ends meanwhile has recorded its file before it lets go.
+                if (!DownloadHistory.claim(request)) {
+                    downloading = true;
+                    continue;
+                }
                 DownloadHistory.Saved saved = DownloadHistory.savedBefore(request);
-                if (saved == null) fresh.add(request);
-                else if (firstSkipped == null) firstSkipped = saved;
+                if (saved == null) {
+                    fresh.add(request);
+                } else {
+                    DownloadHistory.release(request);
+                    if (firstSkipped == null) firstSkipped = saved;
+                }
             }
             DownloadHistory.Saved skipped = firstSkipped;
+            boolean inProgress = downloading;
             Utils.runOnMainThread(() -> {
-                if (!fresh.isEmpty()) enqueue.accept(fresh);
+                try {
+                    if (!fresh.isEmpty()) enqueue.accept(fresh);
+                } catch (RuntimeException e) {
+                    // Never queued, so never ended: let a later tap try again.
+                    for (DownloadRequest request : fresh) DownloadHistory.release(request);
+                    Logger.printException(() -> "Could not queue the downloads", e);
+                    Utils.showToastShort(str("spookd_download_failed_media"));
+                }
                 if (skipped != null) showSkipped(skipped);
+                else if (inProgress) Utils.showToastShort(str("spookd_download_media_in_progress"));
             });
         });
     }

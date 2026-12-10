@@ -953,7 +953,8 @@ public class DownloadUtils {
 
     /**
      * {@code item} is what the download history and, while it is enabled, the private gallery keep;
-     * a null one saves to the download folder without a history row.
+     * a null one saves to the download folder without a history row, and a file it saves over no longer counts as
+     * the media rows recorded there.
      */
     public static DownloadRequest createDownloadRequest(String url, String subFolder, String fileName, GalleryItem item) {
         return createDownloadRequest(url, subFolder, fileName, item, null, null);
@@ -974,6 +975,8 @@ public class DownloadUtils {
                 request.privateTarget = Gallery.target(item, subFolder, fileName, request.conflictPolicy,
                         history::savedToGallery);
             }
+        } else {
+            request.tracker = DownloadHistory.untracked();
         }
         return request;
     }

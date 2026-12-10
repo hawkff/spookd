@@ -260,10 +260,19 @@ public class MediaDownloader {
             if (staged != null) staged.delete();
             if (request.publicationGuard != null && result.started && request.tracker != null) request.tracker.started();
             if (request.onFinished != null) request.onFinished.accept(result.saved);
-            if (request.tracker != null && result.alreadyDownloading) {
-                request.tracker.alreadyDownloading();
-            } else if (request.tracker != null) {
-                request.tracker.ended(result.saved, result.saved ? result.document : null, failure);
+            try {
+                if (request.tracker != null && result.alreadyDownloading) {
+                    request.tracker.alreadyDownloading();
+                } else if (request.tracker != null) {
+                    request.tracker.ended(result.saved, result.saved ? result.document : null, failure);
+                }
+            } finally {
+                // Released after the tracker, so no other request overwrites the file before its record is written.
+                if (result.activeDestination != null) {
+                    synchronized (CREATE_DOCUMENT_LOCK) {
+                        ACTIVE_DESTINATIONS.remove(result.activeDestination);
+                    }
+                }
             }
         }
     }
@@ -321,6 +330,8 @@ public class MediaDownloader {
         boolean alreadyDownloading;
         // The first-frame cover encoded for this request, deleted when it ends.
         File cover;
+        // The destination this request reserved; kept until its tracker recorded what it wrote there.
+        String activeDestination;
     }
 
     /** Readies the request's local and ranked sources; false when it should not be saved. */
@@ -337,7 +348,6 @@ public class MediaDownloader {
     private void saveToFolder(DownloadRequest request, Predicate<DownloadRequest> prepare,
                               Notification.Builder builder, int notificationId, FolderResult result) throws Exception {
         boolean replacing = false;
-        String activeDestination = null;
         File replacement = null;
         try {
             if (alreadySavedInFolder(request)) {
@@ -371,8 +381,8 @@ public class MediaDownloader {
                             getMimeType(request.fileName), request.fileName
                     );
                 }
-                activeDestination = targetDirectoryUri.buildUpon().appendPath(request.fileName).build().toString();
-                ACTIVE_DESTINATIONS.add(activeDestination);
+                result.activeDestination = targetDirectoryUri.buildUpon().appendPath(request.fileName).build().toString();
+                ACTIVE_DESTINATIONS.add(result.activeDestination);
             }
             result.started = true;
             if (request.tracker != null) request.tracker.started();
@@ -407,9 +417,6 @@ public class MediaDownloader {
             }
             throw e;
         } finally {
-            synchronized (CREATE_DOCUMENT_LOCK) {
-                if (activeDestination != null) ACTIVE_DESTINATIONS.remove(activeDestination);
-            }
             if (replacement != null) replacement.delete();
         }
     }
