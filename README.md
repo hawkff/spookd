@@ -1,24 +1,112 @@
 # spookd
 
-Morphe patches for Instagram, forked from [Piko](https://github.com/crimera/piko).
+spookd is a set of Morphe patches for Instagram on Android.
 
-Patched clients may violate Instagram's terms of use.
+It is based on [Piko](https://github.com/crimera/piko) and adds more privacy
+controls, a private gallery, confirmations and many small hides.
 
-## Usage
+Patched clients may break Instagram's terms of use. Instagram can restrict
+or ban accounts that use them.
 
-spookd patches use [Morphe](https://morphe.software).
+## Supported version
+
+| App | Version | Architecture |
+| --- | --- | --- |
+| Instagram | 456.0.0.53.78 | arm64-v8a |
+
+Other versions fail to patch or lose features.
+
+## What you get
+
+Most features are options in spookd settings. To open them, hold the Home
+tab.
+
+### Privacy
+
+- View stories, live videos and DMs without sending seen receipts. You
+  choose the chats and people this applies to, and mark a chat read by hand.
+- Read chats without a seen receipt while they still show as read on your
+  phone.
+- Lock the inbox behind your fingerprint, face or screen lock.
+- Move chats into a hidden inbox, and keep them out of the share sheet.
+- Show Instagram a saved place instead of your real location.
+
+### Messages
+
+- Keep messages after the sender deletes them, marked as deleted.
+- Save received photos, videos and voice messages, view-once included, in
+  encrypted storage on your phone.
+- Keep Instants you viewed as files.
+- Send GIFs from the keyboard, audio files as voice messages, and phone or
+  gallery media as Instants.
+
+### Downloads and the private gallery
+
+- Download posts, Reels, stories, highlights, comment media, voice messages
+  and profile pictures.
+- Saved files go to a private gallery behind your screen lock, or to phone
+  storage if you prefer. The gallery has tabs, sorting, filters, favorites,
+  import, export and backup.
+- Name files with a template: username, post date, download date and more.
+- See, cancel and retry downloads in the download history, skip media you
+  already downloaded, and copy the links of the media you pick.
+- Save the stories of people you pick as you watch them.
+
+### Confirmations
+
+Ask before likes, double-tap likes, comment likes, follows, unfollows,
+follow request answers, reposts, comments, messages, reactions, voice
+messages, calls, new group chats, disappearing messages, Instants and pull
+to refresh.
+
+### Feed, Reels and stories
+
+- Hide ads, suggested content, Meta AI, Meta promotions, counts, the like,
+  share, save and repost buttons, the stories tray and the notes tray.
+- Pick a default playback speed, and use a speed and seek panel in Reels and
+  stories.
+- Start Reels muted, stop them looping, pause them by holding, or stop the
+  endless scroll.
+- Filter stories by type, hide promo cards between stories, show story
+  mentions and poll vote counts, copy story links, and search the viewers of
+  your own story.
+
+### Profiles and search
+
+- Exact follower, following and post counts.
+- Square profile grids, a Saved tab on your profile, and profile grids
+  without Reels.
+- A profile analyzer that tracks who followed and unfollowed you.
+- A badge in your following list for people who don't follow you back.
+
+### Interface and tools
+
+- Pick the tabs in the navigation bar, their order, the tab Instagram opens
+  on, and what holding each tab does.
+- Floating tab bar with an optional glass look.
+- App icon, custom font and emoji font, AMOLED and Material You themes, and
+  the Classic Explore grid.
+- Per-account settings, settings backup and restore, and Focus Lock, which
+  blocks Reels and Explore for a time you set.
+- Clone installs the patched app next to the official one.
+
+The full list with descriptions is in Morphe Manager when you pick patches.
+
+## Install
 
 ### Morphe Manager
 
-Add spookd as a patch source in Morphe Manager:
+Add spookd as a patch source in [Morphe](https://morphe.software):
 
 <a href="https://morphe.software/add-source?github=hawkff/spookd">
   <img src="docs/images/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
 Then patch Instagram:
+
 1. Tap the Instagram icon in Morphe.
-2. Download the original APKM file from APKMirror. Don't split or modify it; Morphe patches the APKM directly.
+2. Download the original APKM file from APKMirror. Keep it whole, because
+   Morphe patches the APKM file itself.
 3. Wait for patching to finish, then install.
 
 ### Morphe CLI
@@ -29,7 +117,11 @@ java -jar cli.jar patch --patches patches.mpp input.apkm
 
 ### Clone
 
-The Clone patch installs Instagram as a separate app. Its default package is `com.instagram.android.spookd` and its default label is `spookd Instagram`. A clone patched with these defaults installs as a new app next to any earlier clone, so export settings in the old clone and import them in the new one.
+The Clone patch installs Instagram as a separate app with the package
+`com.instagram.android.spookd` and the label `spookd Instagram`. A clone
+patched with these defaults installs as a new app next to any older clone.
+Export your settings in the old clone first, then import them in the new
+one.
 
 ## Patches
 
@@ -43,10 +135,17 @@ Follow the [Morphe documentation](https://github.com/MorpheApp/morphe-documentat
 
 ## Credits
 
-spookd is based on [Piko](https://github.com/crimera/piko) by crimera and its contributors, and uses the Piko patches and extension libraries.
+spookd is based on [Piko](https://github.com/crimera/piko).
+
+[Sparkle](https://github.com/efibalogh/sparkle-ig/releases/tag/v1.7.0)
+inspired many of spookd's features and ideas.
+
+Thank you to both projects.
 
 ## License
 
 [![GNU GPLv3 Image](https://www.gnu.org/graphics/gplv3-127x51.png)](http://www.gnu.org/licenses/gpl-3.0.en.html)
 
-These patches are free software: you can redistribute and modify them under the [GNU General Public License v3](https://www.gnu.org/licenses/gpl.html) or later.
+spookd is free software. You can redistribute and modify it under the
+[GNU General Public License v3](https://www.gnu.org/licenses/gpl.html) or
+any later version.
