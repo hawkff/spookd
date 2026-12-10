@@ -303,6 +303,14 @@ public class Pref {
         return hidden || (on(Settings.HIDE_COMMENT_EMOJI_BAR) && SettingsStatus.hideCommentEmojiBar);
     }
 
+    // Read before every draw of an open comment box, so it is cached.
+    private static final Cached<Boolean> HIDE_COMMENT_GIFTS_BUTTON =
+            new Cached<>(() -> on(Settings.HIDE_COMMENT_GIFTS_BUTTON), Settings.HIDE_COMMENT_GIFTS_BUTTON.key);
+
+    public static boolean hideCommentGiftsButton() {
+        return SettingsStatus.hideCommentGiftsButton && HIDE_COMMENT_GIFTS_BUTTON.get();
+    }
+
     public static boolean hideReelsVisualSearch() {
         return on(Settings.HIDE_REELS_VISUAL_SEARCH) && SettingsStatus.hideReelsVisualSearch;
     }
@@ -317,6 +325,14 @@ public class Pref {
 
     public static boolean hideFriendsMap() {
         return on(Settings.HIDE_FRIENDS_MAP) && SettingsStatus.hideFriendsMap;
+    }
+
+    public static boolean hideStoryMidcards() {
+        return on(Settings.HIDE_STORY_MIDCARDS) && SettingsStatus.hideStoryMidcards;
+    }
+
+    public static boolean feedLongPressPreview() {
+        return on(Settings.FEED_LONG_PRESS_PREVIEW) && SettingsStatus.feedLongPressPreview;
     }
 
     private static final Cached<Boolean> HIDE_RECENT_SEARCHES =

@@ -110,6 +110,7 @@ public class Settings {
     public static final BooleanSetting LOOP_STORY = new BooleanSetting("loop_story", false, NOT_REQUIRED);
     public static final BooleanSetting MUTE_STORIES = new BooleanSetting("mute_stories", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_STORY_FOLLOW_BUTTON = new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
+    public static final BooleanSetting HIDE_STORY_MIDCARDS = new BooleanSetting("hide_story_midcards", false, REQUIRED);
     public static final StringSetting CUSTOMISE_STORY_TIMESTAMP = new StringSetting("customise_story_timestamp", "default", REQUIRED);
     public static final StringSetting STORY_AUTO_SAVE = new StringSetting("story_auto_save", "off", NOT_REQUIRED);
     public static final StringSetting STORY_AUTO_SAVE_USERS = new StringSetting("story_auto_save_users", "{}", NOT_REQUIRED);
@@ -157,6 +158,7 @@ public class Settings {
     // Each Reels viewer sets up picture-in-picture when it is created; read once per process.
     public static final BooleanSetting PIP_FOR_VIDEOS = new BooleanSetting("pip_for_videos", false, REQUIRED);
     public static final BooleanSetting KEEP_OTHER_AUDIO = new BooleanSetting("keep_other_audio", true, NOT_REQUIRED);
+    public static final BooleanSetting FEED_LONG_PRESS_PREVIEW = new BooleanSetting("feed_long_press_preview", false, REQUIRED);
     public static final BooleanSetting COMMENT_COPY_BUTTON = new BooleanSetting("comment_copy_button", true, NOT_REQUIRED);
     public static final BooleanSetting COMMENT_SAVE_MEDIA_BUTTON = new BooleanSetting("comment_save_media_button", true, NOT_REQUIRED);
     // Profile names are set up when Instagram builds the header.
@@ -248,6 +250,7 @@ public class Settings {
     public static final StringSetting FILTER_STORY_MAX_STORY_ITEMS = new StringSetting("filter_story_max_story_items", "9999", NOT_REQUIRED);
 
     public static final BooleanSetting HIDE_COMMENT_EMOJI_BAR = new BooleanSetting("hide_comment_emoji_bar", false, NOT_REQUIRED);
+    public static final BooleanSetting HIDE_COMMENT_GIFTS_BUTTON = new BooleanSetting("hide_comment_gifts_button", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_REELS_VISUAL_SEARCH = new BooleanSetting("hide_reels_visual_search", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_PROFILE_NOTES_BUBBLE = new BooleanSetting("hide_profile_notes_bubble", false, REQUIRED);
     public static final BooleanSetting HIDE_THREADS_BUTTON = new BooleanSetting("hide_threads_button", false, REQUIRED);
@@ -308,6 +311,9 @@ public class Settings {
             SETTINGS_LOCK.key,
             DOWNLOAD_HISTORY_LIMIT.key,
             COPY_TEXT_ON_LONG_PRESS.key,
+            HIDE_STORY_MIDCARDS.key,
+            FEED_LONG_PRESS_PREVIEW.key,
+            HIDE_COMMENT_GIFTS_BUTTON.key,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"

@@ -283,6 +283,25 @@ public class HookFlags {
         }
     }
 
+    private static void hideStoryMidcardsFlags() {
+        if (Pref.hideStoryMidcards()) {
+            BOOL_FLAGS.put("84366::0", false); //ig_stories_ayt_midcard::is_enabled
+            BOOL_FLAGS.put("95150::1", false); //ig_stories_music_midcard::is_enabled
+            BOOL_FLAGS.put("118515::1", false); //ig4a_add_yours_unified_midcard::is_enabled
+            BOOL_FLAGS.put("119286::0", false); //ig_android_stories_midcard_platform::is_enabled
+            BOOL_FLAGS.put("119286::4", false); //ig_android_stories_midcard_platform::enable_su_midcard
+            BOOL_FLAGS.put("126388::0", false); //ig4a_trending_midcard_android::is_enabled
+        }
+    }
+
+    private static void feedLongPressPreviewFlags() {
+        if (Pref.feedLongPressPreview()) {
+            BOOL_FLAGS.put("77922::83", true); //ig4a_feed_long_press_gesture_handle::enable_organic_photo_long_press_preview
+            BOOL_FLAGS.put("77922::85", true); //ig4a_feed_long_press_gesture_handle::enable_organic_carousel_image_long_press_preview
+            BOOL_FLAGS.put("77922::87", true); //ig4a_feed_long_press_gesture_handle::enable_organic_long_press_preview_context_menu
+        }
+    }
+
     private static void squareExploreGridFlags() {
         if (Pref.squareExploreGrid()) {
             BOOL_FLAGS.put("101152::0", false); //ig_home_ai_pod_android::enable_tune_your_explore_android (3:4 Explore grid)

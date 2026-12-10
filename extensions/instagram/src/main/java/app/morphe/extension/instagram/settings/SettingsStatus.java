@@ -168,8 +168,10 @@ public class SettingsStatus {
     public static void copyStoryLink() { copyStoryLink = true; }
     public static boolean storyStickerVideos = false;
     public static void storyStickerVideos() { storyStickerVideos = true; }
+    public static boolean hideStoryMidcards = false;
+    public static void hideStoryMidcards() { hideStoryMidcards = true; }
     public static boolean storySection() {
-        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos);
+        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos || hideStoryMidcards);
     }
 
     //Links section.
@@ -275,6 +277,8 @@ public class SettingsStatus {
     }
     public static boolean hideCommentEmojiBar = false;
     public static void hideCommentEmojiBar() { hideCommentEmojiBar = true; }
+    public static boolean hideCommentGiftsButton = false;
+    public static void hideCommentGiftsButton() { hideCommentGiftsButton = true; }
     public static boolean hideReelsVisualSearch = false;
     public static void hideReelsVisualSearch() { hideReelsVisualSearch = true; }
     public static boolean hideProfileNotesBubble = false;
@@ -307,7 +311,7 @@ public class SettingsStatus {
     public static void hideCounts() { hideCounts = true; }
     public static boolean distractionFreeSection() {
         return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
-                || hideCommentEmojiBar || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
+                || hideCommentEmojiBar || hideCommentGiftsButton || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
                 || hideRecentSearches || squareExploreGrid || hideReelsCommentBar || hideChatBlendButton || hideInboxInstants || hideReelsTabHeader
                 || restoreAccountSearch || hideMuse || hideCounts || hideMetaPromotions || hideAudioUnavailableToast);
     }
@@ -401,6 +405,8 @@ public class SettingsStatus {
     public static void pipForVideos() { pipForVideos = true; }
     public static boolean keepOtherAudio = false;
     public static void keepOtherAudio() { keepOtherAudio = true; }
+    public static boolean feedLongPressPreview = false;
+    public static void feedLongPressPreview() { feedLongPressPreview = true; }
     public static boolean addByLink = false;
     public static void addByLink() { addByLink = true; }
     public static boolean improveImageViewing = false;
@@ -423,7 +429,7 @@ public class SettingsStatus {
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean disableAppHaptics = false;
     public static void disableAppHaptics() { disableAppHaptics = true; }
-    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || fontSection() || keepOtherAudio);}
+    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || fontSection() || keepOtherAudio || feedLongPressPreview);}
 
     //Font section.
     public static boolean customFont = false;
@@ -545,6 +551,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_reels_hold_to_pause"), SettingsStatus.reelsHoldToPause);
         FLAGS.put(str("spookd_pip_for_videos"), SettingsStatus.pipForVideos);
         FLAGS.put(str("spookd_keep_other_audio"), SettingsStatus.keepOtherAudio);
+        FLAGS.put(str("spookd_feed_long_press_preview"), SettingsStatus.feedLongPressPreview);
         FLAGS.put(str("spookd_add_by_link"), SettingsStatus.addByLink);
         FLAGS.put(str("spookd_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         FLAGS.put(str("spookd_unlimited_replays"),SettingsStatus.unlimitedReplaysOnEphemeralMedia);
@@ -568,6 +575,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_search_story_viewers"), SettingsStatus.searchStoryViewers);
         FLAGS.put(str("spookd_copy_story_link"), SettingsStatus.copyStoryLink);
         FLAGS.put(str("spookd_story_sticker_videos"), SettingsStatus.storyStickerVideos);
+        FLAGS.put(str("spookd_hide_story_midcards"), SettingsStatus.hideStoryMidcards);
         FLAGS.put(str("spookd_follow_back_indicator"),SettingsStatus.followBackIndicator);
         FLAGS.put(str("spookd_exact_profile_counts"), SettingsStatus.exactProfileCounts);
         FLAGS.put(str("spookd_profile_analyzer"), SettingsStatus.profileAnalyzer);
@@ -621,6 +629,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_disable_swipe_to_create"), SettingsStatus.disableSwipeToCreate);
         FLAGS.put(str("spookd_focus_lock"), SettingsStatus.focusLock);
         FLAGS.put(str("spookd_hide_comment_emoji_bar"), SettingsStatus.hideCommentEmojiBar);
+        FLAGS.put(str("spookd_hide_comment_gifts_button"), SettingsStatus.hideCommentGiftsButton);
         FLAGS.put(str("spookd_hide_reels_visual_search"), SettingsStatus.hideReelsVisualSearch);
         FLAGS.put(str("spookd_hide_profile_notes_bubble"), SettingsStatus.hideProfileNotesBubble);
         FLAGS.put(str("spookd_hide_threads_button"), SettingsStatus.hideThreadsButton);

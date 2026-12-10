@@ -194,6 +194,8 @@
     <string name="spookd_disable_double_tap_to_like">Disable double tap to like</string>
     <string name="spookd_hide_comment_emoji_bar">Hide comment emoji bar</string>
     <string name="spookd_hide_comment_emoji_bar_desc">Removes the row of quick emojis above the comment box</string>
+    <string name="spookd_hide_comment_gifts_button">Hide comment Gifts button</string>
+    <string name="spookd_hide_comment_gifts_button_desc">Removes the Gifts button and its hint from the comment box</string>
     <string name="spookd_hide_reels_visual_search">Hide Reels visual search button</string>
     <string name="spookd_hide_reels_visual_search_desc">Removes the visual search button from the Reels side buttons</string>
     <string name="spookd_hide_profile_notes_bubble">Hide profile notes bubble</string>
@@ -426,6 +428,8 @@
     <string name="spookd_speed_panel_forward">+10 s</string>
     <string name="spookd_speed_panel_no_video">Play this video first, then try again</string>
     <string name="spookd_improve_image_viewing">Improve image viewing</string>
+    <string name="spookd_feed_long_press_preview">Long press to preview feed photos</string>
+    <string name="spookd_feed_long_press_preview_desc">Turns on Instagram\'s own preview: hold a feed photo or carousel photo to see it large, with quick actions. Instagram is still testing it, so it may not work on every account</string>
     <string name="spookd_improve_image_viewing_desc">Fetches max resolution images from server. May reduce performance, increase app data size, or cause the app to switch to an older layout</string>
     <string name="spookd_copy_comment">Copy comment</string>
     <string name="spookd_copy_comment_desc">Adds buttons to copy comments and their authors’ usernames on posts and reels</string>
@@ -586,6 +590,8 @@
     <string name="spookd_story_speed_panel_photo">Speed and seek works on video stories only</string>
     <string name="spookd_hide_story_follow_button">Hide story follow button</string>
     <string name="spookd_hide_story_follow_button_desc">Hides the follow button at the top of stories from accounts you do not follow</string>
+    <string name="spookd_hide_story_midcards">Hide story promo cards</string>
+    <string name="spookd_hide_story_midcards_desc">Turns off the Add Yours, music, trending and suggested account cards that Instagram puts between stories. Cards the server sends with the stories may still show</string>
     <string name="spookd_story_auto_save">Auto-save stories</string>
     <string name="spookd_story_auto_save_off">Off</string>
     <string name="spookd_story_auto_save_listed">Listed users</string>

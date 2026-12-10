@@ -1045,6 +1045,9 @@ public class ScreenBuilder {
         if (SettingsStatus.hideCommentEmojiBar) {
             addPreference(helper.switchPreference(str("spookd_hide_comment_emoji_bar"), str("spookd_hide_comment_emoji_bar_desc"), Settings.HIDE_COMMENT_EMOJI_BAR));
         }
+        if (SettingsStatus.hideCommentGiftsButton) {
+            addPreference(helper.switchPreference(str("spookd_hide_comment_gifts_button"), str("spookd_hide_comment_gifts_button_desc"), Settings.HIDE_COMMENT_GIFTS_BUTTON));
+        }
         if (SettingsStatus.hideReelsVisualSearch) {
             addPreference(helper.switchPreference(str("spookd_hide_reels_visual_search"), str("spookd_hide_reels_visual_search_desc"), Settings.HIDE_REELS_VISUAL_SEARCH));
         }
@@ -1378,6 +1381,13 @@ public class ScreenBuilder {
                             Settings.IMPROVE_IMAGE_VIEWING
                     )
             );
+        }
+        if (SettingsStatus.feedLongPressPreview) {
+            addPreference(helper.switchPreference(
+                    str("spookd_feed_long_press_preview"),
+                    str("spookd_feed_long_press_preview_desc"),
+                    Settings.FEED_LONG_PRESS_PREVIEW
+            ));
         }
         if (SettingsStatus.copyCommentButton) {
             addPreference(
@@ -2105,6 +2115,15 @@ public class ScreenBuilder {
                             str("spookd_hide_story_follow_button"),
                             str("spookd_hide_story_follow_button_desc"),
                             Settings.HIDE_STORY_FOLLOW_BUTTON
+                    )
+            );
+        }
+        if (SettingsStatus.hideStoryMidcards) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_hide_story_midcards"),
+                            str("spookd_hide_story_midcards_desc"),
+                            Settings.HIDE_STORY_MIDCARDS
                     )
             );
         }
