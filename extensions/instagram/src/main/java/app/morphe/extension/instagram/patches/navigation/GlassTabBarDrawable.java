@@ -58,6 +58,8 @@ final class GlassTabBarDrawable extends InsetDrawable {
 
     /** Instagram's background, put back when the setting is turned off. */
     final InsetDrawable original;
+    private final Rect scrimRect = new Rect();
+    private final Paint scrim = new Paint();
     private final Rect pill = new Rect();
     private final RectF pillRect = new RectF();
     private final RectF rimRect = new RectF();
@@ -155,6 +157,8 @@ final class GlassTabBarDrawable extends InsetDrawable {
     private void drawGlass(Canvas canvas, int mode) {
         if (pill.isEmpty()) return;
 
+        if (!scrimRect.isEmpty()) canvas.drawRect(scrimRect, scrim);
+
         canvas.save();
         canvas.clipOutPath(pillPath);
         canvas.drawRoundRect(pillRect, radius, radius, shadow);
@@ -162,8 +166,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
 
         boolean blurred = mode == GlassTabBarMode.BLUR && Build.VERSION.SDK_INT >= 31 && drawBlur(canvas);
         int alpha = !blurred ? OPAQUE_TINT_ALPHA : night ? DARK_TINT_ALPHA : LIGHT_TINT_ALPHA;
-        int shade = night ? 0 : 255;
-        tint.setColor(Color.argb(alpha, shade, shade, shade));
+        tint.setColor(Color.argb(alpha, shade(), shade(), shade()));
         canvas.drawRoundRect(pillRect, radius, radius, tint);
         canvas.drawRoundRect(rimRect, radius, radius, rim);
     }
@@ -183,6 +186,21 @@ final class GlassTabBarDrawable extends InsetDrawable {
         int top = Color.argb(night ? DARK_RIM_TOP_ALPHA : LIGHT_RIM_TOP_ALPHA, 255, 255, 255);
         int bottom = night ? Color.argb(DARK_RIM_BOTTOM_ALPHA, 255, 255, 255) : Color.argb(LIGHT_RIM_BOTTOM_ALPHA, 0, 0, 0);
         rim.setShader(new LinearGradient(0f, pillRect.top, 0f, pillRect.bottom, top, bottom, Shader.TileMode.CLAMP));
+
+        // Softens the feed showing under the pill, down to the screen's bottom edge.
+        Rect outer = getBounds();
+        if (outer.bottom > bounds.bottom) {
+            scrimRect.set(outer.left, bounds.bottom, outer.right, outer.bottom);
+            int edge = Color.argb(night ? DARK_TINT_ALPHA : LIGHT_TINT_ALPHA, shade(), shade(), shade());
+            scrim.setShader(new LinearGradient(0f, scrimRect.top, 0f, scrimRect.bottom,
+                    edge & 0x00FFFFFF, edge, Shader.TileMode.CLAMP));
+        } else {
+            scrimRect.setEmpty();
+        }
+    }
+
+    private int shade() {
+        return night ? 0 : 255;
     }
 
     private static boolean dark(int color) {
