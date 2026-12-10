@@ -44,7 +44,6 @@ public class Constants {
     public static final String SPOOKD_SEARCH_TARGET_PREFERENCE_KEY = "spookd_search_target_preference_key";
     public static final String SPOOKD_APP_VERSION_PREFERENCE = "spookd_app_version_preference";
     public static final String SPOOKD_PATCH_VERSION_PREFERENCE = "spookd_patch_version_preference";
-    public static final String SPOOKD_PATCH_INFO_PREFERENCE_CATEGORY = "spookd_patch_info_preference_category";
 
     public static final String SPOOKD_FRAGMENT_SETTINGS = "spookd_frag_settings";
     public static final String SPOOKD_FRAGMENT_ADS = "spookd_frag_ads";
@@ -64,6 +63,9 @@ public class Constants {
     public static final String SPOOKD_FRAGMENT_REC_FLAGS = "spookd_frag_rec_flags";
     public static final String SPOOKD_FRAGMENT_INSTANTS = "spookd_frag_instants";
     public static final String SPOOKD_FRAGMENT_FONT = "spookd_frag_font";
+    public static final String SPOOKD_FRAGMENT_PROFILE = "spookd_frag_profile";
+    public static final String SPOOKD_FRAGMENT_PLAYBACK = "spookd_frag_playback";
+    public static final String SPOOKD_FRAGMENT_PATCHES = "spookd_frag_patches";
 
     public static void load() {
         StorageUtils.setStorageAccessLauncher(ctx -> ActivityHook.launchFragment(ctx, "spookd_download_set_path"));

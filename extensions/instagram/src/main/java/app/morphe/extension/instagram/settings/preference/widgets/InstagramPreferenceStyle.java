@@ -16,6 +16,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.os.Bundle;
 import android.preference.Preference;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -58,6 +59,7 @@ public final class InstagramPreferenceStyle {
     private static final String TAG_RESULT_CATEGORY_ICON = "spookd_instagram_search_result_category_icon";
     private static final String TAG_SWITCH = "spookd_instagram_pref_switch";
     private static final String TAG_TRAILING = "spookd_instagram_pref_trailing";
+    private static final String EXTRA_UNAVAILABLE_HINT = "spookd_unavailable_hint";
     private static final String IGDS_SWITCH_CLASS_NAME =
             "com.instagram.igds.components.switchbutton.IgdsSwitch";
     // Looked up once; the app has a single class loader.
@@ -419,6 +421,10 @@ public final class InstagramPreferenceStyle {
 
         if (summary != null) {
             CharSequence summaryText = preference.getSummary();
+            CharSequence hint = unavailableHint(preference);
+            if (hint != null) {
+                summaryText = TextUtils.isEmpty(summaryText) ? hint : TextUtils.concat(summaryText, "\n", hint);
+            }
             boolean hasSummary = !TextUtils.isEmpty(summaryText);
             summary.setText(hasSummary ? summaryText : "");
             summary.setVisibility(hasSummary ? View.VISIBLE : View.GONE);
@@ -435,6 +441,22 @@ public final class InstagramPreferenceStyle {
             view.setAlpha(enabled ? 1.0f : 0.5f);
         }
         view.setEnabled(enabled);
+    }
+
+    /** Sets what the row adds to its summary while it is unavailable, such as which setting turns it on. */
+    public static void setUnavailableHint(Preference preference, CharSequence hint) {
+        preference.getExtras().putCharSequence(EXTRA_UNAVAILABLE_HINT, hint);
+    }
+
+    /** The row's unavailable hint while the row is unavailable, otherwise null. */
+    public static CharSequence unavailableHint(Preference preference) {
+        Bundle extras = preference.peekExtras();
+        CharSequence hint = extras == null ? null : extras.getCharSequence(EXTRA_UNAVAILABLE_HINT);
+        if (hint == null) return null;
+        boolean available = preference instanceof SwitchPref
+                ? ((SwitchPref) preference).isSwitchInteractionEnabled()
+                : preference.isEnabled();
+        return available ? null : hint;
     }
 
     // Stands for the labeled title of a NEW row that was not bound yet.

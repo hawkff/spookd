@@ -7,6 +7,8 @@
 
 package app.morphe.extension.instagram.settings.preference;
 
+import static app.morphe.extension.instagram.utils.IgStr.str;
+
 import android.app.Activity;
 import android.content.Context;
 import android.preference.Preference;
@@ -24,6 +26,7 @@ import app.morphe.extension.instagram.settings.preference.widgets.SwitchPref;
 import app.morphe.extension.instagram.settings.preference.widgets.ListPref;
 import app.morphe.extension.instagram.settings.preference.widgets.LikeAnimationPreference;
 import app.morphe.extension.instagram.settings.preference.widgets.ButtonPref;
+import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.EditTextPref;
 import app.morphe.extension.instagram.settings.preference.widgets.DownloadFileNameTemplatePref;
 import app.morphe.extension.instagram.settings.preference.widgets.MultiSelectListPref;
@@ -50,7 +53,9 @@ public class Helper {
         this.context = context;
     }
 
-    public Preference availableWhen(Preference preference, BooleanSupplier condition) {
+    /** Enables the row only while {@code condition} holds; while it doesn't, the row says to turn on {@code parentTitle}. */
+    public Preference availableWhen(Preference preference, String parentTitle, BooleanSupplier condition) {
+        InstagramPreferenceStyle.setUnavailableHint(preference, str("spookd_turn_on_to_use", parentTitle));
         availabilityConditions.put(preference, condition);
         updateAvailability(preference, condition.getAsBoolean());
         return preference;

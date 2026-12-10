@@ -55,6 +55,8 @@ public class UI {
     public static final String DRAWABLE_EYE_STROKE_ICON = "design_ic_visibility_off";
     public static final String DRAWABLE_EYE_ICON = "design_ic_visibility";
     public static final String DRAWABLE_INSTANTS_ICON = "instagram_app_instants_outline_24";
+    public static final String DRAWABLE_PROFILE_ICON = "instagram_user_outline_24";
+    public static final String DRAWABLE_REELS_ICON = "instagram_reels_outline_24";
     public static final String DRAWABLE_SHARE_TO_DIRECT = "tab_prism_direct_drawable";
     public static final String DRAWABLE_SHARE_TO_REEL = "gallery_share_to_reels_button";
     public static final String DRAWABLE_ARROW_BACK =

@@ -6,6 +6,8 @@
 
 package app.morphe.extension.instagram.settings;
 
+import android.os.Build;
+
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
@@ -173,7 +175,7 @@ public class SettingsStatus {
     public static boolean storyPollVoteCounts = false;
     public static void storyPollVoteCounts() { storyPollVoteCounts = true; }
     public static boolean storySection() {
-        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos || hideStoryMidcards || storyPollVoteCounts);
+        return (storyFilters || customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos || hideStoryMidcards || storyPollVoteCounts);
     }
 
     //Links section.
@@ -431,7 +433,19 @@ public class SettingsStatus {
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean disableAppHaptics = false;
     public static void disableAppHaptics() { disableAppHaptics = true; }
-    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || fontSection() || keepOtherAudio || feedLongPressPreview);}
+    public static boolean profileSection() {
+        return followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid
+                || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights;
+    }
+    // Instagram's PiP view needs Android 15; its row is hidden below it.
+    public static boolean playbackSection() {
+        return resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll
+                || reelsHoldToPause || (pipForVideos && Build.VERSION.SDK_INT >= 35) || keepOtherAudio;
+    }
+    public static boolean postsAndLinksSection() {
+        return linksSection() || moreOptionsOnPost || improveImageViewing || feedLongPressPreview || copyCommentButton
+                || copyTextOnLongPress || confirmationsSection() || refreshControls;
+    }
 
     //Font section.
     public static boolean customFont = false;

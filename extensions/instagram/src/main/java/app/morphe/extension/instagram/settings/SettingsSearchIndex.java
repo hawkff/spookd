@@ -50,9 +50,23 @@ public final class SettingsSearchIndex {
             return new SettingsSearchIndex(collectedResults);
         }
 
-        int order = 0;
-        for (int index = 0; index < root.getPreferenceCount(); index++) {
-            Preference preference = root.getPreference(index);
+        collectCategories(root, factory, collectedResults, 0);
+        return new SettingsSearchIndex(collectedResults);
+    }
+
+    /** Indexes the screens behind the category rows of {@code group}, also inside its headed sections. */
+    private static int collectCategories(
+            PreferenceGroup group,
+            ScreenFactory factory,
+            List<IndexedResult> results,
+            int order
+    ) {
+        for (int index = 0; index < group.getPreferenceCount(); index++) {
+            Preference preference = group.getPreference(index);
+            if (preference instanceof PreferenceGroup) {
+                order = collectCategories((PreferenceGroup) preference, factory, results, order);
+                continue;
+            }
             if (!(preference instanceof ButtonPref)) {
                 continue;
             }
@@ -78,12 +92,12 @@ public final class SettingsSearchIndex {
                         screen,
                         category,
                         factory,
-                        collectedResults,
+                        results,
                         order
                 );
             }
         }
-        return new SettingsSearchIndex(collectedResults);
+        return order;
     }
 
     public List<Result> search(String query) {
@@ -135,9 +149,6 @@ public final class SettingsSearchIndex {
         for (int index = 0; index < group.getPreferenceCount(); index++) {
             Preference preference = group.getPreference(index);
             if (preference instanceof PreferenceGroup) {
-                if (Constants.SPOOKD_PATCH_INFO_PREFERENCE_CATEGORY.equals(preference.getKey())) {
-                    continue;
-                }
                 order = collectPreferences(
                         (PreferenceGroup) preference,
                         category,
