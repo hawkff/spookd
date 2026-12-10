@@ -301,7 +301,7 @@
     <string name="spookd_disable_app_haptics_desc">Stops the vibrations Instagram plays on taps, long presses and swipes. Your phone\'s settings are not changed</string>
     <string name="spookd_profile_saved_tab">Saved tab on your profile</string>
     <string name="spookd_profile_saved_tab_desc">Adds a Saved tab after the other tabs on your own profile. Restart the app to apply.</string>
-    <string name="spookd_hide_profile_grid_reels">Hide reels in profile grids</string>
+    <string name="spookd_hide_profile_grid_reels">Hide Reels in profile grids</string>
     <string name="spookd_hide_profile_grid_reels_desc">Profile grids show only photo and carousel posts; reels and other videos are left out, on your own profile too. While it is on, a post you just pinned moves to the top after a refresh. Applies to profiles you open next.</string>
     <string name="spookd_profile_reels_sort">Reels tab sort</string>
     <string name="spookd_profile_reels_sort_desc">Keep most viewed offers the Most viewed sort on every profile\'s Reels tab, even where Instagram doesn\'t. Remove most viewed takes it out. Default leaves it to Instagram. Applies to profiles you open next.</string>
@@ -576,9 +576,9 @@
     <string name="spookd_mark_story_seen">Mark as seen</string>
     <string name="spookd_story_seen_pending">Marking as seen</string>
     <string name="spookd_story_seen_sent">Marked as seen</string>
-    <string name="spookd_customise_story_timestamp">Customise story timestamp</string>
-    <string name="spookd_customise_story_timestamp_desc">Customise the timestamp that shows when the story was posted</string>
-    <string name="spookd_customise_story_ring_size">Customise story ring size</string>
+    <string name="spookd_customise_story_timestamp">Customize story timestamp</string>
+    <string name="spookd_customise_story_timestamp_desc">Customize the timestamp that shows when the story was posted</string>
+    <string name="spookd_customise_story_ring_size">Customize story ring size</string>
     <string name="spookd_customise_story_ring_size_desc">Change the size of story ring by a percentage</string>
     <string name="spookd_disable_story_flipping">Disable story flipping</string>
     <string name="spookd_disable_story_flipping_desc">Disable automatic flipping/moving to next story</string>
@@ -885,7 +885,7 @@
     <string name="spookd_copy_post_owner_fullname">Copy post owner fullname</string>
     <string name="spookd_posted_at">Posted %1$s</string>
     <string name="spookd_post_option_failed">Something went wrong. Try again.</string>
-    <string name="spookd_enable_more_options_on_post">Enable more option on post</string>
+    <string name="spookd_enable_more_options_on_post">More options on posts</string>
     <string name="spookd_enable_more_options_on_post_desc">Adds an overflow menu button to get more options on post/reels, like copy description, copy username etc</string>
     <string name="spookd_more_options">More options</string>
 
@@ -1142,9 +1142,9 @@
     <string name="spookd_user_type_verified">Verified users</string>
 
     <string name="spookd_filter_story_minimum_item_count">Minimum story items</string>
-    <string name="spookd_filter_story_minimum_item_count_desc">Stories having less than x items will be hidden</string>
+    <string name="spookd_filter_story_minimum_item_count_desc">Hides stories with fewer items than this</string>
     <string name="spookd_filter_story_maximum_item_count">Maximum story items</string>
-    <string name="spookd_filter_story_maximum_item_count_desc">Stories having more than x items will be hidden</string>
+    <string name="spookd_filter_story_maximum_item_count_desc">Hides stories with more items than this</string>
 
     <!-- Save Instants -->
     <string name="spookd_instants_download">Save Instants</string>
