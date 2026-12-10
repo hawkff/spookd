@@ -22,6 +22,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.util.findInstructionIndicesReversed
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -92,17 +93,54 @@ private fun hookTwoOptionPoll(results: Match): Boolean {
     return true
 }
 
-/** Adds the count to each option row of a multi-option poll as its percentage is set; false changes nothing. */
-private fun hookMultiOptionPoll(results: Match): Boolean {
-    val index = results.instructionMatches[1].getInstruction<FiveRegisterInstruction>().registerD
-    val setPercent = results.instructionMatches[2]
-    val row = setPercent.getInstruction<FiveRegisterInstruction>().registerC
-    if (row > 0xf || index > 0xf) return false
-    // A plain insert keeps Instagram's skip for rows without a percentage jumping past the hook.
-    results.method.addInstruction(
-        setPercent.index + 1,
-        "invoke-static {v$row, v$index}, $POLL_VOTE_COUNTS->showOptionCount(Ljava/lang/Object;I)V",
+// Binds a multi-option poll sticker; for a poll voted on earlier it sets each option row to its percentage.
+private fun multiOptionPollBindFingerprint(setPercent: MethodReference) = Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("optionList"),
+        methodCall(definingClass = setPercent.definingClass, name = setPercent.name, parameters = listOf(RUNNABLE, "I")),
+    ),
+)
+
+/** Each place in [method] that sets an option row's percentage, with the hook to add after it; null when one has an unexpected shape. */
+private fun planOptionCountHooks(method: MutableMethod, setPercent: MethodReference): List<Pair<Int, String>>? {
+    val calls = method.findInstructionIndicesReversed(
+        methodCall(
+            definingClass = setPercent.definingClass, name = setPercent.name,
+            parameters = listOf(RUNNABLE, "I"), returnType = "V",
+        ),
     )
+    if (calls.isEmpty()) return null
+    return calls.map { callIndex ->
+        val call = method.getInstruction(callIndex) as? FiveRegisterInstruction ?: return null
+        val row = call.registerC
+        val percent = call.registerE
+        // The row comes from Instagram's lookup in its row list by option index, a few instructions earlier.
+        val lookup = (callIndex - 1 downTo maxOf(0, callIndex - 16)).firstOrNull { i ->
+            val reference = method.getInstruction(i).getReference<MethodReference>() ?: return@firstOrNull false
+            reference.returnType == "Ljava/lang/Object;" &&
+                reference.parameterTypes.map { it.toString() } == listOf("Ljava/util/List;", "I")
+        } ?: return null
+        val index = (method.getInstruction(lookup) as? FiveRegisterInstruction)?.registerD ?: return null
+        val cast = method.getInstruction(lookup + 2)
+        if (cast.opcode != Opcode.CHECK_CAST || (cast as OneRegisterInstruction).registerA != row) return null
+        if (listOf(row, index, percent).any { it > 0xf }) return null
+        callIndex + 1 to "invoke-static {v$row, v$index, v$percent}, $POLL_VOTE_COUNTS->showOptionCount(Ljava/lang/Object;II)V"
+    }
+}
+
+/**
+ * Adds the count to each option row of a multi-option poll as its percentage is set, right after a vote
+ * and when a poll voted on earlier is shown again; false changes nothing.
+ */
+private fun hookMultiOptionPoll(results: Match): Boolean {
+    val setPercent = results.instructionMatches[2].methodReference
+    val bind = multiOptionPollBindFingerprint(setPercent).matchOrNull()?.method ?: return false
+    val hooks = listOf(results.method, bind).map { method ->
+        method to (planOptionCountHooks(method, setPercent) ?: return false)
+    }
+    // A plain insert keeps Instagram's skip for rows without a percentage jumping past the hook.
+    hooks.forEach { (method, inserts) -> inserts.forEach { (index, smali) -> method.addInstruction(index, smali) } }
     return true
 }
 

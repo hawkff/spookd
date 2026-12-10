@@ -37,7 +37,7 @@ public final class StoryPollVoteCounts {
             State state = STATE.get();
             int[] counts = state.lastCounts;
             state.lastCounts = null;
-            state.labelCounts = counts != null && percents != null && counts.length == percents.length ? counts : null;
+            state.labelCounts = matches(counts, percents) ? counts : null;
             state.nextLabel = 0;
         } catch (Throwable throwable) {
             Logger.printException(() -> "Failed to read poll vote counts", throwable);
@@ -59,11 +59,15 @@ public final class StoryPollVoteCounts {
         }
     }
 
-    /** Called after Instagram set an option row of a multi-option poll to its result percentage. */
-    public static void showOptionCount(Object optionRow, int index) {
+    /**
+     * Called after Instagram set an option row of a multi-option poll to its result percentage,
+     * both right after a vote and when a poll voted on earlier is shown again.
+     */
+    public static void showOptionCount(Object optionRow, int index, int percent) {
         try {
             int[] counts = STATE.get().lastCounts;
             if (optionRow == null || counts == null || index < 0 || index >= counts.length) return;
+            if (percentFor(counts, index) != percent) return;
             if (!Pref.storyPollVoteCounts()) return;
             // The row has two copies of the percent sign (over the filled and the empty bar); both get the count.
             for (Field field : optionRow.getClass().getDeclaredFields()) {
@@ -77,6 +81,34 @@ public final class StoryPollVoteCounts {
         } catch (Throwable throwable) {
             Logger.printException(() -> "Failed to add a poll vote count", throwable);
         }
+    }
+
+    /** True when the percentages are the ones Instagram makes from these counts, so they belong to the same poll. */
+    static boolean matches(int[] counts, int[] percents) {
+        if (counts == null || percents == null || counts.length != percents.length) return false;
+        for (int i = 0; i < counts.length; i++) {
+            if (percentFor(counts, i) != percents[i]) return false;
+        }
+        return true;
+    }
+
+    /** Instagram's percentage for one option: rounded shares, with the last option taking the rest of 100. */
+    static int percentFor(int[] counts, int index) {
+        int total = 0;
+        for (int count : counts) total += count;
+        if (total == 0) return counts[index];
+        int sum = 0;
+        for (int i = 0; i < counts.length; i++) {
+            int percent;
+            if (i == counts.length - 1) {
+                percent = counts[i] == 0 ? 0 : Math.max(0, 100 - sum);
+            } else {
+                percent = Math.round(counts[i] / (float) total * 100f);
+                sum += percent;
+            }
+            if (i == index) return percent;
+        }
+        return -1;
     }
 
     static String withCount(String label, int count) {

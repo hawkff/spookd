@@ -112,7 +112,7 @@ public class StoryPollVoteCountsTest {
         assertEquals("75%", StoryPollVoteCounts.label("75%"));
 
         OptionRow row = new OptionRow(75);
-        StoryPollVoteCounts.showOptionCount(row, 0);
+        StoryPollVoteCounts.showOptionCount(row, 0, 75);
         assertEquals("%", row.percentFilled.getText().toString());
     }
 
@@ -122,7 +122,7 @@ public class StoryPollVoteCountsTest {
         StoryPollVoteCounts.rememberCounts(new int[]{2, 5, 3});
         OptionRow row = new OptionRow(50);
 
-        StoryPollVoteCounts.showOptionCount(row, 1);
+        StoryPollVoteCounts.showOptionCount(row, 1, 50);
 
         assertEquals("50", row.number.getText().toString());
         assertEquals("% · 5", row.percentFilled.getText().toString());
@@ -130,7 +130,59 @@ public class StoryPollVoteCountsTest {
 
         // An index past the counts changes nothing.
         OptionRow other = new OptionRow(10);
-        StoryPollVoteCounts.showOptionCount(other, 3);
+        StoryPollVoteCounts.showOptionCount(other, 3, 10);
         assertEquals("%", other.percentFilled.getText().toString());
+    }
+
+    @Test
+    public void reopenedVotedPollGetsItsCountsAgain() throws Exception {
+        setSwitch(true);
+        // Right after the vote.
+        StoryPollVoteCounts.rememberCounts(new int[]{2, 5, 3});
+        OptionRow[] rows = {new OptionRow(20), new OptionRow(50), new OptionRow(30)};
+        int[] percents = {20, 50, 30};
+        for (int i = 0; i < rows.length; i++) StoryPollVoteCounts.showOptionCount(rows[i], i, percents[i]);
+
+        // Reopening the story binds the rows again: Instagram resets each percent sign, then the hook runs again.
+        StoryPollVoteCounts.rememberCounts(new int[]{2, 6, 3});
+        int[] reopened = {18, 55, 27};
+        for (int i = 0; i < rows.length; i++) {
+            rows[i].percentFilled.setText("%");
+            rows[i].percentEmpty.setText("%");
+            StoryPollVoteCounts.showOptionCount(rows[i], i, reopened[i]);
+        }
+
+        assertEquals("% · 2", rows[0].percentFilled.getText().toString());
+        assertEquals("% · 6", rows[1].percentEmpty.getText().toString());
+        assertEquals("% · 3", rows[2].percentFilled.getText().toString());
+    }
+
+    @Test
+    public void countsOfAnotherPollAreNotShown() throws Exception {
+        setSwitch(true);
+        StoryPollVoteCounts.rememberCounts(new int[]{2, 5, 3});
+        OptionRow row = new OptionRow(40);
+
+        // 40% is not what these counts give for the first option, so they belong to another poll.
+        StoryPollVoteCounts.showOptionCount(row, 0, 40);
+        assertEquals("%", row.percentFilled.getText().toString());
+
+        // The same holds for the two-option labels.
+        StoryPollVoteCounts.rememberCounts(new int[]{3, 1});
+        StoryPollVoteCounts.startLabels(new int[]{50, 50});
+        assertEquals("50%", StoryPollVoteCounts.label("50%"));
+    }
+
+    @Test
+    public void percentagesFollowInstagramsRounding() {
+        int[] counts = {1, 1, 1};
+        assertEquals(33, StoryPollVoteCounts.percentFor(counts, 0));
+        assertEquals(33, StoryPollVoteCounts.percentFor(counts, 1));
+        // The last option takes the rest of 100.
+        assertEquals(34, StoryPollVoteCounts.percentFor(counts, 2));
+        // An option nobody picked stays at 0, even when it is last.
+        assertEquals(0, StoryPollVoteCounts.percentFor(new int[]{4, 0}, 1));
+        // With no votes Instagram shows the raw zeros.
+        assertEquals(0, StoryPollVoteCounts.percentFor(new int[]{0, 0}, 0));
     }
 }
