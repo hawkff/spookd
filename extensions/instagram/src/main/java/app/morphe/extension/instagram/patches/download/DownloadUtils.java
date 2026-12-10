@@ -411,8 +411,7 @@ public class DownloadUtils {
         MediaInterface cover = media.getBestImage();
         // A picture lookup by shortcode addresses a post, never a carousel's child.
         MediaPicture picture = single && shortcode != null
-                ? MediaPicture.largerThan(shortcode, cover == null ? 0 : cover.shortSide()) : null;
-        request.throwIfCancelled();
+                ? MediaPicture.largerThan(request, shortcode, cover == null ? 0 : cover.shortSide()) : null;
         if (picture != null) promoteCover(request, picture.url);
         long coverPixels = picture != null ? (long) picture.width * picture.height
                 : cover == null ? 0 : (long) cover.getWidth() * cover.getHeight();

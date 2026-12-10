@@ -124,6 +124,54 @@ public final class DownloadCancelTest {
     }
 
     @Test(timeout = 30_000)
+    public void cancellingAStalledCoverPictureLookupDisconnectsIt() throws Exception {
+        try (ServerSocket server = new ServerSocket(0)) {
+            CountDownLatch headersSent = new CountDownLatch(1);
+            Thread responses = new Thread(() -> {
+                try (Socket socket = server.accept()) {
+                    readRequest(socket);
+                    // Without a length the page ends only when the connection closes, so reading it blocks.
+                    socket.getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
+                            .getBytes(StandardCharsets.US_ASCII));
+                    socket.getOutputStream().flush();
+                    headersSent.countDown();
+                    Thread.sleep(20_000);
+                } catch (Exception ignored) {
+                    // The client disconnected or the test closed the server.
+                }
+            });
+            responses.setDaemon(true);
+            responses.start();
+            DownloadRequest request = request(null);
+            java.util.concurrent.FutureTask<String> lookup = new java.util.concurrent.FutureTask<>(() ->
+                    MediaPicture.embeddedPicture(request, "http://127.0.0.1:" + server.getLocalPort() + "/p/abc/embed/"));
+            Thread looking = new Thread(lookup);
+            looking.setDaemon(true);
+            looking.start();
+            assertTrue(headersSent.await(10, TimeUnit.SECONDS));
+            Thread.sleep(500);
+            assertFalse("The lookup waits for the page", lookup.isDone());
+
+            assertTrue(request.cancel());
+
+            // Its read timeout is 10 seconds, so ending sooner means it was disconnected.
+            assertNull(lookup.get(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
+    public void aCancelledCoverPictureLookupThrowsWithoutLookingFurther() {
+        DownloadRequest request = new DownloadRequest(null, null, "a.jpg");
+        assertTrue(request.cancel());
+        try {
+            MediaPicture.largerThan(request, "abc", 0);
+            throw new AssertionError("Expected the lookup to stop");
+        } catch (DownloadRequest.Cancelled expected) {
+            // Thrown before any request is sent: each connection is registered before it opens.
+        }
+    }
+
+    @Test(timeout = 30_000)
     public void aCancelBeforeTheConnectionOpensStopsItBeforeAnyRequestIsSent() throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
             AtomicBoolean requested = new AtomicBoolean();
