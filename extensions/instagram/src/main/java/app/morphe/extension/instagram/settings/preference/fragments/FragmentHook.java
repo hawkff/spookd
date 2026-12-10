@@ -27,13 +27,13 @@ public class FragmentHook {
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_STORY)){
             actionBarTitleKey = "spookd_category_story";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_LINKS)){
-            actionBarTitleKey = "spookd_category_links";
+            actionBarTitleKey = "spookd_category_posts_links";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE)){
             actionBarTitleKey = "spookd_category_distraction_free";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_FOCUS_LOCK)){
             actionBarTitleKey = "spookd_focus_lock";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_MISC)){
-            actionBarTitleKey = "spookd_category_misc";
+            actionBarTitleKey = "spookd_category_appearance";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA)){
             actionBarTitleKey = "spookd_category_downloads";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_NAV_BTNS)){
@@ -54,6 +54,12 @@ public class FragmentHook {
             actionBarTitleKey = "spookd_instants_title";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_FONT)){
             actionBarTitleKey = "spookd_category_font";
+        }else if(key.equals(Constants.SPOOKD_FRAGMENT_PROFILE)){
+            actionBarTitleKey = "spookd_category_profile";
+        }else if(key.equals(Constants.SPOOKD_FRAGMENT_PLAYBACK)){
+            actionBarTitleKey = "spookd_category_playback";
+        }else if(key.equals(Constants.SPOOKD_FRAGMENT_PATCHES)){
+            actionBarTitleKey = "spookd_patches_title";
         }
 
         if(actionBarTitleKey!=null){

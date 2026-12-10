@@ -1,6 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="spookd_title_settings">spookd settings</string>
+    <!-- Settings layout: home groups, categories and section headers -->
+    <string name="spookd_home_privacy">Privacy</string>
+    <string name="spookd_home_feed">Feed and content</string>
+    <string name="spookd_home_media">Media</string>
+    <string name="spookd_home_interface">Interface</string>
+    <string name="spookd_home_advanced">Advanced</string>
+    <string name="spookd_category_appearance">Appearance</string>
+    <string name="spookd_category_posts_links">Posts and links</string>
+    <string name="spookd_category_profile">Profile</string>
+    <string name="spookd_category_playback">Playback</string>
+    <string name="spookd_section_feed">Feed</string>
+    <string name="spookd_section_stories">Stories</string>
+    <string name="spookd_section_next_story">Next story</string>
+    <string name="spookd_section_reels">Reels</string>
+    <string name="spookd_section_videos">Videos</string>
+    <string name="spookd_section_messages">Messages</string>
+    <string name="spookd_section_chats">Chats</string>
+    <string name="spookd_section_comments">Comments</string>
+    <string name="spookd_section_buttons_counts">Buttons and counts</string>
+    <string name="spookd_section_double_tap">Double tap to like</string>
+    <string name="spookd_section_search_explore">Search and Explore</string>
+    <string name="spookd_section_profile_meta">Profile and Meta</string>
+    <string name="spookd_section_other">Other</string>
+    <string name="spookd_section_deleted_messages">Deleted messages</string>
+    <string name="spookd_section_disappearing_media">Disappearing photos and videos</string>
+    <string name="spookd_section_locked_chats">Locked and hidden chats</string>
+    <string name="spookd_section_viewing">Viewing</string>
+    <string name="spookd_section_sending">Sending</string>
+    <string name="spookd_section_tools">Tools</string>
+    <string name="spookd_section_theme">Theme</string>
+    <string name="spookd_section_layout_haptics">Layout and haptics</string>
+    <string name="spookd_section_followers">Followers</string>
+    <string name="spookd_section_profile_layout">Profile layout</string>
+    <string name="spookd_section_confirm_likes">Confirm likes and comments</string>
+    <string name="spookd_section_confirm_other">Confirm other actions</string>
+    <string name="spookd_section_download_buttons">Download buttons</string>
+    <string name="spookd_section_saving">Saving</string>
+    <string name="spookd_section_format">Format and downloader</string>
+    <string name="spookd_section_history_cleanup">History and cleanup</string>
+    <string name="spookd_section_tabs">Tabs</string>
+    <string name="spookd_section_hold_shortcuts">Hold shortcuts</string>
+    <string name="spookd_turn_on_to_use">Turn on %s to use this.</string>
     <!-- Ads Section -->
     <string name="spookd_category_ads">Ads</string>
     <string name="spookd_disable_ads">Disable ads</string>
@@ -229,6 +271,9 @@
     <string name="spookd_category_misc">Misc</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">AMOLED</string>
+    <string name="spookd_amoled_desc">Uses a pure black background in dark mode</string>
+    <string name="spookd_material_you_desc">Colors Instagram with your wallpaper\'s colors</string>
+    <string name="spookd_instagram_dark_mode">dark mode in Instagram</string>
     <string name="spookd_follow_back_indicator">Enable friendship status indicator</string>
     <string name="spookd_follow_back_indicator_desc">Adds a follows you back status label on the profile page and shows a detailed friendship status breakdown on click</string>
     <string name="spookd_fbi_color_indicator">Enable colored friendship status indicator</string>
@@ -301,7 +346,7 @@
     <string name="spookd_disable_app_haptics_desc">Stops the vibrations Instagram plays on taps, long presses and swipes. Your phone\'s settings are not changed</string>
     <string name="spookd_profile_saved_tab">Saved tab on your profile</string>
     <string name="spookd_profile_saved_tab_desc">Adds a Saved tab after the other tabs on your own profile. Restart the app to apply.</string>
-    <string name="spookd_hide_profile_grid_reels">Hide reels in profile grids</string>
+    <string name="spookd_hide_profile_grid_reels">Hide Reels in profile grids</string>
     <string name="spookd_hide_profile_grid_reels_desc">Profile grids show only photo and carousel posts; reels and other videos are left out, on your own profile too. While it is on, a post you just pinned moves to the top after a refresh. Applies to profiles you open next.</string>
     <string name="spookd_profile_reels_sort">Reels tab sort</string>
     <string name="spookd_profile_reels_sort_desc">Keep most viewed offers the Most viewed sort on every profile\'s Reels tab, even where Instagram doesn\'t. Remove most viewed takes it out. Default leaves it to Instagram. Applies to profiles you open next.</string>
@@ -576,9 +621,9 @@
     <string name="spookd_mark_story_seen">Mark as seen</string>
     <string name="spookd_story_seen_pending">Marking as seen</string>
     <string name="spookd_story_seen_sent">Marked as seen</string>
-    <string name="spookd_customise_story_timestamp">Customise story timestamp</string>
-    <string name="spookd_customise_story_timestamp_desc">Customise the timestamp that shows when the story was posted</string>
-    <string name="spookd_customise_story_ring_size">Customise story ring size</string>
+    <string name="spookd_customise_story_timestamp">Customize story timestamp</string>
+    <string name="spookd_customise_story_timestamp_desc">Customize the timestamp that shows when the story was posted</string>
+    <string name="spookd_customise_story_ring_size">Customize story ring size</string>
     <string name="spookd_customise_story_ring_size_desc">Change the size of story ring by a percentage</string>
     <string name="spookd_disable_story_flipping">Disable story flipping</string>
     <string name="spookd_disable_story_flipping_desc">Disable automatic flipping/moving to next story</string>
@@ -885,7 +930,7 @@
     <string name="spookd_copy_post_owner_fullname">Copy post owner fullname</string>
     <string name="spookd_posted_at">Posted %1$s</string>
     <string name="spookd_post_option_failed">Something went wrong. Try again.</string>
-    <string name="spookd_enable_more_options_on_post">Enable more option on post</string>
+    <string name="spookd_enable_more_options_on_post">More options on posts</string>
     <string name="spookd_enable_more_options_on_post_desc">Adds an overflow menu button to get more options on post/reels, like copy description, copy username etc</string>
     <string name="spookd_more_options">More options</string>
 
@@ -935,6 +980,12 @@
     <string name="spookd_patch_info_title">Patch information</string>
     <string name="spookd_patch_enabled">Enabled</string>
     <string name="spookd_patch_disabled">Disabled</string>
+    <string name="spookd_app_version_title">App version</string>
+    <string name="spookd_patch_version_title">Patch version</string>
+    <string name="spookd_patches_title">Patches</string>
+    <string name="spookd_patches_summary">%1$d of %2$d applied</string>
+    <string name="spookd_patches_applied">Applied</string>
+    <string name="spookd_patches_not_applied">Not applied</string>
     <string name="spookd_disable_all_features">Disable all spookd features</string>
     <string name="spookd_disable_all_features_desc">Turns spookd features off on this device without changing your settings, so turning this off brings them all back. Inbox lock, hidden chats, Focus Lock, Lock spookd settings and these settings keep working. Changes made when patching stay.</string>
     <string name="spookd_open_settings_on_launch">Open spookd settings on launch</string>
@@ -1142,9 +1193,9 @@
     <string name="spookd_user_type_verified">Verified users</string>
 
     <string name="spookd_filter_story_minimum_item_count">Minimum story items</string>
-    <string name="spookd_filter_story_minimum_item_count_desc">Stories having less than x items will be hidden</string>
+    <string name="spookd_filter_story_minimum_item_count_desc">Hides stories with fewer items than this</string>
     <string name="spookd_filter_story_maximum_item_count">Maximum story items</string>
-    <string name="spookd_filter_story_maximum_item_count_desc">Stories having more than x items will be hidden</string>
+    <string name="spookd_filter_story_maximum_item_count_desc">Hides stories with more items than this</string>
 
     <!-- Save Instants -->
     <string name="spookd_instants_download">Save Instants</string>

@@ -63,6 +63,10 @@ public class SwitchPref extends SwitchPreference {
         notifyChanged();
     }
 
+    public boolean isSwitchInteractionEnabled() {
+        return switchInteractionEnabled;
+    }
+
     private void applySwitchInteractionState(
             View currentRow,
             CompoundButton currentSwitch
@@ -88,7 +92,9 @@ public class SwitchPref extends SwitchPreference {
     protected void onBindView(View view) {
         rowView = view;
         InstagramPreferenceStyle.bindText(this, view);
-        InstagramPreferenceStyle.bindSwitchAccessibility(view, isChecked());
+        // A saved "on" has no effect while the parent setting is off, so it is shown off; the value is kept.
+        boolean shownChecked = isChecked() && InstagramPreferenceStyle.unavailableHint(this) == null;
+        InstagramPreferenceStyle.bindSwitchAccessibility(view, shownChecked);
         CompoundButton currentSwitch = InstagramPreferenceStyle.findSwitch(view);
         if (currentSwitch != null) {
             applySwitchInteractionState(view, currentSwitch);
@@ -96,10 +102,10 @@ public class SwitchPref extends SwitchPreference {
                     && currentSwitch == switchView
                     && currentSwitch.isChecked() == pendingFromChecked
                     && isChecked() == pendingToChecked;
-            if (!deferBinding && currentSwitch.isChecked() != isChecked()) {
+            if (!deferBinding && currentSwitch.isChecked() != shownChecked) {
                 InstagramPreferenceStyle.setNativeSwitchChecked(
                         currentSwitch,
-                        isChecked(),
+                        shownChecked,
                         false
                 );
             }

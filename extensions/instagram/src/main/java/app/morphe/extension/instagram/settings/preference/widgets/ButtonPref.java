@@ -242,6 +242,12 @@ public class ButtonPref extends Preference {
         if(key.equals(Constants.SPOOKD_FRAGMENT_INSTANTS)){
             return UI.DRAWABLE_INSTANTS_ICON;
         }
+        if (key.equals(Constants.SPOOKD_FRAGMENT_PROFILE)) {
+            return UI.DRAWABLE_PROFILE_ICON;
+        }
+        if (key.equals(Constants.SPOOKD_FRAGMENT_PLAYBACK)) {
+            return UI.DRAWABLE_REELS_ICON;
+        }
         return null;
     }
 
