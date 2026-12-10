@@ -1,13 +1,12 @@
 package app.morphe.extension.instagram.patches.navigation;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 
 import org.junit.Test;
@@ -28,10 +27,23 @@ public final class GlassTabBarDrawableTest {
     }
 
     @Test
-    public void flatBarPlacesTheCapsuleWhereTheFloatingPillWas() {
-        GlassTabBarDrawable.wrap(new InsetDrawable(new ColorDrawable(Color.GRAY), 30, 20, 30, 60));
-        GlassTabBarDrawable.Flat flat = GlassTabBarDrawable.wrapFlat(new ColorDrawable(Color.BLACK));
-        assertNotNull(flat);
+    public void glassChangesRepaintHighlightsInstagramAlreadyBuilt() {
+        int instagramColor = 0xff25292e;
+        GradientDrawable pill = new GradientDrawable();
+        GlassTabBarDrawable.paintActivePill(pill, instagramColor, false);
+        assertEquals(instagramColor, pill.getColor().getDefaultColor());
+
+        GlassTabBarDrawable.repaintActivePills(true);
+        assertEquals(Color.argb(36, 255, 255, 255), pill.getColor().getDefaultColor());
+
+        GlassTabBarDrawable.repaintActivePills(false);
+        assertEquals(instagramColor, pill.getColor().getDefaultColor());
+    }
+
+    @Test
+    public void reelsFirstBarGetsTheCapsuleWithoutAnEarlierFloatingBar() {
+        // No floating background was wrapped before: Reels is the first tab shown.
+        GlassTabBarDrawable.Flat flat = GlassTabBarDrawable.wrapFlat(new ColorDrawable(Color.BLACK), 30, 60);
 
         flat.setBounds(0, 0, 1080, 198);
 
@@ -40,8 +52,7 @@ public final class GlassTabBarDrawableTest {
 
     @Test
     public void flatBarSurvivesInstagramsColorChanges() {
-        GlassTabBarDrawable.wrap(new InsetDrawable(new ColorDrawable(Color.GRAY), 30, 20, 30, 60));
-        GlassTabBarDrawable.Flat flat = GlassTabBarDrawable.wrapFlat(new ColorDrawable(Color.BLACK));
+        GlassTabBarDrawable.Flat flat = GlassTabBarDrawable.wrapFlat(new ColorDrawable(Color.BLACK), 30, 60);
         View bar = new View(RuntimeEnvironment.getApplication());
         bar.setBackground(flat);
 

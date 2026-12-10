@@ -13,12 +13,15 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 import android.view.animation.PathInterpolator;
 import java.lang.ref.WeakReference;
 
@@ -41,7 +44,7 @@ public final class FloatingTabBar {
 
     private static boolean initialized;
     private static boolean idsResolved;
-    private static int tabBarId, tabBarShadowId, tabBarStyleId, pagerId;
+    private static int tabBarId, tabBarShadowId, tabBarStyleId, pagerId, floatingSideInsetId;
     private static boolean hideOnScroll;
     private static boolean glass;
     private static boolean glassSkipLogged;
@@ -124,6 +127,8 @@ public final class FloatingTabBar {
             tabBarId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar");
             tabBarShadowId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar_shadow");
             tabBarStyleId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar_style");
+            // The dimension Instagram insets the floating pill's sides by; 456's merged resources name it this.
+            floatingSideInsetId = ResourceUtils.getIdentifier(activity, ResourceType.DIMEN, "abc_floating_window_z");
             pagerId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "swipeable_tab_view_pager");
         }
         if (tabBarId == 0 || pagerId == 0) return;
@@ -137,6 +142,7 @@ public final class FloatingTabBar {
         // Settings open in another activity, so a change there is picked up here.
         hideOnScroll = Pref.floatingTabBarHideOnScroll();
         glass = Pref.floatingTabBarGlass();
+        GlassTabBarDrawable.repaintActivePills(glass);
         showNow();
         findBar(activity);
         if (!glass) removeGlass();
@@ -214,8 +220,10 @@ public final class FloatingTabBar {
                 drawable = GlassTabBarDrawable.wrap((InsetDrawable) background);
                 bar.setBackground(drawable);
             } else if (background instanceof ColorDrawable && fixedInFloatingPosition(bar)) {
-                GlassTabBarDrawable.Flat flat = GlassTabBarDrawable.wrapFlat((ColorDrawable) background);
-                if (flat != null) bar.setBackground(flat);
+                int bottom = navigationBarInset(bar);
+                if (floatingSideInsetId == 0 || bottom < 0) return;
+                int side = bar.getResources().getDimensionPixelSize(floatingSideInsetId);
+                bar.setBackground(GlassTabBarDrawable.wrapFlat((ColorDrawable) background, side, bottom));
                 return;
             } else {
                 if (!glassSkipLogged) {
@@ -233,7 +241,17 @@ public final class FloatingTabBar {
             glass = false;
             log("FloatingTabBar glass failed", t);
             removeGlass();
+            GlassTabBarDrawable.repaintActivePills(false);
         }
+    }
+
+    // Instagram lifts the floating pill off the bottom edge by the window's navigation bar inset.
+    @SuppressWarnings("deprecation")
+    private static int navigationBarInset(View bar) {
+        WindowInsets insets = bar.getRootWindowInsets();
+        if (insets == null) return -1;
+        if (Build.VERSION.SDK_INT >= 30) return insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+        return Math.min(insets.getSystemWindowInsetBottom(), insets.getStableInsetBottom());
     }
 
     private static boolean fixedInFloatingPosition(View bar) {
@@ -268,13 +286,13 @@ public final class FloatingTabBar {
         }
     }
 
-    /** Called from Instagram's tab button when it builds the selected tab's highlight. */
-    public static int activeTabPillColor(int color) {
+    /** Called from Instagram's tab button in place of coloring the selected tab's highlight. */
+    public static void setActiveTabPillColor(GradientDrawable pill, int color) {
         try {
-            return Pref.floatingTabBarGlass() ? GlassTabBarDrawable.activePillColor(color) : color;
+            GlassTabBarDrawable.paintActivePill(pill, color, Pref.floatingTabBarGlass());
         } catch (Throwable t) {
             log("FloatingTabBar active tab color failed", t);
-            return color;
+            pill.setColor(color);
         }
     }
 

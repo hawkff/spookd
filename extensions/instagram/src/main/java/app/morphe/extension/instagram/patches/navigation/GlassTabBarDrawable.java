@@ -22,6 +22,7 @@ import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.view.View;
@@ -29,6 +30,9 @@ import android.view.ViewGroup;
 import android.view.ViewStub;
 
 import androidx.annotation.RequiresApi;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ui.Dim;
@@ -57,9 +61,9 @@ final class GlassTabBarDrawable extends InsetDrawable {
 
     private static final Rect scratch = new Rect();
     private static boolean blurFailed;
-    // The floating pill's insets, which place the capsule on Instagram's flat Reels bar too.
-    private static final Rect floatingInsets = new Rect();
-    private static boolean floatingInsetsKnown;
+    // Selected-tab highlights with Instagram's color, repainted when the glass setting changes;
+    // Instagram rebuilds them only when its own inputs change.
+    private static final Map<GradientDrawable, Integer> activePills = new WeakHashMap<>();
 
     /** Instagram's background, put back when the setting is turned off; null on a flat bar. */
     final InsetDrawable original;
@@ -91,22 +95,34 @@ final class GlassTabBarDrawable extends InsetDrawable {
             insets.right -= scratch.right;
             insets.bottom -= scratch.bottom;
         }
-        floatingInsets.set(insets);
-        floatingInsetsKnown = true;
         return new GlassTabBarDrawable(original, pill, insets, null);
     }
 
-    /** Wraps Instagram's flat bar color, or returns null until the floating bar has shown where the capsule goes. */
-    static Flat wrapFlat(ColorDrawable background) {
-        if (!floatingInsetsKnown) return null;
-        // Instagram lays the flat bar out from the floating pill's top edge, so only the top inset goes.
-        Rect insets = new Rect(floatingInsets.left, 0, floatingInsets.right, floatingInsets.bottom);
-        return new Flat(background.getColor(), insets);
+    /**
+     * Wraps Instagram's flat bar color with the floating pill's side and bottom insets. Instagram lays the flat bar
+     * out from the floating pill's top edge, so there is no top inset.
+     */
+    static Flat wrapFlat(ColorDrawable background, int sideInset, int bottomInset) {
+        return new Flat(background.getColor(), new Rect(sideInset, 0, sideInset, bottomInset));
     }
 
     /** The selected tab's highlight on glass: translucent white on a dark bar, translucent black on a light one. */
     static int activePillColor(int instagramColor) {
         return dark(instagramColor) ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
+    }
+
+    /** Colors a highlight Instagram just built and keeps it for later glass changes; main thread. */
+    static void paintActivePill(GradientDrawable pill, int instagramColor, boolean glass) {
+        activePills.put(pill, instagramColor);
+        pill.setColor(glass ? activePillColor(instagramColor) : instagramColor);
+    }
+
+    /** Main thread. */
+    static void repaintActivePills(boolean glass) {
+        for (Map.Entry<GradientDrawable, Integer> entry : activePills.entrySet()) {
+            int color = entry.getValue();
+            entry.getKey().setColor(glass ? activePillColor(color) : color);
+        }
     }
 
     private GlassTabBarDrawable(InsetDrawable original, Drawable pill, Rect insets, Flat flat) {

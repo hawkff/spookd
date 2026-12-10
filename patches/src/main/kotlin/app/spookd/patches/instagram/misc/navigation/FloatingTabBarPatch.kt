@@ -15,11 +15,10 @@ import app.spookd.patches.instagram.utils.addFlags
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -64,15 +63,13 @@ val floatingTabBarPatch =
             }
 
             ActiveTabPillFingerprint.let {
+                // The extension sets the color itself and keeps the pill, so a glass change can repaint it.
                 val setColor = it.instructionMatches[0].index
-                val color = it.method.getInstruction<FiveRegisterInstruction>(setColor).registerD
-                if (color > 15) throw PatchException("Active tab pill color uses a high register")
-                it.method.addInstructions(
+                val call = it.method.getInstruction<FiveRegisterInstruction>(setColor)
+                it.method.replaceInstruction(
                     setColor,
-                    """
-                    invoke-static {v$color}, $EXTENSION_CLASS->activeTabPillColor(I)I
-                    move-result v$color
-                    """.trimIndent(),
+                    "invoke-static {v${call.registerC}, v${call.registerD}}, " +
+                        "$EXTENSION_CLASS->setActiveTabPillColor(Landroid/graphics/drawable/GradientDrawable;I)V",
                 )
             }
 
