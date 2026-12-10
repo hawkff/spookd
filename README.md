@@ -8,6 +8,26 @@ controls, a private gallery, confirmations and many small hides.
 Patched clients may break Instagram's terms of use. Instagram can restrict
 or ban accounts that use them.
 
+## Contents
+
+- [Supported version](#supported-version)
+- [What you get](#what-you-get)
+  - [Privacy](#privacy)
+  - [Messages](#messages)
+  - [Downloads and the private gallery](#downloads-and-the-private-gallery)
+  - [Confirmations](#confirmations)
+  - [Feed, Reels and stories](#feed-reels-and-stories)
+  - [Profiles and search](#profiles-and-search)
+  - [Interface and tools](#interface-and-tools)
+- [Install](#install)
+  - [Morphe Manager](#morphe-manager)
+  - [Morphe CLI](#morphe-cli)
+  - [Clone](#clone)
+- [Patches](#patches)
+- [Building](#building)
+- [Credits](#credits)
+- [License](#license)
+
 ## Supported version
 
 | App | Version | Architecture |
