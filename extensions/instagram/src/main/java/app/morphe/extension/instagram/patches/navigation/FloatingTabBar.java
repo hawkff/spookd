@@ -13,8 +13,8 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -286,13 +286,12 @@ public final class FloatingTabBar {
         }
     }
 
-    /** Called from Instagram's tab button in place of coloring the selected tab's highlight. */
-    public static void setActiveTabPillColor(GradientDrawable pill, int color) {
+    /** Called from Instagram's tab button once the selected tab's highlight, in Instagram's color, is in its layer. */
+    public static void paintActiveTabPill(LayerDrawable layer, int color) {
         try {
-            GlassTabBarDrawable.paintActivePill(pill, color, Pref.floatingTabBarGlass());
+            GlassTabBarDrawable.paintActivePill(layer, color, Pref.floatingTabBarGlass());
         } catch (Throwable t) {
             log("FloatingTabBar active tab color failed", t);
-            pill.setColor(color);
         }
     }
 

@@ -24,6 +24,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -111,8 +112,13 @@ final class GlassTabBarDrawable extends InsetDrawable {
         return dark(instagramColor) ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
     }
 
-    /** Colors a highlight Instagram just built and keeps it for later glass changes; main thread. */
-    static void paintActivePill(GradientDrawable pill, int instagramColor, boolean glass) {
+    /**
+     * Colors the highlight in a layer Instagram just added to its state list, and keeps that live copy for later glass
+     * changes; main thread.
+     */
+    static void paintActivePill(LayerDrawable layer, int instagramColor, boolean glass) {
+        if (layer.getNumberOfLayers() == 0 || !(layer.getDrawable(0) instanceof GradientDrawable)) return;
+        GradientDrawable pill = (GradientDrawable) layer.getDrawable(0);
         activePills.put(pill, instagramColor);
         pill.setColor(glass ? activePillColor(instagramColor) : instagramColor);
     }

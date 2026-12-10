@@ -16,14 +16,15 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/navigation/FloatingTabBar;"
 
@@ -63,13 +64,23 @@ val floatingTabBarPatch =
             }
 
             ActiveTabPillFingerprint.let {
-                // The extension sets the color itself and keeps the pill, so a glass change can repaint it.
+                // Adding the layer to the state list clones its pill, so the extension takes the layer afterwards,
+                // with Instagram's color, and keeps the live pill to repaint when glass changes.
+                val method = it.method
                 val setColor = it.instructionMatches[0].index
-                val call = it.method.getInstruction<FiveRegisterInstruction>(setColor)
-                it.method.replaceInstruction(
-                    setColor,
-                    "invoke-static {v${call.registerC}, v${call.registerD}}, " +
-                        "$EXTENSION_CLASS->setActiveTabPillColor(Landroid/graphics/drawable/GradientDrawable;I)V",
+                val addState = it.instructionMatches[4].index
+                val color = method.getInstruction<FiveRegisterInstruction>(setColor).registerD
+                val layer = method.getInstruction<FiveRegisterInstruction>(addState).registerE
+                if ((setColor + 1 until addState).any { i ->
+                        (method.getInstruction(i) as? OneRegisterInstruction)?.registerA == color
+                    }
+                ) {
+                    throw PatchException("Active tab pill color register is reused before addState")
+                }
+                method.addInstruction(
+                    addState + 1,
+                    "invoke-static {v$layer, v$color}, " +
+                        "$EXTENSION_CLASS->paintActiveTabPill(Landroid/graphics/drawable/LayerDrawable;I)V",
                 )
             }
 

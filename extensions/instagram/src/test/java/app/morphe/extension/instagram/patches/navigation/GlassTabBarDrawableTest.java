@@ -30,31 +30,26 @@ public final class GlassTabBarDrawableTest {
     }
 
     @Test
-    public void glassChangesRepaintHighlightsInstagramAlreadyBuilt() {
+    public void glassChangesRepaintTheHighlightInsideInstagramsContainers() {
+        // Built in Instagram's order: color, layer, state list (which clones the pill), then the hook.
         int instagramColor = 0xff25292e;
         GradientDrawable pill = new GradientDrawable();
-        GlassTabBarDrawable.paintActivePill(pill, instagramColor, false);
-        assertEquals(instagramColor, pill.getColor().getDefaultColor());
-
-        GlassTabBarDrawable.repaintActivePills(true);
-        assertEquals(Color.argb(36, 255, 255, 255), pill.getColor().getDefaultColor());
-
-        GlassTabBarDrawable.repaintActivePills(false);
-        assertEquals(instagramColor, pill.getColor().getDefaultColor());
-    }
-
-    @Test
-    public void glassChangesRepaintTheHighlightInsideInstagramsContainers() {
-        GradientDrawable pill = new GradientDrawable();
-        GlassTabBarDrawable.paintActivePill(pill, 0xff25292e, false);
+        pill.setColor(instagramColor);
         LayerDrawable layer = new LayerDrawable(new Drawable[]{pill});
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_selected}, layer);
+        GlassTabBarDrawable.paintActivePill(layer, instagramColor, false);
+        assertEquals(instagramColor, shownPillColor(layer));
 
         GlassTabBarDrawable.repaintActivePills(true);
+        assertEquals(Color.argb(36, 255, 255, 255), shownPillColor(layer));
 
-        assertEquals(Color.argb(36, 255, 255, 255),
-                ((GradientDrawable) layer.getDrawable(0)).getColor().getDefaultColor());
+        GlassTabBarDrawable.repaintActivePills(false);
+        assertEquals(instagramColor, shownPillColor(layer));
+    }
+
+    private static int shownPillColor(LayerDrawable layer) {
+        return ((GradientDrawable) layer.getDrawable(0)).getColor().getDefaultColor();
     }
 
     @Test
