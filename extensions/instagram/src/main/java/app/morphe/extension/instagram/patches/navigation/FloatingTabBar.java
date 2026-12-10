@@ -211,18 +211,22 @@ public final class FloatingTabBar {
             View bar = tabBar.get();
             if (bar == null) return;
             Drawable background = bar.getBackground();
-            // The capsule on a flat bar follows the bar's own color and blurs nothing, so it needs no updates.
-            if (background instanceof GlassTabBarDrawable.Flat) return;
             GlassTabBarDrawable drawable;
             if (background instanceof GlassTabBarDrawable) {
                 drawable = (GlassTabBarDrawable) background;
             } else if (background instanceof InsetDrawable && ((InsetDrawable) background).getDrawable() != null) {
                 drawable = GlassTabBarDrawable.wrap((InsetDrawable) background);
                 bar.setBackground(drawable);
-            } else if (background instanceof ColorDrawable && fixedInFloatingPosition(bar)) {
+            } else if (background instanceof ColorDrawable
+                    && (background instanceof GlassTabBarDrawable.Flat || fixedInFloatingPosition(bar))) {
+                // The flat capsule follows the bar's own color and blurs nothing; it is rebuilt only when the insets move.
                 int bottom = navigationBarInset(bar);
                 if (floatingSideInsetId == 0 || bottom < 0) return;
                 int side = bar.getResources().getDimensionPixelSize(floatingSideInsetId);
+                if (background instanceof GlassTabBarDrawable.Flat
+                        && ((GlassTabBarDrawable.Flat) background).hasInsets(side, bottom)) {
+                    return;
+                }
                 bar.setBackground(GlassTabBarDrawable.wrapFlat((ColorDrawable) background, side, bottom));
                 return;
             } else {

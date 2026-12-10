@@ -1,7 +1,9 @@
 package app.morphe.extension.instagram.patches.navigation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -72,5 +74,18 @@ public final class GlassTabBarDrawableTest {
 
         assertSame(flat, bar.getBackground());
         assertEquals(Color.DKGRAY, flat.getColor());
+    }
+
+    @Test
+    public void flatBarRebuiltWithNewInsetsKeepsItsColorAndMovesTheCapsule() {
+        GlassTabBarDrawable.Flat flat = GlassTabBarDrawable.wrapFlat(new ColorDrawable(Color.DKGRAY), 30, 60);
+        assertTrue(flat.hasInsets(30, 60));
+        assertFalse(flat.hasInsets(30, 120));
+
+        GlassTabBarDrawable.Flat moved = GlassTabBarDrawable.wrapFlat(flat, 30, 120);
+        moved.setBounds(0, 0, 1080, 198);
+
+        assertEquals(Color.DKGRAY, moved.getColor());
+        assertEquals(new Rect(30, 0, 1050, 78), moved.glass.getDrawable().getBounds());
     }
 }

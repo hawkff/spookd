@@ -290,11 +290,18 @@ final class GlassTabBarDrawable extends InsetDrawable {
      */
     static final class Flat extends ColorDrawable {
         final GlassTabBarDrawable glass;
+        final int sideInset, bottomInset;
 
         private Flat(int color, Rect insets) {
             super(color);
+            sideInset = insets.left;
+            bottomInset = insets.bottom;
             glass = new GlassTabBarDrawable(null, new ColorDrawable(Color.TRANSPARENT), insets, this);
             glass.setNight(dark(color));
+        }
+
+        boolean hasInsets(int side, int bottom) {
+            return sideInset == side && bottomInset == bottom;
         }
 
         // Instagram's Reels bar keeps its own color in both themes, so the capsule's shade follows that color.
