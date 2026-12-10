@@ -24,12 +24,37 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE)
 public final class GlassTabBarDrawableTest {
+    private static final GlassStyle HIDDEN = new GlassStyle(50, 16, 50, false, true);
+    private static final GlassStyle LIGHT = new GlassStyle(50, 16, 50, true, false);
 
     @Test
     public void activePillIsTranslucentWhiteOnADarkBarAndTranslucentBlackOnALightOne() {
         // Instagram's own pill colors for a dark and a light bar.
-        assertEquals(Color.argb(36, 255, 255, 255), GlassTabBarDrawable.activePillColor(0xff25292e, false));
-        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xfff0f2f5, false));
+        assertEquals(Color.argb(36, 255, 255, 255), GlassTabBarDrawable.activePillColor(0xff25292e, GlassStyle.DEFAULT));
+        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xfff0f2f5, GlassStyle.DEFAULT));
+    }
+
+    @Test
+    public void lightGlassGivesADarkBarTheHighlightOfALightOne() {
+        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xff25292e, LIGHT));
+        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xfff0f2f5, LIGHT));
+
+        GradientDrawable pill = new GradientDrawable();
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{pill});
+        GlassTabBarDrawable.repaintActivePills(true, LIGHT);
+        try {
+            GlassTabBarDrawable.paintActivePill(layer, 0xff25292e, true);
+            assertEquals(Color.argb(20, 0, 0, 0), shownPillColor(layer));
+        } finally {
+            GlassTabBarDrawable.repaintActivePills(false, GlassStyle.DEFAULT);
+        }
+    }
+
+    @Test
+    public void previewTabsAreDarkOnLightGlassInDarkMode() {
+        assertEquals(Color.WHITE, GlassTabBarPreview.tabColor(true, GlassStyle.DEFAULT));
+        assertEquals(Color.BLACK, GlassTabBarPreview.tabColor(true, LIGHT));
+        assertEquals(Color.BLACK, GlassTabBarPreview.tabColor(false, GlassStyle.DEFAULT));
     }
 
     @Test
@@ -37,15 +62,15 @@ public final class GlassTabBarDrawableTest {
         int instagramColor = 0xff25292e;
         GradientDrawable pill = new GradientDrawable();
         LayerDrawable layer = new LayerDrawable(new Drawable[]{pill});
-        GlassTabBarDrawable.repaintActivePills(true, true);
+        GlassTabBarDrawable.repaintActivePills(true, HIDDEN);
         try {
             GlassTabBarDrawable.paintActivePill(layer, instagramColor, true);
             assertEquals(Color.TRANSPARENT, shownPillColor(layer));
 
-            GlassTabBarDrawable.repaintActivePills(false, true);
+            GlassTabBarDrawable.repaintActivePills(false, HIDDEN);
             assertEquals(instagramColor, shownPillColor(layer));
         } finally {
-            GlassTabBarDrawable.repaintActivePills(false, false);
+            GlassTabBarDrawable.repaintActivePills(false, GlassStyle.DEFAULT);
         }
     }
 
@@ -91,10 +116,10 @@ public final class GlassTabBarDrawableTest {
         GlassTabBarDrawable.paintActivePill(layer, instagramColor, false);
         assertEquals(instagramColor, shownPillColor(layer));
 
-        GlassTabBarDrawable.repaintActivePills(true, false);
+        GlassTabBarDrawable.repaintActivePills(true, GlassStyle.DEFAULT);
         assertEquals(Color.argb(36, 255, 255, 255), shownPillColor(layer));
 
-        GlassTabBarDrawable.repaintActivePills(false, false);
+        GlassTabBarDrawable.repaintActivePills(false, GlassStyle.DEFAULT);
         assertEquals(instagramColor, shownPillColor(layer));
     }
 

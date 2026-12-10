@@ -78,7 +78,7 @@ public final class GlassTabBarPreview extends FrameLayout {
 
     /** Draws the bar with {@code style}; main thread. */
     public void show(GlassStyle style) {
-        bar.hideHighlight = style.hideHighlight;
+        bar.setStyle(style);
         glass.update(night, style);
         bar.invalidate();
     }
@@ -86,6 +86,11 @@ public final class GlassTabBarPreview extends FrameLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(HEIGHT_DP), MeasureSpec.EXACTLY));
+    }
+
+    /** The tab icons' color: white on dark glass, black on light glass, which Light glass makes it in dark mode too. */
+    static int tabColor(boolean night, GlassStyle style) {
+        return night && !style.light ? Color.WHITE : Color.BLACK;
     }
 
     private int dp(float value) {
@@ -131,14 +136,22 @@ public final class GlassTabBarPreview extends FrameLayout {
         private final Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF cell = new RectF();
-        boolean hideHighlight;
+        private GlassStyle style = GlassStyle.DEFAULT;
 
         Bar(Context context) {
             super(context);
-            int color = night ? Color.WHITE : Color.BLACK;
-            dot.setColor(color);
             for (int i = 0; i < TAB_ICONS.length; i++) {
-                icons[i] = icon(context, TAB_ICONS[i], color);
+                icons[i] = icon(context, TAB_ICONS[i]);
+            }
+            setStyle(style);
+        }
+
+        void setStyle(GlassStyle style) {
+            this.style = style;
+            int color = tabColor(night, style);
+            dot.setColor(color);
+            for (Drawable icon : icons) {
+                if (icon != null) icon.setTint(color);
             }
         }
 
@@ -148,7 +161,7 @@ public final class GlassTabBarPreview extends FrameLayout {
             float right = getWidth() - insets.right, bottom = getHeight() - insets.bottom;
             if (right <= left || bottom <= top) return;
             float width = (right - left) / icons.length;
-            int highlightColor = GlassTabBarDrawable.activePillColor(night ? Color.BLACK : Color.WHITE, hideHighlight);
+            int highlightColor = GlassTabBarDrawable.activePillColor(night ? Color.BLACK : Color.WHITE, style);
             for (int i = 0; i < icons.length; i++) {
                 cell.set(left + i * width, top, left + (i + 1) * width, bottom);
                 if (i == 0 && highlightColor != Color.TRANSPARENT) {
@@ -168,13 +181,11 @@ public final class GlassTabBarPreview extends FrameLayout {
     }
 
     /** Instagram's tab icon by name, or null when it does not resolve, so a dot is drawn instead. */
-    private static Drawable icon(Context context, String name, int color) {
+    private static Drawable icon(Context context, String name) {
         try {
             int id = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, name);
             if (id == 0) return null;
-            Drawable icon = context.getDrawable(id).mutate();
-            icon.setTint(color);
-            return icon;
+            return context.getDrawable(id).mutate();
         } catch (Throwable t) {
             Logger.printException(() -> "GlassTabBarPreview icon failed: " + name, t);
             return null;

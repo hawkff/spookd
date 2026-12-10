@@ -64,7 +64,8 @@ final class GlassTabBarDrawable extends InsetDrawable {
     // Selected-tab highlights with Instagram's color, repainted when the glass setting changes;
     // Instagram rebuilds them only when its own inputs change.
     private static final Map<GradientDrawable, Integer> activePills = new WeakHashMap<>();
-    private static boolean hideActivePill;
+    // The style for highlights Instagram adds after the bar was last watched.
+    private static GlassStyle activePillStyle = GlassStyle.DEFAULT;
 
     /** Instagram's background, put back when the setting is turned off; null on a flat bar. */
     final InsetDrawable original;
@@ -118,12 +119,12 @@ final class GlassTabBarDrawable extends InsetDrawable {
     }
 
     /**
-     * The selected tab's highlight on glass: translucent white on a dark bar, translucent black on a light one, or none
-     * when hidden.
+     * The selected tab's highlight on glass: translucent white on dark glass, translucent black on light glass (which a
+     * dark bar is too with Light glass on), or none when hidden.
      */
-    static int activePillColor(int instagramColor, boolean hide) {
-        if (hide) return Color.TRANSPARENT;
-        return dark(instagramColor) ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
+    static int activePillColor(int instagramColor, GlassStyle style) {
+        if (style.hideHighlight) return Color.TRANSPARENT;
+        return dark(instagramColor) && !style.light ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
     }
 
     /**
@@ -134,15 +135,15 @@ final class GlassTabBarDrawable extends InsetDrawable {
         if (layer.getNumberOfLayers() == 0 || !(layer.getDrawable(0) instanceof GradientDrawable)) return;
         GradientDrawable pill = (GradientDrawable) layer.getDrawable(0);
         activePills.put(pill, instagramColor);
-        pill.setColor(glass ? activePillColor(instagramColor, hideActivePill) : instagramColor);
+        pill.setColor(glass ? activePillColor(instagramColor, activePillStyle) : instagramColor);
     }
 
-    /** Main thread; {@code hideOnGlass} is kept for the highlights Instagram adds later. */
-    static void repaintActivePills(boolean glass, boolean hideOnGlass) {
-        hideActivePill = hideOnGlass;
+    /** Main thread; {@code style} is kept for the highlights Instagram adds later. */
+    static void repaintActivePills(boolean glass, GlassStyle style) {
+        activePillStyle = style;
         for (Map.Entry<GradientDrawable, Integer> entry : activePills.entrySet()) {
             int color = entry.getValue();
-            entry.getKey().setColor(glass ? activePillColor(color, hideOnGlass) : color);
+            entry.getKey().setColor(glass ? activePillColor(color, style) : color);
         }
     }
 

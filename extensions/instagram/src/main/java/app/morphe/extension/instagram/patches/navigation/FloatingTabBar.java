@@ -144,7 +144,7 @@ public final class FloatingTabBar {
         hideOnScroll = Pref.floatingTabBarHideOnScroll();
         glass = Pref.floatingTabBarGlass();
         glassStyle = GlassStyle.saved();
-        GlassTabBarDrawable.repaintActivePills(glass, glassStyle.hideHighlight);
+        GlassTabBarDrawable.repaintActivePills(glass, glassStyle);
         showNow();
         findBar(activity);
         if (!glass) removeGlass();
@@ -248,7 +248,7 @@ public final class FloatingTabBar {
             glass = false;
             log("FloatingTabBar glass failed", t);
             removeGlass();
-            GlassTabBarDrawable.repaintActivePills(false, false);
+            GlassTabBarDrawable.repaintActivePills(false, glassStyle);
         }
     }
 
