@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 public final class GalleryDb extends SQLiteOpenHelper {
 
     static final String DB_NAME = "piko_gallery.db";
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
 
     private static GalleryDb instance;
 
@@ -53,7 +53,7 @@ public final class GalleryDb extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) DownloadHistory.createTable(db);
         if (oldVersion < 3) createBrowsing(db);
-        if (oldVersion < 4) DownloadHistory.addIdentity(db);
+        if (oldVersion < 5) DownloadHistory.addIdentity(db);
     }
 
     /** Version 3: stars of downloads ({@code vault} 0) and of stored DM items (1), and indexes for each sort. */

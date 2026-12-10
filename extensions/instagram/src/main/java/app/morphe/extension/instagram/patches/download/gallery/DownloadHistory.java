@@ -126,14 +126,22 @@ public final class DownloadHistory {
     }
 
     /**
-     * Version 4: the media each row saved, its chosen variant and the saved file's size and modification time, so
-     * the same media is found whatever its file name, and only while its file still holds it.
+     * Version 5: the media each row saved, its chosen variant, the saved file's size and modification time and the
+     * gallery item file it published, so the same media is found whatever its file name, and only while its file
+     * still holds it. Columns an earlier test build already added are kept.
      */
     static void addIdentity(SQLiteDatabase db) {
-        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN media_id TEXT");
-        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN variant TEXT");
-        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN size_bytes INTEGER");
-        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN modified_at INTEGER");
+        List<String> columns = new ArrayList<>();
+        try (Cursor c = db.rawQuery("PRAGMA table_info(" + TABLE + ")", null)) {
+            while (c.moveToNext()) columns.add(c.getString(1));
+        }
+        String[][] added = {{"media_id", "TEXT"}, {"variant", "TEXT"}, {"size_bytes", "INTEGER"},
+                {"modified_at", "INTEGER"}, {"gallery_file", "TEXT"}};
+        for (String[] column : added) {
+            if (!columns.contains(column[0])) {
+                db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN " + column[0] + " " + column[1]);
+            }
+        }
     }
 
     /** The process-wide store; opens the database. Throws when the app context is not set yet. */
@@ -205,20 +213,22 @@ public final class DownloadHistory {
 
     /** {@code galleryId} or {@code document} is where it was saved; {@code fileName} is the name it got. */
     synchronized void saved(long id, String fileName, Long galleryId, String document) {
-        saved(id, fileName, galleryId, document, null);
+        saved(id, fileName, galleryId, null, document, null);
     }
 
     /**
-     * {@link #saved(long, String, Long, String)} with the saved file's {@code state}, null when unknown. Older rows
-     * whose file or gallery item this one replaced no longer hold their media.
+     * {@link #saved(long, String, Long, String)} with the gallery item file it published, and the saved folder
+     * file's {@code state}; each null when unknown. Older rows whose folder file this one replaced no longer hold
+     * their media.
      */
-    synchronized void saved(long id, String fileName, Long galleryId, String document, Copy state) {
+    synchronized void saved(long id, String fileName, Long galleryId, String galleryFile, String document, Copy state) {
+        // A gallery item needs no such step: a row counts only while the item still has the file it published.
         if (document != null) replaced(id, "document = ?", document);
-        if (galleryId != null) replaced(id, "gallery_id = ?", String.valueOf(galleryId));
         ContentValues values = new ContentValues();
         values.put("status", SAVED);
         values.put("file_name", fileName);
         values.put("gallery_id", galleryId);
+        values.put("gallery_file", galleryFile);
         values.put("document", document);
         values.put("size_bytes", state == null ? null : state.size);
         values.put("modified_at", state == null ? null : state.modifiedAt);
@@ -300,21 +310,24 @@ public final class DownloadHistory {
             this.galleryFile = galleryFile;
         }
 
-        /** Whether {@code now}, this folder file read again, still looks as it was saved; what either side lacks is not compared. */
+        /**
+         * Whether {@code now}, this folder file read again, has the size and modification time it was saved with;
+         * false when either is unknown on either side, so a file that cannot be proven unchanged is downloaded again.
+         */
         boolean unchanged(Copy now) {
-            return now != null && now.size != null && (size == null || size.equals(now.size))
-                    && (modifiedAt == null || now.modifiedAt == null || modifiedAt.equals(now.modifiedAt));
+            return now != null && size != null && modifiedAt != null
+                    && size.equals(now.size) && modifiedAt.equals(now.modifiedAt);
         }
     }
 
     /**
      * The saved copies of media {@code mediaId} as {@code kind} and {@code variant}, newest first. A gallery item
-     * counts only while it still holds that media.
+     * counts only while it still holds the very file the row published.
      */
     synchronized List<Copy> savedCopies(String mediaId, String kind, String variant) {
         List<Copy> copies = new ArrayList<>();
         try (Cursor c = db.rawQuery("SELECT h.document, h.size_bytes, h.modified_at, g.file FROM " + TABLE + " h"
-                + " LEFT JOIN gallery_items g ON g.id = h.gallery_id AND g.media_id = h.media_id AND g.kind = h.kind"
+                + " LEFT JOIN gallery_items g ON g.id = h.gallery_id AND g.file = h.gallery_file"
                 + " WHERE h.media_id = ? AND h.kind = ? AND COALESCE(h.variant, '') = ? AND h.status = ?"
                 + " AND (g.file IS NOT NULL OR (h.gallery_id IS NULL AND h.document IS NOT NULL))"
                 + " ORDER BY h.id DESC", new String[]{mediaId, kind, variant == null ? "" : variant, SAVED})) {
@@ -525,6 +538,7 @@ public final class DownloadHistory {
         private final String identity;
         private volatile long id = -1;
         private volatile long galleryId = -1;
+        private volatile String galleryFile;
         private volatile boolean claimed;
 
         private Row(DownloadRequest request, GalleryItem item, String variant) {
@@ -545,6 +559,7 @@ public final class DownloadHistory {
         public void started() {
             try {
                 galleryId = -1;
+                galleryFile = null;
                 if (id < 0) {
                     id = get().start(item.kind, item.ownerUsername, request.fileName, item.mediaId, variant);
                 } else {
@@ -561,8 +576,9 @@ public final class DownloadHistory {
             }
         }
 
-        /** The private gallery saved the download as item {@code galleryId}. */
-        public void savedToGallery(long galleryId) {
+        /** The private gallery saved the download as item {@code galleryId} with item file {@code file}. */
+        public void savedToGallery(String file, long galleryId) {
+            this.galleryFile = file;
             this.galleryId = galleryId;
         }
 
@@ -573,7 +589,7 @@ public final class DownloadHistory {
                 // Ended before it started: it failed or was skipped while claiming its file.
                 if (id < 0) id = get().start(item.kind, item.ownerUsername, request.fileName, item.mediaId, variant);
                 if (saved) {
-                    get().saved(id, request.fileName, galleryId < 0 ? null : galleryId,
+                    get().saved(id, request.fileName, galleryId < 0 ? null : galleryId, galleryFile,
                             document == null ? null : document.toString(),
                             document == null ? null : documentState(document));
                 } else if (error instanceof DownloadRequest.Cancelled) {

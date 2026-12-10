@@ -176,11 +176,8 @@ public class MediaDownloader {
                 showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
                 // Callers release per-request bookkeeping, such as pending captures, only when a request ends.
                 for (DownloadRequest request : batch) {
-                    try {
-                        if (request.onFinished != null) request.onFinished.accept(false);
-                    } finally {
-                        if (request.tracker != null) request.tracker.ended(false, null, e);
-                    }
+                    if (request.onFinished != null) callback(() -> request.onFinished.accept(false));
+                    if (request.tracker != null) callback(() -> request.tracker.ended(false, null, e));
                 }
                 return;
             }
@@ -253,18 +250,20 @@ public class MediaDownloader {
                 PikoUtils.logger(notificationException);
             }
         } finally {
-            if (cancelToken != 0) CANCELLABLE.remove(cancelToken);
-            closeCached(request.cachedMedia);
-            closeCached(request.cachedAudio);
-            if (result.cover != null) result.cover.delete();
-            if (staged != null) staged.delete();
-            if (request.publicationGuard != null && result.started && request.tracker != null) request.tracker.started();
-            if (request.onFinished != null) request.onFinished.accept(result.saved);
             try {
-                if (request.tracker != null && result.alreadyDownloading) {
-                    request.tracker.alreadyDownloading();
-                } else if (request.tracker != null) {
-                    request.tracker.ended(result.saved, result.saved ? result.document : null, failure);
+                if (cancelToken != 0) CANCELLABLE.remove(cancelToken);
+                closeCached(request.cachedMedia);
+                closeCached(request.cachedAudio);
+                if (result.cover != null) result.cover.delete();
+                if (staged != null) staged.delete();
+                DownloadRequest.Tracker tracker = request.tracker;
+                if (request.publicationGuard != null && result.started && tracker != null) callback(tracker::started);
+                if (request.onFinished != null) callback(() -> request.onFinished.accept(result.saved));
+                Throwable error = failure;
+                if (tracker != null && result.alreadyDownloading) {
+                    callback(tracker::alreadyDownloading);
+                } else if (tracker != null) {
+                    callback(() -> tracker.ended(result.saved, result.saved ? result.document : null, error));
                 }
             } finally {
                 // Released after the tracker, so no other request overwrites the file before its record is written.
@@ -274,6 +273,15 @@ public class MediaDownloader {
                     }
                 }
             }
+        }
+    }
+
+    /** Runs a caller's callback; one that throws must not stop the others, the reservation release or the next request. */
+    private static void callback(Runnable callback) {
+        try {
+            callback.run();
+        } catch (RuntimeException | LinkageError e) {
+            PikoUtils.logger(e);
         }
     }
 

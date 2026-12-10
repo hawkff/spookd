@@ -178,6 +178,37 @@ public final class DownloadHistoryFolderTest {
         assertNull(savedBefore("22"));
     }
 
+    @Test(timeout = 60_000)
+    public void aFolderWithoutModificationTimesNeverSkips() throws Exception {
+        provider.modifiedTimes = false;
+        DownloadRequest first = folderRequest(FIRST);
+        DownloadHistory.track(first, item("22"));
+        run(first, null);
+
+        // Same size proves nothing, so it is downloaded again.
+        assertNull(savedBefore("22"));
+    }
+
+    @Test(timeout = 60_000)
+    public void aThrowingCompletionCallbackStillRecordsAndFreesTheFile() throws Exception {
+        DownloadRequest first = folderRequest(FIRST);
+        DownloadHistory.track(first, item("22"));
+        first.onFinished = saved -> {
+            throw new IllegalStateException("caller bug");
+        };
+        run(first, null);
+        assertNotNull(savedBefore("22"));
+
+        DownloadRequest other = folderRequest(OTHER);
+        DownloadHistory.track(other, item("44"));
+        AtomicBoolean rejected = new AtomicBoolean();
+        run(other, rejected);
+
+        assertTrue(!rejected.get());
+        assertArrayEquals(OTHER, Files.readAllBytes(file().toPath()));
+        assertNotNull(savedBefore("44"));
+    }
+
     private File file() {
         return new File(provider.directory, "same.jpg");
     }
@@ -222,6 +253,7 @@ public final class DownloadHistoryFolderTest {
 
     public static final class Documents extends DocumentsProvider {
         File directory;
+        volatile boolean modifiedTimes = true;
 
         @Override public boolean onCreate() { return true; }
 
@@ -237,7 +269,7 @@ public final class DownloadHistoryFolderTest {
             File file = new File(directory, id);
             boolean root = "root".equals(id);
             cursor.addRow(new Object[]{id, id, root ? DocumentsContract.Document.MIME_TYPE_DIR : "image/jpeg",
-                    root ? null : file.length(), root ? null : file.lastModified()});
+                    root ? null : file.length(), root || !modifiedTimes ? null : file.lastModified()});
         }
 
         @Override public Cursor queryDocument(String id, String[] projection) throws FileNotFoundException {

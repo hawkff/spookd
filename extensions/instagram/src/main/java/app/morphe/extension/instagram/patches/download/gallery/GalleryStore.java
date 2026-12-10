@@ -271,7 +271,7 @@ public final class GalleryStore {
                     part.delete();
                     return -1;
                 }
-                String file = baseName(part) + extension(fileName);
+                String file = itemFile(part, fileName);
                 File target = new File(dir, file);
                 ContentValues values = new ContentValues();
                 values.put("file", file);
@@ -607,6 +607,11 @@ public final class GalleryStore {
     /** The cached thumbnail of an item file; keyed by the file, so an overwrite never shows the old one. */
     File thumb(String file) {
         return new File(thumbDir, file + ".jpg");
+    }
+
+    /** The file name an item published from {@code part} as {@code fileName} gets; a new one for every part. */
+    static String itemFile(File part, String fileName) {
+        return baseName(part) + extension(fileName);
     }
 
     private static String baseName(File part) {
