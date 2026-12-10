@@ -168,8 +168,10 @@ public class SettingsStatus {
     public static void copyStoryLink() { copyStoryLink = true; }
     public static boolean storyStickerVideos = false;
     public static void storyStickerVideos() { storyStickerVideos = true; }
+    public static boolean hideStoryMidcards = false;
+    public static void hideStoryMidcards() { hideStoryMidcards = true; }
     public static boolean storySection() {
-        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos);
+        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos || hideStoryMidcards);
     }
 
     //Links section.
@@ -568,6 +570,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_search_story_viewers"), SettingsStatus.searchStoryViewers);
         FLAGS.put(str("spookd_copy_story_link"), SettingsStatus.copyStoryLink);
         FLAGS.put(str("spookd_story_sticker_videos"), SettingsStatus.storyStickerVideos);
+        FLAGS.put(str("spookd_hide_story_midcards"), SettingsStatus.hideStoryMidcards);
         FLAGS.put(str("spookd_follow_back_indicator"),SettingsStatus.followBackIndicator);
         FLAGS.put(str("spookd_exact_profile_counts"), SettingsStatus.exactProfileCounts);
         FLAGS.put(str("spookd_profile_analyzer"), SettingsStatus.profileAnalyzer);

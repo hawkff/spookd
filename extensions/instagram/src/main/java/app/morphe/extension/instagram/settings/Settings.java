@@ -110,6 +110,7 @@ public class Settings {
     public static final BooleanSetting LOOP_STORY = new BooleanSetting("loop_story", false, NOT_REQUIRED);
     public static final BooleanSetting MUTE_STORIES = new BooleanSetting("mute_stories", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_STORY_FOLLOW_BUTTON = new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
+    public static final BooleanSetting HIDE_STORY_MIDCARDS = new BooleanSetting("hide_story_midcards", false, REQUIRED);
     public static final StringSetting CUSTOMISE_STORY_TIMESTAMP = new StringSetting("customise_story_timestamp", "default", REQUIRED);
     public static final StringSetting STORY_AUTO_SAVE = new StringSetting("story_auto_save", "off", NOT_REQUIRED);
     public static final StringSetting STORY_AUTO_SAVE_USERS = new StringSetting("story_auto_save_users", "{}", NOT_REQUIRED);
@@ -308,6 +309,7 @@ public class Settings {
             SETTINGS_LOCK.key,
             DOWNLOAD_HISTORY_LIMIT.key,
             COPY_TEXT_ON_LONG_PRESS.key,
+            HIDE_STORY_MIDCARDS.key,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"

@@ -319,6 +319,10 @@ public class Pref {
         return on(Settings.HIDE_FRIENDS_MAP) && SettingsStatus.hideFriendsMap;
     }
 
+    public static boolean hideStoryMidcards() {
+        return on(Settings.HIDE_STORY_MIDCARDS) && SettingsStatus.hideStoryMidcards;
+    }
+
     private static final Cached<Boolean> HIDE_RECENT_SEARCHES =
             new Cached<>(() -> on(Settings.HIDE_RECENT_SEARCHES), Settings.HIDE_RECENT_SEARCHES.key);
 

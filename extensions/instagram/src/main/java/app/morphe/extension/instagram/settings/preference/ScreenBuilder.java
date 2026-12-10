@@ -2108,6 +2108,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.hideStoryMidcards) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_hide_story_midcards"),
+                            str("spookd_hide_story_midcards_desc"),
+                            Settings.HIDE_STORY_MIDCARDS
+                    )
+            );
+        }
         if (SettingsStatus.viewStoryMentions) {
             addPreference(
                     helper.switchPreference(
