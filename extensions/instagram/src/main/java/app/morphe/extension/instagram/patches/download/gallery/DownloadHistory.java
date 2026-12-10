@@ -422,8 +422,10 @@ public final class DownloadHistory {
             if (c == null || !c.moveToFirst()) return null;
             int size = c.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
             int modified = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+            // Providers that do not track the time report 0; such a file cannot be proven unchanged.
+            long modifiedAt = modified < 0 || c.isNull(modified) ? 0 : c.getLong(modified);
             return new Copy(document.toString(), size < 0 || c.isNull(size) ? null : c.getLong(size),
-                    modified < 0 || c.isNull(modified) ? null : c.getLong(modified), null);
+                    modifiedAt > 0 ? modifiedAt : null, null);
         } catch (Exception gone) {
             return null;
         }

@@ -190,6 +190,17 @@ public final class DownloadHistoryFolderTest {
     }
 
     @Test(timeout = 60_000)
+    public void aFolderReportingModificationTimeZeroNeverSkips() throws Exception {
+        provider.zeroModifiedTimes = true;
+        DownloadRequest first = folderRequest(FIRST);
+        DownloadHistory.track(first, item("22"));
+        run(first, null);
+
+        // Zero means the provider does not track the time, so a same-size overwrite could not be told apart.
+        assertNull(savedBefore("22"));
+    }
+
+    @Test(timeout = 60_000)
     public void aThrowingCompletionCallbackStillRecordsAndFreesTheFile() throws Exception {
         DownloadRequest first = folderRequest(FIRST);
         DownloadHistory.track(first, item("22"));
@@ -254,6 +265,7 @@ public final class DownloadHistoryFolderTest {
     public static final class Documents extends DocumentsProvider {
         File directory;
         volatile boolean modifiedTimes = true;
+        volatile boolean zeroModifiedTimes;
 
         @Override public boolean onCreate() { return true; }
 
@@ -269,7 +281,8 @@ public final class DownloadHistoryFolderTest {
             File file = new File(directory, id);
             boolean root = "root".equals(id);
             cursor.addRow(new Object[]{id, id, root ? DocumentsContract.Document.MIME_TYPE_DIR : "image/jpeg",
-                    root ? null : file.length(), root || !modifiedTimes ? null : file.lastModified()});
+                    root ? null : file.length(),
+                    root || !modifiedTimes ? null : zeroModifiedTimes ? 0L : file.lastModified()});
         }
 
         @Override public Cursor queryDocument(String id, String[] projection) throws FileNotFoundException {
