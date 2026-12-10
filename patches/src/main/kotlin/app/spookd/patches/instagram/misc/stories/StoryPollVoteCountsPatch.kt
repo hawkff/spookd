@@ -157,9 +157,9 @@ val storyPollVoteCountsPatch =
             val counts = PollVoteCountsFingerprint.matchOrNull()?.method ?: return@execute
             // Each poll layout is optional; without either one the switch would do nothing.
             val twoOption = ShowTwoOptionPollResultsFingerprint.matchOrNull()
-                ?.let { runCatching { hookTwoOptionPoll(it) }.getOrDefault(false) } ?: false
+                ?.let { runCatching { hookTwoOptionPoll(it) }.onFailure { logSkip("yes/no", it) }.getOrDefault(false) } ?: false
             val multiOption = showMultiOptionPollResultsFingerprint(counts.definingClass).matchOrNull()
-                ?.let { runCatching { hookMultiOptionPoll(it) }.getOrDefault(false) } ?: false
+                ?.let { runCatching { hookMultiOptionPoll(it) }.onFailure { logSkip("multi-option", it) }.getOrDefault(false) } ?: false
             if (!twoOption && !multiOption) return@execute
 
             counts.instructions
@@ -176,3 +176,7 @@ val storyPollVoteCountsPatch =
             enableSettings("storyPollVoteCounts")
         }
     }
+
+private fun logSkip(layout: String, error: Throwable) =
+    java.util.logging.Logger.getLogger("StoryPollVoteCounts")
+        .warning("Skipping $layout poll counts: $error")
