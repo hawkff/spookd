@@ -248,6 +248,16 @@ public final class FloatingTabBar {
         }
     }
 
+    /** Called from Instagram's tab button when it builds the selected tab's highlight. */
+    public static int activeTabPillColor(int color) {
+        try {
+            return Pref.floatingTabBarGlass() ? GlassTabBarDrawable.activePillColor(color) : color;
+        } catch (Throwable t) {
+            log("FloatingTabBar active tab color failed", t);
+            return color;
+        }
+    }
+
     /** The bar, if the given drawable is its background; main thread. */
     static View glassBar(Drawable drawable) {
         View bar = tabBar.get();

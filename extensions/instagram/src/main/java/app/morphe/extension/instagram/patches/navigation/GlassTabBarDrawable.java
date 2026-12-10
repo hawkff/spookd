@@ -42,6 +42,8 @@ final class GlassTabBarDrawable extends InsetDrawable {
     private static final int DARK_TINT_ALPHA = 140;
     private static final int LIGHT_TINT_ALPHA = 166;
     private static final int OPAQUE_TINT_ALPHA = 224;
+    private static final int DARK_ACTIVE_PILL = Color.argb(36, 255, 255, 255);
+    private static final int LIGHT_ACTIVE_PILL = Color.argb(20, 0, 0, 0);
     private static final float RIM_WIDTH_DP = 1f;
     private static final int DARK_RIM_TOP_ALPHA = 72;
     private static final int DARK_RIM_BOTTOM_ALPHA = 16;
@@ -81,6 +83,11 @@ final class GlassTabBarDrawable extends InsetDrawable {
             insets.bottom -= scratch.bottom;
         }
         return new GlassTabBarDrawable(original, pill, insets);
+    }
+
+    /** The selected tab's highlight on glass: translucent white on a dark bar, translucent black on a light one. */
+    static int activePillColor(int instagramColor) {
+        return dark(instagramColor) ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
     }
 
     private GlassTabBarDrawable(InsetDrawable original, Drawable pill, Rect insets) {
@@ -176,6 +183,10 @@ final class GlassTabBarDrawable extends InsetDrawable {
         int top = Color.argb(night ? DARK_RIM_TOP_ALPHA : LIGHT_RIM_TOP_ALPHA, 255, 255, 255);
         int bottom = night ? Color.argb(DARK_RIM_BOTTOM_ALPHA, 255, 255, 255) : Color.argb(LIGHT_RIM_BOTTOM_ALPHA, 0, 0, 0);
         rim.setShader(new LinearGradient(0f, pillRect.top, 0f, pillRect.bottom, top, bottom, Shader.TileMode.CLAMP));
+    }
+
+    private static boolean dark(int color) {
+        return Color.luminance(color) < 0.5f;
     }
 
     /** Returns false when nothing behind the bar was drawn, so the caller uses the opaque tint. */
