@@ -411,7 +411,7 @@ public class DownloadUtils {
         MediaInterface cover = media.getBestImage();
         // A picture lookup by shortcode addresses a post, never a carousel's child.
         MediaPicture picture = single && shortcode != null
-                ? MediaPicture.largerThan(shortcode, cover == null ? 0 : cover.shortSide()) : null;
+                ? MediaPicture.largerThan(request, shortcode, cover == null ? 0 : cover.shortSide()) : null;
         if (picture != null) promoteCover(request, picture.url);
         long coverPixels = picture != null ? (long) picture.width * picture.height
                 : cover == null ? 0 : (long) cover.getWidth() * cover.getHeight();
@@ -440,7 +440,7 @@ public class DownloadUtils {
                 }
             }
         }
-        return largest == null ? null : openVideo(largest);
+        return largest == null ? null : openVideo(request, largest);
     }
 
     /** Saves {@code pictureUrl} first, then the original cover and its peers. */
@@ -453,23 +453,28 @@ public class DownloadUtils {
         request.sameResolutionFallbacks = 0;
     }
 
-    private static InputStream openVideo(String url) throws IOException {
+    /** Opens {@code url} for {@code request}'s cover; cancelling the request disconnects it until it is closed. */
+    static InputStream openVideo(DownloadRequest request, String url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
+            request.readingFrom(connection);
             connection.setConnectTimeout(15_000);
             connection.setReadTimeout(30_000);
             InputStream input = connection.getInputStream();
+            request.throwIfCancelled();
             return new FilterInputStream(input) {
                 @Override
                 public void close() throws IOException {
                     try {
                         super.close();
                     } finally {
+                        request.readingFrom(null);
                         connection.disconnect();
                     }
                 }
             };
         } catch (IOException | RuntimeException e) {
+            request.readingFrom(null);
             connection.disconnect();
             throw e;
         }
@@ -582,7 +587,7 @@ public class DownloadUtils {
         }
 
         DownloadRequest request = createDownloadRequest(mediaUrl, subFolder, fileName, galleryItem(rootMediaData,
-                childMediaData, postPosition, hint, isVideo ? GalleryItem.VIDEO : GalleryItem.PHOTO), conflictPolicy);
+                childMediaData, postPosition, hint, isVideo ? GalleryItem.VIDEO : GalleryItem.PHOTO), conflictPolicy, variantTag);
         if (isVideo) {
             request.audioUrl = variant == null ? null : variant.getAudioUrl();
             request.readDashIndexes = childMediaData.getDashIndexReader();
@@ -947,30 +952,30 @@ public class DownloadUtils {
 
     /**
      * {@code item} is what the download history and, while it is enabled, the private gallery keep;
-     * a null one saves to the download folder without a history row.
+     * a null one saves to the download folder without a history row, and a file it saves over no longer counts as
+     * the media rows recorded there.
      */
     public static DownloadRequest createDownloadRequest(String url, String subFolder, String fileName, GalleryItem item) {
-        return createDownloadRequest(url, subFolder, fileName, item, null);
+        return createDownloadRequest(url, subFolder, fileName, item, null, null);
     }
 
-    /** {@link #createDownloadRequest(String, String, String, GalleryItem)} with {@code conflictPolicy}; null applies the user's setting. */
+    /**
+     * {@link #createDownloadRequest(String, String, String, GalleryItem)} with {@code conflictPolicy}, null applying
+     * the user's setting, of the {@code variant} the user chose, null for the automatic one.
+     */
     private static DownloadRequest createDownloadRequest(String url, String subFolder, String fileName, GalleryItem item,
-                                                         DownloadRequest.ConflictPolicy conflictPolicy) {
+                                                         DownloadRequest.ConflictPolicy conflictPolicy, String variant) {
         DownloadRequest request = new DownloadRequest(url, subFolder, fileName);
-        String policy = SharedPref.getStringPref(Settings.DOWNLOAD_CONFLICT_POLICY);
-        if (conflictPolicy != null) {
-            request.conflictPolicy = conflictPolicy;
-        } else if ("skip".equals(policy)) {
-            request.conflictPolicy = DownloadRequest.ConflictPolicy.SKIP;
-        } else if ("overwrite".equals(policy)) {
-            request.conflictPolicy = DownloadRequest.ConflictPolicy.OVERWRITE;
-        }
+        request.conflictPolicy = conflictPolicy != null ? conflictPolicy : DownloadDuplicates.namePolicy(
+                SharedPref.getStringPref(Settings.DOWNLOAD_CONFLICT_POLICY), item == null ? null : item.mediaId);
         if (item != null) {
-            DownloadHistory.Row history = DownloadHistory.track(request, item);
+            DownloadHistory.Row history = DownloadHistory.track(request, item, variant);
             if (Gallery.enabled()) {
                 request.privateTarget = Gallery.target(item, subFolder, fileName, request.conflictPolicy,
                         history::savedToGallery);
             }
+        } else {
+            request.tracker = DownloadHistory.untracked();
         }
         return request;
     }

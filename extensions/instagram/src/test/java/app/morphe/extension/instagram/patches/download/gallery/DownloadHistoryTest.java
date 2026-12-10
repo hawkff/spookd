@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -114,7 +115,7 @@ public final class DownloadHistoryTest {
         long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", false);
         DownloadHistory.Row row = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
         row.started();
-        row.savedToGallery(galleryId);
+        row.savedToGallery(galleryFile(galleryId), galleryId);
         row.ended(true, null, null);
 
         DownloadHistory.Entry entry = only();
@@ -157,6 +158,284 @@ public final class DownloadHistoryTest {
         row.ended(false, null, new IOException("broken"));
 
         assertEquals(Collections.singletonList(true), retryableWhenHeard);
+    }
+
+    @Test
+    public void aCancelledDownloadEndsCancelledAndRetryable() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        long id = only().id;
+        assertTrue(DownloadHistory.canCancel(id));
+
+        DownloadHistory.cancel(id);
+        assertFalse(DownloadHistory.canCancel(id));
+        assertFalse(request.canCancel());
+        row.ended(false, null, new DownloadRequest.Cancelled());
+
+        DownloadHistory.Entry entry = only();
+        assertEquals(DownloadHistory.CANCELLED, entry.status);
+        assertNull(entry.error);
+        assertTrue(DownloadHistory.canRetry(id, NOW));
+        assertEquals(Collections.singletonList(id), ids(history.list(DownloadHistory.CANCELLED, null)));
+        assertTrue(history.list(DownloadHistory.FAILED, null).isEmpty());
+    }
+
+    @Test(timeout = 30_000)
+    public void aRetryOfACancelledDownloadCanBeCancelledAgainOnTheSameRow() throws Exception {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        boolean[] published = {false};
+        request.privateTarget = new DownloadRequest.PrivateTarget() {
+            @Override public File partFile() throws IOException { return tmp.newFile(); }
+            @Override public boolean exists() { return false; }
+            @Override public boolean publish(File part) {
+                published[0] = true;
+                return true;
+            }
+        };
+        // Each run is cancelled from the history while it reads, as a tap on Cancel would.
+        List<Boolean> cancellableWhileRunning = Collections.synchronizedList(new ArrayList<>());
+        request.localFile = () -> {
+            long running = history.list().get(0).id;
+            cancellableWhileRunning.add(DownloadHistory.canCancel(running));
+            DownloadHistory.cancel(running);
+            return new java.io.ByteArrayInputStream("bytes".getBytes(StandardCharsets.UTF_8));
+        };
+        DownloadHistory.track(request, POST);
+
+        new app.morphe.extension.crimera.legacydownloader.MediaDownloader(RuntimeEnvironment.getApplication())
+                .enqueue(request);
+        awaitEnded(1, cancellableWhileRunning);
+        long id = only().id;
+        assertEquals(DownloadHistory.CANCELLED, only().status);
+
+        assertTrue(DownloadHistory.retry(RuntimeEnvironment.getApplication(), id, NOW));
+        awaitEnded(2, cancellableWhileRunning);
+
+        DownloadHistory.Entry entry = only();
+        assertEquals(id, entry.id);
+        assertEquals(DownloadHistory.CANCELLED, entry.status);
+        assertEquals(Arrays.asList(true, true), cancellableWhileRunning);
+        assertFalse(published[0]);
+        assertTrue(DownloadHistory.canRetry(id, NOW));
+    }
+
+    @Test(timeout = 30_000)
+    public void aRunningRetryHoldsItsMediaUntilItEnds() throws Exception {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        request.privateTarget = new DownloadRequest.PrivateTarget() {
+            @Override public File partFile() throws IOException { return tmp.newFile(); }
+            @Override public boolean exists() { return false; }
+            @Override public boolean publish(File part) { return true; }
+        };
+        java.util.concurrent.CountDownLatch reading = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch finish = new java.util.concurrent.CountDownLatch(1);
+        List<Boolean> started = Collections.synchronizedList(new ArrayList<>());
+        request.localFile = () -> {
+            started.add(true);
+            reading.countDown();
+            finish.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            return new java.io.ByteArrayInputStream("bytes".getBytes(StandardCharsets.UTF_8));
+        };
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        row.ended(false, null, new IOException("offline"));
+        long id = only().id;
+
+        assertTrue(DownloadHistory.retry(RuntimeEnvironment.getApplication(), id, NOW));
+        assertTrue(reading.await(20, java.util.concurrent.TimeUnit.SECONDS));
+        DownloadRequest tap = new DownloadRequest("https://cdn.example/a.jpg", null, "a (1).jpg");
+        DownloadHistory.track(tap, POST);
+        assertFalse("A tap during the retry is not saved again", DownloadHistory.claim(tap));
+        finish.countDown();
+        awaitEnded(1, started);
+
+        assertEquals(DownloadHistory.SAVED, only().status);
+        assertTrue(DownloadHistory.claim(tap));
+        DownloadHistory.release(tap);
+    }
+
+    @Test
+    public void aRetryWhileAnotherRequestSavesTheSameMediaWaitsAndStaysRetryable() throws Exception {
+        Field context = Class.forName("app.morphe.extension.shared.Utils").getDeclaredField("context");
+        context.setAccessible(true);
+        Object oldContext = context.get(null);
+        context.set(null, RuntimeEnvironment.getApplication());
+        DownloadRequest running = new DownloadRequest("https://cdn.example/a.jpg", null, "a (1).jpg");
+        DownloadHistory.track(running, POST);
+        try {
+            DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+            DownloadHistory.Row row = DownloadHistory.track(request, POST);
+            row.started();
+            row.ended(false, null, new IOException("offline"));
+            long id = only().id;
+            assertTrue(DownloadHistory.claim(running));
+
+            assertTrue(DownloadHistory.retry(RuntimeEnvironment.getApplication(), id, NOW));
+
+            assertEquals(DownloadHistory.FAILED, only().status);
+            assertTrue(DownloadHistory.canRetry(id, NOW));
+        } finally {
+            DownloadHistory.release(running);
+            context.set(null, oldContext);
+        }
+    }
+
+    private void awaitEnded(int runs, List<Boolean> started) throws InterruptedException {
+        while (started.size() < runs || DownloadHistory.DOWNLOADING.equals(history.list().get(0).status)) {
+            Thread.sleep(20);
+        }
+    }
+
+    @Test
+    public void aSecondClaimOfTheSameMediaFailsUntilTheFirstEndsAndThenFindsItSaved() throws Exception {
+        DownloadRequest first = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.Row row = DownloadHistory.track(first, POST);
+        DownloadRequest second = new DownloadRequest("https://cdn.example/a.jpg", null, "a (1).jpg");
+        DownloadHistory.track(second, POST);
+        assertTrue(DownloadHistory.claim(first));
+        assertFalse(DownloadHistory.claim(second));
+
+        // Another chosen variant is other media; a request without a row or media id is never held.
+        DownloadRequest chosen = new DownloadRequest("https://cdn.example/b.jpg", null, "b.jpg");
+        DownloadHistory.track(chosen, POST, "1080");
+        assertTrue(DownloadHistory.claim(chosen));
+        DownloadHistory.release(chosen);
+        assertTrue(DownloadHistory.claim(new DownloadRequest("https://cdn.example/c.jpg", null, "c.jpg")));
+
+        row.started();
+        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", false);
+        row.savedToGallery(galleryFile(galleryId), galleryId);
+        row.ended(true, null, null);
+
+        assertTrue(DownloadHistory.claim(second));
+        assertTrue(DownloadHistory.savedBefore(second) != null);
+        DownloadHistory.release(second);
+    }
+
+    @Test
+    public void aClaimIsLetGoWhenAnotherRequestIsSavingTheSameFile() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        assertTrue(DownloadHistory.claim(request));
+
+        row.alreadyDownloading();
+
+        DownloadRequest again = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.track(again, POST);
+        assertTrue(DownloadHistory.claim(again));
+        DownloadHistory.release(again);
+    }
+
+    @Test
+    public void anAutomaticSaveOffersNoCancel() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        request.quiet = true;
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        long id = only().id;
+
+        DownloadHistory.cancel(id);
+
+        assertFalse(DownloadHistory.canCancel(id));
+        assertTrue(request.canCancel());
+    }
+
+    @Test
+    public void savedCopiesAreFoundByMediaIdKindAndVariantNewestFirstWhateverTheirName() throws Exception {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        request.fileName = "renamed.jpg";
+        row.ended(true, Uri.parse("content://tree/document/a"), null);
+        history.failed(history.start(GalleryItem.PHOTO, "alice", "b.jpg", "22", null), "IOException");
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId,
+                galleryFile(galleryId), null, null);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "c.jpg", "22", null), "c.jpg", null, null,
+                "content://tree/document/c", state(7));
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "d.jpg", "22", "1080"), "d.jpg", null, null,
+                "content://tree/document/d", state(9));
+
+        List<DownloadHistory.Copy> copies = history.savedCopies("22", GalleryItem.PHOTO, null);
+        assertEquals(3, copies.size());
+        assertEquals("content://tree/document/c", copies.get(0).document);
+        assertEquals(Long.valueOf(7), copies.get(0).size);
+        assertEquals(gallery.list(GalleryTab.POSTS).get(0).file, copies.get(1).galleryFile);
+        assertEquals("content://tree/document/a", copies.get(2).document);
+        assertEquals("content://tree/document/d",
+                history.savedCopies("22", GalleryItem.PHOTO, "1080").get(0).document);
+        assertTrue(history.savedCopies("22", GalleryItem.VIDEO, null).isEmpty());
+        assertTrue(history.savedCopies("23", GalleryItem.PHOTO, null).isEmpty());
+
+        gallery.delete(galleryId);
+        assertEquals(2, history.savedCopies("22", GalleryItem.PHOTO, null).size());
+    }
+
+    @Test
+    public void aCopyLaterOverwrittenByOtherMediaNoLongerCountsWhicheverRowStartedFirst() throws Exception {
+        long older = history.start(GalleryItem.PHOTO, "alice", "same.jpg", "44", null);
+        long newer = history.start(GalleryItem.PHOTO, "alice", "same.jpg", "22", null);
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId,
+                galleryFile(galleryId), null, null);
+
+        // The row that started later saves first; the one that started earlier then overwrites its file.
+        history.saved(newer, "same.jpg", null, null, "content://tree/document/same", state(5));
+        history.saved(older, "same.jpg", null, null, "content://tree/document/same", state(6));
+        // The gallery item is overwritten in place by other media.
+        GalleryItem other = new GalleryItem(GalleryTab.POSTS, GalleryItem.PHOTO, "alice", "11", "44", null, "33", null);
+        assertEquals(galleryId, gallery.publish(part(), other, "alice", "g.jpg", true));
+
+        assertTrue(history.savedCopies("22", GalleryItem.PHOTO, null).isEmpty());
+        assertEquals("content://tree/document/same", history.savedCopies("44", GalleryItem.PHOTO, null).get(0).document);
+    }
+
+    @Test
+    public void aGalleryItemOverwrittenByAnotherResolutionCountsOnlyAsTheResolutionItHolds() throws Exception {
+        // 720 publishes, then 1080 overwrites the same item, but their records arrive in the reverse order.
+        File low = part();
+        String lowFile = GalleryStore.itemFile(low, "a.jpg");
+        long galleryId = gallery.publish(low, POST, "alice", "a.jpg", true);
+        assertEquals(lowFile, galleryFile(galleryId));
+        File high = part();
+        String highFile = GalleryStore.itemFile(high, "a.jpg");
+        assertEquals(galleryId, gallery.publish(high, POST, "alice", "a.jpg", true));
+        long highRow = history.start(GalleryItem.PHOTO, "alice", "a.jpg", "22", "1080");
+        long lowRow = history.start(GalleryItem.PHOTO, "alice", "a.jpg", "22", "720");
+
+        history.saved(highRow, "a.jpg", galleryId, highFile, null, null);
+        history.saved(lowRow, "a.jpg", galleryId, lowFile, null, null);
+
+        assertTrue(history.savedCopies("22", GalleryItem.PHOTO, "720").isEmpty());
+        assertEquals(1, history.savedCopies("22", GalleryItem.PHOTO, "1080").size());
+    }
+
+    @Test
+    public void aGalleryCopyCountsAsDownloadedOnlyWhileItsFileExists() throws Exception {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.track(request, POST);
+        assertNull(DownloadHistory.savedBefore(request));
+
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId,
+                galleryFile(galleryId), null, null);
+        DownloadHistory.Saved saved = DownloadHistory.savedBefore(request);
+        assertTrue(saved != null);
+        assertNull(saved.document);
+
+        assertTrue(only().galleryFile.delete());
+        assertNull(DownloadHistory.savedBefore(request));
+    }
+
+    @Test
+    public void aFolderCopyThatCannotBeReadDoesNotCount() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.track(request, POST);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "a.jpg", "22", null), "a.jpg", null, null,
+                "content://gone.example/document/a", state(5));
+
+        assertNull(DownloadHistory.savedBefore(request));
     }
 
     @Test
@@ -435,6 +714,15 @@ public final class DownloadHistoryTest {
         db.execSQL("INSERT INTO gallery_favorites (vault, item_id) VALUES (0, 1)");
         db.execSQL("DELETE FROM gallery_items");
         assertEquals(0, DatabaseUtils.longForQuery(db, "SELECT COUNT(*) FROM gallery_favorites", null));
+    }
+
+    private String galleryFile(long galleryId) {
+        return DatabaseUtils.stringForQuery(db, "SELECT file FROM gallery_items WHERE id = ?",
+                new String[]{String.valueOf(galleryId)});
+    }
+
+    private static DownloadHistory.Copy state(long size) {
+        return new DownloadHistory.Copy(null, size, null, null);
     }
 
     private DownloadHistory.Entry only() {

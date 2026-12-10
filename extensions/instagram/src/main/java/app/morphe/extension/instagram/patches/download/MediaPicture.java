@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
+import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.requests.Requester;
 
@@ -42,27 +43,32 @@ final class MediaPicture {
 
     /**
      * The largest picture of post {@code shortcode}, sized by its own header, when its short side
-     * exceeds {@code shortSide}, or null when none does, or on any failure.
+     * exceeds {@code shortSide}, or null when none does, or on any failure. Cancelling {@code request}
+     * disconnects the lookup and throws instead of looking further.
      */
-    static MediaPicture largerThan(String shortcode, int shortSide) {
+    static MediaPicture largerThan(DownloadRequest request, String shortcode, int shortSide) throws DownloadRequest.Cancelled {
         // The embed page's size field can disagree with the file it links, as for a photo story
         // with music, so only the file's header decides.
-        String embedded = embeddedPicture(shortcode);
-        MediaPicture picture = embedded == null ? null : measured(embedded, shortSide);
+        String embedded = embeddedPicture(request, String.format(EMBED, shortcode));
+        request.throwIfCancelled();
+        MediaPicture picture = embedded == null ? null : measured(request, embedded, shortSide);
+        request.throwIfCancelled();
         if (picture != null && picture.width > REDIRECT_WIDTH) return picture;
-        MediaPicture redirected = measured(String.format(REDIRECT, shortcode), shortSide);
+        MediaPicture redirected = measured(request, String.format(REDIRECT, shortcode), shortSide);
+        request.throwIfCancelled();
         if (redirected == null) return picture;
         return picture == null || redirected.width * redirected.height >= picture.width * picture.height
                 ? redirected
                 : picture;
     }
 
-    /** The picture URL the embed page lists for post {@code shortcode}, or null when it lists no post. */
-    private static String embeddedPicture(String shortcode) {
+    /** The picture URL the post's embed page {@code embed} lists, or null when it lists no post. */
+    static String embeddedPicture(DownloadRequest request, String embed) {
         try {
-            HttpURLConnection conn = (HttpURLConnection) new URL(String.format(EMBED, shortcode)).openConnection();
+            HttpURLConnection conn = (HttpURLConnection) new URL(embed).openConnection();
             String page;
             try {
+                request.readingFrom(conn);
                 // A browser's User-Agent gets an empty shell. Android's default gets the post.
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(TIMEOUT_MS);
@@ -70,6 +76,7 @@ final class MediaPicture {
                 if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
                 page = Requester.parseString(conn);
             } finally {
+                request.readingFrom(null);
                 conn.disconnect();
             }
             int at = page.indexOf(CONTEXT);
@@ -78,7 +85,7 @@ final class MediaPicture {
             return new JSONObject((String) context).getJSONObject("gql_data")
                     .getJSONObject("shortcode_media").getString("display_url");
         } catch (Exception e) {
-            Logger.printInfo(() -> "No embed picture for " + shortcode, e);
+            Logger.printInfo(() -> "No embed picture at " + embed, e);
             return null;
         }
     }
@@ -87,10 +94,11 @@ final class MediaPicture {
      * The picture at {@code url}, after any redirect, sized by its own header, when its short side
      * exceeds {@code shortSide}, or null when it does not or on any failure.
      */
-    private static MediaPicture measured(String url, int shortSide) {
+    private static MediaPicture measured(DownloadRequest request, String url, int shortSide) {
         try {
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
             try {
+                request.readingFrom(conn);
                 conn.setConnectTimeout(TIMEOUT_MS);
                 conn.setReadTimeout(TIMEOUT_MS);
                 BitmapFactory.Options bounds = new BitmapFactory.Options();
@@ -102,6 +110,7 @@ final class MediaPicture {
                         ? new MediaPicture(conn.getURL().toString(), bounds.outWidth, bounds.outHeight)
                         : null;
             } finally {
+                request.readingFrom(null);
                 conn.disconnect();
             }
         } catch (Exception e) {

@@ -1651,7 +1651,7 @@ public class ScreenBuilder {
         addPreference(
                 helper.listPreference(
                         str("spookd_download_conflict_policy"),
-                        str("spookd_download_conflict_policy_desc"),
+                        str("spookd_download_conflict_policy_media_desc"),
                         Settings.DOWNLOAD_CONFLICT_POLICY
                 )
         );

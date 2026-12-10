@@ -6,7 +6,7 @@ import android.os.Build;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.function.LongConsumer;
+import java.util.function.ObjLongConsumer;
 
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
@@ -50,17 +50,20 @@ public final class Gallery {
         return id.isEmpty() ? null : id;
     }
 
-    /** Saves a download as a gallery item, telling {@code published} its id; its calls run on the download thread. */
+    /**
+     * Saves a download as a gallery item, telling {@code published} the item's file and id; its calls run on the
+     * download thread.
+     */
     public static DownloadRequest.PrivateTarget target(GalleryItem item, String subFolder, String fileName,
                                                        DownloadRequest.ConflictPolicy policy,
-                                                       LongConsumer published) {
+                                                       ObjLongConsumer<String> published) {
         return target(item, subFolder, fileName, policy, published, null);
     }
 
     /** A capture freezes its deletion token at display, before it joins the download queue. */
     public static DownloadRequest.PrivateTarget target(GalleryItem item, String subFolder, String fileName,
                                                        DownloadRequest.ConflictPolicy policy,
-                                                       LongConsumer published, Long captureEpoch) {
+                                                       ObjLongConsumer<String> published, Long captureEpoch) {
         GalleryStore.Conflict conflict = policy == DownloadRequest.ConflictPolicy.SKIP ? GalleryStore.Conflict.SKIP
                 : policy == DownloadRequest.ConflictPolicy.OVERWRITE ? GalleryStore.Conflict.OVERWRITE
                 : GalleryStore.Conflict.RENAME;
@@ -83,11 +86,12 @@ public final class Gallery {
             @Override
             public boolean publish(File part) throws IOException {
                 GalleryStore store = GalleryStore.get();
+                String file = GalleryStore.itemFile(part, fileName);
                 long id = captureEpoch == null
                         ? store.publish(part, item, subFolder, fileName, conflict, startedEpoch)
                         : store.publishCapture(part, item, subFolder, fileName, conflict, captureEpoch);
                 if (id == -1) return false;
-                published.accept(id);
+                published.accept(file, id);
                 prune();
                 return true;
             }

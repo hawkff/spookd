@@ -310,13 +310,15 @@
 
     <string-array name="spookd_array_download_conflict_policy">
         <item>@string/spookd_download_conflict_rename</item>
-        <item>@string/spookd_download_conflict_skip</item>
+        <item>@string/spookd_download_conflict_skip_same_name</item>
         <item>@string/spookd_download_conflict_overwrite</item>
+        <item>@string/spookd_download_conflict_skip_downloaded</item>
     </string-array>
     <string-array name="spookd_array_download_conflict_policy_val">
         <item>rename</item>
         <item>skip</item>
         <item>overwrite</item>
+        <item>skip_downloaded</item>
     </string-array>
     <string-array name="spookd_array_post_reel_buttons">
         <item>@string/spookd_download_buttons_feed</item>

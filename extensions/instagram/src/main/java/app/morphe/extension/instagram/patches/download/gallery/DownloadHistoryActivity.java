@@ -267,9 +267,10 @@ public final class DownloadHistoryActivity {
 
         /** One list for both filters: a status row sets the status, a type row the type. */
         private void chooseFilter() {
-            String[] statuses = {null, DownloadHistory.FAILED, DownloadHistory.SAVED};
+            String[] statuses = {null, DownloadHistory.FAILED, DownloadHistory.CANCELLED, DownloadHistory.SAVED};
             String[] kinds = {null, GalleryItem.PHOTO, GalleryItem.VIDEO, GalleryItem.AUDIO};
             String[] labels = {str("spookd_download_history_filter_all"), str("spookd_download_history_filter_failed"),
+                    str("spookd_download_history_filter_cancelled"),
                     str("spookd_download_history_filter_done"), str("spookd_gallery_all_types"),
                     str("spookd_gallery_photos"), str("spookd_gallery_videos"),
                     str("spookd_download_history_filter_audio")};
@@ -342,8 +343,14 @@ public final class DownloadHistoryActivity {
             adapter.notifyDataSetChanged();
         }
 
+        private void cancel(DownloadHistory.Entry entry) {
+            DownloadHistory.cancel(entry.id);
+            adapter.notifyDataSetChanged();
+        }
+
         private static String status(DownloadHistory.Entry entry) {
             if (DownloadHistory.DOWNLOADING.equals(entry.status)) return str("spookd_download_history_downloading");
+            if (DownloadHistory.CANCELLED.equals(entry.status)) return str("spookd_download_history_cancelled");
             if (DownloadHistory.SAVED.equals(entry.status)) {
                 return str(entry.inGallery ? "spookd_download_history_saved_gallery" : "spookd_download_history_saved_folder");
             }
@@ -379,12 +386,12 @@ public final class DownloadHistoryActivity {
             }
         }
 
-        /** Owner and details, and Retry while a failed download can run again. */
+        /** Owner and details, Cancel while it downloads, and Retry while a failed or cancelled download can run again. */
         private final class RowView extends LinearLayout {
             private final TextView name = new TextView(activity);
             private final TextView details = new TextView(activity);
             private final TextView file = new TextView(activity);
-            private final TextView retryButton = new TextView(activity);
+            private final TextView actionButton = new TextView(activity);
 
             RowView() {
                 super(activity);
@@ -410,15 +417,14 @@ public final class DownloadHistoryActivity {
                 texts.addView(details);
                 texts.addView(file);
                 addView(texts, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-                retryButton.setText(str("spookd_download_history_retry"));
-                SpookdType.apply(retryButton, SpookdType.LABEL);
-                retryButton.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-                retryButton.setPadding(dp(12), dp(8), dp(8), dp(8));
-                retryButton.setMinHeight(dp(SpookdType.MIN_TOUCH));
-                retryButton.setGravity(Gravity.CENTER_VERTICAL);
+                SpookdType.apply(actionButton, SpookdType.LABEL);
+                actionButton.setTextColor(InstagramPreferenceStyle.primaryTextColor());
+                actionButton.setPadding(dp(12), dp(8), dp(8), dp(8));
+                actionButton.setMinHeight(dp(SpookdType.MIN_TOUCH));
+                actionButton.setGravity(Gravity.CENTER_VERTICAL);
                 // A clickable child that takes focus would stop the row's own taps.
-                retryButton.setFocusable(false);
-                addView(retryButton);
+                actionButton.setFocusable(false);
+                addView(actionButton);
             }
 
             void bind(DownloadHistory.Entry entry) {
@@ -433,9 +439,15 @@ public final class DownloadHistoryActivity {
                 String time = DateUtils.formatDateTime(activity, entry.startedAt,
                         DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH);
                 details.setText(kind + " · " + time + " · " + status(entry));
-                boolean canRetry = DownloadHistory.FAILED.equals(entry.status) && DownloadHistory.canRetry(entry.id, System.currentTimeMillis());
-                retryButton.setVisibility(canRetry ? View.VISIBLE : View.GONE);
-                retryButton.setOnClickListener(v -> retry(entry));
+                boolean canCancel = DownloadHistory.DOWNLOADING.equals(entry.status) && DownloadHistory.canCancel(entry.id);
+                boolean canRetry = (DownloadHistory.FAILED.equals(entry.status) || DownloadHistory.CANCELLED.equals(entry.status))
+                        && DownloadHistory.canRetry(entry.id, System.currentTimeMillis());
+                actionButton.setText(str(canCancel ? "spookd_cancel" : "spookd_download_history_retry"));
+                actionButton.setVisibility(canCancel || canRetry ? View.VISIBLE : View.GONE);
+                actionButton.setOnClickListener(v -> {
+                    if (canCancel) cancel(entry);
+                    else retry(entry);
+                });
             }
         }
     }
