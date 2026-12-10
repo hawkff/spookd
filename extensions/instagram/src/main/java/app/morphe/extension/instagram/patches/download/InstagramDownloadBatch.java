@@ -25,7 +25,12 @@ import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 final class InstagramDownloadBatch {
     private static volatile String cachedUserAgent;
 
+    /** Main thread. */
     static void enqueue(Context context, List<DownloadRequest> requests) {
+        DownloadDuplicates.enqueue(requests, fresh -> enqueueBatch(context, fresh));
+    }
+
+    private static void enqueueBatch(Context context, List<DownloadRequest> requests) {
         MediaDownloader.shared(context).enqueueBatch(requests, request -> {
             request.localSource = url -> openLocal(request, url);
             request.userAgent = InstagramDownloadBatch::userAgent;
