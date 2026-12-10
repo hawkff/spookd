@@ -43,7 +43,6 @@ import app.morphe.extension.shared.ui.Dim;
  * so Instagram's color updates still reach it, and it is drawn again if the glass fails.
  */
 final class GlassTabBarDrawable extends InsetDrawable {
-    private static final float BLUR_RADIUS_DP = 16f;
     private static final float SATURATION = 1.6f;
     private static final int DARK_TINT_ALPHA = 140;
     private static final int LIGHT_TINT_ALPHA = 166;
@@ -65,11 +64,15 @@ final class GlassTabBarDrawable extends InsetDrawable {
     // Selected-tab highlights with Instagram's color, repainted when the glass setting changes;
     // Instagram rebuilds them only when its own inputs change.
     private static final Map<GradientDrawable, Integer> activePills = new WeakHashMap<>();
+    // The style for highlights Instagram adds after the bar was last watched.
+    private static GlassStyle activePillStyle = GlassStyle.DEFAULT;
 
     /** Instagram's background, put back when the setting is turned off; null on a flat bar. */
     final InsetDrawable original;
     /** The flat bar background this capsule is drawn for, or null on the floating bar. */
     private final Flat flat;
+    /** The view of the Glass style screen's preview this is the background of, or null on Instagram's bar. */
+    private final View previewBar;
     private final Rect scrimRect = new Rect();
     private final Paint scrim = new Paint();
     private final Rect pill = new Rect();
@@ -81,8 +84,11 @@ final class GlassTabBarDrawable extends InsetDrawable {
     private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float radius;
     private boolean night;
+    private GlassStyle style = GlassStyle.DEFAULT;
     private boolean broken;
     private Blur blur;
+    // The radius the blur was built with; -1 before the first update.
+    private int blurDp = -1;
 
     /** Wraps the pill of Instagram's background with the same insets. */
     static GlassTabBarDrawable wrap(InsetDrawable original) {
@@ -96,7 +102,12 @@ final class GlassTabBarDrawable extends InsetDrawable {
             insets.right -= scratch.right;
             insets.bottom -= scratch.bottom;
         }
-        return new GlassTabBarDrawable(original, pill, insets, null);
+        return new GlassTabBarDrawable(original, pill, insets, null, null);
+    }
+
+    /** The capsule for the preview, drawn around {@code pill}'s place inset in {@code bar}, blurring the views before it. */
+    static GlassTabBarDrawable forPreview(View bar, Drawable pill, Rect insets) {
+        return new GlassTabBarDrawable(null, pill, insets, null, bar);
     }
 
     /**
@@ -107,8 +118,12 @@ final class GlassTabBarDrawable extends InsetDrawable {
         return new Flat(background.getColor(), new Rect(sideInset, 0, sideInset, bottomInset));
     }
 
-    /** The selected tab's highlight on glass: translucent white on a dark bar, translucent black on a light one. */
-    static int activePillColor(int instagramColor) {
+    /**
+     * The selected tab's highlight on glass: translucent white on a dark bar, translucent black on a light one, or none
+     * when hidden.
+     */
+    static int activePillColor(int instagramColor, GlassStyle style) {
+        if (style.hideHighlight) return Color.TRANSPARENT;
         return dark(instagramColor) ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
     }
 
@@ -120,21 +135,23 @@ final class GlassTabBarDrawable extends InsetDrawable {
         if (layer.getNumberOfLayers() == 0 || !(layer.getDrawable(0) instanceof GradientDrawable)) return;
         GradientDrawable pill = (GradientDrawable) layer.getDrawable(0);
         activePills.put(pill, instagramColor);
-        pill.setColor(glass ? activePillColor(instagramColor) : instagramColor);
+        pill.setColor(glass ? activePillColor(instagramColor, activePillStyle) : instagramColor);
     }
 
-    /** Main thread. */
-    static void repaintActivePills(boolean glass) {
+    /** Main thread; {@code style} is kept for the highlights Instagram adds later. */
+    static void repaintActivePills(boolean glass, GlassStyle style) {
+        activePillStyle = style;
         for (Map.Entry<GradientDrawable, Integer> entry : activePills.entrySet()) {
             int color = entry.getValue();
-            entry.getKey().setColor(glass ? activePillColor(color) : color);
+            entry.getKey().setColor(glass ? activePillColor(color, style) : color);
         }
     }
 
-    private GlassTabBarDrawable(InsetDrawable original, Drawable pill, Rect insets, Flat flat) {
+    private GlassTabBarDrawable(InsetDrawable original, Drawable pill, Rect insets, Flat flat, View previewBar) {
         super(pill, insets.left, insets.top, insets.right, insets.bottom);
         this.original = original;
         this.flat = flat;
+        this.previewBar = previewBar;
         rim.setStyle(Paint.Style.STROKE);
         rim.setStrokeWidth(Dim.dp(RIM_WIDTH_DP));
         shadow.setColor(Color.BLACK);
@@ -142,22 +159,26 @@ final class GlassTabBarDrawable extends InsetDrawable {
                 Color.argb(SHADOW_ALPHA, 0, 0, 0));
     }
 
-    /** Main thread; called from the bar's layout check. */
-    void update(boolean night) {
-        if (Build.VERSION.SDK_INT >= 31 && blur == null && !blurFailed) {
+    /** Main thread; called from the bar's layout check and the preview, so the style is never read while drawing. */
+    void update(boolean night, GlassStyle style) {
+        if (Build.VERSION.SDK_INT >= 31 && style.blurDp != blurDp && !blurFailed) {
+            blurDp = style.blurDp;
+            blur = null;
             try {
-                blur = new Blur(Dim.dp(BLUR_RADIUS_DP));
+                if (blurDp > 0) blur = new Blur(Dim.dp(blurDp));
             } catch (Throwable t) {
                 blurFailed = true;
                 log("GlassTabBarDrawable blur setup failed, using the tint only", t);
             }
         }
-        setNight(night);
+        set(night, style);
     }
 
-    private void setNight(boolean night) {
-        if (night == this.night) return;
+    // The style is a new object only when the settings were read again.
+    private void set(boolean night, GlassStyle style) {
+        if (night == this.night && style == this.style) return;
         this.night = night;
+        this.style = style;
         build();
         invalidateSelf();
     }
@@ -191,7 +212,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
         int save = canvas.save();
         try {
             mode = GlassTabBarMode.choose(!broken, Build.VERSION.SDK_INT, canvas.isHardwareAccelerated(),
-                    blurFailed, FloatingTabBar.barAway(), flat != null);
+                    blurFailed, previewBar == null && FloatingTabBar.barAway(), flat != null);
             if (mode != GlassTabBarMode.OFF) drawGlass(canvas, mode);
         } catch (Throwable t) {
             broken = true;
@@ -214,9 +235,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
         canvas.restore();
 
         boolean blurred = mode == GlassTabBarMode.BLUR && Build.VERSION.SDK_INT >= 31 && drawBlur(canvas);
-        int alpha = flat != null ? FLAT_TINT_ALPHA
-                : !blurred ? OPAQUE_TINT_ALPHA : night ? DARK_TINT_ALPHA : LIGHT_TINT_ALPHA;
-        tint.setColor(Color.argb(alpha, shade(), shade(), shade()));
+        tint.setColor(tintColor(blurred));
         canvas.drawRoundRect(pillRect, radius, radius, tint);
         canvas.drawRoundRect(rimRect, radius, radius, rim);
     }
@@ -233,20 +252,28 @@ final class GlassTabBarDrawable extends InsetDrawable {
         float half = rim.getStrokeWidth() / 2f;
         rimRect.set(pillRect);
         rimRect.inset(half, half);
-        int top = Color.argb(night ? DARK_RIM_TOP_ALPHA : LIGHT_RIM_TOP_ALPHA, 255, 255, 255);
-        int bottom = night ? Color.argb(DARK_RIM_BOTTOM_ALPHA, 255, 255, 255) : Color.argb(LIGHT_RIM_BOTTOM_ALPHA, 0, 0, 0);
+        int top = Color.argb(style.rimAlpha(night ? DARK_RIM_TOP_ALPHA : LIGHT_RIM_TOP_ALPHA), 255, 255, 255);
+        int bottom = night ? Color.argb(style.rimAlpha(DARK_RIM_BOTTOM_ALPHA), 255, 255, 255)
+                : Color.argb(style.rimAlpha(LIGHT_RIM_BOTTOM_ALPHA), 0, 0, 0);
         rim.setShader(new LinearGradient(0f, pillRect.top, 0f, pillRect.bottom, top, bottom, Shader.TileMode.CLAMP));
 
         // Softens the feed showing under the pill, down to the screen's bottom edge; a flat bar is opaque there.
         Rect outer = getBounds();
         if (flat == null && outer.bottom > bounds.bottom) {
             scrimRect.set(outer.left, bounds.bottom, outer.right, outer.bottom);
-            int edge = Color.argb(night ? DARK_TINT_ALPHA : LIGHT_TINT_ALPHA, shade(), shade(), shade());
+            int edge = Color.argb(style.tintAlpha(night ? DARK_TINT_ALPHA : LIGHT_TINT_ALPHA), shade(), shade(), shade());
             scrim.setShader(new LinearGradient(0f, scrimRect.top, 0f, scrimRect.bottom,
                     edge & 0x00FFFFFF, edge, Shader.TileMode.CLAMP));
         } else {
             scrimRect.setEmpty();
         }
+    }
+
+    /** The capsule's tint over the blurred content behind it, or over nothing when {@code blurred} is false. */
+    int tintColor(boolean blurred) {
+        int alpha = style.tintAlpha(flat != null ? FLAT_TINT_ALPHA
+                : !blurred ? OPAQUE_TINT_ALPHA : night ? DARK_TINT_ALPHA : LIGHT_TINT_ALPHA);
+        return Color.argb(alpha, shade(), shade(), shade());
     }
 
     private int shade() {
@@ -260,7 +287,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
     /** Returns false when nothing behind the bar was drawn, so the caller uses the opaque tint. */
     @RequiresApi(31)
     private boolean drawBlur(Canvas canvas) {
-        View bar = FloatingTabBar.glassBar(this);
+        View bar = previewBar != null ? previewBar : FloatingTabBar.glassBar(this);
         if (blur == null || bar == null || !(bar.getParent() instanceof ViewGroup)) return false;
         try {
             if (!blur.record(bar, (ViewGroup) bar.getParent(), pill)) return false;
@@ -296,8 +323,16 @@ final class GlassTabBarDrawable extends InsetDrawable {
             super(color);
             sideInset = insets.left;
             bottomInset = insets.bottom;
-            glass = new GlassTabBarDrawable(null, new ColorDrawable(Color.TRANSPARENT), insets, this);
-            glass.setNight(dark(color));
+            glass = new GlassTabBarDrawable(null, new ColorDrawable(Color.TRANSPARENT), insets, this, null);
+            glass.set(dark(color), glass.style);
+        }
+
+        /** Main thread. */
+        void setStyle(GlassStyle style) {
+            if (style == glass.style) return;
+            glass.set(glass.night, style);
+            // The capsule has no callback of its own; the bar redraws through this drawable.
+            invalidateSelf();
         }
 
         boolean hasInsets(int side, int bottom) {
@@ -309,7 +344,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
         public void setColor(int color) {
             super.setColor(color);
             // Runs from the super constructor too, before the capsule exists.
-            if (glass != null) glass.setNight(dark(color));
+            if (glass != null) glass.set(dark(color), glass.style);
         }
 
         @Override

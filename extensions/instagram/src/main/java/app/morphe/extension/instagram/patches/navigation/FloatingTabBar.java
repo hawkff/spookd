@@ -47,6 +47,7 @@ public final class FloatingTabBar {
     private static int tabBarId, tabBarShadowId, tabBarStyleId, pagerId, floatingSideInsetId;
     private static boolean hideOnScroll;
     private static boolean glass;
+    private static GlassStyle glassStyle = GlassStyle.DEFAULT;
     private static boolean glassSkipLogged;
     private static boolean hidden;
     private static boolean watchingTreeScroll;
@@ -142,7 +143,8 @@ public final class FloatingTabBar {
         // Settings open in another activity, so a change there is picked up here.
         hideOnScroll = Pref.floatingTabBarHideOnScroll();
         glass = Pref.floatingTabBarGlass();
-        GlassTabBarDrawable.repaintActivePills(glass);
+        glassStyle = GlassStyle.saved();
+        GlassTabBarDrawable.repaintActivePills(glass, glassStyle);
         showNow();
         findBar(activity);
         if (!glass) removeGlass();
@@ -223,11 +225,12 @@ public final class FloatingTabBar {
                 int bottom = navigationBarInset(bar);
                 if (floatingSideInsetId == 0 || bottom < 0) return;
                 int side = bar.getResources().getDimensionPixelSize(floatingSideInsetId);
-                if (background instanceof GlassTabBarDrawable.Flat
-                        && ((GlassTabBarDrawable.Flat) background).hasInsets(side, bottom)) {
-                    return;
-                }
-                bar.setBackground(GlassTabBarDrawable.wrapFlat((ColorDrawable) background, side, bottom));
+                GlassTabBarDrawable.Flat flat = background instanceof GlassTabBarDrawable.Flat
+                        && ((GlassTabBarDrawable.Flat) background).hasInsets(side, bottom)
+                        ? (GlassTabBarDrawable.Flat) background
+                        : GlassTabBarDrawable.wrapFlat((ColorDrawable) background, side, bottom);
+                flat.setStyle(glassStyle);
+                if (flat != background) bar.setBackground(flat);
                 return;
             } else {
                 if (!glassSkipLogged) {
@@ -238,14 +241,14 @@ public final class FloatingTabBar {
             }
             boolean night = (activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                     == Configuration.UI_MODE_NIGHT_YES;
-            drawable.update(night);
+            drawable.update(night, glassStyle);
             // The views behind the bar may have changed; the next draw records them again.
             bar.invalidate();
         } catch (Throwable t) {
             glass = false;
             log("FloatingTabBar glass failed", t);
             removeGlass();
-            GlassTabBarDrawable.repaintActivePills(false);
+            GlassTabBarDrawable.repaintActivePills(false, glassStyle);
         }
     }
 

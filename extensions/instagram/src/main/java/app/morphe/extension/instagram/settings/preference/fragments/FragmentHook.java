@@ -60,6 +60,8 @@ public class FragmentHook {
             actionBarTitleKey = "spookd_category_playback";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_PATCHES)){
             actionBarTitleKey = "spookd_patches_title";
+        }else if(key.equals(Constants.SPOOKD_FRAGMENT_GLASS_STYLE)){
+            actionBarTitleKey = "spookd_floating_tab_bar_glass_style";
         }
 
         if(actionBarTitleKey!=null){

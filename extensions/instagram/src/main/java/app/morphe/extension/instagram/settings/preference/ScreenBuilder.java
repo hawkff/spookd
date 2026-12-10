@@ -18,11 +18,13 @@ import android.os.Build;
 import android.preference.PreferenceScreen;
 import android.preference.Preference;
 import android.preference.PreferenceCategory;
+import java.text.NumberFormat;
 import java.util.TreeMap;
 import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntFunction;
 import java.util.function.LongSupplier;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
@@ -47,6 +49,7 @@ import app.morphe.extension.instagram.patches.dm.presence.ActivityAlerts;
 import app.morphe.extension.instagram.patches.instants.InstantsMenu;
 import app.morphe.extension.instagram.patches.location.FakeLocationScreen;
 import app.morphe.extension.instagram.patches.location.FakePlaces;
+import app.morphe.extension.instagram.patches.navigation.GlassStyle;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.TabShortcuts;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -117,6 +120,8 @@ public class ScreenBuilder {
             buildInstantsSection();
         } else if (Constants.SPOOKD_FRAGMENT_FONT.equals(fragmentName)) {
             buildFontSection();
+        } else if (Constants.SPOOKD_FRAGMENT_GLASS_STYLE.equals(fragmentName)) {
+            buildGlassStyleSection();
         }
     }
 
@@ -2026,6 +2031,18 @@ public class ScreenBuilder {
                             () -> SharedPref.getBooleanPref(Settings.FLOATING_TAB_BAR)
                     )
             );
+            addPreference(
+                    helper.availableWhen(
+                            helper.buttonPreference(
+                                    str("spookd_floating_tab_bar_glass_style"),
+                                    str("spookd_floating_tab_bar_glass_style_desc"),
+                                    Constants.SPOOKD_FRAGMENT_GLASS_STYLE
+                            ),
+                            str("spookd_floating_tab_bar_glass"),
+                            () -> SharedPref.getBooleanPref(Settings.FLOATING_TAB_BAR)
+                                    && SharedPref.getBooleanPref(Settings.FLOATING_TAB_BAR_GLASS)
+                    )
+            );
         }
 
         section(str("spookd_section_hold_shortcuts"));
@@ -2049,6 +2066,71 @@ public class ScreenBuilder {
             shortcut.setDefaultValue(setting.defaultValue);
             addPreference(shortcut);
         }
+    }
+
+    /** The glass tab bar's look, under a preview that follows the controls while they move. */
+    public void buildGlassStyleSection() {
+        if (!SettingsStatus.floatingTabBar) return;
+
+        GlassStylePreviewPreference preview = new GlassStylePreviewPreference(context, () -> new GlassStyle(
+                glassSliderValue(Settings.FLOATING_TAB_BAR_GLASS_OPACITY),
+                glassSliderValue(Settings.FLOATING_TAB_BAR_GLASS_BLUR),
+                glassSliderValue(Settings.FLOATING_TAB_BAR_GLASS_RIM),
+                SharedPref.getBooleanPref(Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT)
+        ));
+        addPreference(preview);
+
+        IntFunction<CharSequence> percent = value -> NumberFormat.getPercentInstance().format(value / 100.0);
+        SliderPreference opacity = new SliderPreference(context, Settings.FLOATING_TAB_BAR_GLASS_OPACITY,
+                GlassStyle.MAX_PERCENT, percent, preview::refresh);
+        opacity.setTitle(str("spookd_floating_tab_bar_glass_opacity"));
+        addPreference(opacity);
+
+        SliderPreference blur = new SliderPreference(context, Settings.FLOATING_TAB_BAR_GLASS_BLUR,
+                GlassStyle.MAX_BLUR_DP,
+                value -> value == 0 ? str("spookd_floating_tab_bar_glass_blur_off")
+                        : str("spookd_floating_tab_bar_glass_blur_value", value),
+                preview::refresh);
+        blur.setTitle(str("spookd_floating_tab_bar_glass_blur"));
+        blur.setSummary(str("spookd_floating_tab_bar_glass_blur_desc"));
+        // RenderEffect blur needs Android 12.
+        blur.setEnabled(Build.VERSION.SDK_INT >= 31);
+        addPreference(blur);
+
+        SliderPreference rim = new SliderPreference(context, Settings.FLOATING_TAB_BAR_GLASS_RIM,
+                GlassStyle.MAX_PERCENT, percent, preview::refresh);
+        rim.setTitle(str("spookd_floating_tab_bar_glass_rim"));
+        rim.setSummary(str("spookd_floating_tab_bar_glass_rim_desc"));
+        addPreference(rim);
+
+        Preference.OnPreferenceChangeListener saveAndPreview = (preference, value) -> {
+            if (!helper.setValue(preference, value)) return false;
+            preview.refresh();
+            return true;
+        };
+        SwitchPref hideHighlight = (SwitchPref) helper.switchPreference(
+                str("spookd_floating_tab_bar_glass_hide_highlight"),
+                str("spookd_floating_tab_bar_glass_hide_highlight_desc"),
+                Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT);
+        hideHighlight.setOnPreferenceChangeListener(saveAndPreview);
+        addPreference(hideHighlight);
+
+        Preference reset = helper.buttonPreference(str("spookd_floating_tab_bar_glass_reset"), "",
+                "spookd_floating_tab_bar_glass_reset");
+        reset.setOnPreferenceClickListener(row -> {
+            opacity.reset();
+            blur.reset();
+            rim.reset();
+            SharedPref.setBooleanPref(hideHighlight.getKey(), Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT.defaultValue);
+            hideHighlight.setChecked(Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT.defaultValue);
+            preview.refresh();
+            return true;
+        });
+        addPreference(reset);
+    }
+
+    private int glassSliderValue(StringSetting setting) {
+        return ((SliderPreference) screen.findPreference(setting.key)).value();
     }
 
     public void aboutSection(TreeMap<String, Boolean> flags) {

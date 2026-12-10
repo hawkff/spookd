@@ -163,6 +163,31 @@ public class SettingsLayoutTest {
     }
 
     @Test
+    public void glassStyleScreenAndEachOfItsControlsAreFoundBySearch() {
+        SettingsStatus.floatingTabBar = true;
+        Host host = createHost();
+        Preference row = open(host, Constants.SPOOKD_FRAGMENT_NAV_BTNS).findPreference(Constants.SPOOKD_FRAGMENT_GLASS_STYLE);
+        assertNotNull(row);
+        SettingsSearchIndex index = index(host);
+
+        boolean screenFound = false;
+        for (SettingsSearchIndex.Result result : index.search(row.getTitle().toString())) {
+            screenFound |= Constants.SPOOKD_FRAGMENT_GLASS_STYLE.equals(result.fragmentName);
+        }
+        assertTrue(screenFound);
+
+        PreferenceScreen screen = open(host, Constants.SPOOKD_FRAGMENT_GLASS_STYLE);
+        String[] keys = {Settings.FLOATING_TAB_BAR_GLASS_OPACITY.key, Settings.FLOATING_TAB_BAR_GLASS_BLUR.key,
+                Settings.FLOATING_TAB_BAR_GLASS_RIM.key,
+                Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT.key, "spookd_floating_tab_bar_glass_reset"};
+        for (String key : keys) {
+            Preference control = screen.findPreference(key);
+            assertNotNull(key, control);
+            assertFoundOn(index, control.getTitle().toString(), key, Constants.SPOOKD_FRAGMENT_GLASS_STYLE);
+        }
+    }
+
+    @Test
     public void sectionsWithoutRowsAreNotShown() {
         Host host = createHost();
         SettingsStatus.confirmFollow = true;
