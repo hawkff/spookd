@@ -49,7 +49,6 @@ import app.morphe.extension.shared.Utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -333,8 +332,10 @@ public class FeatureFlagsTest {
         SwitchPreference toggle = (SwitchPreference) screen.findPreference(key);
         assertEquals(!dedicatedPatch, toggle.isChecked());
         assertFalse(settings.contains(key));
-        assertSame(toggle, screen.getRootAdapter().getItem(0));
-        screen.onItemClick(null, null, 0, 0);
+        // The row sits under the Feed section header.
+        int position = 0;
+        while (screen.getRootAdapter().getItem(position) != toggle) position++;
+        screen.onItemClick(null, null, position, 0);
         assertEquals(dedicatedPatch, settings.getAll().get(key));
         assertEquals(dedicatedPatch, ((SwitchPreference) open(host, Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE)
                 .findPreference(key)).isChecked());
