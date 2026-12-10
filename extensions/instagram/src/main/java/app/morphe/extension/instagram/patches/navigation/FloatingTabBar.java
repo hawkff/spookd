@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.view.ViewTreeObserver;
+import android.view.animation.PathInterpolator;
 import java.lang.ref.WeakReference;
 
 import app.morphe.extension.instagram.utils.Pref;
@@ -33,7 +34,8 @@ public final class FloatingTabBar {
     private static final String MAIN_ACTIVITY = "com.instagram.mainactivity.InstagramMainActivity";
     // The home feed's own list class, so lists of the other tabs in the same pager are left alone.
     private static final String FEED_LIST = "com.instagram.common.ui.widget.recyclerview.MainFeedRecyclerView";
-    private static final long SLIDE_MILLIS = 200;
+    private static final long LEAVE_MILLIS = 200;
+    private static final long RETURN_MILLIS = 250;
 
     private static boolean initialized;
     private static boolean idsResolved;
@@ -375,7 +377,10 @@ public final class FloatingTabBar {
         watchTreeScroll(hide);
         if (slide != null) slide.cancel();
         slide = ValueAnimator.ofFloat(offset, hide ? 1f : 0f);
-        slide.setDuration(SLIDE_MILLIS);
+        slide.setDuration(hide ? LEAVE_MILLIS : RETURN_MILLIS);
+        // Material's emphasized curves: leaving speeds up out of view, returning settles into place.
+        slide.setInterpolator(hide ? new PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+                : new PathInterpolator(0.05f, 0.7f, 0.1f, 1f));
         slide.addUpdateListener(animator -> moveTo((float) animator.getAnimatedValue()));
         slide.start();
     }
