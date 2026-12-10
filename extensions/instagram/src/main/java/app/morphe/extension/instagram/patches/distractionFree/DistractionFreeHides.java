@@ -12,6 +12,7 @@ import android.view.ViewTreeObserver;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
@@ -124,7 +125,9 @@ public final class DistractionFreeHides {
                         ResourceUtils.getIdentifier(ResourceType.ID, "layout_comment_thread_gift_button"),
                 };
             }
-            if (isCommentGiftId(view.getId(), commentGiftIds) && COMMENT_GIFT_VIEWS.add(view)) keepGone(view);
+            if (isCommentGiftId(view.getId(), commentGiftIds) && COMMENT_GIFT_VIEWS.add(view)) {
+                keepGone(view, Pref::hideCommentGiftsButton);
+            }
         } catch (Throwable t) {
             Logger.printException(() -> "commentComposerView failure", t);
         }
@@ -138,13 +141,19 @@ public final class DistractionFreeHides {
         return false;
     }
 
-    // Instagram can show the button again on a later bind, so it is put back to GONE before every draw.
-    static void keepGone(View view) {
+    // Instagram can show the button again on a later bind, so it is put back to GONE before every draw
+    // while the switch stays on; once it is off, Instagram's own visibility changes stand.
+    static void keepGone(View view, BooleanSupplier hidden) {
         view.setVisibility(View.GONE);
         ViewTreeObserver.OnPreDrawListener guard = () -> {
-            if (view.getVisibility() == View.GONE) return true;
-            view.setVisibility(View.GONE);
-            return false;
+            try {
+                if (view.getVisibility() == View.GONE || !hidden.getAsBoolean()) return true;
+                view.setVisibility(View.GONE);
+                return false;
+            } catch (Throwable t) {
+                Logger.printException(() -> "comment Gifts guard failure", t);
+                return true;
+            }
         };
         view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override

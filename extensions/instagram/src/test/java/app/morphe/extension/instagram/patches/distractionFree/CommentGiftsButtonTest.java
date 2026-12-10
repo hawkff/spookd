@@ -8,6 +8,8 @@ import android.app.Activity;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -34,13 +36,40 @@ public class CommentGiftsButtonTest {
         FrameLayout composer = new FrameLayout(activity);
         View gift = new View(activity);
         composer.addView(gift);
-
-        DistractionFreeHides.keepGone(gift);
+        DistractionFreeHides.keepGone(gift, () -> true);
         assertEquals(View.GONE, gift.getVisibility());
 
+        // The guard follows the view when it is attached after the lookup.
         activity.setContentView(composer);
+
         gift.setVisibility(View.VISIBLE);
         gift.getViewTreeObserver().dispatchOnPreDraw();
         assertEquals(View.GONE, gift.getVisibility());
+    }
+
+    @Test
+    public void turningTheSwitchOffLetsInstagramShowTheButtonAgain() {
+        AtomicBoolean hidden = new AtomicBoolean(true);
+        View gift = attachedGiftView();
+        DistractionFreeHides.keepGone(gift, hidden::get);
+
+        hidden.set(false);
+        gift.setVisibility(View.VISIBLE);
+        gift.getViewTreeObserver().dispatchOnPreDraw();
+        assertEquals(View.VISIBLE, gift.getVisibility());
+
+        // Instagram's own hide also stands while the switch is off.
+        gift.setVisibility(View.INVISIBLE);
+        gift.getViewTreeObserver().dispatchOnPreDraw();
+        assertEquals(View.INVISIBLE, gift.getVisibility());
+    }
+
+    private static View attachedGiftView() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout composer = new FrameLayout(activity);
+        View gift = new View(activity);
+        composer.addView(gift);
+        activity.setContentView(composer);
+        return gift;
     }
 }

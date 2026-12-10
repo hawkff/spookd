@@ -303,8 +303,12 @@ public class Pref {
         return hidden || (on(Settings.HIDE_COMMENT_EMOJI_BAR) && SettingsStatus.hideCommentEmojiBar);
     }
 
+    // Read before every draw of an open comment box, so it is cached.
+    private static final Cached<Boolean> HIDE_COMMENT_GIFTS_BUTTON =
+            new Cached<>(() -> on(Settings.HIDE_COMMENT_GIFTS_BUTTON), Settings.HIDE_COMMENT_GIFTS_BUTTON.key);
+
     public static boolean hideCommentGiftsButton() {
-        return on(Settings.HIDE_COMMENT_GIFTS_BUTTON) && SettingsStatus.hideCommentGiftsButton;
+        return SettingsStatus.hideCommentGiftsButton && HIDE_COMMENT_GIFTS_BUTTON.get();
     }
 
     public static boolean hideReelsVisualSearch() {
