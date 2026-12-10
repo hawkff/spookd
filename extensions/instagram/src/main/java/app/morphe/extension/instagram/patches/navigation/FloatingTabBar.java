@@ -36,10 +36,12 @@ public final class FloatingTabBar {
     private static final String FEED_LIST = "com.instagram.common.ui.widget.recyclerview.MainFeedRecyclerView";
     private static final long LEAVE_MILLIS = 200;
     private static final long RETURN_MILLIS = 250;
+    // Instagram's style for its Reels bar while the other tabs float: a flat strip under the floating pill's place.
+    private static final String FIXED_IN_FLOATING_POSITION = "FIXED_IN_FLOATING_POSITION";
 
     private static boolean initialized;
     private static boolean idsResolved;
-    private static int tabBarId, tabBarShadowId, pagerId;
+    private static int tabBarId, tabBarShadowId, tabBarStyleId, pagerId;
     private static boolean hideOnScroll;
     private static boolean glass;
     private static boolean glassSkipLogged;
@@ -121,6 +123,7 @@ public final class FloatingTabBar {
             idsResolved = true;
             tabBarId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar");
             tabBarShadowId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar_shadow");
+            tabBarStyleId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar_style");
             pagerId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "swipeable_tab_view_pager");
         }
         if (tabBarId == 0 || pagerId == 0) return;
@@ -202,12 +205,18 @@ public final class FloatingTabBar {
             View bar = tabBar.get();
             if (bar == null) return;
             Drawable background = bar.getBackground();
+            // The capsule on a flat bar follows the bar's own color and blurs nothing, so it needs no updates.
+            if (background instanceof GlassTabBarDrawable.Flat) return;
             GlassTabBarDrawable drawable;
             if (background instanceof GlassTabBarDrawable) {
                 drawable = (GlassTabBarDrawable) background;
             } else if (background instanceof InsetDrawable && ((InsetDrawable) background).getDrawable() != null) {
                 drawable = GlassTabBarDrawable.wrap((InsetDrawable) background);
                 bar.setBackground(drawable);
+            } else if (background instanceof ColorDrawable && fixedInFloatingPosition(bar)) {
+                GlassTabBarDrawable.Flat flat = GlassTabBarDrawable.wrapFlat((ColorDrawable) background);
+                if (flat != null) bar.setBackground(flat);
+                return;
             } else {
                 if (!glassSkipLogged) {
                     glassSkipLogged = true;
@@ -227,11 +236,22 @@ public final class FloatingTabBar {
         }
     }
 
+    private static boolean fixedInFloatingPosition(View bar) {
+        Object style = tabBarStyleId == 0 ? null : bar.getTag(tabBarStyleId);
+        return style instanceof Enum && FIXED_IN_FLOATING_POSITION.equals(((Enum<?>) style).name());
+    }
+
     /** Puts Instagram's own background back on the bar, with the padding Instagram set. */
     private static void removeGlass() {
         try {
             View bar = tabBar.get();
-            if (bar == null || !(bar.getBackground() instanceof GlassTabBarDrawable)) return;
+            if (bar == null) return;
+            if (bar.getBackground() instanceof GlassTabBarDrawable.Flat) {
+                // A color background has no padding, so the bar keeps Instagram's.
+                bar.setBackground(new ColorDrawable(((GlassTabBarDrawable.Flat) bar.getBackground()).getColor()));
+                return;
+            }
+            if (!(bar.getBackground() instanceof GlassTabBarDrawable)) return;
             GlassTabBarDrawable drawable = (GlassTabBarDrawable) bar.getBackground();
             InsetDrawable original = drawable.original;
             original.setDrawable(drawable.getDrawable());

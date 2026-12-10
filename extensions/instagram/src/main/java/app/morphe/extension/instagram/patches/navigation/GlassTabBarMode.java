@@ -18,9 +18,11 @@ final class GlassTabBarMode {
     private GlassTabBarMode() {
     }
 
-    static int choose(boolean enabled, int sdk, boolean hardwareCanvas, boolean blurFailed, boolean barAway) {
+    /** A flat bar has Instagram's own opaque strip behind the capsule, so there is nothing to blur. */
+    static int choose(boolean enabled, int sdk, boolean hardwareCanvas, boolean blurFailed, boolean barAway,
+            boolean flat) {
         if (!enabled) return OFF;
-        if (sdk < 31 || !hardwareCanvas || blurFailed || barAway) return OPAQUE;
+        if (sdk < 31 || !hardwareCanvas || blurFailed || barAway || flat) return OPAQUE;
         return BLUR;
     }
 }
