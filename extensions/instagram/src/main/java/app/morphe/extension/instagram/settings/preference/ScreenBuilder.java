@@ -2127,6 +2127,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.storyPollVoteCounts) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_story_poll_vote_counts"),
+                            str("spookd_story_poll_vote_counts_desc"),
+                            Settings.STORY_POLL_VOTE_COUNTS
+                    )
+            );
+        }
         if (SettingsStatus.viewStoryMentions) {
             addPreference(
                     helper.switchPreference(
