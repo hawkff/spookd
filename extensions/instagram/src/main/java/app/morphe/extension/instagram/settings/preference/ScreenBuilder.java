@@ -2076,7 +2076,6 @@ public class ScreenBuilder {
                 glassSliderValue(Settings.FLOATING_TAB_BAR_GLASS_OPACITY),
                 glassSliderValue(Settings.FLOATING_TAB_BAR_GLASS_BLUR),
                 glassSliderValue(Settings.FLOATING_TAB_BAR_GLASS_RIM),
-                SharedPref.getBooleanPref(Settings.FLOATING_TAB_BAR_GLASS_LIGHT),
                 SharedPref.getBooleanPref(Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT)
         ));
         addPreference(preview);
@@ -2109,10 +2108,6 @@ public class ScreenBuilder {
             preview.refresh();
             return true;
         };
-        SwitchPref light = (SwitchPref) helper.switchPreference(str("spookd_floating_tab_bar_glass_light"),
-                str("spookd_floating_tab_bar_glass_light_desc"), Settings.FLOATING_TAB_BAR_GLASS_LIGHT);
-        light.setOnPreferenceChangeListener(saveAndPreview);
-        addPreference(light);
         SwitchPref hideHighlight = (SwitchPref) helper.switchPreference(
                 str("spookd_floating_tab_bar_glass_hide_highlight"),
                 str("spookd_floating_tab_bar_glass_hide_highlight_desc"),
@@ -2126,10 +2121,8 @@ public class ScreenBuilder {
             opacity.reset();
             blur.reset();
             rim.reset();
-            for (SwitchPref toggle : new SwitchPref[]{light, hideHighlight}) {
-                SharedPref.setBooleanPref(toggle.getKey(), false);
-                toggle.setChecked(false);
-            }
+            SharedPref.setBooleanPref(hideHighlight.getKey(), Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT.defaultValue);
+            hideHighlight.setChecked(Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT.defaultValue);
             preview.refresh();
             return true;
         });

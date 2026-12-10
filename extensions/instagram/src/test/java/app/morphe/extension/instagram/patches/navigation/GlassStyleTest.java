@@ -19,7 +19,6 @@ public final class GlassStyleTest {
         assertEquals(GlassStyle.DEFAULT.opacity, Integer.parseInt(Settings.FLOATING_TAB_BAR_GLASS_OPACITY.defaultValue));
         assertEquals(GlassStyle.DEFAULT.blurDp, Integer.parseInt(Settings.FLOATING_TAB_BAR_GLASS_BLUR.defaultValue));
         assertEquals(GlassStyle.DEFAULT.rim, Integer.parseInt(Settings.FLOATING_TAB_BAR_GLASS_RIM.defaultValue));
-        assertEquals(Settings.FLOATING_TAB_BAR_GLASS_LIGHT.defaultValue, GlassStyle.DEFAULT.light);
         assertEquals(Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT.defaultValue, GlassStyle.DEFAULT.hideHighlight);
     }
 
@@ -42,7 +41,7 @@ public final class GlassStyleTest {
         assertEquals(140, GlassStyle.scale(140, 50));
         assertEquals(198, GlassStyle.scale(140, 75));
         assertEquals(255, GlassStyle.scale(140, 100));
-        assertEquals(0, new GlassStyle(50, 16, 0, false, false).rimAlpha(230));
+        assertEquals(0, new GlassStyle(50, 16, 0, false).rimAlpha(230));
     }
 
     @Test

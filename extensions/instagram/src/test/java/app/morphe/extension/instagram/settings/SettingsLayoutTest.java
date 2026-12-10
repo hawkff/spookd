@@ -178,7 +178,7 @@ public class SettingsLayoutTest {
 
         PreferenceScreen screen = open(host, Constants.SPOOKD_FRAGMENT_GLASS_STYLE);
         String[] keys = {Settings.FLOATING_TAB_BAR_GLASS_OPACITY.key, Settings.FLOATING_TAB_BAR_GLASS_BLUR.key,
-                Settings.FLOATING_TAB_BAR_GLASS_RIM.key, Settings.FLOATING_TAB_BAR_GLASS_LIGHT.key,
+                Settings.FLOATING_TAB_BAR_GLASS_RIM.key,
                 Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT.key, "spookd_floating_tab_bar_glass_reset"};
         for (String key : keys) {
             Preference control = screen.findPreference(key);

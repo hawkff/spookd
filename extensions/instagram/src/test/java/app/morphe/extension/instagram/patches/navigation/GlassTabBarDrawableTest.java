@@ -24,37 +24,13 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE)
 public final class GlassTabBarDrawableTest {
-    private static final GlassStyle HIDDEN = new GlassStyle(50, 16, 50, false, true);
-    private static final GlassStyle LIGHT = new GlassStyle(50, 16, 50, true, false);
+    private static final GlassStyle HIDDEN = new GlassStyle(50, 16, 50, true);
 
     @Test
     public void activePillIsTranslucentWhiteOnADarkBarAndTranslucentBlackOnALightOne() {
         // Instagram's own pill colors for a dark and a light bar.
         assertEquals(Color.argb(36, 255, 255, 255), GlassTabBarDrawable.activePillColor(0xff25292e, GlassStyle.DEFAULT));
         assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xfff0f2f5, GlassStyle.DEFAULT));
-    }
-
-    @Test
-    public void lightGlassGivesADarkBarTheHighlightOfALightOne() {
-        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xff25292e, LIGHT));
-        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xfff0f2f5, LIGHT));
-
-        GradientDrawable pill = new GradientDrawable();
-        LayerDrawable layer = new LayerDrawable(new Drawable[]{pill});
-        GlassTabBarDrawable.repaintActivePills(true, LIGHT);
-        try {
-            GlassTabBarDrawable.paintActivePill(layer, 0xff25292e, true);
-            assertEquals(Color.argb(20, 0, 0, 0), shownPillColor(layer));
-        } finally {
-            GlassTabBarDrawable.repaintActivePills(false, GlassStyle.DEFAULT);
-        }
-    }
-
-    @Test
-    public void previewTabsAreDarkOnLightGlassInDarkMode() {
-        assertEquals(Color.WHITE, GlassTabBarPreview.tabColor(true, GlassStyle.DEFAULT));
-        assertEquals(Color.BLACK, GlassTabBarPreview.tabColor(true, LIGHT));
-        assertEquals(Color.BLACK, GlassTabBarPreview.tabColor(false, GlassStyle.DEFAULT));
     }
 
     @Test
@@ -87,13 +63,10 @@ public final class GlassTabBarDrawableTest {
     }
 
     @Test
-    public void lightGlassTintsWhiteInDarkModeAndOpacityScalesTheTint() {
-        GlassTabBarDrawable light = floating(true, new GlassStyle(50, 16, 50, true, false));
-        assertEquals(Color.argb(140, 255, 255, 255), light.tintColor(true));
-
-        GlassTabBarDrawable clear = floating(true, new GlassStyle(0, 16, 50, false, false));
+    public void opacityScalesTheTint() {
+        GlassTabBarDrawable clear = floating(true, new GlassStyle(0, 16, 50, false));
         assertEquals(Color.argb(0, 0, 0, 0), clear.tintColor(true));
-        GlassTabBarDrawable solid = floating(true, new GlassStyle(100, 16, 50, false, false));
+        GlassTabBarDrawable solid = floating(true, new GlassStyle(100, 16, 50, false));
         assertEquals(Color.argb(255, 0, 0, 0), solid.tintColor(false));
     }
 

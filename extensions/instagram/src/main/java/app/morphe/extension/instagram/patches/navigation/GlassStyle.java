@@ -15,30 +15,26 @@ public final class GlassStyle {
     /** The opacity and rim percent that keep each of the bar's own alphas. */
     static final int NEUTRAL_PERCENT = 50;
     static final int DEFAULT_BLUR_DP = 16;
-    static final GlassStyle DEFAULT = new GlassStyle(NEUTRAL_PERCENT, DEFAULT_BLUR_DP, NEUTRAL_PERCENT, false, false);
+    static final GlassStyle DEFAULT = new GlassStyle(NEUTRAL_PERCENT, DEFAULT_BLUR_DP, NEUTRAL_PERCENT, false);
 
     final int opacity;
     /** 0 draws no blur. */
     final int blurDp;
     final int rim;
-    /** A white tint in dark mode too. */
-    final boolean light;
     /** No highlight behind the selected tab. */
     final boolean hideHighlight;
 
-    public GlassStyle(int opacity, int blurDp, int rim, boolean light, boolean hideHighlight) {
+    public GlassStyle(int opacity, int blurDp, int rim, boolean hideHighlight) {
         this.opacity = opacity;
         this.blurDp = blurDp;
         this.rim = rim;
-        this.light = light;
         this.hideHighlight = hideHighlight;
     }
 
     /** The saved style, or the default one while features are off; reads preferences. */
     static GlassStyle saved() {
         return new GlassStyle(Pref.floatingTabBarGlassOpacity(), Pref.floatingTabBarGlassBlur(),
-                Pref.floatingTabBarGlassRim(), Pref.floatingTabBarGlassLight(),
-                Pref.floatingTabBarGlassHideHighlight());
+                Pref.floatingTabBarGlassRim(), Pref.floatingTabBarGlassHideHighlight());
     }
 
     int tintAlpha(int base) {

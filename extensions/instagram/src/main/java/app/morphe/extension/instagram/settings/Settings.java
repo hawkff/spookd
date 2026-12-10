@@ -228,7 +228,6 @@ public class Settings {
     public static final StringSetting FLOATING_TAB_BAR_GLASS_OPACITY = new StringSetting("floating_tab_bar_glass_opacity", "50", NOT_REQUIRED);
     public static final StringSetting FLOATING_TAB_BAR_GLASS_BLUR = new StringSetting("floating_tab_bar_glass_blur", "16", NOT_REQUIRED);
     public static final StringSetting FLOATING_TAB_BAR_GLASS_RIM = new StringSetting("floating_tab_bar_glass_rim", "50", NOT_REQUIRED);
-    public static final BooleanSetting FLOATING_TAB_BAR_GLASS_LIGHT = new BooleanSetting("floating_tab_bar_glass_light", false, NOT_REQUIRED);
     public static final BooleanSetting FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT = new BooleanSetting("floating_tab_bar_glass_hide_highlight", false, NOT_REQUIRED);
     // "default", "on" or "off"; read once at startup into Instagram's flags.
     public static final StringSetting SWIPE_BETWEEN_TABS = new StringSetting("swipe_between_tabs", "default", REQUIRED);

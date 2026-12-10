@@ -119,12 +119,12 @@ final class GlassTabBarDrawable extends InsetDrawable {
     }
 
     /**
-     * The selected tab's highlight on glass: translucent white on dark glass, translucent black on light glass (which a
-     * dark bar is too with Light glass on), or none when hidden.
+     * The selected tab's highlight on glass: translucent white on a dark bar, translucent black on a light one, or none
+     * when hidden.
      */
     static int activePillColor(int instagramColor, GlassStyle style) {
         if (style.hideHighlight) return Color.TRANSPARENT;
-        return dark(instagramColor) && !style.light ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
+        return dark(instagramColor) ? DARK_ACTIVE_PILL : LIGHT_ACTIVE_PILL;
     }
 
     /**
@@ -277,7 +277,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
     }
 
     private int shade() {
-        return night && !style.light ? 0 : 255;
+        return night ? 0 : 255;
     }
 
     private static boolean dark(int color) {

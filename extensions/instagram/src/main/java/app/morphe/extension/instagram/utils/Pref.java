@@ -1042,10 +1042,6 @@ public class Pref {
                 Settings.FLOATING_TAB_BAR_GLASS_RIM);
     }
 
-    public static boolean floatingTabBarGlassLight() {
-        return on(Settings.FLOATING_TAB_BAR_GLASS_LIGHT);
-    }
-
     public static boolean floatingTabBarGlassHideHighlight() {
         return on(Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT);
     }

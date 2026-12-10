@@ -88,11 +88,6 @@ public final class GlassTabBarPreview extends FrameLayout {
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(HEIGHT_DP), MeasureSpec.EXACTLY));
     }
 
-    /** The tab icons' color: white on dark glass, black on light glass, which Light glass makes it in dark mode too. */
-    static int tabColor(boolean night, GlassStyle style) {
-        return night && !style.light ? Color.WHITE : Color.BLACK;
-    }
-
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
@@ -140,19 +135,15 @@ public final class GlassTabBarPreview extends FrameLayout {
 
         Bar(Context context) {
             super(context);
+            int color = night ? Color.WHITE : Color.BLACK;
+            dot.setColor(color);
             for (int i = 0; i < TAB_ICONS.length; i++) {
-                icons[i] = icon(context, TAB_ICONS[i]);
+                icons[i] = icon(context, TAB_ICONS[i], color);
             }
-            setStyle(style);
         }
 
         void setStyle(GlassStyle style) {
             this.style = style;
-            int color = tabColor(night, style);
-            dot.setColor(color);
-            for (Drawable icon : icons) {
-                if (icon != null) icon.setTint(color);
-            }
         }
 
         @Override
@@ -181,11 +172,13 @@ public final class GlassTabBarPreview extends FrameLayout {
     }
 
     /** Instagram's tab icon by name, or null when it does not resolve, so a dot is drawn instead. */
-    private static Drawable icon(Context context, String name) {
+    private static Drawable icon(Context context, String name, int color) {
         try {
             int id = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, name);
             if (id == 0) return null;
-            return context.getDrawable(id).mutate();
+            Drawable icon = context.getDrawable(id).mutate();
+            icon.setTint(color);
+            return icon;
         } catch (Throwable t) {
             Logger.printException(() -> "GlassTabBarPreview icon failed: " + name, t);
             return null;

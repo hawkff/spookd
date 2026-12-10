@@ -959,8 +959,6 @@
     <string name="spookd_floating_tab_bar_glass_blur_off">Off</string>
     <string name="spookd_floating_tab_bar_glass_rim">Rim brightness</string>
     <string name="spookd_floating_tab_bar_glass_rim_desc">The light edge around the bar. At 0, there is no edge.</string>
-    <string name="spookd_floating_tab_bar_glass_light">Light glass</string>
-    <string name="spookd_floating_tab_bar_glass_light_desc">Uses a white tint in dark mode too</string>
     <string name="spookd_floating_tab_bar_glass_hide_highlight">Hide selected highlight</string>
     <string name="spookd_floating_tab_bar_glass_hide_highlight_desc">Removes the highlight behind the selected tab on the glass bar</string>
     <string name="spookd_floating_tab_bar_glass_reset">Reset to default</string>
