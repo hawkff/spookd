@@ -14,11 +14,15 @@ import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
+import android.view.animation.PathInterpolator;
 import java.lang.ref.WeakReference;
 
 import app.morphe.extension.instagram.utils.Pref;
@@ -33,11 +37,14 @@ public final class FloatingTabBar {
     private static final String MAIN_ACTIVITY = "com.instagram.mainactivity.InstagramMainActivity";
     // The home feed's own list class, so lists of the other tabs in the same pager are left alone.
     private static final String FEED_LIST = "com.instagram.common.ui.widget.recyclerview.MainFeedRecyclerView";
-    private static final long SLIDE_MILLIS = 200;
+    private static final long LEAVE_MILLIS = 200;
+    private static final long RETURN_MILLIS = 250;
+    // Instagram's style for its Reels bar while the other tabs float: a flat strip under the floating pill's place.
+    private static final String FIXED_IN_FLOATING_POSITION = "FIXED_IN_FLOATING_POSITION";
 
     private static boolean initialized;
     private static boolean idsResolved;
-    private static int tabBarId, tabBarShadowId, pagerId;
+    private static int tabBarId, tabBarShadowId, tabBarStyleId, pagerId, floatingSideInsetId;
     private static boolean hideOnScroll;
     private static boolean glass;
     private static boolean glassSkipLogged;
@@ -119,6 +126,9 @@ public final class FloatingTabBar {
             idsResolved = true;
             tabBarId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar");
             tabBarShadowId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar_shadow");
+            tabBarStyleId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar_style");
+            // The dimension Instagram insets the floating pill's sides by; 456's merged resources name it this.
+            floatingSideInsetId = ResourceUtils.getIdentifier(activity, ResourceType.DIMEN, "abc_floating_window_z");
             pagerId = ResourceUtils.getIdentifier(activity, ResourceType.ID, "swipeable_tab_view_pager");
         }
         if (tabBarId == 0 || pagerId == 0) return;
@@ -132,6 +142,7 @@ public final class FloatingTabBar {
         // Settings open in another activity, so a change there is picked up here.
         hideOnScroll = Pref.floatingTabBarHideOnScroll();
         glass = Pref.floatingTabBarGlass();
+        GlassTabBarDrawable.repaintActivePills(glass);
         showNow();
         findBar(activity);
         if (!glass) removeGlass();
@@ -206,6 +217,18 @@ public final class FloatingTabBar {
             } else if (background instanceof InsetDrawable && ((InsetDrawable) background).getDrawable() != null) {
                 drawable = GlassTabBarDrawable.wrap((InsetDrawable) background);
                 bar.setBackground(drawable);
+            } else if (background instanceof ColorDrawable
+                    && (background instanceof GlassTabBarDrawable.Flat || fixedInFloatingPosition(bar))) {
+                // The flat capsule follows the bar's own color and blurs nothing; it is rebuilt only when the insets move.
+                int bottom = navigationBarInset(bar);
+                if (floatingSideInsetId == 0 || bottom < 0) return;
+                int side = bar.getResources().getDimensionPixelSize(floatingSideInsetId);
+                if (background instanceof GlassTabBarDrawable.Flat
+                        && ((GlassTabBarDrawable.Flat) background).hasInsets(side, bottom)) {
+                    return;
+                }
+                bar.setBackground(GlassTabBarDrawable.wrapFlat((ColorDrawable) background, side, bottom));
+                return;
             } else {
                 if (!glassSkipLogged) {
                     glassSkipLogged = true;
@@ -222,14 +245,35 @@ public final class FloatingTabBar {
             glass = false;
             log("FloatingTabBar glass failed", t);
             removeGlass();
+            GlassTabBarDrawable.repaintActivePills(false);
         }
+    }
+
+    // Instagram lifts the floating pill off the bottom edge by the window's navigation bar inset.
+    @SuppressWarnings("deprecation")
+    private static int navigationBarInset(View bar) {
+        WindowInsets insets = bar.getRootWindowInsets();
+        if (insets == null) return -1;
+        if (Build.VERSION.SDK_INT >= 30) return insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+        return Math.min(insets.getSystemWindowInsetBottom(), insets.getStableInsetBottom());
+    }
+
+    private static boolean fixedInFloatingPosition(View bar) {
+        Object style = tabBarStyleId == 0 ? null : bar.getTag(tabBarStyleId);
+        return style instanceof Enum && FIXED_IN_FLOATING_POSITION.equals(((Enum<?>) style).name());
     }
 
     /** Puts Instagram's own background back on the bar, with the padding Instagram set. */
     private static void removeGlass() {
         try {
             View bar = tabBar.get();
-            if (bar == null || !(bar.getBackground() instanceof GlassTabBarDrawable)) return;
+            if (bar == null) return;
+            if (bar.getBackground() instanceof GlassTabBarDrawable.Flat) {
+                // A color background has no padding, so the bar keeps Instagram's.
+                bar.setBackground(new ColorDrawable(((GlassTabBarDrawable.Flat) bar.getBackground()).getColor()));
+                return;
+            }
+            if (!(bar.getBackground() instanceof GlassTabBarDrawable)) return;
             GlassTabBarDrawable drawable = (GlassTabBarDrawable) bar.getBackground();
             InsetDrawable original = drawable.original;
             original.setDrawable(drawable.getDrawable());
@@ -243,6 +287,15 @@ public final class FloatingTabBar {
             bar.setPadding(left, top, right, bottom);
         } catch (Throwable t) {
             log("FloatingTabBar glass removal failed", t);
+        }
+    }
+
+    /** Called from Instagram's tab button once the selected tab's highlight, in Instagram's color, is in its layer. */
+    public static void paintActiveTabPill(LayerDrawable layer, int color) {
+        try {
+            GlassTabBarDrawable.paintActivePill(layer, color, Pref.floatingTabBarGlass());
+        } catch (Throwable t) {
+            log("FloatingTabBar active tab color failed", t);
         }
     }
 
@@ -375,7 +428,10 @@ public final class FloatingTabBar {
         watchTreeScroll(hide);
         if (slide != null) slide.cancel();
         slide = ValueAnimator.ofFloat(offset, hide ? 1f : 0f);
-        slide.setDuration(SLIDE_MILLIS);
+        slide.setDuration(hide ? LEAVE_MILLIS : RETURN_MILLIS);
+        // Material's emphasized curves: leaving speeds up out of view, returning settles into place.
+        slide.setInterpolator(hide ? new PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+                : new PathInterpolator(0.05f, 0.7f, 0.1f, 1f));
         slide.addUpdateListener(animator -> moveTo((float) animator.getAnimatedValue()));
         slide.start();
     }

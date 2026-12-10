@@ -6,7 +6,7 @@ import org.junit.Test;
 
 public class GlassTabBarModeTest {
     private static int choose(boolean enabled, int sdk, boolean hardware, boolean failed, boolean away) {
-        return GlassTabBarMode.choose(enabled, sdk, hardware, failed, away);
+        return GlassTabBarMode.choose(enabled, sdk, hardware, failed, away, false);
     }
 
     @Test
@@ -26,6 +26,12 @@ public class GlassTabBarModeTest {
     @Test
     public void skipsBlurWhileTheBarIsFullyAway() {
         assertEquals(GlassTabBarMode.OPAQUE, choose(true, 34, true, false, true));
+    }
+
+    @Test
+    public void skipsBlurOnAFlatBar() {
+        assertEquals(GlassTabBarMode.OPAQUE, GlassTabBarMode.choose(true, 34, true, false, false, true));
+        assertEquals(GlassTabBarMode.OFF, GlassTabBarMode.choose(false, 34, true, false, false, true));
     }
 
     @Test
