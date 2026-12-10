@@ -160,6 +160,50 @@ public final class DownloadHistoryTest {
     }
 
     @Test
+    public void aCancelledDownloadEndsCancelledAndRetryableAndARetryCanBeCancelledAgain() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        long id = only().id;
+        assertTrue(DownloadHistory.canCancel(id));
+
+        DownloadHistory.cancel(id);
+        assertFalse(DownloadHistory.canCancel(id));
+        assertFalse(request.canCancel());
+        row.ended(false, null, new DownloadRequest.Cancelled());
+
+        DownloadHistory.Entry entry = only();
+        assertEquals(DownloadHistory.CANCELLED, entry.status);
+        assertNull(entry.error);
+        assertTrue(DownloadHistory.canRetry(id, NOW));
+        assertEquals(Collections.singletonList(id), ids(history.list(DownloadHistory.CANCELLED, null)));
+        assertTrue(history.list(DownloadHistory.FAILED, null).isEmpty());
+
+        // The downloader starts every run uncancelled.
+        request = new DownloadRequest("https://cdn.example/b.jpg", null, "b.jpg");
+        row = DownloadHistory.track(request, POST);
+        row.started();
+        long next = history.list().get(0).id;
+        assertTrue(DownloadHistory.canCancel(next));
+        row.ended(true, null, null);
+        assertFalse(DownloadHistory.canCancel(next));
+    }
+
+    @Test
+    public void anAutomaticSaveOffersNoCancel() {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        request.quiet = true;
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        long id = only().id;
+
+        DownloadHistory.cancel(id);
+
+        assertFalse(DownloadHistory.canCancel(id));
+        assertTrue(request.canCancel());
+    }
+
+    @Test
     public void aDuplicateRejectedWhileAnotherSavesTheFileAddsNoRow() {
         DownloadHistory.Row row = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
 

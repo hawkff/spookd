@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 
@@ -36,6 +37,7 @@ public final class DownloadHistory {
     static final String DOWNLOADING = "downloading";
     static final String SAVED = "saved";
     static final String FAILED = "failed";
+    static final String CANCELLED = "cancelled";
     private static final String TABLE = "download_history";
 
     // Failed requests of this process by row, so a retry runs the same request through the download writer again.
@@ -46,6 +48,9 @@ public final class DownloadHistory {
                     return size() > MAX_LIMIT;
                 }
             });
+
+    // Requests whose rows show Cancel while they download, by row; automatic saves are never listed.
+    private static final Map<Long, DownloadRequest> transferring = new ConcurrentHashMap<>();
 
     // Package-private so tests can stand in a store.
     static volatile DownloadHistory instance;
@@ -186,6 +191,13 @@ public final class DownloadHistory {
         update(id, values);
     }
 
+    synchronized void cancelled(long id) {
+        ContentValues values = new ContentValues();
+        values.put("status", CANCELLED);
+        values.putNull("error");
+        update(id, values);
+    }
+
     synchronized void failed(long id, String error) {
         ContentValues values = new ContentValues();
         values.put("status", FAILED);
@@ -268,6 +280,18 @@ public final class DownloadHistory {
         return row;
     }
 
+    /** Whether row {@code id} is downloading and a cancel would still stop it before it saves. */
+    static boolean canCancel(long id) {
+        DownloadRequest request = transferring.get(id);
+        return request != null && request.canCancel();
+    }
+
+    /** Any thread: stops row {@code id}'s download before it saves; nothing happens once it is saving or not running. */
+    static void cancel(long id) {
+        DownloadRequest request = transferring.get(id);
+        if (request != null) request.cancel();
+    }
+
     /** Whether this process still holds the failed request of row {@code id} and its link is still valid at {@code now}. */
     static boolean canRetry(long id, long now) {
         DownloadRequest request = retryable.get(id);
@@ -324,6 +348,11 @@ public final class DownloadHistory {
                     retryable.remove(id);
                     get().restart(id);
                 }
+                // Automatic saves run without a notification and offer no Cancel.
+                if (!request.quiet) {
+                    transferring.put(id, request);
+                    changed();
+                }
             } catch (Exception e) {
                 Logger.printException(() -> "Download history: cannot record a start", e);
             }
@@ -336,12 +365,16 @@ public final class DownloadHistory {
 
         @Override
         public void ended(boolean saved, Uri document, Throwable error) {
+            transferring.remove(id);
             try {
                 // Ended before it started: it failed or was skipped while claiming its file.
                 if (id < 0) id = get().start(item.kind, item.ownerUsername, request.fileName);
                 if (saved) {
                     get().saved(id, request.fileName, galleryId < 0 ? null : galleryId,
                             document == null ? null : document.toString());
+                } else if (error instanceof DownloadRequest.Cancelled) {
+                    retryable.put(id, request);
+                    get().cancelled(id);
                 } else {
                     // Retry is published before the change reaches an open screen.
                     if (error != null) retryable.put(id, request);

@@ -11,9 +11,12 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.database.Cursor;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.drawable.Icon;
 import android.graphics.Bitmap;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
@@ -48,6 +51,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.io.FilterInputStream;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -68,6 +72,12 @@ public class MediaDownloader {
     private static final int MAX_LISTED_COMPLETIONS = 5;
     private static final String ACTION_COMPLETION_DISMISSED = "app.morphe.extension.crimera.DOWNLOAD_COMPLETION_DISMISSED";
     private static final int COMPLETION_INTENT_FLAGS = PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE;
+    private static final String ACTION_CANCEL = "app.morphe.extension.crimera.DOWNLOAD_CANCEL";
+    private static final String EXTRA_CANCEL_ID = "cancel_id";
+    private static final AtomicInteger CANCEL_IDS = new AtomicInteger();
+    // Running requests a progress notification's Cancel reaches, by the id its intent carries.
+    private static final Map<Integer, DownloadRequest> CANCELLABLE = new ConcurrentHashMap<>();
+    private static boolean cancelReceiverRegistered;
     private static MediaDownloader shared;
     // Separate downloader instances must reserve names before another request can choose them.
     private static final Object CREATE_DOCUMENT_LOCK = new Object();
@@ -187,7 +197,9 @@ public class MediaDownloader {
 
     private void runDownloadTask(DownloadRequest request, Predicate<DownloadRequest> prepare) {
         quiet = request.quiet;
+        request.startRun();
         int notificationId = notificationIds.incrementAndGet();
+        int cancelId = 0;
         FolderResult result = new FolderResult();
         File staged = null;
         Throwable failure = null;
@@ -202,6 +214,7 @@ public class MediaDownloader {
                     .setContentTitle(ExtensionStrings.DOWNLOAD_ONGOING + request.fileName)
                     .setOngoing(true) // Keeps notification un-swipable during download execution.
                     .setProgress(100, 0, false);
+            if (!request.quiet) cancelId = addCancelAction(builder, request);
             if (request.privateTarget != null) {
                 if (request.tracker != null) request.tracker.started();
                 result.saved = savePrivately(request, prepare, result, builder, notificationId);
@@ -216,6 +229,7 @@ public class MediaDownloader {
                 staged = File.createTempFile("piko-capture-", ".tmp", context.getCacheDir());
                 downloadSources(request, Uri.fromFile(staged), builder, notificationId);
                 if (staged.length() == 0) throw new IOException("Empty media capture");
+                request.commitSave();
                 File complete = staged;
                 DownloadRequest copy = new DownloadRequest(null, request.subFolder, request.fileName);
                 copy.conflictPolicy = request.conflictPolicy;
@@ -226,15 +240,17 @@ public class MediaDownloader {
                 request.fileName = copy.fileName;
             }
         } catch (Exception | LinkageError e) {
-            failure = e;
+            boolean cancelled = request.cancelled();
+            failure = cancelled ? new DownloadRequest.Cancelled() : e;
             PikoUtils.logger(e);
             try {
-                showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
+                if (!cancelled) showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
                 notificationManager.cancel(notificationId);
             } catch (Exception notificationException) {
                 PikoUtils.logger(notificationException);
             }
         } finally {
+            if (cancelId != 0) CANCELLABLE.remove(cancelId);
             closeCached(request.cachedMedia);
             closeCached(request.cachedAudio);
             if (result.cover != null) result.cover.delete();
@@ -247,6 +263,41 @@ public class MediaDownloader {
                 request.tracker.ended(result.saved, result.saved ? result.document : null, failure);
             }
         }
+    }
+
+    /** The progress notification's Cancel for {@code request}; returns the id its intent carries, 0 when it has none. */
+    private int addCancelAction(Notification.Builder builder, DownloadRequest request) {
+        try {
+            registerCancelReceiver(context);
+            int id = CANCEL_IDS.incrementAndGet();
+            CANCELLABLE.put(id, request);
+            Intent intent = new Intent(ACTION_CANCEL).setPackage(context.getPackageName()).putExtra(EXTRA_CANCEL_ID, id);
+            PendingIntent cancel = PendingIntent.getBroadcast(context, id, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            builder.addAction(new Notification.Action.Builder((Icon) null, ExtensionStrings.DOWNLOAD_CANCEL, cancel).build());
+            return id;
+        } catch (Exception | LinkageError e) {
+            PikoUtils.logger(e);
+            return 0;
+        }
+    }
+
+    private static synchronized void registerCancelReceiver(Context context) {
+        if (cancelReceiverRegistered) return;
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent intent) {
+                DownloadRequest request = CANCELLABLE.get(intent.getIntExtra(EXTRA_CANCEL_ID, 0));
+                if (request != null) request.cancel();
+            }
+        };
+        IntentFilter filter = new IntentFilter(ACTION_CANCEL);
+        if (Build.VERSION.SDK_INT >= 33) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            context.registerReceiver(receiver, filter);
+        }
+        cancelReceiverRegistered = true;
     }
 
     private static final class FolderResult {
@@ -323,9 +374,11 @@ public class MediaDownloader {
                 // Finish all network and conversion work before touching the saved file.
                 replacement = File.createTempFile("piko-replacement-", ".tmp", context.getCacheDir());
                 downloadSources(request, Uri.fromFile(replacement), builder, notificationId);
+                request.commitSave();
                 replaceDocument(replacement, result.document);
             } else {
                 downloadSources(request, result.document, builder, notificationId);
+                request.commitSave();
             }
             result.saved = true;
             if (request.quiet) return;
@@ -364,6 +417,7 @@ public class MediaDownloader {
         boolean published;
         try {
             downloadSources(request, Uri.fromFile(part), builder, notificationId);
+            request.commitSave();
             published = target.publish(part);
         } finally {
             // Published parts were already renamed away.
@@ -386,6 +440,7 @@ public class MediaDownloader {
         String downloadCompletedString = ExtensionStrings.DOWNLOAD_COMPLETED + fileName;
         mainHandler.post(() -> {
             builder.setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setActions()
                     .setContentTitle(downloadCompletedString)
                     .setOngoing(false) // This unlocks the swipe lock completely
                     .setProgress(0, 0, false); // Wipes the progress track bar layout away entirely
@@ -505,7 +560,7 @@ public class MediaDownloader {
                         String failedUrl = ((UnavailableSource) e).url;
                         remaining.removeIf(candidate -> candidate.uses(failedUrl));
                     }
-                    if (failedStorage(e) || remaining.isEmpty()) throw e;
+                    if (failedStorage(e) || remaining.isEmpty() || request.cancelled()) throw e;
                     staged.entrySet().removeIf(entry -> {
                         if (remaining.stream().anyMatch(candidate -> candidate.uses(entry.getKey()))) return false;
                         deleteCacheFile(entry.getValue());
@@ -595,11 +650,13 @@ public class MediaDownloader {
             if (source.audioUrl != null) {
                 File audio = downloadToCache(request, source.audioUrl, retry ? null : request.cachedAudio, cacheOnly,
                         cacheFiles, staged, remaining, builder, notificationId);
+                request.throwIfCancelled();
                 inputs.add(request.audioToAacLc ? toAacLc(audio, cacheFiles) : audio);
             }
+            request.throwIfCancelled();
             Mp4Remuxer.write(inputs, openOutput(outputUri), request.metadata);
         } catch (Exception | LinkageError e) {
-            if (failedStorage(e) || source.audioUrl != null || media == null
+            if (request.cancelled() || failedStorage(e) || source.audioUrl != null || media == null
                     || !Mp4Remuxer.isReadableVideo(media)) throw e;
             // Keep a readable original without metadata when rewriting it failed.
             PikoUtils.logger(e);
@@ -734,7 +791,10 @@ public class MediaDownloader {
         }
         if (cacheOnly) throw new IOException("Could not read local media");
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        request.connection = conn;
         try {
+            // Published before this check, so a cancel either sees the connection to disconnect or is seen here.
+            request.throwIfCancelled();
             if (request.userAgent != null) {
                 String userAgent = request.userAgent.apply(context);
                 if (userAgent != null) conn.setRequestProperty("User-Agent", userAgent);
@@ -742,6 +802,8 @@ public class MediaDownloader {
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
             conn.connect();
+            // A disconnect that came before the connection opened may have done nothing.
+            request.throwIfCancelled();
             if (!request.qualitySources.isEmpty()) {
                 int status = conn.getResponseCode();
                 if (status == 403 || status == 404 || status == 410) throw new UnavailableSource(url, status);
@@ -754,6 +816,7 @@ public class MediaDownloader {
                 }
             }
         } finally {
+            request.connection = null;
             conn.disconnect();
         }
     }

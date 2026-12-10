@@ -72,6 +72,7 @@ public class Constants {
         ExtensionStrings.setDownloadCompleted(str("spookd_downloaded_media"));
         ExtensionStrings.DOWNLOAD_MEDIA_EXISTS = str("spookd_download_media_exists");
         ExtensionStrings.DOWNLOAD_MEDIA_IN_PROGRESS = str("spookd_download_media_in_progress");
+        ExtensionStrings.DOWNLOAD_CANCEL = str("spookd_cancel");
         // The downloader appends the failure reason; older translations still end with a colon.
         ExtensionStrings.setDownloadError(str("spookd_download_failed_media").replaceAll("[\\s:\\uFF1A]+$", "") + ": ");
         ExtensionStrings.setDownloadSetPathFailed(str("spookd_download_set_path_failed"));

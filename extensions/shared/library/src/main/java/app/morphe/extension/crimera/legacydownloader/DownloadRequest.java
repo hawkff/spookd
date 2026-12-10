@@ -14,6 +14,7 @@ import android.content.Context;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -25,8 +26,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.function.Supplier;
+
+import app.morphe.extension.shared.Utils;
 
 /** One file to download; the optional fields are set after construction. */
 public class DownloadRequest {
@@ -221,6 +225,53 @@ public class DownloadRequest {
          */
         boolean publish(File part) throws IOException;
     }
+    /** Why a request ended after {@link #cancel}; its partial file was deleted and nothing was saved. */
+    public static final class Cancelled extends IOException {
+        public Cancelled() {
+            super("Download cancelled");
+        }
+    }
+
+    private static final int RUNNING = 0, CANCELLED = 1, SAVING = 2;
+    // Each run starts RUNNING; a cancel and the download thread's move to saving race on one compare-and-set.
+    private final AtomicInteger runState = new AtomicInteger();
+    // The connection the running attempt reads from, so a cancel can disconnect a stalled read.
+    volatile HttpURLConnection connection;
+
+    /**
+     * Any thread: stops the running request before it saves anything; false when it is already saving its
+     * finished file or was cancelled. A stalled read is disconnected on a background thread.
+     */
+    public boolean cancel() {
+        if (!runState.compareAndSet(RUNNING, CANCELLED)) return false;
+        HttpURLConnection current = connection;
+        if (current != null) Utils.runOnBackgroundThread(current::disconnect);
+        return true;
+    }
+
+    /** Whether {@link #cancel} would still stop it. */
+    public boolean canCancel() {
+        return runState.get() == RUNNING;
+    }
+
+    boolean cancelled() {
+        return runState.get() == CANCELLED;
+    }
+
+    /** Download thread: a new run of this request, as a retry is, starts uncancelled. */
+    void startRun() {
+        runState.set(RUNNING);
+    }
+
+    void throwIfCancelled() throws Cancelled {
+        if (cancelled()) throw new Cancelled();
+    }
+
+    /** Download thread, right before the finished file is saved: from here on a cancel does nothing. */
+    void commitSave() throws Cancelled {
+        if (!runState.compareAndSet(RUNNING, SAVING)) throw new Cancelled();
+    }
+
     /** Opens a complete local video for a sharper first-frame cover, or returns null to save the image. */
     public Callable<InputStream> firstFrameVideo;
     public long firstFrameMinPixels;
