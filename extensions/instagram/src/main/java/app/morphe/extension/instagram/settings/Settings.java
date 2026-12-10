@@ -158,6 +158,7 @@ public class Settings {
     // Each Reels viewer sets up picture-in-picture when it is created; read once per process.
     public static final BooleanSetting PIP_FOR_VIDEOS = new BooleanSetting("pip_for_videos", false, REQUIRED);
     public static final BooleanSetting KEEP_OTHER_AUDIO = new BooleanSetting("keep_other_audio", true, NOT_REQUIRED);
+    public static final BooleanSetting FEED_LONG_PRESS_PREVIEW = new BooleanSetting("feed_long_press_preview", false, REQUIRED);
     public static final BooleanSetting COMMENT_COPY_BUTTON = new BooleanSetting("comment_copy_button", true, NOT_REQUIRED);
     public static final BooleanSetting COMMENT_SAVE_MEDIA_BUTTON = new BooleanSetting("comment_save_media_button", true, NOT_REQUIRED);
     // Profile names are set up when Instagram builds the header.
@@ -310,6 +311,7 @@ public class Settings {
             DOWNLOAD_HISTORY_LIMIT.key,
             COPY_TEXT_ON_LONG_PRESS.key,
             HIDE_STORY_MIDCARDS.key,
+            FEED_LONG_PRESS_PREVIEW.key,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"

@@ -294,6 +294,14 @@ public class HookFlags {
         }
     }
 
+    private static void feedLongPressPreviewFlags() {
+        if (Pref.feedLongPressPreview()) {
+            BOOL_FLAGS.put("77922::83", true); //ig4a_feed_long_press_gesture_handle::enable_organic_photo_long_press_preview
+            BOOL_FLAGS.put("77922::85", true); //ig4a_feed_long_press_gesture_handle::enable_organic_carousel_image_long_press_preview
+            BOOL_FLAGS.put("77922::87", true); //ig4a_feed_long_press_gesture_handle::enable_organic_long_press_preview_context_menu
+        }
+    }
+
     private static void squareExploreGridFlags() {
         if (Pref.squareExploreGrid()) {
             BOOL_FLAGS.put("101152::0", false); //ig_home_ai_pod_android::enable_tune_your_explore_android (3:4 Explore grid)

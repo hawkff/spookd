@@ -426,6 +426,8 @@
     <string name="spookd_speed_panel_forward">+10 s</string>
     <string name="spookd_speed_panel_no_video">Play this video first, then try again</string>
     <string name="spookd_improve_image_viewing">Improve image viewing</string>
+    <string name="spookd_feed_long_press_preview">Long press to preview feed photos</string>
+    <string name="spookd_feed_long_press_preview_desc">Turns on Instagram\'s own preview: hold a feed photo or carousel photo to see it large, with quick actions. Instagram is still testing it, so it may not work on every account</string>
     <string name="spookd_improve_image_viewing_desc">Fetches max resolution images from server. May reduce performance, increase app data size, or cause the app to switch to an older layout</string>
     <string name="spookd_copy_comment">Copy comment</string>
     <string name="spookd_copy_comment_desc">Adds buttons to copy comments and their authors’ usernames on posts and reels</string>

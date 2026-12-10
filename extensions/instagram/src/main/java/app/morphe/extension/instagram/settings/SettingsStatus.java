@@ -403,6 +403,8 @@ public class SettingsStatus {
     public static void pipForVideos() { pipForVideos = true; }
     public static boolean keepOtherAudio = false;
     public static void keepOtherAudio() { keepOtherAudio = true; }
+    public static boolean feedLongPressPreview = false;
+    public static void feedLongPressPreview() { feedLongPressPreview = true; }
     public static boolean addByLink = false;
     public static void addByLink() { addByLink = true; }
     public static boolean improveImageViewing = false;
@@ -425,7 +427,7 @@ public class SettingsStatus {
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean disableAppHaptics = false;
     public static void disableAppHaptics() { disableAppHaptics = true; }
-    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || fontSection() || keepOtherAudio);}
+    public static boolean miscSection() {return ( disableAppHaptics || moreOptionsOnProfile || moreOptionsOnPost || changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || copyCommentButton || copyTextOnLongPress || improveImageViewing || resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll || reelsHoldToPause || pipForVideos || followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights || confirmationsSection() || refreshControls || fontSection() || keepOtherAudio || feedLongPressPreview);}
 
     //Font section.
     public static boolean customFont = false;
@@ -547,6 +549,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_reels_hold_to_pause"), SettingsStatus.reelsHoldToPause);
         FLAGS.put(str("spookd_pip_for_videos"), SettingsStatus.pipForVideos);
         FLAGS.put(str("spookd_keep_other_audio"), SettingsStatus.keepOtherAudio);
+        FLAGS.put(str("spookd_feed_long_press_preview"), SettingsStatus.feedLongPressPreview);
         FLAGS.put(str("spookd_add_by_link"), SettingsStatus.addByLink);
         FLAGS.put(str("spookd_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         FLAGS.put(str("spookd_unlimited_replays"),SettingsStatus.unlimitedReplaysOnEphemeralMedia);

@@ -323,6 +323,10 @@ public class Pref {
         return on(Settings.HIDE_STORY_MIDCARDS) && SettingsStatus.hideStoryMidcards;
     }
 
+    public static boolean feedLongPressPreview() {
+        return on(Settings.FEED_LONG_PRESS_PREVIEW) && SettingsStatus.feedLongPressPreview;
+    }
+
     private static final Cached<Boolean> HIDE_RECENT_SEARCHES =
             new Cached<>(() -> on(Settings.HIDE_RECENT_SEARCHES), Settings.HIDE_RECENT_SEARCHES.key);
 

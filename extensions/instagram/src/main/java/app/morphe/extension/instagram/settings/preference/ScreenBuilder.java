@@ -1379,6 +1379,13 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.feedLongPressPreview) {
+            addPreference(helper.switchPreference(
+                    str("spookd_feed_long_press_preview"),
+                    str("spookd_feed_long_press_preview_desc"),
+                    Settings.FEED_LONG_PRESS_PREVIEW
+            ));
+        }
         if (SettingsStatus.copyCommentButton) {
             addPreference(
                     helper.switchPreference(
