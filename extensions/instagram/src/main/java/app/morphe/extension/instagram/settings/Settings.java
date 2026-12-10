@@ -224,6 +224,12 @@ public class Settings {
     public static final BooleanSetting FLOATING_TAB_BAR = new BooleanSetting("floating_tab_bar", true, REQUIRED);
     public static final BooleanSetting FLOATING_TAB_BAR_HIDE_ON_SCROLL = new BooleanSetting("floating_tab_bar_hide_on_scroll", true, NOT_REQUIRED);
     public static final BooleanSetting FLOATING_TAB_BAR_GLASS = new BooleanSetting("floating_tab_bar_glass", false, NOT_REQUIRED);
+    // Percents and dp; the defaults are the glass bar's look from before these settings.
+    public static final StringSetting FLOATING_TAB_BAR_GLASS_OPACITY = new StringSetting("floating_tab_bar_glass_opacity", "50", NOT_REQUIRED);
+    public static final StringSetting FLOATING_TAB_BAR_GLASS_BLUR = new StringSetting("floating_tab_bar_glass_blur", "16", NOT_REQUIRED);
+    public static final StringSetting FLOATING_TAB_BAR_GLASS_RIM = new StringSetting("floating_tab_bar_glass_rim", "50", NOT_REQUIRED);
+    public static final BooleanSetting FLOATING_TAB_BAR_GLASS_LIGHT = new BooleanSetting("floating_tab_bar_glass_light", false, NOT_REQUIRED);
+    public static final BooleanSetting FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT = new BooleanSetting("floating_tab_bar_glass_hide_highlight", false, NOT_REQUIRED);
     // "default", "on" or "off"; read once at startup into Instagram's flags.
     public static final StringSetting SWIPE_BETWEEN_TABS = new StringSetting("swipe_between_tabs", "default", REQUIRED);
     // What holding each tab opens (TabShortcuts values), read on every hold.

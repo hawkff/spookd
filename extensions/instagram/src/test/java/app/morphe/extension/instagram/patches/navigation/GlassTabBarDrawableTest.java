@@ -10,6 +10,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.View;
@@ -27,8 +28,55 @@ public final class GlassTabBarDrawableTest {
     @Test
     public void activePillIsTranslucentWhiteOnADarkBarAndTranslucentBlackOnALightOne() {
         // Instagram's own pill colors for a dark and a light bar.
-        assertEquals(Color.argb(36, 255, 255, 255), GlassTabBarDrawable.activePillColor(0xff25292e));
-        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xfff0f2f5));
+        assertEquals(Color.argb(36, 255, 255, 255), GlassTabBarDrawable.activePillColor(0xff25292e, false));
+        assertEquals(Color.argb(20, 0, 0, 0), GlassTabBarDrawable.activePillColor(0xfff0f2f5, false));
+    }
+
+    @Test
+    public void hiddenHighlightIsClearOnGlassAndInstagramsOwnWithoutIt() {
+        int instagramColor = 0xff25292e;
+        GradientDrawable pill = new GradientDrawable();
+        LayerDrawable layer = new LayerDrawable(new Drawable[]{pill});
+        GlassTabBarDrawable.repaintActivePills(true, true);
+        try {
+            GlassTabBarDrawable.paintActivePill(layer, instagramColor, true);
+            assertEquals(Color.TRANSPARENT, shownPillColor(layer));
+
+            GlassTabBarDrawable.repaintActivePills(false, true);
+            assertEquals(instagramColor, shownPillColor(layer));
+        } finally {
+            GlassTabBarDrawable.repaintActivePills(false, false);
+        }
+    }
+
+    @Test
+    public void defaultStyleKeepsTheTintsFromBeforeTheStyleSettings() {
+        GlassTabBarDrawable dark = floating(true, GlassStyle.DEFAULT);
+        assertEquals(Color.argb(140, 0, 0, 0), dark.tintColor(true));
+        assertEquals(Color.argb(224, 0, 0, 0), dark.tintColor(false));
+        GlassTabBarDrawable light = floating(false, GlassStyle.DEFAULT);
+        assertEquals(Color.argb(166, 255, 255, 255), light.tintColor(true));
+        assertEquals(Color.argb(224, 255, 255, 255), light.tintColor(false));
+        GlassTabBarDrawable.Flat reels = GlassTabBarDrawable.wrapFlat(new ColorDrawable(Color.BLACK), 30, 60);
+        assertEquals(Color.argb(190, 0, 0, 0), reels.glass.tintColor(false));
+    }
+
+    @Test
+    public void lightGlassTintsWhiteInDarkModeAndOpacityScalesTheTint() {
+        GlassTabBarDrawable light = floating(true, new GlassStyle(50, 16, 50, true, false));
+        assertEquals(Color.argb(140, 255, 255, 255), light.tintColor(true));
+
+        GlassTabBarDrawable clear = floating(true, new GlassStyle(0, 16, 50, false, false));
+        assertEquals(Color.argb(0, 0, 0, 0), clear.tintColor(true));
+        GlassTabBarDrawable solid = floating(true, new GlassStyle(100, 16, 50, false, false));
+        assertEquals(Color.argb(255, 0, 0, 0), solid.tintColor(false));
+    }
+
+    private static GlassTabBarDrawable floating(boolean night, GlassStyle style) {
+        GlassTabBarDrawable drawable = GlassTabBarDrawable.wrap(new InsetDrawable(new GradientDrawable(), 30, 0, 30, 60));
+        drawable.setBounds(0, 0, 1080, 198);
+        drawable.update(night, style);
+        return drawable;
     }
 
     @Test
@@ -43,10 +91,10 @@ public final class GlassTabBarDrawableTest {
         GlassTabBarDrawable.paintActivePill(layer, instagramColor, false);
         assertEquals(instagramColor, shownPillColor(layer));
 
-        GlassTabBarDrawable.repaintActivePills(true);
+        GlassTabBarDrawable.repaintActivePills(true, false);
         assertEquals(Color.argb(36, 255, 255, 255), shownPillColor(layer));
 
-        GlassTabBarDrawable.repaintActivePills(false);
+        GlassTabBarDrawable.repaintActivePills(false, false);
         assertEquals(instagramColor, shownPillColor(layer));
     }
 

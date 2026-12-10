@@ -35,6 +35,7 @@ import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
+import app.morphe.extension.instagram.patches.navigation.GlassStyle;
 import app.morphe.extension.instagram.patches.download.ReelDownload;
 import app.morphe.extension.instagram.patches.dm.DmGhostChats;
 
@@ -1024,6 +1025,40 @@ public class Pref {
 
     public static boolean floatingTabBarGlass() {
         return floatingTabBar() && on(Settings.FLOATING_TAB_BAR_GLASS);
+    }
+
+    public static int floatingTabBarGlassOpacity() {
+        return wholeNumber(value(Settings.FLOATING_TAB_BAR_GLASS_OPACITY), GlassStyle.MAX_PERCENT,
+                Settings.FLOATING_TAB_BAR_GLASS_OPACITY);
+    }
+
+    public static int floatingTabBarGlassBlur() {
+        return wholeNumber(value(Settings.FLOATING_TAB_BAR_GLASS_BLUR), GlassStyle.MAX_BLUR_DP,
+                Settings.FLOATING_TAB_BAR_GLASS_BLUR);
+    }
+
+    public static int floatingTabBarGlassRim() {
+        return wholeNumber(value(Settings.FLOATING_TAB_BAR_GLASS_RIM), GlassStyle.MAX_PERCENT,
+                Settings.FLOATING_TAB_BAR_GLASS_RIM);
+    }
+
+    public static boolean floatingTabBarGlassLight() {
+        return on(Settings.FLOATING_TAB_BAR_GLASS_LIGHT);
+    }
+
+    public static boolean floatingTabBarGlassHideHighlight() {
+        return on(Settings.FLOATING_TAB_BAR_GLASS_HIDE_HIGHLIGHT);
+    }
+
+    /** {@code value} as a whole number from 0 to {@code max}, or the setting's default when it is anything else. */
+    public static int wholeNumber(String value, int max, StringSetting setting) {
+        try {
+            int number = Integer.parseInt(value.trim());
+            if (number >= 0 && number <= max) return number;
+        } catch (RuntimeException ignored) {
+            // Not a number; the default is used.
+        }
+        return Integer.parseInt(setting.defaultValue);
     }
 
     public static boolean removeEmptyBottomSpace() {
