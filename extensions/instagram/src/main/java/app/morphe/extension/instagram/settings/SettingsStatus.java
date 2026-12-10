@@ -277,6 +277,8 @@ public class SettingsStatus {
     }
     public static boolean hideCommentEmojiBar = false;
     public static void hideCommentEmojiBar() { hideCommentEmojiBar = true; }
+    public static boolean hideCommentGiftsButton = false;
+    public static void hideCommentGiftsButton() { hideCommentGiftsButton = true; }
     public static boolean hideReelsVisualSearch = false;
     public static void hideReelsVisualSearch() { hideReelsVisualSearch = true; }
     public static boolean hideProfileNotesBubble = false;
@@ -309,7 +311,7 @@ public class SettingsStatus {
     public static void hideCounts() { hideCounts = true; }
     public static boolean distractionFreeSection() {
         return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
-                || hideCommentEmojiBar || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
+                || hideCommentEmojiBar || hideCommentGiftsButton || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
                 || hideRecentSearches || squareExploreGrid || hideReelsCommentBar || hideChatBlendButton || hideInboxInstants || hideReelsTabHeader
                 || restoreAccountSearch || hideMuse || hideCounts || hideMetaPromotions || hideAudioUnavailableToast);
     }
@@ -627,6 +629,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_disable_swipe_to_create"), SettingsStatus.disableSwipeToCreate);
         FLAGS.put(str("spookd_focus_lock"), SettingsStatus.focusLock);
         FLAGS.put(str("spookd_hide_comment_emoji_bar"), SettingsStatus.hideCommentEmojiBar);
+        FLAGS.put(str("spookd_hide_comment_gifts_button"), SettingsStatus.hideCommentGiftsButton);
         FLAGS.put(str("spookd_hide_reels_visual_search"), SettingsStatus.hideReelsVisualSearch);
         FLAGS.put(str("spookd_hide_profile_notes_bubble"), SettingsStatus.hideProfileNotesBubble);
         FLAGS.put(str("spookd_hide_threads_button"), SettingsStatus.hideThreadsButton);

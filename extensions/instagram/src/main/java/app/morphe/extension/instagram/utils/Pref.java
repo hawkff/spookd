@@ -303,6 +303,10 @@ public class Pref {
         return hidden || (on(Settings.HIDE_COMMENT_EMOJI_BAR) && SettingsStatus.hideCommentEmojiBar);
     }
 
+    public static boolean hideCommentGiftsButton() {
+        return on(Settings.HIDE_COMMENT_GIFTS_BUTTON) && SettingsStatus.hideCommentGiftsButton;
+    }
+
     public static boolean hideReelsVisualSearch() {
         return on(Settings.HIDE_REELS_VISUAL_SEARCH) && SettingsStatus.hideReelsVisualSearch;
     }
