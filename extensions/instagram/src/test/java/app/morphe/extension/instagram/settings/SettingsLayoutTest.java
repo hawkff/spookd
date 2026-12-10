@@ -5,6 +5,9 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.res.Resources;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceCategory;
@@ -22,7 +25,9 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -33,6 +38,8 @@ import app.morphe.extension.instagram.patches.devFlags.FlagsSharedPref;
 import app.morphe.extension.instagram.settings.preference.Helper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
+import app.morphe.extension.instagram.settings.preference.widgets.SwitchPref;
+import app.morphe.extension.instagram.utils.IgStr;
 import app.morphe.extension.shared.Utils;
 
 @RunWith(RobolectricTestRunner.class)
@@ -190,5 +197,65 @@ public class SettingsLayoutTest {
         helper.updateDependencies(screen);
         assertNull(InstagramPreferenceStyle.unavailableHint(toggle));
         assertNull(InstagramPreferenceStyle.unavailableHint(list));
+    }
+
+    /** Resolves the given string resources by name, as the patched app does; other names stay unresolved. */
+    private static final class StringsContext extends ContextWrapper {
+        private final Resources resources;
+
+        StringsContext(Context base, Map<String, String> strings) {
+            super(base);
+            Resources baseResources = base.getResources();
+            List<String> names = new ArrayList<>(strings.keySet());
+            resources = new Resources(baseResources.getAssets(), baseResources.getDisplayMetrics(),
+                    baseResources.getConfiguration()) {
+                private static final int FIRST_ID = 0x7f990000;
+
+                @Override
+                public int getIdentifier(String name, String defType, String defPackage) {
+                    int index = names.indexOf(name);
+                    return index < 0 ? 0 : FIRST_ID + index;
+                }
+
+                @Override
+                public String getString(int id) {
+                    int index = id - FIRST_ID;
+                    return index >= 0 && index < names.size() ? strings.get(names.get(index)) : super.getString(id);
+                }
+            };
+        }
+
+        @Override
+        public Resources getResources() {
+            return resources;
+        }
+    }
+
+    @Test
+    public void metaConfigRowNamesDeveloperOptionsUntilTheyAreOn() {
+        Host host = createHost();
+        Map<String, String> strings = new HashMap<>();
+        strings.put("spookd_turn_on_to_use", "Turn on %s to use this.");
+        strings.put("spookd_enable_dev_options", "Enable developer options");
+        ReflectionHelpers.setStaticField(IgStr.class, "baseContext", new StringsContext(host, strings));
+        try {
+            SettingsStatus.enableDeveloperOptions = true;
+            PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
+            Helper helper = new Helper(host);
+            new ScreenBuilder(host, screen, helper).buildFragment(Constants.SPOOKD_FRAGMENT_DEV_OPTIONS);
+            SwitchPref metaConfig = (SwitchPref) screen.findPreference(Settings.DIRECTLY_OPEN_METACONFIG.key);
+
+            assertEquals("Turn on Enable developer options to use this.",
+                    String.valueOf(InstagramPreferenceStyle.unavailableHint(metaConfig)));
+            // The saved value is kept while the row only shows as off.
+            assertTrue(metaConfig.isChecked());
+
+            SharedPref.setBooleanPref(Settings.DEVELOPER_OPTIONS.key, true);
+            helper.updateDependencies(screen);
+            assertNull(InstagramPreferenceStyle.unavailableHint(metaConfig));
+        } finally {
+            ReflectionHelpers.setStaticField(IgStr.class, "baseContext", null);
+            ((Map<?, ?>) ReflectionHelpers.getStaticField(IgStr.class, "idCache")).clear();
+        }
     }
 }
