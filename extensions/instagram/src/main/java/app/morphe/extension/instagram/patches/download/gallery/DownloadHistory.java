@@ -27,6 +27,7 @@ import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
 
 /**
  * The newest downloads, as many as the history size setting keeps, with their status, one row each in
@@ -455,7 +456,7 @@ public final class DownloadHistory {
     }
 
     /**
-     * Background thread, under "Skip if already downloaded": claims the media {@code request} saves until it ends;
+     * Claims the media {@code request} saves until it ends, for "Skip if already downloaded" and history retries;
      * false when another request of the same media, kind and variant holds it. Media without a row or id is never held.
      */
     public static boolean claim(DownloadRequest request) {
@@ -510,12 +511,19 @@ public final class DownloadHistory {
 
     /**
      * Main thread: runs the failed request of row {@code id} through the download writer again;
-     * false, dropping it, when its link expired by {@code now}. Nothing runs when it is already running or gone.
+     * false, dropping it, when its link expired by {@code now}. Nothing runs when it is already running or gone,
+     * or while another request saves the same media: the row then stays retryable.
      */
     static boolean retry(Context context, long id, long now) {
         DownloadRequest request = retryable.remove(id);
         if (request == null) return true;
         if (!alive(request, now)) return false;
+        // Held until the retry ends, so a tap on the same media meanwhile is skipped instead of saved twice.
+        if (!claim(request)) {
+            retryable.put(id, request);
+            Utils.showToastShort(ExtensionStrings.DOWNLOAD_MEDIA_IN_PROGRESS);
+            return true;
+        }
         // Explicit quiet retries need folder recovery too; automatic saves must never open the picker.
         if (request.privateTarget == null && !StorageUtils.checkStoragePermissions()) {
             retryable.put(id, request);

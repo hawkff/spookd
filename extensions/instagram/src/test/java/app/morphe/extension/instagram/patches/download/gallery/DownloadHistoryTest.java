@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -217,6 +218,67 @@ public final class DownloadHistoryTest {
         assertEquals(Arrays.asList(true, true), cancellableWhileRunning);
         assertFalse(published[0]);
         assertTrue(DownloadHistory.canRetry(id, NOW));
+    }
+
+    @Test(timeout = 30_000)
+    public void aRunningRetryHoldsItsMediaUntilItEnds() throws Exception {
+        DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+        request.privateTarget = new DownloadRequest.PrivateTarget() {
+            @Override public File partFile() throws IOException { return tmp.newFile(); }
+            @Override public boolean exists() { return false; }
+            @Override public boolean publish(File part) { return true; }
+        };
+        java.util.concurrent.CountDownLatch reading = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch finish = new java.util.concurrent.CountDownLatch(1);
+        List<Boolean> started = Collections.synchronizedList(new ArrayList<>());
+        request.localFile = () -> {
+            started.add(true);
+            reading.countDown();
+            finish.await(20, java.util.concurrent.TimeUnit.SECONDS);
+            return new java.io.ByteArrayInputStream("bytes".getBytes(StandardCharsets.UTF_8));
+        };
+        DownloadHistory.Row row = DownloadHistory.track(request, POST);
+        row.started();
+        row.ended(false, null, new IOException("offline"));
+        long id = only().id;
+
+        assertTrue(DownloadHistory.retry(RuntimeEnvironment.getApplication(), id, NOW));
+        assertTrue(reading.await(20, java.util.concurrent.TimeUnit.SECONDS));
+        DownloadRequest tap = new DownloadRequest("https://cdn.example/a.jpg", null, "a (1).jpg");
+        DownloadHistory.track(tap, POST);
+        assertFalse("A tap during the retry is not saved again", DownloadHistory.claim(tap));
+        finish.countDown();
+        awaitEnded(1, started);
+
+        assertEquals(DownloadHistory.SAVED, only().status);
+        assertTrue(DownloadHistory.claim(tap));
+        DownloadHistory.release(tap);
+    }
+
+    @Test
+    public void aRetryWhileAnotherRequestSavesTheSameMediaWaitsAndStaysRetryable() throws Exception {
+        Field context = Class.forName("app.morphe.extension.shared.Utils").getDeclaredField("context");
+        context.setAccessible(true);
+        Object oldContext = context.get(null);
+        context.set(null, RuntimeEnvironment.getApplication());
+        DownloadRequest running = new DownloadRequest("https://cdn.example/a.jpg", null, "a (1).jpg");
+        DownloadHistory.track(running, POST);
+        try {
+            DownloadRequest request = new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg");
+            DownloadHistory.Row row = DownloadHistory.track(request, POST);
+            row.started();
+            row.ended(false, null, new IOException("offline"));
+            long id = only().id;
+            assertTrue(DownloadHistory.claim(running));
+
+            assertTrue(DownloadHistory.retry(RuntimeEnvironment.getApplication(), id, NOW));
+
+            assertEquals(DownloadHistory.FAILED, only().status);
+            assertTrue(DownloadHistory.canRetry(id, NOW));
+        } finally {
+            DownloadHistory.release(running);
+            context.set(null, oldContext);
+        }
     }
 
     private void awaitEnded(int runs, List<Boolean> started) throws InterruptedException {
