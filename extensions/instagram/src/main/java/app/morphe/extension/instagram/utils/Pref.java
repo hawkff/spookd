@@ -331,6 +331,10 @@ public class Pref {
         return on(Settings.HIDE_STORY_MIDCARDS) && SettingsStatus.hideStoryMidcards;
     }
 
+    public static boolean storyPollVoteCounts() {
+        return SettingsStatus.storyPollVoteCounts && on(Settings.STORY_POLL_VOTE_COUNTS);
+    }
+
     public static boolean feedLongPressPreview() {
         return on(Settings.FEED_LONG_PRESS_PREVIEW) && SettingsStatus.feedLongPressPreview;
     }
