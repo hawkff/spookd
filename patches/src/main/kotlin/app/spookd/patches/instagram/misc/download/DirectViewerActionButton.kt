@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.download
 
+import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.classDefByOrNull
