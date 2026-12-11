@@ -482,19 +482,7 @@ public class DownloadUtils {
 
         MediaData mediaData = mediaInfo.getMediaAt(position);
         if (mediaType.equals(MediaType.AUDIO)) {
-            MediaData owner = audioOwner(mediaInfo, mediaData);
-            if (owner == null) {
-                downloadDashAudio(context, mediaInfo, mediaData, position, hint);
-                return;
-            }
-            AudioMediaInterface audioMedia = owner.getAudioMedia();
-            String audioUrl = audioMedia.getAudioUrl();
-            String fileName = DownloadFileNameFormatter.safeFilename(audioMedia.getDownloadName(), ".m4a");
-            DownloadRequest request = createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER, fileName,
-                    galleryItem(mediaInfo, mediaData, position, hint, GalleryItem.AUDIO));
-            request.readDashIndexes = owner.getDashIndexReader(audioUrl);
-            audioMedia.prepareDownload(request);
-            enqueueDownload(context, request);
+            enqueueDownload(context, audioRequest(mediaInfo, mediaData, position, hint));
 
         } else {
             String fileName = username + "_" + mediaData.getDownloadFilename(mediaType);
@@ -520,9 +508,22 @@ public class DownloadUtils {
         }
     }
 
-    /** Saves a video's own audio track when it has no audio info, as an .m4a in the audio folder. */
-    private static void downloadDashAudio(Context context, MediaData post, MediaData item, int position, PostType hint)
-            throws Exception {
+    /**
+     * The request that saves the audio of {@code item}: its audio info's, else its post's, else, for a video
+     * without readable audio info, its own DASH audio track as an .m4a in the audio folder.
+     */
+    static DownloadRequest audioRequest(MediaData post, MediaData item, int position, PostType hint) throws Exception {
+        MediaData owner = audioOwner(post, item);
+        if (owner != null) {
+            AudioMediaInterface audioMedia = owner.getAudioMedia();
+            String audioUrl = audioMedia.getAudioUrl();
+            String fileName = DownloadFileNameFormatter.safeFilename(audioMedia.getDownloadName(), ".m4a");
+            DownloadRequest request = createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER, fileName,
+                    galleryItem(post, item, position, hint, GalleryItem.AUDIO));
+            request.readDashIndexes = owner.getDashIndexReader(audioUrl);
+            audioMedia.prepareDownload(request);
+            return request;
+        }
         String audioUrl = dashAudioUrl(item);
         if (audioUrl == null) throw new IllegalStateException("The media has no audio");
         String name = post.getUserData().getUsername() + "_" + item.getMediaPkId() + "_audio";
@@ -530,20 +531,25 @@ public class DownloadUtils {
                 DownloadFileNameFormatter.safeFilename(name, ".m4a"),
                 galleryItem(post, item, position, hint, GalleryItem.AUDIO));
         request.readDashIndexes = item.getDashIndexReader(audioUrl);
-        enqueueDownload(context, request);
+        return request;
     }
 
     /**
      * The media whose audio info a download takes: the item's own, else its carousel post's; null for none.
-     * An item whose info cannot be read is treated as having none.
+     * Audio info that cannot be read counts as none, as it does for the menu.
      */
-    static MediaData audioOwner(MediaData post, MediaData item) throws Exception {
+    static MediaData audioOwner(MediaData post, MediaData item) {
+        if (hasAudioInfo(item)) return item;
+        return hasAudioInfo(post) ? post : null;
+    }
+
+    private static boolean hasAudioInfo(MediaData media) {
         try {
-            if (item != null && item.getAudioMedia() != null) return item;
-        } catch (Exception e) {
-            Logger.printException(() -> "Could not read the item's audio info", e);
+            return media != null && media.getAudioMedia() != null;
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not read audio info", e);
+            return false;
         }
-        return post.getAudioMedia() != null ? post : null;
     }
 
     /** A video's DASH audio rendition, for videos without audio info; null when it has none. */
