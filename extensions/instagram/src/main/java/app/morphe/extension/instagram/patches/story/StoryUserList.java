@@ -138,6 +138,19 @@ public final class StoryUserList {
         return true;
     }
 
+    /**
+     * Lists the user, or unlists them when listed: true when added, false when removed, null when the account is
+     * unknown or the change could not be saved, which leaves the list as it was.
+     */
+    public synchronized Boolean toggle(String userId, String username) {
+        String key = storageKey(setting.key, perAccount, null);
+        if (key == null) return null;
+        String current = read(key);
+        String added = withUser(current, userId, username);
+        boolean adding = added != null;
+        return SharedPref.setStringPref(key, adding ? added : withoutUser(current, userId)) ? adding : null;
+    }
+
     public synchronized void remove(String userId) {
         remove(null, userId);
     }

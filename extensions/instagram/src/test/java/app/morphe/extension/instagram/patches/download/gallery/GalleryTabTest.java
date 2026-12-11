@@ -45,6 +45,12 @@ public final class GalleryTabTest {
     }
 
     @Test
+    public void mediaSavedFromADmIsFiledUnderDmsWhateverItsOwnType() {
+        assertEquals(GalleryTab.DMS, GalleryTab.of(PostType.POST, PostType.DM, USER));
+        assertEquals(GalleryTab.DMS, GalleryTab.of(PostType.REEL, PostType.DM, USER));
+    }
+
+    @Test
     public void profilePicturesCommentMediaAndInstantsArePosts() {
         assertEquals(GalleryTab.POSTS, GalleryTab.of(null, null, USER));
         assertEquals(GalleryTab.POSTS, GalleryTab.of(null, null, "Gif"));

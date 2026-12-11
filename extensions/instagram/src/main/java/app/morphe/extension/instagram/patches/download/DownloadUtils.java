@@ -15,6 +15,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.DialogInterface;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +23,7 @@ import android.view.ViewParent;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
+import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -36,12 +38,18 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.patches.download.gallery.DownloadHistory;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryActions;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryKind;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
@@ -60,6 +68,7 @@ import app.morphe.extension.instagram.entity.VideoVariant;
 import app.morphe.extension.instagram.entity.ImageResolution;
 import app.morphe.extension.instagram.entity.InstagramDialogBox;
 import app.morphe.extension.instagram.entity.AudioMediaInterface;
+import app.morphe.extension.instagram.entity.DashVideoData;
 import app.morphe.extension.instagram.entity.MediaInterface;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -82,7 +91,7 @@ public class DownloadUtils {
         return SPLIT_BY_USERNAME ? username : null;
     }
 
-    private static List<? extends MediaInterface> menuResolutions(MediaData media, MediaType type) {
+    static List<? extends MediaInterface> menuResolutions(MediaData media, MediaType type) {
         try {
             return type == MediaType.VIDEO ? DownloadSources.videoResolutions(media) : ImageResolution.group(media.getImageVariants());
         } catch (Exception | LinkageError e) {
@@ -156,17 +165,16 @@ public class DownloadUtils {
 
     }
 
-    private static void downloadDialogBox(Context context, MediaData mediaInfo, int position, DownloadMediaGroup group,
+    static void downloadDialogBox(Context context, MediaData mediaInfo, int position, DownloadMediaGroup group,
                                           DialogInterface.OnDismissListener onDismiss) throws Exception {
         MediaData currentMediaData = mediaInfo.getMediaAt(position);
         int filenameIndex = group.currentFilenameIndex(position);
         Boolean isCurrentMediaVideo = currentMediaData.isVideo();
-        Boolean currentMediaHasAudio = currentMediaData.hasAudio();
+        boolean currentMediaHasAudio = hasAudioInfo(currentMediaData);
         List<? extends MediaInterface> images = menuResolutions(currentMediaData, MediaType.IMAGE);
         List<? extends MediaInterface> videos = isCurrentMediaVideo
                 ? menuResolutions(currentMediaData, MediaType.VIDEO) : Collections.emptyList();
-        // Story groups have no carousel parent.
-        PostType hint = group.carouselParent == null ? PostType.STORY : null;
+        PostType hint = group.hint();
 
         InstagramDialogBox dialog = new InstagramDialogBox(context);
 
@@ -323,7 +331,7 @@ public class DownloadUtils {
         }
     }
 
-    private static void downloadAllMedia(Context context, DownloadMediaGroup group) throws Exception {
+    static void downloadAllMedia(Context context, DownloadMediaGroup group) throws Exception {
         int total = group.size();
         List<Integer> indexes = new ArrayList<>(total);
         for (int index = 0; index < total; index++) indexes.add(index);
@@ -343,7 +351,7 @@ public class DownloadUtils {
         int total = group.size();
         String username = group.username();
         String subFolder = getSubfolderName(username);
-        PostType hint = group.carouselParent == null ? PostType.STORY : null;
+        PostType hint = group.hint();
         List<DownloadRequest> requests = new ArrayList<>(indexes.size());
         long downloadTimestampMillis = System.currentTimeMillis();
         for (int index : new TreeSet<>(indexes)) {
@@ -356,26 +364,124 @@ public class DownloadUtils {
         InstagramDownloadBatch.enqueue(context, requests);
     }
 
+    /**
+     * Fetches the item at {@code position} the way a download would, into a share copy instead of the download
+     * folder or the gallery and without a history row, then offers the share sheet.
+     */
+    static void shareMedia(Activity activity, MediaData post, int position, DownloadMediaGroup group, PostType hint)
+            throws Exception {
+        MediaData item = post.getMediaAt(position);
+        String username = post.getUserData().getUsername();
+        DownloadRequest request = buildMediaRequest(post, item, position, group.currentFilenameIndex(position),
+                MediaType.ANY, null, username + "_" + item.getDownloadFilename(MediaType.ANY), null,
+                System.currentTimeMillis(), hint);
+        request.tracker = null;
+        request.privateTarget = GalleryActions.shareTarget(activity, request.fileName);
+        enqueueDownload(activity, request);
+    }
+
+    /**
+     * Starts fetching the item at {@code position} the way a download would, quietly into a temporary file, and
+     * returns what waits for it. Reads Instagram's objects on the caller's thread.
+     */
+    static ViewingCopy viewingCopy(Context context, MediaData post, int position, DownloadMediaGroup group,
+                                   PostType hint) throws Exception {
+        MediaData item = post.getMediaAt(position);
+        String username = post.getUserData().getUsername();
+        DownloadRequest request = buildMediaRequest(post, item, position, group.currentFilenameIndex(position),
+                MediaType.ANY, null, username + "_" + item.getDownloadFilename(MediaType.ANY), null,
+                System.currentTimeMillis(), hint);
+        request.tracker = null;
+        request.quiet = true;
+        ViewingCopy copy = new ViewingCopy(context.getCacheDir(), request::cancel);
+        request.privateTarget = copy.target();
+        request.onFinished = saved -> {
+            if (!saved) copy.file.complete(null);
+        };
+        enqueueDownload(context, request);
+        return copy;
+    }
+
+    /**
+     * A temporary copy of one media for the viewer. The downloader deletes its part file once published, so the
+     * finished part is moved to a file of its own; whoever claims that file owns it, and an unclaimed one is
+     * deleted when the copy is discarded or arrives too late.
+     */
+    static final class ViewingCopy implements Callable<File> {
+        private static final long TIMEOUT_MINUTES = 3;
+
+        final CompletableFuture<File> file = new CompletableFuture<>();
+        private final AtomicBoolean claimed = new AtomicBoolean();
+        private final File cache;
+        private final Runnable cancel;
+
+        ViewingCopy(File cache, Runnable cancel) {
+            this.cache = cache;
+            this.cancel = cancel;
+        }
+
+        DownloadRequest.PrivateTarget target() {
+            return new DownloadRequest.PrivateTarget() {
+                @Override
+                public File partFile() throws IOException {
+                    return File.createTempFile("spookd-view-", ".part", cache);
+                }
+
+                @Override
+                public boolean exists() {
+                    return false;
+                }
+
+                @Override
+                public boolean publish(File part) throws IOException {
+                    File finished = File.createTempFile("spookd-view-", ".media", cache);
+                    if (!part.renameTo(finished)) {
+                        finished.delete();
+                        throw new IOException("Cannot keep " + part);
+                    }
+                    if (file.complete(finished)) return true;
+                    // Discarded or timed out meanwhile.
+                    finished.delete();
+                    return false;
+                }
+            };
+        }
+
+        /** Waits for the copy on a background thread; null when it failed, took too long or was discarded. */
+        @Override
+        public File call() throws Exception {
+            try {
+                File finished = file.get(TIMEOUT_MINUTES, TimeUnit.MINUTES);
+                return finished != null && claimed.compareAndSet(false, true) ? finished : null;
+            } catch (TimeoutException e) {
+                discard();
+                return null;
+            }
+        }
+
+        /** Stops the download and deletes the copy unless it was already claimed. Any thread. */
+        void discard() {
+            if (claimed.compareAndSet(false, true) && !file.complete(null)) {
+                File finished = file.getNow(null);
+                if (finished != null) finished.delete();
+            }
+            cancel.run();
+        }
+    }
+
     public static void downloadMedia(Context context, MediaData mediaInfo, int position, MediaType mediaType) throws Exception {
         downloadMedia(context, mediaInfo, position, position, mediaType, null);
     }
 
     /** {@code hint} is the gallery tab's post type when the type the media reads may be its fallback. */
-    private static void downloadMedia(Context context, MediaData mediaInfo, int position, int filenameIndex,
-                                      MediaType mediaType, PostType hint) throws Exception {
+    static void downloadMedia(Context context, MediaData mediaInfo, int position, int filenameIndex,
+                              MediaType mediaType, PostType hint) throws Exception {
         String username = mediaInfo.getUserData().getUsername();
         String subFolder = getSubfolderName(username);
 
         MediaData mediaData = mediaInfo.getMediaAt(position);
         if (mediaType.equals(MediaType.AUDIO)) {
-            AudioMediaInterface audioMedia = mediaData.getAudioMedia();
-            String audioUrl = audioMedia.getAudioUrl();
-            String fileName = DownloadFileNameFormatter.safeFilename(audioMedia.getDownloadName(), ".m4a");
-            DownloadRequest request = createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER, fileName,
-                    galleryItem(mediaInfo, mediaData, position, hint, GalleryItem.AUDIO));
-            request.readDashIndexes = mediaData.getDashIndexReader(audioUrl);
-            audioMedia.prepareDownload(request);
-            enqueueDownload(context, request);
+            enqueueDownload(context, audioRequest(mediaInfo, mediaData, position, hint));
 
         } else {
             String fileName = username + "_" + mediaData.getDownloadFilename(mediaType);
@@ -399,6 +505,64 @@ public class DownloadUtils {
             }
             enqueueDownload(context, request);
         }
+    }
+
+    /**
+     * The request that saves the audio of {@code item}: its audio info's, else its post's, else, for a video
+     * without readable audio info, its own DASH audio track as an .m4a in the audio folder.
+     */
+    static DownloadRequest audioRequest(MediaData post, MediaData item, int position, PostType hint) throws Exception {
+        MediaData owner = audioOwner(post, item);
+        if (owner != null) {
+            AudioMediaInterface audioMedia = owner.getAudioMedia();
+            String audioUrl = audioMedia.getAudioUrl();
+            String fileName = DownloadFileNameFormatter.safeFilename(audioMedia.getDownloadName(), ".m4a");
+            DownloadRequest request = createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER, fileName,
+                    galleryItem(post, item, position, hint, GalleryItem.AUDIO));
+            request.readDashIndexes = owner.getDashIndexReader(audioUrl);
+            audioMedia.prepareDownload(request);
+            return request;
+        }
+        String audioUrl = dashAudioUrl(item);
+        if (audioUrl == null) throw new IllegalStateException("The media has no audio");
+        String name = post.getUserData().getUsername() + "_" + item.getMediaPkId() + "_audio";
+        DownloadRequest request = createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER,
+                DownloadFileNameFormatter.safeFilename(name, ".m4a"),
+                galleryItem(post, item, position, hint, GalleryItem.AUDIO));
+        request.readDashIndexes = item.getDashIndexReader(audioUrl);
+        return request;
+    }
+
+    /**
+     * The media whose audio info a download takes: the item's own, else its carousel post's; null for none.
+     * Audio info that cannot be read counts as none, as it does for the menu.
+     */
+    static MediaData audioOwner(MediaData post, MediaData item) {
+        if (hasAudioInfo(item)) return item;
+        return hasAudioInfo(post) ? post : null;
+    }
+
+    private static boolean hasAudioInfo(MediaData media) {
+        try {
+            return media != null && media.getAudioMedia() != null;
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not read audio info", e);
+            return false;
+        }
+    }
+
+    /** A video's DASH audio rendition, for videos without audio info; null when it has none. */
+    static String dashAudioUrl(MediaData item) {
+        try {
+            if (item == null || !item.isVideo()) return null;
+            for (DashVideoData video : item.getDashVideos()) {
+                String url = video.getAudioUrl();
+                if (url != null && !url.isEmpty()) return url;
+            }
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not read the video's audio rendition", e);
+        }
+        return null;
     }
 
     /**
@@ -678,7 +842,19 @@ public class DownloadUtils {
     }
 
     public static String feedDownloadButtonDescription() {
-        return str("spookd_download_current_media");
+        return Pref.feedActionButton() ? ActionButton.description() : str("spookd_download_current_media");
+    }
+
+    /** The feed button's icon resource: {@code downloadIcon}, or the action button's when it takes the slot. */
+    public static int feedDownloadButtonIcon(int downloadIcon) {
+        try {
+            if (!Pref.feedActionButton()) return downloadIcon;
+            int icon = ActionButton.iconResource(Utils.getContext());
+            return icon != 0 ? icon : downloadIcon;
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not resolve the action button icon", e);
+            return downloadIcon;
+        }
     }
 
     // Placeholders the patch rewrites inside `currentMediaIndex` with the live-index field names.
@@ -707,6 +883,22 @@ public class DownloadUtils {
             ImageView button = buttonGroup.findViewWithTag(FEED_DOWNLOAD_BUTTON_TAG);
             if (button == null) {
                 button = createFeedDownloadButton(context, saveButton, buttonGroup);
+            }
+            // A reused row follows the current choice of button and icon.
+            boolean action = Pref.feedActionButton();
+            button.setContentDescription(feedDownloadButtonDescription());
+            if (action) {
+                button.setImageDrawable(ActionButton.icon(context));
+                applyFeedIconTint(button, context);
+            } else {
+                applyFeedDownloadIcon(button, context);
+            }
+            if (action) {
+                button.setOnClickListener(v -> ActionButton.show(ActionButton.Surface.FEED, context, v, userSession,
+                        media, currentMediaIndex(mediaState)));
+                button.setOnLongClickListener(null);
+                button.setLongClickable(false);
+                return;
             }
             button.setOnClickListener(
                     v -> downloadPost(context, userSession, media, currentMediaIndex(mediaState)));
@@ -791,7 +983,10 @@ public class DownloadUtils {
         int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, UI.DRAWABLE_DOWNLOAD_ICON);
         if (drawableId == 0) return;
         button.setImageDrawable(context.getDrawable(drawableId));
+        applyFeedIconTint(button, context);
+    }
 
+    private static void applyFeedIconTint(ImageView button, Context context) {
         int attrId = ResourceUtils.getAttrIdentifier("igds_color_primary_icon");
         TypedValue typedValue = new TypedValue();
         if (attrId != 0
@@ -817,6 +1012,23 @@ public class DownloadUtils {
             if (button == null) {
                 button = createStoryDownloadButton(row);
                 if (button == null) return;
+            }
+            if (Pref.storiesActionButton()) {
+                Drawable icon = ActionButton.icon(button.getContext());
+                icon.setTint(Color.WHITE);
+                button.setImageDrawable(icon);
+                button.setContentDescription(ActionButton.description());
+                button.setOnClickListener(v -> ActionButton.showStory(v, userSession, media, reel));
+                button.setOnLongClickListener(null);
+                button.setLongClickable(false);
+                return;
+            }
+            // A reused button may still show the action button.
+            if (!str("spookd_download_current_media").contentEquals(button.getContentDescription())) {
+                int drawableId = ResourceUtils.getIdentifier(button.getContext(), ResourceType.DRAWABLE,
+                        UI.DRAWABLE_DOWNLOAD_ICON);
+                if (drawableId != 0) button.setImageDrawable(button.getContext().getDrawable(drawableId).mutate());
+                button.setContentDescription(str("spookd_download_current_media"));
             }
             // Reset before the native binder applies any story-specific tint.
             button.getDrawable().setTint(Color.WHITE);

@@ -911,6 +911,52 @@ public class Pref {
         return on(Settings.ENABLE_DOWNLOAD) && SettingsStatus.downloadMedia;
     }
 
+    public static final String ACTION_BUTTON = "action";
+
+    private static final Pref.Cached<Boolean> FEED_ACTION_BUTTON = new Pref.Cached<>(
+            () -> SettingsStatus.feedDownloadButton && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_FEED)),
+            Settings.ACTION_BUTTON_FEED.key);
+    private static final Pref.Cached<Boolean> REELS_ACTION_BUTTON = new Pref.Cached<>(
+            () -> SettingsStatus.reelDownloadButton && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_REELS)),
+            Settings.ACTION_BUTTON_REELS.key);
+
+    private static final Pref.Cached<Boolean> STORIES_ACTION_BUTTON = new Pref.Cached<>(
+            () -> SettingsStatus.storyDownloadButton && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_STORIES)),
+            Settings.ACTION_BUTTON_STORIES.key);
+
+    /** Whether the story download button is the action button; read on every story bind. */
+    public static boolean storiesActionButton() {
+        return STORIES_ACTION_BUTTON.get();
+    }
+
+    /** Whether DM photos and videos get the action button, and Instagram's own save opens its menu. */
+    public static boolean dmActionButton() {
+        // With downloads off the menu has nothing to save with, so Instagram's own Save stays.
+        return enableDownload() && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_DM));
+    }
+
+    /** Whether the feed's download button is the action button; read on every feed bind. */
+    public static boolean feedActionButton() {
+        return FEED_ACTION_BUTTON.get();
+    }
+
+    /** Whether the Reels download button is the action button; read on every Reels render. */
+    public static boolean reelsActionButton() {
+        return REELS_ACTION_BUTTON.get();
+    }
+
+    public static boolean ghostActionButtonIcon() {
+        return "ghost".equals(value(Settings.ACTION_BUTTON_ICON));
+    }
+
+    public static String actionButtonActions() {
+        return value(Settings.ACTION_BUTTON_ACTIONS);
+    }
+
+    public static boolean actionButtonShowDate() {
+        return on(Settings.ACTION_BUTTON_SHOW_DATE);
+    }
+
     public static boolean enableDirectDownload() {
         return on(Settings.ENABLE_DIRECT_DOWNLOAD);
     }

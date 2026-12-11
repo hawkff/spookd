@@ -30,6 +30,11 @@ public interface AudioMediaInterface {
         return null;
     }
 
+    /** The id of the audio's page, or null when unknown. */
+    default String getAudioId() throws Exception {
+        return null;
+    }
+
     default void prepareDownload(DownloadRequest request) {
         try {
             String manifest = getAudioDashManifest();

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Ghost action button icon. pathData must equal ActionGhostIcon.PATH_DATA; a unit test checks it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M4,21L4,11C4,6.582 7.582,3 12,3C16.418,3 20,6.582 20,11L20,21Q17.333,18 14.667,21Q12,18 9.333,21Q6.667,18 4,21ZM9.5,10C9.776,10 10,10.448 10,11C10,11.552 9.776,12 9.5,12C9.224,12 9,11.552 9,11C9,10.448 9.224,10 9.5,10ZM14.5,10C14.776,10 15,10.448 15,11C15,11.552 14.776,12 14.5,12C14.224,12 14,11.552 14,11C14,10.448 14.224,10 14.5,10Z" />
+</vector>

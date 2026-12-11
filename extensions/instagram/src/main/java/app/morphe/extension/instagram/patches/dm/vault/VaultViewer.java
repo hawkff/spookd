@@ -3,17 +3,23 @@ package app.morphe.extension.instagram.patches.dm.vault;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
+import android.app.Application;
 import android.app.Dialog;
 import android.app.KeyguardManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.media.MediaDataSource;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Bundle;
 import android.util.DisplayMetrics;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -48,6 +54,7 @@ import app.morphe.extension.shared.Utils;
 public final class VaultViewer extends Dialog {
     // Bitmaps above this many pixels are sampled down; drawing a much larger one throws.
     private static final long MAX_PIXELS = 16_000_000;
+    private static final float MAX_ZOOM = 5f;
     private static final Executor LOADER = Executors.newSingleThreadExecutor();
     private static final Map<Activity, VaultViewer> shown = new WeakHashMap<>();
     private static final Set<Activity> confirmed = Collections.newSetFromMap(new WeakHashMap<>());
@@ -55,6 +62,7 @@ public final class VaultViewer extends Dialog {
     private static final Map<Activity, Object> pending = new WeakHashMap<>();
 
     private final Activity activity;
+    private final boolean secure;
     private final FrameLayout root;
     private volatile boolean released;
     private ViewerMedia file;
@@ -133,20 +141,95 @@ public final class VaultViewer extends Dialog {
      * shows the screen-lock notice. Runs on the main thread and never throws; {@link #close} dismisses it.
      */
     public static void showFor(Activity activity, Callable<Opened> source) {
+        present(activity, source, true, LOADER);
+    }
+
+    /** {@link #showFor(Activity, Callable)} returning the shown viewer, or null when it could not be shown. */
+    private static VaultViewer present(Activity activity, Callable<Opened> source, boolean secure, Executor loader) {
+        VaultViewer viewer = null;
         try {
             VaultViewer previous = shown.remove(activity);
             if (previous != null) previous.dismiss();
-            VaultViewer viewer = new VaultViewer(activity);
+            viewer = new VaultViewer(activity, secure);
             shown.put(activity, viewer);
             viewer.show();
             if (source == null) {
                 viewer.showText(str("spookd_vault_needs_screen_lock"));
             } else {
-                LOADER.execute(() -> viewer.load(source));
+                VaultViewer loading = viewer;
+                loader.execute(() -> loading.load(source));
             }
+            return viewer;
         } catch (Exception e) {
             Logger.printException(() -> "VaultViewer.showFor failed", e);
+            if (viewer != null) {
+                shown.remove(activity, viewer);
+                viewer.release();
+            }
+            return null;
         }
+    }
+
+    /**
+     * {@link #showFor(Activity, Callable)} loading on {@code loader}, kept out of screenshots only when
+     * {@code secure}, that runs {@code onClosed} exactly once: when the viewer is gone, when
+     * {@code activity} is destroyed first, or at once when it could not be shown. Main thread.
+     */
+    public static void showFor(Activity activity, Callable<Opened> source, boolean secure, Executor loader,
+                               Runnable onClosed) {
+        boolean[] done = {false};
+        Runnable closed = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            onClosed.run();
+        };
+        VaultViewer viewer = present(activity, source, secure, loader);
+        if (viewer == null) {
+            closed.run();
+            return;
+        }
+        // Instagram's own activities never call close, so the viewer ends with its host.
+        Application.ActivityLifecycleCallbacks lifecycle = new DestroyListener(activity, () -> close(activity));
+        activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);
+        viewer.setOnDismissListener(d -> {
+            activity.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
+            viewer.release();
+            closed.run();
+        });
+    }
+
+    /** Runs {@code onDestroyed} when {@code host} is destroyed. */
+    public static final class DestroyListener implements Application.ActivityLifecycleCallbacks {
+        private final Activity host;
+        private final Runnable onDestroyed;
+
+        public DestroyListener(Activity host, Runnable onDestroyed) {
+            this.host = host;
+            this.onDestroyed = onDestroyed;
+        }
+
+        @Override
+        public void onActivityDestroyed(Activity activity) {
+            if (activity == host) onDestroyed.run();
+        }
+
+        @Override
+        public void onActivityCreated(Activity activity, Bundle state) {}
+
+        @Override
+        public void onActivityStarted(Activity activity) {}
+
+        @Override
+        public void onActivityResumed(Activity activity) {}
+
+        @Override
+        public void onActivityPaused(Activity activity) {}
+
+        @Override
+        public void onActivityStopped(Activity activity) {}
+
+        @Override
+        public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
     }
 
     /**
@@ -205,10 +288,12 @@ public final class VaultViewer extends Dialog {
         }
     }
 
-    private VaultViewer(Activity activity) {
+    private VaultViewer(Activity activity, boolean secure) {
         super(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         this.activity = activity;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        this.secure = secure;
+        // Stored DM and gallery media stays out of screenshots; public posts opened from the action button do not.
+        if (secure) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         root = new FrameLayout(activity);
         root.setBackgroundColor(Color.BLACK);
         root.addView(new ProgressBar(activity), new FrameLayout.LayoutParams(
@@ -307,8 +392,64 @@ public final class VaultViewer extends Dialog {
         ImageView view = new ImageView(activity);
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
         view.setImageBitmap(bitmap);
+        zoomable(view);
         root.addView(view, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Two fingers zoom the photo up to {@link #MAX_ZOOM}x, one finger pans it while zoomed, a double tap resets it. */
+    private void zoomable(ImageView view) {
+        ScaleGestureDetector pinch = new ScaleGestureDetector(activity,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override
+                    public boolean onScale(ScaleGestureDetector detector) {
+                        float scale = Math.max(1f, Math.min(MAX_ZOOM, view.getScaleX() * detector.getScaleFactor()));
+                        view.setScaleX(scale);
+                        view.setScaleY(scale);
+                        pan(view, 0, 0);
+                        return true;
+                    }
+                });
+        GestureDetector gestures = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onScroll(MotionEvent down, MotionEvent move, float dx, float dy) {
+                pan(view, -dx, -dy);
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent event) {
+                view.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f);
+                return true;
+            }
+        });
+        view.setOnTouchListener((v, event) -> {
+            pinch.onTouchEvent(event);
+            if (!pinch.isInProgress()) gestures.onTouchEvent(event);
+            return true;
+        });
+    }
+
+    /** Moves the zoomed photo, keeping its edges at or beyond the screen's, and centered on a side that fits. */
+    private static void pan(ImageView view, float dx, float dy) {
+        Drawable photo = view.getDrawable();
+        int width = view.getWidth();
+        int height = view.getHeight();
+        if (photo == null || width <= 0 || height <= 0) return;
+        int photoWidth = photo.getIntrinsicWidth();
+        int photoHeight = photo.getIntrinsicHeight();
+        // FIT_CENTER's scale; the view's own scale is the zoom.
+        float fit = photoWidth > 0 && photoHeight > 0
+                ? Math.min(width / (float) photoWidth, height / (float) photoHeight) : 1f;
+        float limitX = panLimit(photoWidth * fit * view.getScaleX(), width);
+        float limitY = panLimit(photoHeight * fit * view.getScaleY(), height);
+        view.setTranslationX(Math.max(-limitX, Math.min(limitX, view.getTranslationX() + dx)));
+        view.setTranslationY(Math.max(-limitY, Math.min(limitY, view.getTranslationY() + dy)));
+    }
+
+    /** How far a shown size can move each way before an edge leaves the viewport; 0 when it fits. */
+    static float panLimit(float shown, float viewport) {
+        return Math.max(0f, (shown - viewport) / 2);
     }
 
     private void play(ViewerMedia vault, boolean video) {
@@ -333,7 +474,7 @@ public final class VaultViewer extends Dialog {
         });
         if (video) {
             SurfaceView surface = new SurfaceView(activity);
-            surface.setSecure(true);
+            surface.setSecure(secure);
             root.addView(surface, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
             surface.getHolder().addCallback(new SurfaceHolder.Callback() {

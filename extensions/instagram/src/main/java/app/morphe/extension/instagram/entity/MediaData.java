@@ -494,16 +494,23 @@ public class MediaData extends Entity {
         return null;
     }
 
+    /** Original sound first, then the music track; one source failing to read does not hide the other. */
     public AudioMediaInterface getAudioMedia() throws Exception {
-        AudioMediaInterface originalSoundDataIntf = this.getOriginalSoundDataIntf();
-        if (originalSoundDataIntf != null) {
-            return originalSoundDataIntf;
+        Exception failure = null;
+        try {
+            AudioMediaInterface originalSoundDataIntf = this.getOriginalSoundDataIntf();
+            if (originalSoundDataIntf != null) {
+                return originalSoundDataIntf;
+            }
+        } catch (Exception e) {
+            failure = e;
         }
 
         AudioMediaInterface TrackDataIntf = this.getTrackDataIntf();
         if (TrackDataIntf != null) {
             return TrackDataIntf;
         }
+        if (failure != null) throw failure;
         return null;
     }
 

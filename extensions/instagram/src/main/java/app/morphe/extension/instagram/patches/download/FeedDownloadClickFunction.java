@@ -10,11 +10,14 @@ import android.content.Context;
 
 import com.instagram.common.session.UserSession;
 
+import app.morphe.extension.instagram.utils.Pref;
+
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 
 /**
- * Click handler of the feed download button the patch builds into the Litho UFI component.
+ * Click handler of the feed download button the patch builds into the Litho UFI component, or of the
+ * action button that takes its place.
  * Instagram wraps the `ON_CLICK` prop as a Kotlin {@link Function1}, so the injected component
  * installs this implementation.
  *
@@ -29,6 +32,8 @@ public final class FeedDownloadClickFunction implements Function1<Object, Object
     private final Context context;
     private final UserSession userSession;
     private final Object mediaSource;
+    // Read with the icon, so the tap matches the button the row shows.
+    private final boolean action = Pref.feedActionButton();
 
     public FeedDownloadClickFunction(Context context, UserSession userSession, Object mediaSource) {
         this.context = context;
@@ -38,6 +43,11 @@ public final class FeedDownloadClickFunction implements Function1<Object, Object
 
     @Override
     public Object invoke(Object clickEvent) {
+        if (action) {
+            ActionButton.show(ActionButton.Surface.FEED, context, ActionButton.clickedView(clickEvent), userSession,
+                    DownloadUtils.extractMedia(mediaSource), DownloadUtils.currentMediaIndex(mediaSource));
+            return Unit.INSTANCE;
+        }
         DownloadUtils.downloadPost(
                 context,
                 userSession,
@@ -47,7 +57,7 @@ public final class FeedDownloadClickFunction implements Function1<Object, Object
     }
 
     public Function1<Object, Boolean> longClick() {
-        if (!DownloadUtils.directDownloadEnabled()) return null;
+        if (action || !DownloadUtils.directDownloadEnabled()) return null;
         return event -> DownloadUtils.onPostDownloadLongClick(context, userSession,
                 DownloadUtils.extractMedia(mediaSource), DownloadUtils.currentMediaIndex(mediaSource));
     }

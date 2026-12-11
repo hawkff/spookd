@@ -34,7 +34,7 @@ public final class StoryLink {
     }
 
     /** The story menu item, on the main thread. The menu left resuming the story to this action. */
-    static void copy(UserSession session, Object media, Object reel, DialogInterface.OnDismissListener onDismiss) {
+    public static void copy(UserSession session, Object media, Object reel, DialogInterface.OnDismissListener onDismiss) {
         try {
             String reelId = reel == null ? null : reelIdNative(reel);
             String url;

@@ -11,4 +11,6 @@ public enum PostType {
     REEL,
     STORY,
     CAROUSEL,
+    // Only a gallery tab hint for media saved from a DM; Instagram's own post types never read this.
+    DM,
 }

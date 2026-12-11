@@ -33,10 +33,12 @@ import app.morphe.extension.instagram.patches.dm.vault.ViewerMedia;
 import app.morphe.extension.shared.Utils;
 
 /** Export, share and open actions of the private gallery. */
-final class GalleryActions {
+public final class GalleryActions {
     static final String SHARE_DIR = "piko_share";
     // Folders of items returned to Instagram's picker, which imports them later on its own thread.
     static final String PICK_PREFIX = "pick-";
+    // Folders of the action menu's shares, kept as long as picks so a later share cannot delete them.
+    static final String SEND_PREFIX = "send-";
     // shortcut: a fixed hour instead of knowing when Instagram's import ended; long enough for any video copy.
     static final long PICK_KEEP_MS = 60 * 60_000L;
     // Picks waiting for that hour may not take more than this; a pick past it is refused, nothing is evicted.
@@ -95,8 +97,8 @@ final class GalleryActions {
     }
 
     /**
-     * Deletes earlier share copies, except picks younger than {@link #PICK_KEEP_MS}, and returns their
-     * directory. Runs on the caller's background thread.
+     * Deletes earlier share copies, except picks and action menu shares younger than {@link #PICK_KEEP_MS},
+     * and returns their directory. Runs on the caller's background thread.
      */
     static File clearShared(Context context) {
         File dir = new File(context.getCacheDir(), SHARE_DIR);
@@ -113,7 +115,7 @@ final class GalleryActions {
         File[] entries = dir.listFiles();
         if (entries != null) {
             for (File entry : entries) {
-                boolean pick = entry.getName().startsWith(PICK_PREFIX);
+                boolean pick = entry.getName().startsWith(PICK_PREFIX) || entry.getName().startsWith(SEND_PREFIX);
                 if (pick ? now - entry.lastModified() < PICK_KEEP_MS : expiredPicksOnly) continue;
                 File[] inner = entry.listFiles();
                 if (inner != null) for (File file : inner) file.delete();
@@ -128,6 +130,49 @@ final class GalleryActions {
      */
     static Uri shareCopy(Context context, File dir, String name, boolean vault, long id, File file) throws Exception {
         return copy(context, dir, "", name, vault, id, file);
+    }
+
+    /**
+     * A download target for the action menu's Share: it downloads outside the share folder, then moves the file into
+     * a fresh share folder kept for {@link #PICK_KEEP_MS}, like a pick, and offers the share sheet over
+     * {@code activity}. Earlier shares stay until they expire, so queued shares never delete each other, and
+     * clearing the share folder never deletes a download in progress. Its calls run on the download thread.
+     */
+    public static DownloadRequest.PrivateTarget shareTarget(Activity activity, String name) {
+        String fileName = name.replace('/', '_');
+        return new DownloadRequest.PrivateTarget() {
+            @Override
+            public File partFile() throws IOException {
+                return File.createTempFile("spookd-share-", ".part", activity.getCacheDir());
+            }
+
+            @Override
+            public boolean exists() {
+                return false;
+            }
+
+            @Override
+            public boolean publish(File part) throws IOException {
+                File dir = new File(activity.getCacheDir(), SHARE_DIR);
+                clearShared(dir, System.currentTimeMillis(), true);
+                File folder = new File(dir, SEND_PREFIX + UUID.randomUUID());
+                if (!folder.mkdirs()) throw new IOException("Cannot create " + folder);
+                File file = new File(folder, fileName);
+                if (!part.renameTo(file)) throw new IOException("Cannot finish " + file);
+                Uri uri;
+                try {
+                    uri = shareUri(fileProviderAuthority(activity), folder.getName(), file.getName());
+                } catch (PackageManager.NameNotFoundException e) {
+                    throw new IOException(e);
+                }
+                ArrayList<Uri> uris = new ArrayList<>();
+                uris.add(uri);
+                Utils.runOnMainThread(() -> {
+                    if (!activity.isFinishing()) share(activity, uris, mimeType(fileName, null));
+                });
+                return true;
+            }
+        };
     }
 
     /** Bytes the picks in {@code dir} still hold; runs on the caller's background thread. */

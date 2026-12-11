@@ -117,6 +117,12 @@ private fun patchStoryDialogPlayback() {
         ).method.addInstruction(0, "invoke-virtual/range {p0 .. p${target.parameterTypes.size}}, $target")
     }
 
+    // The action button pauses the story on screen, so the extension keeps the resumed viewer.
+    for ((name, hook) in listOf("onResume" to "onViewerResumed", "onPause" to "onViewerPaused")) {
+        Fingerprint(definingClass = REEL_VIEWER, name = name, returnType = "V", parameters = emptyList()).method
+            .addInstruction(0, "invoke-static/range {p0 .. p0}, $STORY_BUTTON_EXTENSION_CLASS->$hook(Ljava/lang/Object;)V")
+    }
+
     // Some menu sheets retain their own dismiss listener and resume after the next dialog is shown.
     resume.method.apply {
         if (p0Register !in 1..15) throw PatchException("Unexpected story resume registers")

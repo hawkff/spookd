@@ -38,6 +38,9 @@ import kotlin.jvm.functions.Function1;
  * here; every hook below receives the component being rendered and only changes the copy, so the real
  * save button renders exactly as before.
  *
+ * <p>When the Reels button setting picks the action button, the copy is the action button instead: its icon, and a
+ * tap that opens the action menu with no long press.
+ *
  * <p>The copy keeps the save button's size, spacing, tint and layout. What the hooks swap is its icon,
  * its tap and long press handlers, its selected state and its id. The impression callback must stay
  * untouched: it runs whenever a reel is shown.
@@ -76,6 +79,8 @@ public final class ReelDownload {
         final UserSession userSession;
         final Object component;
         final ColorFilter tint;
+        // Read once per render, so the icon and the handlers agree.
+        final boolean action = Pref.reelsActionButton();
 
         Copy(Context context, UserSession userSession, Object component, ColorFilter tint) {
             this.context = context;
@@ -104,6 +109,12 @@ public final class ReelDownload {
         Copy copy = CURRENT.get();
         if (copy == null) return original;
         Context context = copy.context;
+        if (copy.action) {
+            if (context == null) throw new IllegalStateException("Reel action button has no context");
+            Drawable drawable = ActionButton.icon(context);
+            drawable.setColorFilter(copy.tint != null ? copy.tint : themeTint(context));
+            return drawable;
+        }
         if (downloadIconId == 0) {
             downloadIconId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, DRAWABLE_DOWNLOAD_ICON);
         }
@@ -132,7 +143,9 @@ public final class ReelDownload {
     }
 
     public static CharSequence description(CharSequence original) {
-        return CURRENT.get() == null ? original : str("spookd_download_current_media");
+        Copy copy = CURRENT.get();
+        if (copy == null) return original;
+        return copy.action ? ActionButton.description() : str("spookd_download_current_media");
     }
 
     /** Keeps the save button's id unique, so lookups by that id still reach the real button. */
@@ -143,13 +156,20 @@ public final class ReelDownload {
     public static Function1<Object, Object> click(Function1<Object, Object> original) {
         Copy copy = CURRENT.get();
         if (copy == null) return original;
+        if (copy.action) {
+            return event -> {
+                ActionButton.show(ActionButton.Surface.REELS, copy.context, ActionButton.clickedView(event),
+                        copy.userSession, media(copy.component), currentIndex(copy.component));
+                return Unit.INSTANCE;
+            };
+        }
         return new DownloadClick(copy);
     }
 
     public static Function1<Object, Object> longClick(Function1<Object, Object> original) {
         Copy copy = CURRENT.get();
         if (copy == null) return original;
-        if (!DownloadUtils.directDownloadEnabled()) return null;
+        if (copy.action || !DownloadUtils.directDownloadEnabled()) return null;
         return ignored -> DownloadUtils.onPostDownloadLongClick(copy.context, copy.userSession,
                 media(copy.component), currentIndex(copy.component));
     }

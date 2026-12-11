@@ -199,6 +199,8 @@ internal fun injectLithoDownloadButton(stateType: String) {
                 move-result-object v6
                 sget-object v4, $CENTER_SCALE_TYPE
                 const v7, ${resourceId(ResourceType.DRAWABLE, "instagram_download_outline_24").toInt()}
+                invoke-static {v7}, $DOWNLOAD_UTILS_DESCRIPTOR->feedDownloadButtonIcon(I)I
+                move-result v7
                 const/4 v9, 0
                 new-instance v3, ${iconConstructor.definingClass}
                 invoke-direct/range {v3 .. v9}, $iconConstructor
