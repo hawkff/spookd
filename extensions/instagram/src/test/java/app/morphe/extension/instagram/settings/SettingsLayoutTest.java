@@ -192,6 +192,7 @@ public class SettingsLayoutTest {
         SettingsStatus.downloadMedia = true;
         SettingsStatus.feedDownloadButton = true;
         SettingsStatus.reelDownloadButton = true;
+        SettingsStatus.storyDownloadButton = true;
         Host host = createHost();
         Preference row = open(host, Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA)
                 .findPreference(Constants.SPOOKD_FRAGMENT_ACTION_BUTTON);
@@ -200,6 +201,7 @@ public class SettingsLayoutTest {
 
         PreferenceScreen screen = open(host, Constants.SPOOKD_FRAGMENT_ACTION_BUTTON);
         String[] keys = {Settings.ACTION_BUTTON_FEED.key, Settings.ACTION_BUTTON_REELS.key,
+                Settings.ACTION_BUTTON_STORIES.key, Settings.ACTION_BUTTON_DM.key,
                 Settings.ACTION_BUTTON_ICON.key, "spookd_action_button_actions", Settings.ACTION_BUTTON_SHOW_DATE.key};
         for (String key : keys) {
             Preference control = screen.findPreference(key);

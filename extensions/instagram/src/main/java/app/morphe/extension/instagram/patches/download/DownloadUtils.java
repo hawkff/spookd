@@ -15,6 +15,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.DialogInterface;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -865,6 +866,23 @@ public class DownloadUtils {
             if (button == null) {
                 button = createStoryDownloadButton(row);
                 if (button == null) return;
+            }
+            if (Pref.storiesActionButton()) {
+                Drawable icon = ActionButton.icon(button.getContext());
+                icon.setTint(Color.WHITE);
+                button.setImageDrawable(icon);
+                button.setContentDescription(ActionButton.description());
+                button.setOnClickListener(v -> ActionButton.showStory(v, userSession, media, reel));
+                button.setOnLongClickListener(null);
+                button.setLongClickable(false);
+                return;
+            }
+            // A reused button may still show the action button.
+            if (!str("spookd_download_current_media").contentEquals(button.getContentDescription())) {
+                int drawableId = ResourceUtils.getIdentifier(button.getContext(), ResourceType.DRAWABLE,
+                        UI.DRAWABLE_DOWNLOAD_ICON);
+                if (drawableId != 0) button.setImageDrawable(button.getContext().getDrawable(drawableId).mutate());
+                button.setContentDescription(str("spookd_download_current_media"));
             }
             // Reset before the native binder applies any story-specific tint.
             button.getDrawable().setTint(Color.WHITE);

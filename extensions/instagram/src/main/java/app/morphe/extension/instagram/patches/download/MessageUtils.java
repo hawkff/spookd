@@ -42,7 +42,8 @@ public class MessageUtils {
             }
 
             if ("media".equals(messageType) || "raven_media".equals(messageType) || "xma_collage".equals(messageType)) {
-                return true;
+                // The action button takes Save's place; media it cannot find is saved by Instagram as before.
+                return !(Pref.dmActionButton() && ActionButton.showDirect(context, null, messageInfoObject));
 
             } else if ("voice_media".equals(messageType) && SettingsStatus.downloadVoiceMessage) {
                 MediaData audioData = messageInfo.getAudioMedia();

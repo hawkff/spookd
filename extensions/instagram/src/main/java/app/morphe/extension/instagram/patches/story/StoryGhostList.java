@@ -114,6 +114,22 @@ public final class StoryGhostList {
         }
     }
 
+    /** The action menu's item, on the main thread: lists the story owner, or unlists them when listed. */
+    public static void toggleStoryOwner(UserSession session, Object media) {
+        try {
+            UserData owner = new MediaData(media, session).getUserData();
+            String userId = owner.getUserId();
+            String username = owner.getUsername();
+            if (userId != null && username != null && !userId.equals(session.getUserId())) {
+                boolean added = StoryUserList.GHOST.add(userId, username);
+                if (!added) StoryUserList.GHOST.remove(userId);
+                Utils.showToastShort(str(added ? "spookd_story_ghost_added" : "spookd_story_ghost_removed", username));
+            }
+        } catch (Exception e) {
+            Logger.printException(() -> "Failed to change the story ghost list", e);
+        }
+    }
+
     /** The list screen in the Ghost settings: tap a username to remove it. */
     public static void showList(Context context) {
         StoryUserList.GHOST.showList(context);

@@ -1685,7 +1685,7 @@ public class ScreenBuilder {
                     )
             );
         }
-        if (SettingsStatus.feedDownloadButton || SettingsStatus.reelDownloadButton) {
+        if (SettingsStatus.downloadMedia) {
             addPreference(
                     helper.availableWhen(
                             helper.buttonPreference(
@@ -1920,7 +1920,7 @@ public class ScreenBuilder {
 
     /** Which download buttons the action button replaces, its icon and its menu. */
     public void buildActionButtonSection() {
-        if (!SettingsStatus.feedDownloadButton && !SettingsStatus.reelDownloadButton) return;
+        if (!SettingsStatus.downloadMedia) return;
 
         CharSequence[] kinds = {str("spookd_action_button_kind_download"), str("spookd_action_button_kind_action")};
         CharSequence[] kindValues = {"download", Pref.ACTION_BUTTON};
@@ -1930,6 +1930,11 @@ public class ScreenBuilder {
         if (SettingsStatus.reelDownloadButton) {
             addPreference(choicePreference("spookd_action_button_reels", Settings.ACTION_BUTTON_REELS, kinds, kindValues));
         }
+        if (SettingsStatus.storyDownloadButton) {
+            addPreference(choicePreference("spookd_action_button_stories", Settings.ACTION_BUTTON_STORIES, kinds,
+                    kindValues));
+        }
+        addPreference(choicePreference("spookd_action_button_dm", Settings.ACTION_BUTTON_DM, kinds, kindValues));
 
         ListPref icon = new ListPref(context) {
             @Override

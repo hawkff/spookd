@@ -138,6 +138,39 @@ public class StoryButton {
         return null;
     }
 
+    // The story viewer on screen, kept from its resume until its pause.
+    private static WeakReference<ReelViewerFragment> resumedViewer = new WeakReference<>(null);
+
+    /** Called when a story viewer resumes, on the main thread. */
+    public static void onViewerResumed(Object viewer) {
+        if (viewer instanceof ReelViewerFragment) resumedViewer = new WeakReference<>((ReelViewerFragment) viewer);
+    }
+
+    /** Called when a story viewer pauses, on the main thread. */
+    public static void onViewerPaused(Object viewer) {
+        if (resumedViewer.get() == viewer) resumedViewer = new WeakReference<>(null);
+    }
+
+    /** The story viewer on screen, or null. */
+    public static Object currentViewer() {
+        return resumedViewer.get();
+    }
+
+    /**
+     * Pauses the story on screen while a spookd menu is open, as the story menu does, and returns what resumes
+     * it. Main thread.
+     */
+    public static Runnable pauseCurrentViewer() {
+        ReelViewerFragment viewer = resumedViewer.get();
+        if (viewer == null) return () -> {};
+        viewer.spookdStoryDialogOpen = true;
+        pauseViewer(viewer, "context_switch");
+        return () -> {
+            viewer.spookdStoryDialogOpen = false;
+            resumeViewer(viewer, "resume", false);
+        };
+    }
+
     // The patch supplies the viewer's native playback methods.
     private static void pauseViewer(ReelViewerFragment viewer, String reason) {}
     private static void resumeViewer(ReelViewerFragment viewer, String reason, boolean force) {}

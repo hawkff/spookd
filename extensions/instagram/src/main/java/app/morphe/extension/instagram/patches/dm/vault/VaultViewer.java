@@ -153,6 +153,20 @@ public final class VaultViewer extends Dialog {
         }
     }
 
+    /** {@link #showFor(Activity, Callable)} that runs {@code onClosed} once the viewer is gone. Main thread. */
+    public static void showFor(Activity activity, Callable<Opened> source, Runnable onClosed) {
+        showFor(activity, source);
+        VaultViewer viewer = shown.get(activity);
+        if (viewer == null) {
+            onClosed.run();
+            return;
+        }
+        viewer.setOnDismissListener(d -> {
+            viewer.release();
+            onClosed.run();
+        });
+    }
+
     /**
      * {@link #showFor(Activity, Callable)} with one text button over the media: a tap runs
      * {@code action}, then the button reads {@code label} again. Main thread; never throws.

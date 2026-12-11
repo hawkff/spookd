@@ -11,9 +11,15 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.DialogInterface;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.graphics.Color;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 
 import com.instagram.common.session.UserSession;
 
@@ -23,25 +29,34 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.MediaType;
+import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.entity.AudioMediaInterface;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.MediaInterface;
 import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.PlaybackSpeed;
+import app.morphe.extension.instagram.patches.StoryPlayback;
 import app.morphe.extension.instagram.patches.actionbutton.ActionGhostIcon;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenu;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Action;
 import app.morphe.extension.instagram.patches.dm.vault.PlainMedia;
 import app.morphe.extension.instagram.patches.dm.vault.VaultViewer;
+import app.morphe.extension.instagram.patches.story.StoryAutoSave;
+import app.morphe.extension.instagram.patches.story.StoryButton;
+import app.morphe.extension.instagram.patches.story.StoryGhostList;
+import app.morphe.extension.instagram.patches.story.StoryLink;
+import app.morphe.extension.instagram.patches.story.ViewStoryMentionsPatch;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.ExactTime;
@@ -57,7 +72,10 @@ import app.morphe.extension.shared.Utils;
  * media on screen. Which actions show, and in which sections, comes from {@link ActionMenuConfig}.
  */
 public final class ActionButton {
-    enum Surface { FEED, REELS }
+    enum Surface { FEED, REELS, STORY, DM }
+
+    // The module the story viewer's own menu opens mention profiles from.
+    private static final String STORY_MODULE = "reel_viewer";
 
     private static final String SLIDERS_ICON = "instagram_sliders_pano_outline_24";
     private static final String SLIDERS_ICON_FALLBACK = "instagram_sliders_outline_24";
@@ -122,9 +140,13 @@ public final class ActionButton {
     static final class Target {
         final Surface surface;
         final Activity activity;
+        final UserSession session;
         final Object mediaObject;
+        final Object reel;
         final MediaData post;
         final int position;
+        // Resumes what the menu paused; runs once, when the menu or the dialog an action opened is gone.
+        private Runnable onClose;
         MediaData item;
         DownloadMediaGroup group;
         int groupSize = 1;
@@ -132,13 +154,19 @@ public final class ActionButton {
         String caption;
         Long takenAtSeconds;
         boolean video;
+        boolean ownStory;
+        boolean mentions;
         AudioMediaInterface audio;
         String audioId;
 
-        Target(Surface surface, Activity activity, UserSession session, Object mediaObject, int position) {
+        Target(Surface surface, Activity activity, UserSession session, Object mediaObject, int position,
+               Object reel, Runnable onClose) {
             this.surface = surface;
             this.activity = activity;
+            this.session = session;
             this.mediaObject = mediaObject;
+            this.reel = reel;
+            this.onClose = onClose;
             this.post = new MediaData(mediaObject, session);
             this.position = Math.max(0, position);
             try {
@@ -148,7 +176,8 @@ public final class ActionButton {
                 Logger.printException(() -> "Action button: no current item", e);
             }
             try {
-                group = DownloadMediaGroup.carousel(post);
+                group = surface == Surface.STORY
+                        ? DownloadMediaGroup.stories(post, reel, session) : DownloadMediaGroup.carousel(post);
                 groupSize = group.size();
             } catch (Exception | LinkageError e) {
                 Logger.printException(() -> "Action button: no carousel", e);
@@ -156,6 +185,8 @@ public final class ActionButton {
             try {
                 UserData owner = post.getUserData();
                 username = owner == null ? null : owner.getUsername();
+                ownStory = surface == Surface.STORY && owner != null && session != null
+                        && session.getUserId() != null && session.getUserId().equals(owner.getUserId());
             } catch (Exception | LinkageError e) {
                 Logger.printException(() -> "Action button: no owner", e);
             }
@@ -171,25 +202,158 @@ public final class ActionButton {
             } catch (Exception | LinkageError e) {
                 Logger.printException(() -> "Action button: no audio", e);
             }
+            if (surface == Surface.STORY) {
+                try {
+                    HashSet<UserData> people = new MediaData(mediaObject).getMentionSet();
+                    mentions = people != null && !people.isEmpty();
+                } catch (Exception | LinkageError e) {
+                    Logger.printException(() -> "Action button: no story mentions", e);
+                }
+            }
+        }
+
+        void close() {
+            Runnable resume = onClose;
+            onClose = null;
+            if (resume != null) resume.run();
+        }
+
+        DialogInterface.OnDismissListener closer() {
+            return dialog -> close();
+        }
+
+        PostType hint() {
+            return surface == Surface.STORY ? PostType.STORY : null;
         }
     }
 
-    /** Main thread: opens the menu for a feed post or a Reel. {@code anchor} may be null; the menu then centers. */
+    /** Main thread: opens the menu for a feed post or a Reel. {@code anchor} may be null; the menu then sits low. */
     static void show(Surface surface, Context context, View anchor, UserSession session, Object media, int position) {
+        show(surface, context, anchor, session, media, position, null);
+    }
+
+    /** Main thread: opens the menu for the story on screen, which stays paused until the menu is done. */
+    static void showStory(View anchor, UserSession session, Object media, Object reel) {
+        show(Surface.STORY, anchor.getContext(), anchor, session, media, 0, reel);
+    }
+
+    private static void show(Surface surface, Context context, View anchor, UserSession session, Object media,
+                             int position, Object reel) {
+        Runnable resume = surface == Surface.STORY ? StoryButton.pauseCurrentViewer() : () -> {};
         try {
             Activity activity = activity(anchor != null ? anchor.getContext() : context);
             if (activity == null) activity = activity(context);
+            if (activity == null) activity = anchor == null ? null : activityAbove(anchor);
             if (activity == null || media == null) throw new IllegalStateException("Action button has no screen or media");
-            Target target = new Target(surface, activity, session, media, position);
+            Target target = new Target(surface, activity, session, media, position, reel, resume);
             List<ActionMenuConfig.Shown> sections = ActionMenuConfig.parse(Pref.actionButtonActions())
                     .shown(action -> applies(action, target));
             ActionMenu.show(anchor, activity.getWindow().getDecorView(), header(target), sections,
                     target.groupSize > 1 ? String.valueOf(target.groupSize) : null,
-                    action -> run(action, target), () -> {});
+                    action -> run(action, target), target::close);
         } catch (Exception | LinkageError e) {
             Logger.printException(() -> "Could not open the action menu", e);
             Utils.showToastShort(str("spookd_action_menu_failed"));
+            resume.run();
         }
+    }
+
+    private static final String MEDIA_CLASS = "com.instagram.feed.media.Media";
+    private static final Object DIRECT_BUTTON_TAG = new Object();
+    private static boolean directHeaderLogged;
+
+    /**
+     * Main thread: opens the menu for the DM photo or video {@code source} holds, the nearest `Media` within three
+     * fields. Returns false when it holds none.
+     */
+    static boolean showDirect(Context context, View anchor, Object source) {
+        Object media = null;
+        for (int depth = 0; media == null && depth <= 3; depth++) media = findMedia(source, depth);
+        if (media == null) return false;
+        show(Surface.DM, context, anchor, null, media, 0, null);
+        return true;
+    }
+
+    static Object findMedia(Object source, int depth) {
+        if (source == null || depth < 0) return null;
+        if (MEDIA_CLASS.equals(source.getClass().getName())) return source;
+        if (depth == 0) return null;
+        try {
+            for (Class<?> type = source.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    Class<?> fieldType = field.getType();
+                    if (fieldType.isPrimitive() || fieldType.isArray() || Modifier.isStatic(field.getModifiers())) continue;
+                    String name = fieldType.getName();
+                    if (!MEDIA_CLASS.equals(name) && (name.startsWith("java.") || name.startsWith("android.")
+                            || name.startsWith("kotlin.") || name.equals(UserSession.class.getName()))) continue;
+                    field.setAccessible(true);
+                    Object found = findMedia(field.get(source), depth - 1);
+                    if (found != null) return found;
+                }
+            }
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not look for the DM media", e);
+        }
+        return null;
+    }
+
+    /**
+     * Called when the DM photo and video viewer resumes, on the main thread: adds the action button at the end of
+     * the viewer's header row once, and shows or hides it as the setting says.
+     */
+    public static void onDirectViewerResumed(Object fragment) {
+        try {
+            View header = directViewerHeader(fragment);
+            if (!(header instanceof ViewGroup)) return;
+            ViewGroup row = (ViewGroup) header;
+            View existing = row.findViewWithTag(DIRECT_BUTTON_TAG);
+            boolean on = Pref.dmActionButton();
+            if (existing != null) {
+                existing.setVisibility(on ? View.VISIBLE : View.GONE);
+                return;
+            }
+            if (!on) return;
+            if (!(row instanceof LinearLayout) || ((LinearLayout) row).getOrientation() != LinearLayout.HORIZONTAL) {
+                if (!directHeaderLogged) {
+                    directHeaderLogged = true;
+                    Logger.printInfo(() -> "Action button: DM viewer header is " + row.getClass().getName()
+                            + ", not a horizontal row; Instagram's Save opens the menu instead");
+                }
+                return;
+            }
+            Context context = row.getContext();
+            ImageView button = new ImageView(context);
+            button.setTag(DIRECT_BUTTON_TAG);
+            Drawable icon = icon(context);
+            // The viewer draws its header over the media in white.
+            icon.setTint(Color.WHITE);
+            button.setImageDrawable(icon);
+            button.setScaleType(ImageView.ScaleType.CENTER);
+            button.setContentDescription(description());
+            button.setOnClickListener(v -> {
+                if (!showDirect(v.getContext(), v, directViewerMedia(fragment))) {
+                    Utils.showToastShort(str("spookd_action_menu_failed"));
+                }
+            });
+            int size = Math.round(48 * context.getResources().getDisplayMetrics().density);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.gravity = Gravity.CENTER_VERTICAL;
+            row.addView(button, params);
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not add the DM action button", e);
+        }
+    }
+
+    // The patch replaces the bodies below with reads of the DM viewer's controller.
+
+    /** The DM viewer's header row, or null. */
+    static View directViewerHeader(Object fragment) {
+        return null;
+    }
+
+    /** The `Media` the DM viewer shows, or null. */
+    static Object directViewerMedia(Object fragment) {
+        return null;
     }
 
     private static String header(Target target) {
@@ -200,15 +364,24 @@ public final class ActionButton {
 
     static boolean applies(Action action, Target target) {
         boolean download = Pref.enableDownload();
+        boolean story = target.surface == Surface.STORY;
+        boolean direct = target.surface == Surface.DM;
         switch (action) {
             case OPEN_PROFILE:
             case COPY_USERNAME:
                 return target.username != null && !target.username.isEmpty();
+            case STORY_MENTIONS:
+                return story && target.mentions && SettingsStatus.viewStoryMentions;
+            case STORY_GHOST_LIST:
+                return story && !target.ownStory && StoryGhostList.showMenuItem();
+            case STORY_AUTO_SAVE_LIST:
+                return story && !target.ownStory && StoryAutoSave.showMenuItem();
             case SPEED_AND_SEEK:
-                return target.surface == Surface.REELS && target.video
-                        && SettingsStatus.defaultPlaybackSpeed && !SafeStartup.featuresOff();
+                if (!target.video || SafeStartup.featuresOff()) return false;
+                return story ? SettingsStatus.storyPlayback
+                        : target.surface == Surface.REELS && SettingsStatus.defaultPlaybackSpeed;
             case EXTERNAL_DOWNLOADER:
-                return Pref.downloadWithExternalDownloader();
+                return !direct && Pref.downloadWithExternalDownloader();
             case DOWNLOAD_AUDIO:
                 return download && target.audio != null;
             case OPEN_AUDIO_PAGE:
@@ -218,7 +391,8 @@ public final class ActionButton {
             case COPY_MEDIA_LINK:
                 return target.item != null;
             case COPY_LINK:
-                return true;
+                // A DM photo or video has no public link.
+                return !direct;
             case COPY_CAPTION:
                 return target.caption != null && !target.caption.trim().isEmpty();
             case DOWNLOAD:
@@ -233,12 +407,13 @@ public final class ActionButton {
             case COPY_ALL_LINKS:
                 return target.group != null && target.groupSize > 1;
             default:
-                // Story actions belong to the story surface.
                 return false;
         }
     }
 
     static void run(Action action, Target target) {
+        // Actions that open a dialog keep the story paused until it closes.
+        boolean handedOff = false;
         try {
             Activity activity = target.activity;
             int filenameIndex = target.group == null ? target.position : target.group.currentFilenameIndex(target.position);
@@ -249,14 +424,32 @@ public final class ActionButton {
                 case COPY_USERNAME:
                     copy(target.username, "spookd_copied");
                     break;
+                case STORY_MENTIONS:
+                    ViewStoryMentionsPatch.viewMentions(activity, target.session, target.mediaObject, STORY_MODULE,
+                            target.closer());
+                    handedOff = true;
+                    break;
+                case STORY_GHOST_LIST:
+                    StoryGhostList.toggleStoryOwner(target.session, target.mediaObject);
+                    break;
+                case STORY_AUTO_SAVE_LIST:
+                    StoryAutoSave.toggleStoryOwner(target.session, target.mediaObject, null);
+                    break;
                 case SPEED_AND_SEEK:
-                    PlaybackSpeed.openPanel(activity, target.mediaObject);
+                    if (target.surface == Surface.STORY) {
+                        StoryPlayback.openPanel(str("spookd_speed_and_seek"), activity, StoryButton.currentViewer(),
+                                target.mediaObject, target.closer());
+                        handedOff = true;
+                    } else {
+                        PlaybackSpeed.openPanel(activity, target.mediaObject);
+                    }
                     break;
                 case EXTERNAL_DOWNLOADER:
                     DownloadUtils.externalDownloader(target.mediaObject, target.position);
                     break;
                 case DOWNLOAD_AUDIO:
-                    DownloadUtils.downloadMedia(activity, target.post, target.position, target.position, MediaType.AUDIO, null);
+                    DownloadUtils.downloadMedia(activity, target.post, target.position, target.position, MediaType.AUDIO,
+                            target.hint());
                     break;
                 case OPEN_AUDIO_PAGE:
                     PikoUtils.openUrl(AudioPageDownload.audioPageLink(target.audioId), true);
@@ -265,10 +458,15 @@ public final class ActionButton {
                     copy(Links.sanitizeSharedUrl(AudioPageDownload.audioPageLink(target.audioId)), "spookd_copied");
                     break;
                 case EXPAND:
-                    expand(activity, target.item);
+                    expand(activity, target.item, target::close);
+                    handedOff = true;
                     break;
                 case COPY_LINK:
-                    copy(Links.processSharedUrl(Links.generatePostLink(target.post, target.position)), "spookd_copied");
+                    if (target.surface == Surface.STORY) {
+                        StoryLink.copy(target.session, target.mediaObject, target.reel, null);
+                    } else {
+                        copy(Links.processSharedUrl(Links.generatePostLink(target.post, target.position)), "spookd_copied");
+                    }
                     break;
                 case COPY_CAPTION:
                     copy(target.caption, "spookd_copied");
@@ -277,16 +475,19 @@ public final class ActionButton {
                     copy(MediaUrls.forViewing(target.item.getMediaLink()), "spookd_copied_media_link");
                     break;
                 case DOWNLOAD:
-                    DownloadUtils.downloadMedia(activity, target.post, target.position, filenameIndex, MediaType.ANY, null);
+                    DownloadUtils.downloadMedia(activity, target.post, target.position, filenameIndex, MediaType.ANY,
+                            target.hint());
                     break;
                 case DOWNLOAD_AS_IMAGE:
-                    DownloadUtils.downloadMedia(activity, target.post, target.position, filenameIndex, MediaType.IMAGE, null);
+                    DownloadUtils.downloadMedia(activity, target.post, target.position, filenameIndex, MediaType.IMAGE,
+                            target.hint());
                     break;
                 case CHOOSE_QUALITY:
-                    DownloadUtils.downloadDialogBox(activity, target.post, target.position, target.group, null);
+                    DownloadUtils.downloadDialogBox(activity, target.post, target.position, target.group, target.closer());
+                    handedOff = true;
                     break;
                 case SHARE:
-                    DownloadUtils.shareMedia(activity, target.post, target.position, target.group, null);
+                    DownloadUtils.shareMedia(activity, target.post, target.position, target.group, target.hint());
                     break;
                 case DOWNLOAD_ALL:
                     DownloadUtils.downloadAllMedia(activity, target.group);
@@ -295,14 +496,16 @@ public final class ActionButton {
                     copyAllLinks(target.group, target.groupSize);
                     break;
                 case SELECT_MEDIA:
-                    DownloadSelectionSheet.show(activity, target.group, null);
+                    DownloadSelectionSheet.show(activity, target.group, target.closer());
+                    handedOff = true;
                     break;
-                default:
-                    throw new IllegalStateException("Action " + action + " has no target here");
             }
         } catch (Exception | LinkageError e) {
+            handedOff = false;
             Logger.printException(() -> "Action " + action + " failed", e);
             Utils.showToastShort(str("spookd_action_failed", str(action.labelKey())));
+        } finally {
+            if (!handedOff) target.close();
         }
     }
 
@@ -322,7 +525,7 @@ public final class ActionButton {
     }
 
     /** Shows the item full screen: photos at their largest size with pinch zoom, videos playing. */
-    private static void expand(Activity activity, MediaData item) throws Exception {
+    private static void expand(Activity activity, MediaData item, Runnable onClosed) throws Exception {
         boolean video = item.isVideo();
         String url;
         if (video) {
@@ -333,7 +536,8 @@ public final class ActionButton {
         }
         if (url == null || !url.startsWith("http")) throw new IllegalStateException("Missing media URL");
         File cache = activity.getCacheDir();
-        VaultViewer.showFor(activity, () -> new VaultViewer.Opened(fetch(url, cache), video ? "video" : "photo"));
+        VaultViewer.showFor(activity, () -> new VaultViewer.Opened(fetch(url, cache), video ? "video" : "photo"),
+                onClosed);
     }
 
     /** Runs on the viewer's loader thread. The copy is unlinked once open, so nothing stays in the cache. */
@@ -354,6 +558,16 @@ public final class ActionButton {
             //noinspection ResultOfMethodCallIgnored
             file.delete();
         }
+    }
+
+    // The story toolbar uses an application context wrapper; its ancestors carry the hosting Activity.
+    private static Activity activityAbove(View view) {
+        for (View current = view; current != null; ) {
+            Activity activity = activity(current.getContext());
+            if (activity != null) return activity;
+            current = current.getParent() instanceof View ? (View) current.getParent() : null;
+        }
+        return null;
     }
 
     private static Activity activity(Context context) {

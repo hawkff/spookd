@@ -920,6 +920,20 @@ public class Pref {
             () -> SettingsStatus.reelDownloadButton && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_REELS)),
             Settings.ACTION_BUTTON_REELS.key);
 
+    private static final Pref.Cached<Boolean> STORIES_ACTION_BUTTON = new Pref.Cached<>(
+            () -> SettingsStatus.storyDownloadButton && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_STORIES)),
+            Settings.ACTION_BUTTON_STORIES.key);
+
+    /** Whether the story download button is the action button; read on every story bind. */
+    public static boolean storiesActionButton() {
+        return STORIES_ACTION_BUTTON.get();
+    }
+
+    /** Whether DM photos and videos get the action button, and Instagram's own save opens its menu. */
+    public static boolean dmActionButton() {
+        return SettingsStatus.downloadMedia && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_DM));
+    }
+
     /** Whether the feed's download button is the action button; read on every feed bind. */
     public static boolean feedActionButton() {
         return FEED_ACTION_BUTTON.get();

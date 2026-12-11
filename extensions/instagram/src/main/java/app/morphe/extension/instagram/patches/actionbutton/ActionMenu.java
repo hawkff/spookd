@@ -53,14 +53,16 @@ public final class ActionMenu {
     private final int primary = InstagramPreferenceStyle.primaryTextColor();
     private final int secondary = InstagramPreferenceStyle.secondaryTextColor();
     private PopupWindow popup;
+    // A chosen action takes over what happens when the menu is gone.
+    private boolean chosen;
 
     private ActionMenu(Context context) {
         this.context = context;
     }
 
     /**
-     * Shows the menu over {@code anchor}'s window, or centered on {@code host} without an anchor. {@code run}
-     * gets the tapped action after the menu closed; {@code onDismiss} runs once when it closes.
+     * Shows the menu over {@code anchor}'s window, or at the bottom of {@code host}'s without an anchor. {@code run}
+     * gets the tapped action after the menu closed; {@code onDismiss} runs when it closes without an action.
      */
     public static void show(View anchor, View host, String header, List<Shown> sections, String bulkSuffix,
                      Consumer<Action> run, Runnable onDismiss) {
@@ -101,7 +103,7 @@ public final class ActionMenu {
         if (anchor == null) {
             windowTop = frame.top;
             windowHeight = frame.height();
-            cardGravity = Gravity.CENTER_VERTICAL;
+            cardGravity = Gravity.BOTTOM;
             cardLeft = frame.left + (frame.width() - width) / 2;
         } else {
             int[] location = new int[2];
@@ -137,7 +139,9 @@ public final class ActionMenu {
         popup = new PopupWindow(root, frame.width(), Math.max(0, windowHeight), true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
-        popup.setOnDismissListener(onDismiss::run);
+        popup.setOnDismissListener(() -> {
+            if (!chosen) onDismiss.run();
+        });
         // Instagram's windows are edge to edge, so their coordinates are the screen's.
         popup.showAtLocation(parent, Gravity.TOP | Gravity.LEFT, frame.left, windowTop);
     }
@@ -229,6 +233,7 @@ public final class ActionMenu {
     }
 
     private void choose(Consumer<Action> run, Action action) {
+        chosen = true;
         dismiss();
         run.accept(action);
     }

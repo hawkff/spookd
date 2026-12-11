@@ -65,6 +65,7 @@ internal val directMessageDownloadPatch = patch {
                 ExternalLabel("native_save", getInstruction(0)),
             )
         }
+        hookDirectViewerActionButton()
     }
 }
 

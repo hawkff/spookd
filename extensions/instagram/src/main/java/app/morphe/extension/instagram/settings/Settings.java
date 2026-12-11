@@ -197,6 +197,8 @@ public class Settings {
     // "download" keeps a surface's download button; "action" puts the action button in its place.
     public static final StringSetting ACTION_BUTTON_FEED = new StringSetting("action_button_feed", "download", NOT_REQUIRED);
     public static final StringSetting ACTION_BUTTON_REELS = new StringSetting("action_button_reels", "download", NOT_REQUIRED);
+    public static final StringSetting ACTION_BUTTON_STORIES = new StringSetting("action_button_stories", "download", NOT_REQUIRED);
+    public static final StringSetting ACTION_BUTTON_DM = new StringSetting("action_button_dm", "download", NOT_REQUIRED);
     public static final StringSetting ACTION_BUTTON_ICON = new StringSetting("action_button_icon", "sliders", NOT_REQUIRED);
     // ActionMenuConfig JSON; empty for the default menu.
     public static final StringSetting ACTION_BUTTON_ACTIONS = new StringSetting("action_button_actions", "", NOT_REQUIRED);
@@ -331,6 +333,8 @@ public class Settings {
             STORY_POLL_VOTE_COUNTS.key,
             ACTION_BUTTON_FEED.key,
             ACTION_BUTTON_REELS.key,
+            ACTION_BUTTON_STORIES.key,
+            ACTION_BUTTON_DM.key,
             Constants.SPOOKD_FRAGMENT_ACTION_BUTTON,
             "spookd_report_bug",
             "spookd_request_feature",

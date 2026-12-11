@@ -89,6 +89,7 @@
     <string name="spookd_story_ghost_users_empty">No one is listed yet</string>
     <string name="spookd_story_ghost_add">Add to story ghost list</string>
     <string name="spookd_story_ghost_added">Added @%1$s to the story ghost list</string>
+    <string name="spookd_story_ghost_removed">Removed @%1$s from the story ghost list</string>
     <string name="spookd_story_ghost_already_added">@%1$s is already on the story ghost list</string>
     <string name="spookd_story_ghost_remove_confirm">Remove %1$s from the story ghost list?</string>
     <string name="spookd_story_ghost_remove">Remove</string>
@@ -682,6 +683,8 @@
     <string name="spookd_action_button_desc">Puts one button in a download button\'s place that opens a menu of every spookd action for the post</string>
     <string name="spookd_action_button_feed">Feed button</string>
     <string name="spookd_action_button_reels">Reels button</string>
+    <string name="spookd_action_button_stories">Stories button</string>
+    <string name="spookd_action_button_dm">DM photos and videos button</string>
     <string name="spookd_action_button_kind_download">Download button</string>
     <string name="spookd_action_button_kind_action">Action button</string>
     <string name="spookd_action_button_icon">Action button icon</string>
