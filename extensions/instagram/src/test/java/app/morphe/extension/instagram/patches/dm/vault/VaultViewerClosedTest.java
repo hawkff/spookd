@@ -51,15 +51,23 @@ public final class VaultViewerClosedTest {
         // Not created, so only the viewer asks for a window manager.
         Activity activity = Robolectric.buildActivity(NoWindows.class).get();
         AtomicInteger closed = new AtomicInteger();
-        VaultViewer.showFor(activity, null, true, closed::incrementAndGet);
+        VaultViewer.showFor(activity, null, true, Runnable::run, closed::incrementAndGet);
         assertEquals(1, closed.get());
+    }
+
+    @Test
+    public void aZoomedPhotoPansOnlyAsFarAsItsShownEdges() {
+        // A 1920x1080 photo fitted into a 1080x1920 view, zoomed 2x: 2160 wide and 1215 high.
+        float fit = Math.min(1080f / 1920, 1920f / 1080);
+        assertEquals(540f, VaultViewer.panLimit(1920 * fit * 2, 1080), 0.5f);
+        assertEquals(0f, VaultViewer.panLimit(1080 * fit * 2, 1920), 0f);
     }
 
     @Test
     public void onlyASecureViewerKeepsItselfOutOfScreenshots() {
         for (boolean secure : new boolean[]{true, false}) {
             ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup();
-            VaultViewer.showFor(host.get(), null, secure, () -> {});
+            VaultViewer.showFor(host.get(), null, secure, Runnable::run, () -> {});
             Map<Activity, VaultViewer> shown = ReflectionHelpers.getStaticField(VaultViewer.class, "shown");
             int flags = shown.get(host.get()).getWindow().getAttributes().flags;
             assertEquals(secure, (flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
@@ -71,7 +79,7 @@ public final class VaultViewerClosedTest {
     public void destroyingTheHostClosesTheViewerOnce() {
         ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup();
         AtomicInteger closed = new AtomicInteger();
-        VaultViewer.showFor(host.get(), null, true, closed::incrementAndGet);
+        VaultViewer.showFor(host.get(), null, true, Runnable::run, closed::incrementAndGet);
         assertEquals(0, closed.get());
         host.pause().stop().destroy();
         // Dialogs deliver their dismiss listener through the main looper.

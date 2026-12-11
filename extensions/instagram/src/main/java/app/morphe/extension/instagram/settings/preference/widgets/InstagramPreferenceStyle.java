@@ -618,6 +618,14 @@ public final class InstagramPreferenceStyle {
         return row;
     }
 
+    /**
+     * Makes a check row read as a button that {@code editLabel} describes, for rows whose tap edits rather than
+     * toggles; a check box inside it keeps its own checked state.
+     */
+    public static void setCheckRowEditsOnTap(View row, CharSequence editLabel) {
+        if (row instanceof PreferenceRow) ((PreferenceRow) row).editLabel = editLabel;
+    }
+
     public static boolean isNavigationDragHandleHit(View row, float rawX, float rawY) {
         View dragTarget = row.findViewWithTag(TAG_TRAILING);
         if (dragTarget == null || dragTarget.getVisibility() != View.VISIBLE) {
@@ -728,6 +736,8 @@ public final class InstagramPreferenceStyle {
         private boolean drawDragHighlight;
         private int dragOverlayColor;
         private boolean switchAccessibilityChecked;
+        // Set on a check row whose tap edits instead of toggling; its own check box carries the checked state.
+        private CharSequence editLabel;
         private ImageView iconView;
         private String iconName;
         private int pressedColor;
@@ -832,7 +842,9 @@ public final class InstagramPreferenceStyle {
         @Override
         public void onInitializeAccessibilityEvent(AccessibilityEvent event) {
             super.onInitializeAccessibilityEvent(event);
-            if (trailingType == TRAILING_SWITCH || trailingType == TRAILING_CHECK) {
+            if (editLabel != null) {
+                event.setClassName("android.widget.Button");
+            } else if (trailingType == TRAILING_SWITCH || trailingType == TRAILING_CHECK) {
                 event.setClassName(trailingType == TRAILING_SWITCH
                         ? "android.widget.Switch"
                         : "android.widget.CheckBox");
@@ -843,7 +855,12 @@ public final class InstagramPreferenceStyle {
         @Override
         public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
             super.onInitializeAccessibilityNodeInfo(info);
-            if (trailingType == TRAILING_SWITCH || trailingType == TRAILING_CHECK) {
+            if (editLabel != null) {
+                info.setClassName("android.widget.Button");
+                info.setCheckable(false);
+                info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                        AccessibilityNodeInfo.ACTION_CLICK, editLabel));
+            } else if (trailingType == TRAILING_SWITCH || trailingType == TRAILING_CHECK) {
                 info.setClassName(trailingType == TRAILING_SWITCH
                         ? "android.widget.Switch"
                         : "android.widget.CheckBox");

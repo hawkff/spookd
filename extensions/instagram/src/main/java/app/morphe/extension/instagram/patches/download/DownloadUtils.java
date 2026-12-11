@@ -91,7 +91,7 @@ public class DownloadUtils {
         return SPLIT_BY_USERNAME ? username : null;
     }
 
-    private static List<? extends MediaInterface> menuResolutions(MediaData media, MediaType type) {
+    static List<? extends MediaInterface> menuResolutions(MediaData media, MediaType type) {
         try {
             return type == MediaType.VIDEO ? DownloadSources.videoResolutions(media) : ImageResolution.group(media.getImageVariants());
         } catch (Exception | LinkageError e) {
@@ -170,12 +170,11 @@ public class DownloadUtils {
         MediaData currentMediaData = mediaInfo.getMediaAt(position);
         int filenameIndex = group.currentFilenameIndex(position);
         Boolean isCurrentMediaVideo = currentMediaData.isVideo();
-        Boolean currentMediaHasAudio = currentMediaData.hasAudio();
+        boolean currentMediaHasAudio = hasAudioInfo(currentMediaData);
         List<? extends MediaInterface> images = menuResolutions(currentMediaData, MediaType.IMAGE);
         List<? extends MediaInterface> videos = isCurrentMediaVideo
                 ? menuResolutions(currentMediaData, MediaType.VIDEO) : Collections.emptyList();
-        // Story groups have no carousel parent.
-        PostType hint = group.carouselParent == null ? PostType.STORY : null;
+        PostType hint = group.hint();
 
         InstagramDialogBox dialog = new InstagramDialogBox(context);
 
@@ -352,7 +351,7 @@ public class DownloadUtils {
         int total = group.size();
         String username = group.username();
         String subFolder = getSubfolderName(username);
-        PostType hint = group.carouselParent == null ? PostType.STORY : null;
+        PostType hint = group.hint();
         List<DownloadRequest> requests = new ArrayList<>(indexes.size());
         long downloadTimestampMillis = System.currentTimeMillis();
         for (int index : new TreeSet<>(indexes)) {

@@ -39,6 +39,8 @@ public final class ActionGhostIcon extends Drawable {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int size;
     private ColorStateList tint;
+    // setAlpha's value, kept apart from the tint so a tint or state change cannot undo it.
+    private int alpha = 255;
 
     /** {@code sizePx} is the intrinsic size, 24 dp at the caller's density. */
     public ActionGhostIcon(int sizePx) {
@@ -76,21 +78,30 @@ public final class ActionGhostIcon extends Drawable {
     @Override
     protected boolean onStateChange(int[] state) {
         int color = tint == null ? Color.BLACK : tint.getColorForState(state, tint.getDefaultColor());
-        if (color == paint.getColor()) return false;
-        paint.setColor(color);
+        int previous = paint.getColor();
+        applyColor(color);
+        if (paint.getColor() == previous) return false;
         invalidateSelf();
         return true;
     }
 
+    /** The tint's own alpha scaled by setAlpha's. */
+    private void applyColor(int color) {
+        paint.setColor(color);
+        paint.setAlpha(Color.alpha(color) * alpha / 255);
+    }
+
     @Override
     public void setAlpha(int alpha) {
-        paint.setAlpha(alpha);
+        this.alpha = alpha;
+        int color = tint == null ? Color.BLACK : tint.getColorForState(getState(), tint.getDefaultColor());
+        applyColor(color);
         invalidateSelf();
     }
 
     @Override
     public int getAlpha() {
-        return paint.getAlpha();
+        return alpha;
     }
 
     @Override

@@ -69,6 +69,33 @@ public final class GalleryActionsTest {
     }
 
     @Test
+    public void actionMenuSharesStayForAnHourLikePicks() throws IOException {
+        File dir = temp.newFolder("piko_share");
+        long now = 10 * GalleryActions.PICK_KEEP_MS;
+        File freshSend = folder(dir, GalleryActions.SEND_PREFIX + "d4", now - GalleryActions.PICK_KEEP_MS + 1000);
+        File oldSend = folder(dir, GalleryActions.SEND_PREFIX + "e5", now - GalleryActions.PICK_KEEP_MS);
+
+        // A later share's sweep and opening the gallery both keep a share the user may still be sending.
+        GalleryActions.clearShared(dir, now, true);
+        assertTrue(new File(freshSend, "x.jpg").isFile());
+        assertFalse(oldSend.exists());
+        GalleryActions.clearShared(dir, now, false);
+        assertTrue(new File(freshSend, "x.jpg").isFile());
+    }
+
+    @Test
+    public void aShareDownloadsOutsideTheShareFolder() throws IOException {
+        android.app.Activity activity = org.robolectric.Robolectric.buildActivity(android.app.Activity.class).create().get();
+        File part = GalleryActions.shareTarget(activity, "a.mp4").partFile();
+        try {
+            assertFalse(part.getParentFile().getName().startsWith(GalleryActions.SEND_PREFIX));
+            assertFalse(part.getAbsolutePath().contains(GalleryActions.SHARE_DIR));
+        } finally {
+            part.delete();
+        }
+    }
+
+    @Test
     public void theStartupSweepDeletesOnlyExpiredPicks() throws IOException {
         File dir = temp.newFolder("piko_share");
         long now = 10 * GalleryActions.PICK_KEEP_MS;

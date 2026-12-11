@@ -6,6 +6,8 @@
 
 package app.morphe.extension.instagram.patches.download;
 
+import app.morphe.extension.instagram.constants.PostType;
+
 import com.instagram.common.session.UserSession;
 
 import java.util.ArrayList;
@@ -24,11 +26,30 @@ final class DownloadMediaGroup {
     private final List<MediaData> stories;
 
     private final int currentStoryIndex;
+    // Where the media was saved from when its own type cannot tell, such as a DM; null otherwise.
+    private final PostType origin;
 
     private DownloadMediaGroup(MediaData carouselParent, List<MediaData> stories, int currentStoryIndex) {
+        this(carouselParent, stories, currentStoryIndex, null);
+    }
+
+    private DownloadMediaGroup(MediaData carouselParent, List<MediaData> stories, int currentStoryIndex,
+                               PostType origin) {
         this.carouselParent = carouselParent;
         this.stories = stories;
         this.currentStoryIndex = currentStoryIndex;
+        this.origin = origin;
+    }
+
+    /** This group, filed in the gallery under {@code origin}. */
+    DownloadMediaGroup from(PostType origin) {
+        return new DownloadMediaGroup(carouselParent, stories, currentStoryIndex, origin);
+    }
+
+    /** The gallery tab hint for this group's downloads. */
+    PostType hint() {
+        if (origin != null) return origin;
+        return carouselParent == null ? PostType.STORY : null;
     }
 
     static DownloadMediaGroup carousel(MediaData parent) {

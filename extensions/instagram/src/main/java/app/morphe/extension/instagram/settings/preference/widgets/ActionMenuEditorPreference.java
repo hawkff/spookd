@@ -17,6 +17,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
@@ -118,6 +119,8 @@ public class ActionMenuEditorPreference extends Preference {
             String name = displayName(section);
             View row = InstagramPreferenceStyle.createNavigationCheckRow(context, name, section.iconName(),
                     section.visible);
+            // A tap edits the section; showing or hiding it is the check box's job.
+            InstagramPreferenceStyle.setCheckRowEditsOnTap(row, str("spookd_action_section_edit"));
             CheckBox visible = checkBox(row);
             // Clickable but not focusable: a focusable child stops the list from handing row taps to the editor.
             visible.setClickable(true);
@@ -225,6 +228,10 @@ public class ActionMenuEditorPreference extends Preference {
                 })
                 .create();
         dialog.setOnShowListener(ignored -> {
+            // The name field is in the title, so the dialog blocks the keyboard unless told otherwise.
+            dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+                    | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             ListView list = dialog.getListView();
             actions.attachListView(list);
             list.setOnTouchListener(actions::onListTouch);

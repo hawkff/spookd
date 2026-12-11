@@ -10,6 +10,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.media.MediaDataSource;
 import android.media.MediaPlayer;
 import android.os.Build;
@@ -140,11 +141,11 @@ public final class VaultViewer extends Dialog {
      * shows the screen-lock notice. Runs on the main thread and never throws; {@link #close} dismisses it.
      */
     public static void showFor(Activity activity, Callable<Opened> source) {
-        present(activity, source, true);
+        present(activity, source, true, LOADER);
     }
 
     /** {@link #showFor(Activity, Callable)} returning the shown viewer, or null when it could not be shown. */
-    private static VaultViewer present(Activity activity, Callable<Opened> source, boolean secure) {
+    private static VaultViewer present(Activity activity, Callable<Opened> source, boolean secure, Executor loader) {
         VaultViewer viewer = null;
         try {
             VaultViewer previous = shown.remove(activity);
@@ -156,7 +157,7 @@ public final class VaultViewer extends Dialog {
                 viewer.showText(str("spookd_vault_needs_screen_lock"));
             } else {
                 VaultViewer loading = viewer;
-                LOADER.execute(() -> loading.load(source));
+                loader.execute(() -> loading.load(source));
             }
             return viewer;
         } catch (Exception e) {
@@ -170,17 +171,19 @@ public final class VaultViewer extends Dialog {
     }
 
     /**
-     * {@link #showFor(Activity, Callable)}, kept out of screenshots only when {@code secure}, that runs {@code onClosed} exactly once: when the viewer is gone, when
+     * {@link #showFor(Activity, Callable)} loading on {@code loader}, kept out of screenshots only when
+     * {@code secure}, that runs {@code onClosed} exactly once: when the viewer is gone, when
      * {@code activity} is destroyed first, or at once when it could not be shown. Main thread.
      */
-    public static void showFor(Activity activity, Callable<Opened> source, boolean secure, Runnable onClosed) {
+    public static void showFor(Activity activity, Callable<Opened> source, boolean secure, Executor loader,
+                               Runnable onClosed) {
         boolean[] done = {false};
         Runnable closed = () -> {
             if (done[0]) return;
             done[0] = true;
             onClosed.run();
         };
-        VaultViewer viewer = present(activity, source, secure);
+        VaultViewer viewer = present(activity, source, secure, loader);
         if (viewer == null) {
             closed.run();
             return;
@@ -427,12 +430,26 @@ public final class VaultViewer extends Dialog {
         });
     }
 
-    /** Moves the zoomed photo, keeping its edges at or beyond the screen's. */
-    private static void pan(View view, float dx, float dy) {
-        float limitX = view.getWidth() * (view.getScaleX() - 1) / 2;
-        float limitY = view.getHeight() * (view.getScaleY() - 1) / 2;
+    /** Moves the zoomed photo, keeping its edges at or beyond the screen's, and centered on a side that fits. */
+    private static void pan(ImageView view, float dx, float dy) {
+        Drawable photo = view.getDrawable();
+        int width = view.getWidth();
+        int height = view.getHeight();
+        if (photo == null || width <= 0 || height <= 0) return;
+        int photoWidth = photo.getIntrinsicWidth();
+        int photoHeight = photo.getIntrinsicHeight();
+        // FIT_CENTER's scale; the view's own scale is the zoom.
+        float fit = photoWidth > 0 && photoHeight > 0
+                ? Math.min(width / (float) photoWidth, height / (float) photoHeight) : 1f;
+        float limitX = panLimit(photoWidth * fit * view.getScaleX(), width);
+        float limitY = panLimit(photoHeight * fit * view.getScaleY(), height);
         view.setTranslationX(Math.max(-limitX, Math.min(limitX, view.getTranslationX() + dx)));
         view.setTranslationY(Math.max(-limitY, Math.min(limitY, view.getTranslationY() + dy)));
+    }
+
+    /** How far a shown size can move each way before an edge leaves the viewport; 0 when it fits. */
+    static float panLimit(float shown, float viewport) {
+        return Math.max(0f, (shown - viewport) / 2);
     }
 
     private void play(ViewerMedia vault, boolean video) {

@@ -53,6 +53,22 @@ public final class ActionGhostIconTest {
         }
     }
 
+    @Test
+    public void alphaSurvivesTintAndStateChanges() {
+        ActionGhostIcon icon = new ActionGhostIcon(24);
+        icon.setAlpha(96);
+        icon.setTint(Color.WHITE);
+        icon.setState(new int[]{android.R.attr.state_pressed});
+        assertEquals(96, icon.getAlpha());
+
+        int size = 24;
+        icon.setBounds(0, 0, size, size);
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        icon.draw(new Canvas(bitmap));
+        int dome = Color.alpha(bitmap.getPixel(size / 2, 3));
+        assertTrue("drawn at alpha " + dome, dome > 0 && dome <= 96);
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsCommandsTheParserDoesNotDraw() {
         ActionGhostIcon.parse("M0,0A1,1 0 0 1 2,2");

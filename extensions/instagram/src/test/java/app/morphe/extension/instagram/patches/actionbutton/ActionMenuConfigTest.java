@@ -93,6 +93,14 @@ public final class ActionMenuConfigTest {
     }
 
     @Test
+    public void cuttingANameNeverSplitsAnEmoji() {
+        String name = new String(new char[ActionMenuConfig.MAX_NAME_LENGTH - 1]).replace('\0', 'a') + "\uD83D\uDC7B";
+        String cut = ActionMenuConfig.cleanName(name);
+        assertEquals(ActionMenuConfig.MAX_NAME_LENGTH - 1, cut.length());
+        assertFalse(Character.isHighSurrogate(cut.charAt(cut.length() - 1)));
+    }
+
+    @Test
     public void longNamesAreCut() {
         String name = new String(new char[60]).replace('\0', 'a');
         assertEquals(ActionMenuConfig.MAX_NAME_LENGTH, ActionMenuConfig.cleanName(name).length());

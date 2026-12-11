@@ -90,6 +90,7 @@
     <string name="spookd_story_ghost_add">Add to story ghost list</string>
     <string name="spookd_story_ghost_added">Added @%1$s to the story ghost list</string>
     <string name="spookd_story_ghost_removed">Removed @%1$s from the story ghost list</string>
+    <string name="spookd_story_ghost_failed">Couldn\'t change the story ghost list. Try again</string>
     <string name="spookd_story_ghost_already_added">@%1$s is already on the story ghost list</string>
     <string name="spookd_story_ghost_remove_confirm">Remove %1$s from the story ghost list?</string>
     <string name="spookd_story_ghost_remove">Remove</string>
@@ -700,6 +701,7 @@
     <string name="spookd_action_section_icon">Icon</string>
     <string name="spookd_action_section_icon_choice">Icon %1$d</string>
     <string name="spookd_action_section_actions">Actions</string>
+    <string name="spookd_action_section_edit">Edit</string>
     <string name="spookd_action_menu_collapsed">%1$s, collapsed</string>
     <string name="spookd_action_menu_expanded">%1$s, expanded</string>
     <string name="spookd_action_menu_failed">Couldn\'t open the menu. Try again</string>

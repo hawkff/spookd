@@ -182,7 +182,9 @@ public final class ActionMenu {
         // A section that runs its action directly has nothing to expand.
         chevron.setVisibility(single ? View.INVISIBLE : View.VISIBLE);
         row.addView(chevron);
-        TextView title = text(name, primary, SpookdType.BODY);
+        // A section left with one action runs it, so the row names that action.
+        String label = single ? str(shown.actions.get(0).labelKey()) : name;
+        TextView title = text(label, primary, SpookdType.BODY);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         titleParams.setMarginStart(dp(SpookdType.SPACE_M));
         titleParams.setMarginEnd(dp(SpookdType.SPACE_M));
@@ -192,7 +194,7 @@ public final class ActionMenu {
 
         if (single) {
             Action action = shown.actions.get(0);
-            row.setContentDescription(name);
+            row.setContentDescription(label);
             row.setOnClickListener(v -> choose(run, action));
             return;
         }

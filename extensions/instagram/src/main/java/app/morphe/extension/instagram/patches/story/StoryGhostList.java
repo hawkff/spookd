@@ -121,9 +121,9 @@ public final class StoryGhostList {
             String userId = owner.getUserId();
             String username = owner.getUsername();
             if (userId != null && username != null && !userId.equals(session.getUserId())) {
-                boolean added = StoryUserList.GHOST.add(userId, username);
-                if (!added) StoryUserList.GHOST.remove(userId);
-                Utils.showToastShort(str(added ? "spookd_story_ghost_added" : "spookd_story_ghost_removed", username));
+                Boolean added = StoryUserList.GHOST.toggle(userId, username);
+                Utils.showToastShort(added == null ? str("spookd_story_ghost_failed")
+                        : str(added ? "spookd_story_ghost_added" : "spookd_story_ghost_removed", username));
             }
         } catch (Exception e) {
             Logger.printException(() -> "Failed to change the story ghost list", e);

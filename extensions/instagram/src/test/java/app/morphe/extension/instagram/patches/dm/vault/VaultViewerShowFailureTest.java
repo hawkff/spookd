@@ -50,7 +50,7 @@ public final class VaultViewerShowFailureTest {
         Activity activity = Robolectric.buildActivity(Activity.class).create().get();
         AtomicInteger closed = new AtomicInteger();
 
-        VaultViewer.showFor(activity, null, true, closed::incrementAndGet);
+        VaultViewer.showFor(activity, null, true, Runnable::run, closed::incrementAndGet);
 
         assertEquals(1, closed.get());
         Map<?, ?> shown = ReflectionHelpers.getStaticField(VaultViewer.class, "shown");

@@ -931,7 +931,8 @@ public class Pref {
 
     /** Whether DM photos and videos get the action button, and Instagram's own save opens its menu. */
     public static boolean dmActionButton() {
-        return SettingsStatus.downloadMedia && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_DM));
+        // With downloads off the menu has nothing to save with, so Instagram's own Save stays.
+        return enableDownload() && ACTION_BUTTON.equals(value(Settings.ACTION_BUTTON_DM));
     }
 
     /** Whether the feed's download button is the action button; read on every feed bind. */

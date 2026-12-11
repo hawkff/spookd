@@ -30,6 +30,8 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.MediaType;
@@ -68,6 +70,8 @@ import app.morphe.extension.shared.Utils;
  */
 public final class ActionButton {
     enum Surface { FEED, REELS, STORY, DM }
+
+    private static final Executor EXPAND_LOADER = Executors.newCachedThreadPool();
 
     // The module the story viewer's own menu opens mention profiles from.
     private static final String STORY_MODULE = "reel_viewer";
@@ -153,6 +157,8 @@ public final class ActionButton {
         boolean mentions;
         AudioMediaInterface audio;
         boolean videoAudio;
+        // Whether Choose quality has any resolution to offer.
+        boolean qualities;
         String audioId;
 
         Target(Surface surface, Activity activity, UserSession session, Object mediaObject, int position,
@@ -172,8 +178,9 @@ public final class ActionButton {
                 Logger.printException(() -> "Action button: no current item", e);
             }
             try {
-                group = surface == Surface.STORY
-                        ? DownloadMediaGroup.stories(post, reel, session) : DownloadMediaGroup.carousel(post);
+                group = surface == Surface.STORY ? DownloadMediaGroup.stories(post, reel, session)
+                        : surface == Surface.DM ? DownloadMediaGroup.carousel(post).from(PostType.DM)
+                        : DownloadMediaGroup.carousel(post);
                 groupSize = group.size();
             } catch (Exception | LinkageError e) {
                 Logger.printException(() -> "Action button: no carousel", e);
@@ -188,9 +195,17 @@ public final class ActionButton {
             }
             try {
                 caption = post.getDescriptionText();
+            } catch (Exception | LinkageError e) {
+                Logger.printException(() -> "Action button: no caption", e);
+            }
+            try {
                 takenAtSeconds = post.getTakenAtSeconds();
             } catch (Exception | LinkageError e) {
-                Logger.printException(() -> "Action button: no caption or time", e);
+                Logger.printException(() -> "Action button: no time", e);
+            }
+            if (item != null) {
+                qualities = !DownloadUtils.menuResolutions(item, MediaType.IMAGE).isEmpty()
+                        || (video && !DownloadUtils.menuResolutions(item, MediaType.VIDEO).isEmpty());
             }
             try {
                 MediaData owner = DownloadUtils.audioOwner(post, item);
@@ -222,7 +237,7 @@ public final class ActionButton {
         }
 
         PostType hint() {
-            return surface == Surface.STORY ? PostType.STORY : null;
+            return surface == Surface.STORY ? PostType.STORY : surface == Surface.DM ? PostType.DM : null;
         }
     }
 
@@ -248,7 +263,13 @@ public final class ActionButton {
             Target target = new Target(surface, activity, session, media, position, reel, resume);
             List<ActionMenuConfig.Shown> sections = ActionMenuConfig.parse(Pref.actionButtonActions())
                     .shown(action -> applies(action, target));
-            ActionMenu.show(activity, anchor, header(target), sections,
+            String header = header(target);
+            // Nothing to show or pick: no menu, so a DM Save goes ahead as Instagram's.
+            if (sections.isEmpty() && header == null) {
+                resume.run();
+                return false;
+            }
+            ActionMenu.show(activity, anchor, header, sections,
                     target.groupSize > 1 ? String.valueOf(target.groupSize) : null,
                     action -> run(action, target), target::close);
             return true;
@@ -397,8 +418,9 @@ public final class ActionButton {
                 return !direct;
             case COPY_CAPTION:
                 return target.caption != null && !target.caption.trim().isEmpty();
-            case DOWNLOAD:
             case CHOOSE_QUALITY:
+                return download && target.item != null && target.qualities;
+            case DOWNLOAD:
             case SHARE:
                 return download && target.item != null;
             case DOWNLOAD_AS_IMAGE:
@@ -533,7 +555,8 @@ public final class ActionButton {
                 target.group, target.hint());
         // A viewer closed before the copy arrived leaves nothing behind.
         // Posts, Reels, stories and DM messages are not stored media, so screenshots stay allowed.
-        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), false, () -> {
+        // Its own threads: waiting for the copy must not hold up the gallery's and vault's viewer loads.
+        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), false, EXPAND_LOADER, () -> {
             copy.discard();
             onClosed.run();
         });

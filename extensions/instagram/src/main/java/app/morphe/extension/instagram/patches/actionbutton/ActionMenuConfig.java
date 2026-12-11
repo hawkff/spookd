@@ -243,7 +243,11 @@ public final class ActionMenuConfig {
 
     public static String cleanName(String name) {
         String trimmed = name == null ? "" : name.trim().replaceAll("\\s+", " ");
-        return trimmed.length() > MAX_NAME_LENGTH ? trimmed.substring(0, MAX_NAME_LENGTH).trim() : trimmed;
+        if (trimmed.length() <= MAX_NAME_LENGTH) return trimmed;
+        int end = MAX_NAME_LENGTH;
+        // Never keep half of a character outside the Basic Multilingual Plane, such as an emoji.
+        if (Character.isHighSurrogate(trimmed.charAt(end - 1))) end--;
+        return trimmed.substring(0, end).trim();
     }
 
     private static Kind kind(String id) {

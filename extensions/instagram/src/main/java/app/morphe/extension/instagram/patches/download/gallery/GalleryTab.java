@@ -16,7 +16,7 @@ public enum GalleryTab {
      * picture, comment media, Instants). {@code hint} replaces a type that reads POST, its fallback.
      */
     public static GalleryTab of(PostType type, PostType hint, String subFolder) {
-        if (Constants.DEFAULT_DM_FOLDER.equals(subFolder)) return DMS;
+        if (Constants.DEFAULT_DM_FOLDER.equals(subFolder) || hint == PostType.DM) return DMS;
         if ((type == null || type == PostType.POST) && hint != null) type = hint;
         if (type == PostType.REEL) return REELS;
         if (type == PostType.STORY) return STORIES;
