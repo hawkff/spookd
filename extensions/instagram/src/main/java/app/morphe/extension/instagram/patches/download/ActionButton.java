@@ -24,17 +24,13 @@ import android.widget.LinearLayout;
 import com.instagram.common.session.UserSession;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.MediaType;
@@ -197,7 +193,8 @@ public final class ActionButton {
                 Logger.printException(() -> "Action button: no caption or time", e);
             }
             try {
-                audio = item != null && item.hasAudio() ? item.getAudioMedia() : post.getAudioMedia();
+                MediaData owner = DownloadUtils.audioOwner(post, item);
+                audio = owner == null ? null : owner.getAudioMedia();
                 audioId = audio == null ? null : audio.getAudioId();
             } catch (Exception | LinkageError e) {
                 Logger.printException(() -> "Action button: no audio", e);
@@ -237,8 +234,9 @@ public final class ActionButton {
         show(Surface.STORY, anchor.getContext(), anchor, session, media, 0, reel);
     }
 
-    private static void show(Surface surface, Context context, View anchor, UserSession session, Object media,
-                             int position, Object reel) {
+    /** Returns whether the menu is up; when it is not, what it paused is resumed. */
+    private static boolean show(Surface surface, Context context, View anchor, UserSession session, Object media,
+                                int position, Object reel) {
         Runnable resume = surface == Surface.STORY ? StoryButton.pauseCurrentViewer() : () -> {};
         try {
             Activity activity = activity(anchor != null ? anchor.getContext() : context);
@@ -248,13 +246,15 @@ public final class ActionButton {
             Target target = new Target(surface, activity, session, media, position, reel, resume);
             List<ActionMenuConfig.Shown> sections = ActionMenuConfig.parse(Pref.actionButtonActions())
                     .shown(action -> applies(action, target));
-            ActionMenu.show(anchor, activity.getWindow().getDecorView(), header(target), sections,
+            ActionMenu.show(activity, anchor, header(target), sections,
                     target.groupSize > 1 ? String.valueOf(target.groupSize) : null,
                     action -> run(action, target), target::close);
+            return true;
         } catch (Exception | LinkageError e) {
             Logger.printException(() -> "Could not open the action menu", e);
             Utils.showToastShort(str("spookd_action_menu_failed"));
             resume.run();
+            return false;
         }
     }
 
@@ -264,14 +264,13 @@ public final class ActionButton {
 
     /**
      * Main thread: opens the menu for the DM photo or video {@code source} holds, the nearest `Media` within three
-     * fields. Returns false when it holds none.
+     * fields. Returns false when it holds none or the menu could not open, so Save can go ahead.
      */
     static boolean showDirect(Context context, View anchor, Object source) {
         Object media = null;
         for (int depth = 0; media == null && depth <= 3; depth++) media = findMedia(source, depth);
         if (media == null) return false;
-        show(Surface.DM, context, anchor, null, media, 0, null);
-        return true;
+        return show(Surface.DM, context, anchor, null, media, 0, null);
     }
 
     static Object findMedia(Object source, int depth) {
@@ -458,7 +457,7 @@ public final class ActionButton {
                     copy(Links.sanitizeSharedUrl(AudioPageDownload.audioPageLink(target.audioId)), "spookd_copied");
                     break;
                 case EXPAND:
-                    expand(activity, target.item, target::close);
+                    expand(activity, target, target::close);
                     handedOff = true;
                     break;
                 case COPY_LINK:
@@ -525,35 +524,18 @@ public final class ActionButton {
     }
 
     /** Shows the item full screen: photos at their largest size with pinch zoom, videos playing. */
-    private static void expand(Activity activity, MediaData item, Runnable onClosed) throws Exception {
-        boolean video = item.isVideo();
-        String url;
-        if (video) {
-            url = item.getMediaLink();
-        } else {
-            MediaInterface best = item.getBestImage();
-            url = best != null ? best.getUrl() : item.getImageLink();
-        }
-        if (url == null || !url.startsWith("http")) throw new IllegalStateException("Missing media URL");
-        File cache = activity.getCacheDir();
-        VaultViewer.showFor(activity, () -> new VaultViewer.Opened(fetch(url, cache), video ? "video" : "photo"),
-                onClosed);
+    private static void expand(Activity activity, Target target, Runnable onClosed) throws Exception {
+        boolean video = target.item.isVideo();
+        Callable<File> copy = DownloadUtils.viewingCopy(activity, target.post, target.position, target.group,
+                target.hint());
+        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), onClosed);
     }
 
     /** Runs on the viewer's loader thread. The copy is unlinked once open, so nothing stays in the cache. */
-    private static PlainMedia fetch(String url, File cacheDir) throws IOException {
-        File file = File.createTempFile("spookd-expand-", ".tmp", cacheDir);
+    private static VaultViewer.Opened viewerMedia(File file, boolean video) throws IOException {
+        if (file == null) return null;
         try {
-            HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(15_000);
-            connection.setReadTimeout(30_000);
-            try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(file)) {
-                byte[] buffer = new byte[64 * 1024];
-                for (int count; (count = in.read(buffer)) != -1; ) out.write(buffer, 0, count);
-            } finally {
-                connection.disconnect();
-            }
-            return new PlainMedia(file);
+            return new VaultViewer.Opened(new PlainMedia(file), video ? "video" : "photo");
         } finally {
             //noinspection ResultOfMethodCallIgnored
             file.delete();

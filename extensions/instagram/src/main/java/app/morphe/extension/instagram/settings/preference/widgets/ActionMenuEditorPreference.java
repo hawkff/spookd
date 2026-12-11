@@ -119,8 +119,9 @@ public class ActionMenuEditorPreference extends Preference {
             View row = InstagramPreferenceStyle.createNavigationCheckRow(context, name, section.iconName(),
                     section.visible);
             CheckBox visible = checkBox(row);
+            // Clickable but not focusable: a focusable child stops the list from handing row taps to the editor.
             visible.setClickable(true);
-            visible.setFocusable(true);
+            visible.setFocusable(false);
             visible.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             visible.setContentDescription(str("spookd_action_section_show", name));
             visible.setOnClickListener(v -> {

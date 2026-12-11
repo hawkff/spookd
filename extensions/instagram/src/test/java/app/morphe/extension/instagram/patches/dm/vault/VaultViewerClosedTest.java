@@ -1,0 +1,62 @@
+/*
+ * Copyright (C) 2026 piko <https://github.com/crimera/piko>
+ *
+ * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
+ */
+
+package app.morphe.extension.instagram.patches.dm.vault;
+
+import static org.junit.Assert.assertEquals;
+
+import android.app.Activity;
+import android.content.Context;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+
+import java.util.concurrent.atomic.AtomicInteger;
+
+import app.morphe.extension.shared.Utils;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 30, manifest = Config.NONE)
+public final class VaultViewerClosedTest {
+    /** An activity whose windows cannot be made, so no dialog can be shown over it. */
+    public static final class NoWindows extends Activity {
+        @Override
+        public Object getSystemService(String name) {
+            if (Context.WINDOW_SERVICE.equals(name)) throw new IllegalStateException("no window manager");
+            return super.getSystemService(name);
+        }
+    }
+
+    @Before
+    public void setUp() {
+        Utils.setContext(RuntimeEnvironment.getApplication());
+    }
+
+    @Test
+    public void aViewerThatCannotBeShownReportsClosedAtOnce() {
+        // Not created, so only the viewer asks for a window manager.
+        Activity activity = Robolectric.buildActivity(NoWindows.class).get();
+        AtomicInteger closed = new AtomicInteger();
+        VaultViewer.showFor(activity, null, closed::incrementAndGet);
+        assertEquals(1, closed.get());
+    }
+
+    @Test
+    public void destroyingTheHostClosesTheViewerOnce() {
+        ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup();
+        AtomicInteger closed = new AtomicInteger();
+        VaultViewer.showFor(host.get(), null, closed::incrementAndGet);
+        assertEquals(0, closed.get());
+        host.pause().stop().destroy();
+        assertEquals(1, closed.get());
+    }
+}

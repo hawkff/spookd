@@ -3,6 +3,7 @@ package app.morphe.extension.instagram.patches.dm.vault;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
+import android.app.Application;
 import android.app.Dialog;
 import android.app.KeyguardManager;
 import android.content.Context;
@@ -12,6 +13,7 @@ import android.graphics.Color;
 import android.media.MediaDataSource;
 import android.media.MediaPlayer;
 import android.os.Build;
+import android.os.Bundle;
 import android.util.DisplayMetrics;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -137,34 +139,93 @@ public final class VaultViewer extends Dialog {
      * shows the screen-lock notice. Runs on the main thread and never throws; {@link #close} dismisses it.
      */
     public static void showFor(Activity activity, Callable<Opened> source) {
+        present(activity, source);
+    }
+
+    /** {@link #showFor(Activity, Callable)} returning the shown viewer, or null when it could not be shown. */
+    private static VaultViewer present(Activity activity, Callable<Opened> source) {
+        VaultViewer viewer = null;
         try {
             VaultViewer previous = shown.remove(activity);
             if (previous != null) previous.dismiss();
-            VaultViewer viewer = new VaultViewer(activity);
+            viewer = new VaultViewer(activity);
             shown.put(activity, viewer);
             viewer.show();
             if (source == null) {
                 viewer.showText(str("spookd_vault_needs_screen_lock"));
             } else {
-                LOADER.execute(() -> viewer.load(source));
+                VaultViewer loading = viewer;
+                LOADER.execute(() -> loading.load(source));
             }
+            return viewer;
         } catch (Exception e) {
             Logger.printException(() -> "VaultViewer.showFor failed", e);
+            if (viewer != null) {
+                shown.remove(activity, viewer);
+                viewer.release();
+            }
+            return null;
         }
     }
 
-    /** {@link #showFor(Activity, Callable)} that runs {@code onClosed} once the viewer is gone. Main thread. */
+    /**
+     * {@link #showFor(Activity, Callable)} that runs {@code onClosed} exactly once: when the viewer is gone, when
+     * {@code activity} is destroyed first, or at once when it could not be shown. Main thread.
+     */
     public static void showFor(Activity activity, Callable<Opened> source, Runnable onClosed) {
-        showFor(activity, source);
-        VaultViewer viewer = shown.get(activity);
-        if (viewer == null) {
+        boolean[] done = {false};
+        Runnable closed = () -> {
+            if (done[0]) return;
+            done[0] = true;
             onClosed.run();
+        };
+        VaultViewer viewer = present(activity, source);
+        if (viewer == null) {
+            closed.run();
             return;
         }
+        // Instagram's own activities never call close, so the viewer ends with its host.
+        Application.ActivityLifecycleCallbacks lifecycle = new DestroyListener(activity, () -> close(activity));
+        activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);
         viewer.setOnDismissListener(d -> {
+            activity.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
             viewer.release();
-            onClosed.run();
+            closed.run();
         });
+    }
+
+    /** Runs {@code onDestroyed} when {@code host} is destroyed. */
+    public static final class DestroyListener implements Application.ActivityLifecycleCallbacks {
+        private final Activity host;
+        private final Runnable onDestroyed;
+
+        public DestroyListener(Activity host, Runnable onDestroyed) {
+            this.host = host;
+            this.onDestroyed = onDestroyed;
+        }
+
+        @Override
+        public void onActivityDestroyed(Activity activity) {
+            if (activity == host) onDestroyed.run();
+        }
+
+        @Override
+        public void onActivityCreated(Activity activity, Bundle state) {}
+
+        @Override
+        public void onActivityStarted(Activity activity) {}
+
+        @Override
+        public void onActivityResumed(Activity activity) {}
+
+        @Override
+        public void onActivityPaused(Activity activity) {}
+
+        @Override
+        public void onActivityStopped(Activity activity) {}
+
+        @Override
+        public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
     }
 
     /**

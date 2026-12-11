@@ -23,6 +23,7 @@ import android.view.ViewParent;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
+import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,6 +38,10 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.constants.PostType;
@@ -374,6 +379,56 @@ public class DownloadUtils {
         enqueueDownload(activity, request);
     }
 
+    /**
+     * Starts fetching the item at {@code position} the way a download would, quietly into a temporary file, and
+     * returns what waits for it: the file, or null when it failed or took too long. Reads Instagram's objects on the
+     * caller's thread; call the result on a background thread.
+     */
+    static Callable<File> viewingCopy(Context context, MediaData post, int position, DownloadMediaGroup group,
+                                      PostType hint) throws Exception {
+        MediaData item = post.getMediaAt(position);
+        String username = post.getUserData().getUsername();
+        DownloadRequest request = buildMediaRequest(post, item, position, group.currentFilenameIndex(position),
+                MediaType.ANY, null, username + "_" + item.getDownloadFilename(MediaType.ANY), null,
+                System.currentTimeMillis(), hint);
+        request.tracker = null;
+        request.quiet = true;
+        CompletableFuture<File> copy = new CompletableFuture<>();
+        File cache = context.getCacheDir();
+        request.privateTarget = new DownloadRequest.PrivateTarget() {
+            @Override
+            public File partFile() throws IOException {
+                return File.createTempFile("spookd-view-", ".part", cache);
+            }
+
+            @Override
+            public boolean exists() {
+                return false;
+            }
+
+            @Override
+            public boolean publish(File part) {
+                // False after a timeout, so the downloader deletes the late file.
+                return copy.complete(part);
+            }
+        };
+        request.onFinished = saved -> {
+            if (!saved) copy.complete(null);
+        };
+        enqueueDownload(context, request);
+        return () -> {
+            try {
+                return copy.get(VIEWING_COPY_TIMEOUT_MINUTES, TimeUnit.MINUTES);
+            } catch (TimeoutException e) {
+                copy.complete(null);
+                request.cancel();
+                return copy.getNow(null);
+            }
+        };
+    }
+
+    private static final long VIEWING_COPY_TIMEOUT_MINUTES = 3;
+
     public static void downloadMedia(Context context, MediaData mediaInfo, int position, MediaType mediaType) throws Exception {
         downloadMedia(context, mediaInfo, position, position, mediaType, null);
     }
@@ -386,12 +441,14 @@ public class DownloadUtils {
 
         MediaData mediaData = mediaInfo.getMediaAt(position);
         if (mediaType.equals(MediaType.AUDIO)) {
-            AudioMediaInterface audioMedia = mediaData.getAudioMedia();
+            MediaData owner = audioOwner(mediaInfo, mediaData);
+            if (owner == null) throw new IllegalStateException("The media has no audio");
+            AudioMediaInterface audioMedia = owner.getAudioMedia();
             String audioUrl = audioMedia.getAudioUrl();
             String fileName = DownloadFileNameFormatter.safeFilename(audioMedia.getDownloadName(), ".m4a");
             DownloadRequest request = createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER, fileName,
                     galleryItem(mediaInfo, mediaData, position, hint, GalleryItem.AUDIO));
-            request.readDashIndexes = mediaData.getDashIndexReader(audioUrl);
+            request.readDashIndexes = owner.getDashIndexReader(audioUrl);
             audioMedia.prepareDownload(request);
             enqueueDownload(context, request);
 
@@ -417,6 +474,12 @@ public class DownloadUtils {
             }
             enqueueDownload(context, request);
         }
+    }
+
+    /** The media whose audio a download takes: the item's own, else its carousel post's; null for none. */
+    static MediaData audioOwner(MediaData post, MediaData item) throws Exception {
+        if (item != null && item.getAudioMedia() != null) return item;
+        return post.getAudioMedia() != null ? post : null;
     }
 
     /**

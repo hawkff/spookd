@@ -36,6 +36,7 @@ public final class ActionMenuConfigTest {
             assertEquals("", section.name);
             assertEquals(section.kind.defaultIcon, section.iconName());
             assertEquals(section.kind.actions, actions(section));
+            for (ActionMenuConfig.Item item : section.items) assertTrue(item.action.id, item.enabled);
         }
     }
 

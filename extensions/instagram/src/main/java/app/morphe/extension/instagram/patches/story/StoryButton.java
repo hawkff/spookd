@@ -13,6 +13,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.function.Consumer;
 import android.app.Activity;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -158,16 +159,38 @@ public class StoryButton {
 
     /**
      * Pauses the story on screen while a spookd menu is open, as the story menu does, and returns what resumes
-     * it. Main thread.
+     * it. Main thread; never throws.
      */
     public static Runnable pauseCurrentViewer() {
-        ReelViewerFragment viewer = resumedViewer.get();
+        return pause(resumedViewer.get(), viewer -> pauseViewer(viewer, "context_switch"),
+                viewer -> resumeViewer(viewer, "resume", false));
+    }
+
+    /**
+     * Pauses {@code viewer} and returns its resume, which runs once. A failed pause clears the viewer's dialog flag
+     * and returns a resume that does nothing; a failed resume still clears it. Native failures are only logged.
+     */
+    static Runnable pause(ReelViewerFragment viewer, Consumer<ReelViewerFragment> pause,
+                          Consumer<ReelViewerFragment> resume) {
         if (viewer == null) return () -> {};
-        viewer.spookdStoryDialogOpen = true;
-        pauseViewer(viewer, "context_switch");
-        return () -> {
+        try {
+            viewer.spookdStoryDialogOpen = true;
+            pause.accept(viewer);
+        } catch (Throwable t) {
             viewer.spookdStoryDialogOpen = false;
-            resumeViewer(viewer, "resume", false);
+            Logger.printException(() -> "Could not pause the story", t);
+            return () -> {};
+        }
+        boolean[] resumed = {false};
+        return () -> {
+            if (resumed[0]) return;
+            resumed[0] = true;
+            viewer.spookdStoryDialogOpen = false;
+            try {
+                resume.accept(viewer);
+            } catch (Throwable t) {
+                Logger.printException(() -> "Could not resume the story", t);
+            }
         };
     }
 

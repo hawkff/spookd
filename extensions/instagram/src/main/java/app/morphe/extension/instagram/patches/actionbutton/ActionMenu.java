@@ -9,6 +9,8 @@ package app.morphe.extension.instagram.patches.actionbutton;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.Application;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -34,6 +36,7 @@ import java.util.function.Consumer;
 import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Action;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Shown;
+import app.morphe.extension.instagram.patches.dm.vault.VaultViewer;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 
@@ -61,18 +64,18 @@ public final class ActionMenu {
     }
 
     /**
-     * Shows the menu over {@code anchor}'s window, or at the bottom of {@code host}'s without an anchor. {@code run}
+     * Shows the menu over {@code anchor}'s window, or at the bottom of {@code activity}'s without an anchor. {@code run}
      * gets the tapped action after the menu closed; {@code onDismiss} runs when it closes without an action.
      */
-    public static void show(View anchor, View host, String header, List<Shown> sections, String bulkSuffix,
-                     Consumer<Action> run, Runnable onDismiss) {
-        new ActionMenu((anchor != null ? anchor : host).getContext())
-                .open(anchor, host, header, sections, bulkSuffix, run, onDismiss);
+    public static void show(Activity activity, View anchor, String header, List<Shown> sections, String bulkSuffix,
+                            Consumer<Action> run, Runnable onDismiss) {
+        new ActionMenu(anchor != null ? anchor.getContext() : activity)
+                .open(activity, anchor, header, sections, bulkSuffix, run, onDismiss);
     }
 
-    private void open(View anchor, View host, String header, List<Shown> sections, String bulkSuffix,
+    private void open(Activity activity, View anchor, String header, List<Shown> sections, String bulkSuffix,
                       Consumer<Action> run, Runnable onDismiss) {
-        View parent = anchor != null ? anchor : host;
+        View parent = anchor != null ? anchor : activity.getWindow().getDecorView();
         Rect frame = new Rect();
         parent.getWindowVisibleDisplayFrame(frame);
         int margin = dp(MARGIN_DP);
@@ -139,11 +142,20 @@ public final class ActionMenu {
         popup = new PopupWindow(root, frame.width(), Math.max(0, windowHeight), true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
+        // Instagram's activity can go while the menu is up; the menu and its pause go with it.
+        Application.ActivityLifecycleCallbacks lifecycle = new VaultViewer.DestroyListener(activity, this::dismiss);
+        activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);
         popup.setOnDismissListener(() -> {
+            activity.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
             if (!chosen) onDismiss.run();
         });
         // Instagram's windows are edge to edge, so their coordinates are the screen's.
-        popup.showAtLocation(parent, Gravity.TOP | Gravity.LEFT, frame.left, windowTop);
+        try {
+            popup.showAtLocation(parent, Gravity.TOP | Gravity.LEFT, frame.left, windowTop);
+        } catch (RuntimeException e) {
+            activity.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
+            throw e;
+        }
     }
 
     private void dismiss() {
