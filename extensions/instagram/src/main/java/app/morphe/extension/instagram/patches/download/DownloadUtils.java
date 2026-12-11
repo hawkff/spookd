@@ -695,7 +695,19 @@ public class DownloadUtils {
     }
 
     public static String feedDownloadButtonDescription() {
-        return str("spookd_download_current_media");
+        return Pref.feedActionButton() ? ActionButton.description() : str("spookd_download_current_media");
+    }
+
+    /** The feed button's icon resource: {@code downloadIcon}, or the action button's when it takes the slot. */
+    public static int feedDownloadButtonIcon(int downloadIcon) {
+        try {
+            if (!Pref.feedActionButton()) return downloadIcon;
+            int icon = ActionButton.iconResource(Utils.getContext());
+            return icon != 0 ? icon : downloadIcon;
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not resolve the action button icon", e);
+            return downloadIcon;
+        }
     }
 
     // Placeholders the patch rewrites inside `currentMediaIndex` with the live-index field names.
@@ -724,6 +736,22 @@ public class DownloadUtils {
             ImageView button = buttonGroup.findViewWithTag(FEED_DOWNLOAD_BUTTON_TAG);
             if (button == null) {
                 button = createFeedDownloadButton(context, saveButton, buttonGroup);
+            }
+            // A reused row follows the current choice of button and icon.
+            boolean action = Pref.feedActionButton();
+            button.setContentDescription(feedDownloadButtonDescription());
+            if (action) {
+                button.setImageDrawable(ActionButton.icon(context));
+                applyFeedIconTint(button, context);
+            } else {
+                applyFeedDownloadIcon(button, context);
+            }
+            if (action) {
+                button.setOnClickListener(v -> ActionButton.show(ActionButton.Surface.FEED, context, v, userSession,
+                        media, currentMediaIndex(mediaState)));
+                button.setOnLongClickListener(null);
+                button.setLongClickable(false);
+                return;
             }
             button.setOnClickListener(
                     v -> downloadPost(context, userSession, media, currentMediaIndex(mediaState)));
@@ -808,7 +836,10 @@ public class DownloadUtils {
         int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, UI.DRAWABLE_DOWNLOAD_ICON);
         if (drawableId == 0) return;
         button.setImageDrawable(context.getDrawable(drawableId));
+        applyFeedIconTint(button, context);
+    }
 
+    private static void applyFeedIconTint(ImageView button, Context context) {
         int attrId = ResourceUtils.getAttrIdentifier("igds_color_primary_icon");
         TypedValue typedValue = new TypedValue();
         if (attrId != 0
