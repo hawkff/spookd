@@ -63,7 +63,9 @@ internal fun hookDirectViewerActionButton() {
         iget-object v0, p0, $controllerField
         if-eqz v0, :none
         iget-object v0, v0, $header
+        return-object v0
         :none
+        const/4 v0, 0x0
         return-object v0
     """)
     replaceActionButtonBody("directViewerMedia", """
@@ -74,7 +76,9 @@ internal fun hookDirectViewerActionButton() {
         move-result-object v0
         if-eqz v0, :none
         iget-object v0, v0, $mediaField
+        return-object v0
         :none
+        const/4 v0, 0x0
         return-object v0
     """)
     resume.method.addInstructions(
@@ -83,6 +87,7 @@ internal fun hookDirectViewerActionButton() {
     )
 }
 
+// Each path returns its own register so the verifier never merges unrelated types at a return.
 private fun replaceActionButtonBody(name: String, body: String) {
     val original = Fingerprint(definingClass = ACTION_BUTTON_DESCRIPTOR, name = name).method
     val replacement = ImmutableMethod(

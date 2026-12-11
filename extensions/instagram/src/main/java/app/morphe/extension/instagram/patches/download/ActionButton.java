@@ -301,7 +301,8 @@ public final class ActionButton {
      */
     public static void onDirectViewerResumed(Object fragment) {
         try {
-            View header = directViewerHeader(fragment);
+            // The patch-built body returns Instagram's field as is; only a ViewGroup is used.
+            Object header = directViewerHeader(fragment);
             if (!(header instanceof ViewGroup)) return;
             ViewGroup row = (ViewGroup) header;
             View existing = row.findViewWithTag(DIRECT_BUTTON_TAG);
@@ -344,8 +345,8 @@ public final class ActionButton {
 
     // The patch replaces the bodies below with reads of the DM viewer's controller.
 
-    /** The DM viewer's header row, or null. */
-    static View directViewerHeader(Object fragment) {
+    /** The DM viewer's header row, or null. Declared Object so the patch-built body always verifies. */
+    static Object directViewerHeader(Object fragment) {
         return null;
     }
 
