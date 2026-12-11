@@ -155,8 +155,9 @@ public final class ActionMenu {
 
     private void addSection(LinearLayout list, Shown shown, String bulkSuffix, Consumer<Action> run) {
         ActionMenuConfig.Section section = shown.section;
-        String name = section.name.isEmpty() ? str(section.kind.labelKey()) : section.name;
-        if (section.kind == ActionMenuConfig.Kind.BULK && bulkSuffix != null) name += " · " + bulkSuffix;
+        String baseName = section.name.isEmpty() ? str(section.kind.labelKey()) : section.name;
+        String name = section.kind == ActionMenuConfig.Kind.BULK && bulkSuffix != null
+                ? baseName + " · " + bulkSuffix : baseName;
         boolean single = shown.actions.size() == 1;
 
         LinearLayout row = row();
