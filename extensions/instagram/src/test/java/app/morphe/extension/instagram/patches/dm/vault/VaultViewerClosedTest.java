@@ -7,9 +7,11 @@
 package app.morphe.extension.instagram.patches.dm.vault;
 
 import static org.junit.Assert.assertEquals;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.content.Context;
+import android.os.Looper;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -57,6 +59,8 @@ public final class VaultViewerClosedTest {
         VaultViewer.showFor(host.get(), null, closed::incrementAndGet);
         assertEquals(0, closed.get());
         host.pause().stop().destroy();
+        // Dialogs deliver their dismiss listener through the main looper.
+        shadowOf(Looper.getMainLooper()).idle();
         assertEquals(1, closed.get());
     }
 }
