@@ -137,8 +137,8 @@ public final class ActionMenu {
         popup = new PopupWindow(root, frame.width(), Math.max(0, windowHeight), true);
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setOutsideTouchable(true);
-        popup.setLayoutInScreenEnabled(true);
         popup.setOnDismissListener(onDismiss::run);
+        // Instagram's windows are edge to edge, so their coordinates are the screen's.
         popup.showAtLocation(parent, Gravity.TOP | Gravity.LEFT, frame.left, windowTop);
     }
 
