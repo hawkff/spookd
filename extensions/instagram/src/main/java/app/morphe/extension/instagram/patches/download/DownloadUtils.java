@@ -42,6 +42,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.constants.PostType;
@@ -381,11 +382,10 @@ public class DownloadUtils {
 
     /**
      * Starts fetching the item at {@code position} the way a download would, quietly into a temporary file, and
-     * returns what waits for it: the file, or null when it failed or took too long. Reads Instagram's objects on the
-     * caller's thread; call the result on a background thread.
+     * returns what waits for it. Reads Instagram's objects on the caller's thread.
      */
-    static Callable<File> viewingCopy(Context context, MediaData post, int position, DownloadMediaGroup group,
-                                      PostType hint) throws Exception {
+    static ViewingCopy viewingCopy(Context context, MediaData post, int position, DownloadMediaGroup group,
+                                   PostType hint) throws Exception {
         MediaData item = post.getMediaAt(position);
         String username = post.getUserData().getUsername();
         DownloadRequest request = buildMediaRequest(post, item, position, group.currentFilenameIndex(position),
@@ -393,41 +393,81 @@ public class DownloadUtils {
                 System.currentTimeMillis(), hint);
         request.tracker = null;
         request.quiet = true;
-        CompletableFuture<File> copy = new CompletableFuture<>();
-        File cache = context.getCacheDir();
-        request.privateTarget = new DownloadRequest.PrivateTarget() {
-            @Override
-            public File partFile() throws IOException {
-                return File.createTempFile("spookd-view-", ".part", cache);
-            }
-
-            @Override
-            public boolean exists() {
-                return false;
-            }
-
-            @Override
-            public boolean publish(File part) {
-                // False after a timeout, so the downloader deletes the late file.
-                return copy.complete(part);
-            }
-        };
+        ViewingCopy copy = new ViewingCopy(context.getCacheDir(), request::cancel);
+        request.privateTarget = copy.target();
         request.onFinished = saved -> {
-            if (!saved) copy.complete(null);
+            if (!saved) copy.file.complete(null);
         };
         enqueueDownload(context, request);
-        return () -> {
-            try {
-                return copy.get(VIEWING_COPY_TIMEOUT_MINUTES, TimeUnit.MINUTES);
-            } catch (TimeoutException e) {
-                copy.complete(null);
-                request.cancel();
-                return copy.getNow(null);
-            }
-        };
+        return copy;
     }
 
-    private static final long VIEWING_COPY_TIMEOUT_MINUTES = 3;
+    /**
+     * A temporary copy of one media for the viewer. The downloader deletes its part file once published, so the
+     * finished part is moved to a file of its own; whoever claims that file owns it, and an unclaimed one is
+     * deleted when the copy is discarded or arrives too late.
+     */
+    static final class ViewingCopy implements Callable<File> {
+        private static final long TIMEOUT_MINUTES = 3;
+
+        final CompletableFuture<File> file = new CompletableFuture<>();
+        private final AtomicBoolean claimed = new AtomicBoolean();
+        private final File cache;
+        private final Runnable cancel;
+
+        ViewingCopy(File cache, Runnable cancel) {
+            this.cache = cache;
+            this.cancel = cancel;
+        }
+
+        DownloadRequest.PrivateTarget target() {
+            return new DownloadRequest.PrivateTarget() {
+                @Override
+                public File partFile() throws IOException {
+                    return File.createTempFile("spookd-view-", ".part", cache);
+                }
+
+                @Override
+                public boolean exists() {
+                    return false;
+                }
+
+                @Override
+                public boolean publish(File part) throws IOException {
+                    File finished = File.createTempFile("spookd-view-", ".media", cache);
+                    if (!part.renameTo(finished)) {
+                        finished.delete();
+                        throw new IOException("Cannot keep " + part);
+                    }
+                    if (file.complete(finished)) return true;
+                    // Discarded or timed out meanwhile.
+                    finished.delete();
+                    return false;
+                }
+            };
+        }
+
+        /** Waits for the copy on a background thread; null when it failed, took too long or was discarded. */
+        @Override
+        public File call() throws Exception {
+            try {
+                File finished = file.get(TIMEOUT_MINUTES, TimeUnit.MINUTES);
+                return finished != null && claimed.compareAndSet(false, true) ? finished : null;
+            } catch (TimeoutException e) {
+                discard();
+                return null;
+            }
+        }
+
+        /** Stops the download and deletes the copy unless it was already claimed. Any thread. */
+        void discard() {
+            if (claimed.compareAndSet(false, true) && !file.complete(null)) {
+                File finished = file.getNow(null);
+                if (finished != null) finished.delete();
+            }
+            cancel.run();
+        }
+    }
 
     public static void downloadMedia(Context context, MediaData mediaInfo, int position, MediaType mediaType) throws Exception {
         downloadMedia(context, mediaInfo, position, position, mediaType, null);

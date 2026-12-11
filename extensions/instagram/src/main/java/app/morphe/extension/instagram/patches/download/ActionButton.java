@@ -30,7 +30,6 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.concurrent.Callable;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.MediaType;
@@ -526,9 +525,13 @@ public final class ActionButton {
     /** Shows the item full screen: photos at their largest size with pinch zoom, videos playing. */
     private static void expand(Activity activity, Target target, Runnable onClosed) throws Exception {
         boolean video = target.item.isVideo();
-        Callable<File> copy = DownloadUtils.viewingCopy(activity, target.post, target.position, target.group,
-                target.hint());
-        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), onClosed);
+        DownloadUtils.ViewingCopy copy = DownloadUtils.viewingCopy(activity, target.post, target.position,
+                target.group, target.hint());
+        // A viewer closed before the copy arrived leaves nothing behind.
+        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), () -> {
+            copy.discard();
+            onClosed.run();
+        });
     }
 
     /** Runs on the viewer's loader thread. The copy is unlinked once open, so nothing stays in the cache. */
