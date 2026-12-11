@@ -61,6 +61,7 @@ public final class VaultViewer extends Dialog {
     private static final Map<Activity, Object> pending = new WeakHashMap<>();
 
     private final Activity activity;
+    private final boolean secure;
     private final FrameLayout root;
     private volatile boolean released;
     private ViewerMedia file;
@@ -139,16 +140,16 @@ public final class VaultViewer extends Dialog {
      * shows the screen-lock notice. Runs on the main thread and never throws; {@link #close} dismisses it.
      */
     public static void showFor(Activity activity, Callable<Opened> source) {
-        present(activity, source);
+        present(activity, source, true);
     }
 
     /** {@link #showFor(Activity, Callable)} returning the shown viewer, or null when it could not be shown. */
-    private static VaultViewer present(Activity activity, Callable<Opened> source) {
+    private static VaultViewer present(Activity activity, Callable<Opened> source, boolean secure) {
         VaultViewer viewer = null;
         try {
             VaultViewer previous = shown.remove(activity);
             if (previous != null) previous.dismiss();
-            viewer = new VaultViewer(activity);
+            viewer = new VaultViewer(activity, secure);
             shown.put(activity, viewer);
             viewer.show();
             if (source == null) {
@@ -169,17 +170,17 @@ public final class VaultViewer extends Dialog {
     }
 
     /**
-     * {@link #showFor(Activity, Callable)} that runs {@code onClosed} exactly once: when the viewer is gone, when
+     * {@link #showFor(Activity, Callable)}, kept out of screenshots only when {@code secure}, that runs {@code onClosed} exactly once: when the viewer is gone, when
      * {@code activity} is destroyed first, or at once when it could not be shown. Main thread.
      */
-    public static void showFor(Activity activity, Callable<Opened> source, Runnable onClosed) {
+    public static void showFor(Activity activity, Callable<Opened> source, boolean secure, Runnable onClosed) {
         boolean[] done = {false};
         Runnable closed = () -> {
             if (done[0]) return;
             done[0] = true;
             onClosed.run();
         };
-        VaultViewer viewer = present(activity, source);
+        VaultViewer viewer = present(activity, source, secure);
         if (viewer == null) {
             closed.run();
             return;
@@ -284,10 +285,12 @@ public final class VaultViewer extends Dialog {
         }
     }
 
-    private VaultViewer(Activity activity) {
+    private VaultViewer(Activity activity, boolean secure) {
         super(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         this.activity = activity;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        this.secure = secure;
+        // Stored DM and gallery media stays out of screenshots; public posts opened from the action button do not.
+        if (secure) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         root = new FrameLayout(activity);
         root.setBackgroundColor(Color.BLACK);
         root.addView(new ProgressBar(activity), new FrameLayout.LayoutParams(
@@ -454,7 +457,7 @@ public final class VaultViewer extends Dialog {
         });
         if (video) {
             SurfaceView surface = new SurfaceView(activity);
-            surface.setSecure(true);
+            surface.setSecure(secure);
             root.addView(surface, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER));
             surface.getHolder().addCallback(new SurfaceHolder.Callback() {

@@ -690,6 +690,7 @@
     <string name="spookd_action_button_icon">Action button icon</string>
     <string name="spookd_action_button_icon_sliders">Sliders</string>
     <string name="spookd_action_button_icon_ghost">Ghost</string>
+    <string name="spookd_action_button_icon_summary">%1$s. Feed updates after restart</string>
     <string name="spookd_action_button_actions">Configure actions</string>
     <string name="spookd_action_button_actions_desc">Order, rename and hide the menu\'s sections and actions. Actions that don\'t fit a post are left out there</string>
     <string name="spookd_action_button_show_date">Show date in menu</string>

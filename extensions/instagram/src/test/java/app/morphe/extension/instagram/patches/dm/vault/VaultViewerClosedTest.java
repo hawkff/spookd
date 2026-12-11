@@ -12,6 +12,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.Activity;
 import android.content.Context;
 import android.os.Looper;
+import android.view.WindowManager;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -21,7 +22,9 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import app.morphe.extension.shared.Utils;
@@ -48,15 +51,27 @@ public final class VaultViewerClosedTest {
         // Not created, so only the viewer asks for a window manager.
         Activity activity = Robolectric.buildActivity(NoWindows.class).get();
         AtomicInteger closed = new AtomicInteger();
-        VaultViewer.showFor(activity, null, closed::incrementAndGet);
+        VaultViewer.showFor(activity, null, true, closed::incrementAndGet);
         assertEquals(1, closed.get());
+    }
+
+    @Test
+    public void onlyASecureViewerKeepsItselfOutOfScreenshots() {
+        for (boolean secure : new boolean[]{true, false}) {
+            ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup();
+            VaultViewer.showFor(host.get(), null, secure, () -> {});
+            Map<Activity, VaultViewer> shown = ReflectionHelpers.getStaticField(VaultViewer.class, "shown");
+            int flags = shown.get(host.get()).getWindow().getAttributes().flags;
+            assertEquals(secure, (flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
+            VaultViewer.close(host.get());
+        }
     }
 
     @Test
     public void destroyingTheHostClosesTheViewerOnce() {
         ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup();
         AtomicInteger closed = new AtomicInteger();
-        VaultViewer.showFor(host.get(), null, closed::incrementAndGet);
+        VaultViewer.showFor(host.get(), null, true, closed::incrementAndGet);
         assertEquals(0, closed.get());
         host.pause().stop().destroy();
         // Dialogs deliver their dismiss listener through the main looper.

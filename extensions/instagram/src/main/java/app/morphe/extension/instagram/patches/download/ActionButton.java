@@ -152,6 +152,7 @@ public final class ActionButton {
         boolean ownStory;
         boolean mentions;
         AudioMediaInterface audio;
+        boolean videoAudio;
         String audioId;
 
         Target(Surface surface, Activity activity, UserSession session, Object mediaObject, int position,
@@ -198,6 +199,8 @@ public final class ActionButton {
             } catch (Exception | LinkageError e) {
                 Logger.printException(() -> "Action button: no audio", e);
             }
+            // A Reel or video without readable audio info still has its own audio track.
+            videoAudio = audio == null && DownloadUtils.dashAudioUrl(item) != null;
             if (surface == Surface.STORY) {
                 try {
                     HashSet<UserData> people = new MediaData(mediaObject).getMentionSet();
@@ -382,7 +385,7 @@ public final class ActionButton {
             case EXTERNAL_DOWNLOADER:
                 return !direct && Pref.downloadWithExternalDownloader();
             case DOWNLOAD_AUDIO:
-                return download && target.audio != null;
+                return download && (target.audio != null || target.videoAudio);
             case OPEN_AUDIO_PAGE:
             case COPY_AUDIO_LINK:
                 return target.audioId != null && !target.audioId.isEmpty();
@@ -529,7 +532,8 @@ public final class ActionButton {
         DownloadUtils.ViewingCopy copy = DownloadUtils.viewingCopy(activity, target.post, target.position,
                 target.group, target.hint());
         // A viewer closed before the copy arrived leaves nothing behind.
-        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), () -> {
+        // Posts, Reels, stories and DM messages are not stored media, so screenshots stay allowed.
+        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), false, () -> {
             copy.discard();
             onClosed.run();
         });

@@ -68,6 +68,7 @@ import app.morphe.extension.instagram.entity.VideoVariant;
 import app.morphe.extension.instagram.entity.ImageResolution;
 import app.morphe.extension.instagram.entity.InstagramDialogBox;
 import app.morphe.extension.instagram.entity.AudioMediaInterface;
+import app.morphe.extension.instagram.entity.DashVideoData;
 import app.morphe.extension.instagram.entity.MediaInterface;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -482,7 +483,10 @@ public class DownloadUtils {
         MediaData mediaData = mediaInfo.getMediaAt(position);
         if (mediaType.equals(MediaType.AUDIO)) {
             MediaData owner = audioOwner(mediaInfo, mediaData);
-            if (owner == null) throw new IllegalStateException("The media has no audio");
+            if (owner == null) {
+                downloadDashAudio(context, mediaInfo, mediaData, position, hint);
+                return;
+            }
             AudioMediaInterface audioMedia = owner.getAudioMedia();
             String audioUrl = audioMedia.getAudioUrl();
             String fileName = DownloadFileNameFormatter.safeFilename(audioMedia.getDownloadName(), ".m4a");
@@ -516,10 +520,44 @@ public class DownloadUtils {
         }
     }
 
-    /** The media whose audio a download takes: the item's own, else its carousel post's; null for none. */
+    /** Saves a video's own audio track when it has no audio info, as an .m4a in the audio folder. */
+    private static void downloadDashAudio(Context context, MediaData post, MediaData item, int position, PostType hint)
+            throws Exception {
+        String audioUrl = dashAudioUrl(item);
+        if (audioUrl == null) throw new IllegalStateException("The media has no audio");
+        String name = post.getUserData().getUsername() + "_" + item.getMediaPkId() + "_audio";
+        DownloadRequest request = createDownloadRequest(audioUrl, Constants.DEFAULT_AUDIO_FOLDER,
+                DownloadFileNameFormatter.safeFilename(name, ".m4a"),
+                galleryItem(post, item, position, hint, GalleryItem.AUDIO));
+        request.readDashIndexes = item.getDashIndexReader(audioUrl);
+        enqueueDownload(context, request);
+    }
+
+    /**
+     * The media whose audio info a download takes: the item's own, else its carousel post's; null for none.
+     * An item whose info cannot be read is treated as having none.
+     */
     static MediaData audioOwner(MediaData post, MediaData item) throws Exception {
-        if (item != null && item.getAudioMedia() != null) return item;
+        try {
+            if (item != null && item.getAudioMedia() != null) return item;
+        } catch (Exception e) {
+            Logger.printException(() -> "Could not read the item's audio info", e);
+        }
         return post.getAudioMedia() != null ? post : null;
+    }
+
+    /** A video's DASH audio rendition, for videos without audio info; null when it has none. */
+    static String dashAudioUrl(MediaData item) {
+        try {
+            if (item == null || !item.isVideo()) return null;
+            for (DashVideoData video : item.getDashVideos()) {
+                String url = video.getAudioUrl();
+                if (url != null && !url.isEmpty()) return url;
+            }
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not read the video's audio rendition", e);
+        }
+        return null;
     }
 
     /**

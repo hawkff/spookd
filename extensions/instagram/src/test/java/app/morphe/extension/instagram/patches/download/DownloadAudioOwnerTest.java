@@ -72,6 +72,29 @@ public final class DownloadAudioOwnerTest {
     }
 
     @Test
+    public void anItemWhoseAudioCannotBeReadFallsBackToItsPost() throws Exception {
+        Media post = new Media(audio());
+        MediaData broken = new MediaData(new Object()) {
+            @Override
+            public AudioMediaInterface getAudioMedia() throws Exception {
+                throw new NoSuchMethodException("obfuscated getter");
+            }
+        };
+        assertSame(post, DownloadUtils.audioOwner(post, broken));
+    }
+
+    @Test
+    public void aPhotoHasNoOwnAudioTrack() {
+        MediaData photo = new MediaData(new Object()) {
+            @Override
+            public boolean isVideo() {
+                return false;
+            }
+        };
+        assertNull(DownloadUtils.dashAudioUrl(photo));
+    }
+
+    @Test
     public void noAudioAnywhereGivesNone() throws Exception {
         assertNull(DownloadUtils.audioOwner(new Media(null), new Media(null)));
     }

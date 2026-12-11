@@ -1954,7 +1954,8 @@ public class ScreenBuilder {
         };
         icon.setTitle(str("spookd_action_button_icon"));
         icon.setDialogTitle(icon.getTitle());
-        icon.setSummary("%s");
+        // Instagram keeps each feed row's built button; Reels and stories redraw it on their next render.
+        icon.setSummary(str("spookd_action_button_icon_summary"));
         icon.setKey(Settings.ACTION_BUTTON_ICON.key);
         icon.setDefaultValue(Settings.ACTION_BUTTON_ICON.defaultValue);
         addPreference(icon);
