@@ -188,6 +188,27 @@ public class SettingsLayoutTest {
     }
 
     @Test
+    public void actionButtonScreenAndEachOfItsControlsAreFoundBySearch() {
+        SettingsStatus.downloadMedia = true;
+        SettingsStatus.feedDownloadButton = true;
+        SettingsStatus.reelDownloadButton = true;
+        Host host = createHost();
+        Preference row = open(host, Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA)
+                .findPreference(Constants.SPOOKD_FRAGMENT_ACTION_BUTTON);
+        assertNotNull(row);
+        SettingsSearchIndex index = index(host);
+
+        PreferenceScreen screen = open(host, Constants.SPOOKD_FRAGMENT_ACTION_BUTTON);
+        String[] keys = {Settings.ACTION_BUTTON_FEED.key, Settings.ACTION_BUTTON_REELS.key,
+                Settings.ACTION_BUTTON_ICON.key, "spookd_action_button_actions", Settings.ACTION_BUTTON_SHOW_DATE.key};
+        for (String key : keys) {
+            Preference control = screen.findPreference(key);
+            assertNotNull(key, control);
+            assertFoundOn(index, control.getTitle().toString(), key, Constants.SPOOKD_FRAGMENT_ACTION_BUTTON);
+        }
+    }
+
+    @Test
     public void sectionsWithoutRowsAreNotShown() {
         Host host = createHost();
         SettingsStatus.confirmFollow = true;

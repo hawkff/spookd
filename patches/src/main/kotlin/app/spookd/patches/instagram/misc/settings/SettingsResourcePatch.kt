@@ -71,6 +71,7 @@ val settingsResourcePatch =
                     "spookd_settings_shortcut_icon.xml",
                     "spookd_settings_shortcut_foreground.xml",
                     "spookd_ghost_icon.xml",
+                    "spookd_action_ghost.xml",
                 ),
                 ResourceGroup("color", "spookd_settings_shortcut_gradient.xml"),
                 ResourceGroup(

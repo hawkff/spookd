@@ -7,6 +7,7 @@ package app.morphe.extension.instagram.settings;
 
 import static app.morphe.extension.instagram.settings.RestartPolicy.REQUIRED;
 import static app.morphe.extension.instagram.settings.RestartPolicy.NOT_REQUIRED;
+import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.download.DownloadFileNameFormatter;
 
 import java.util.Arrays;
@@ -193,6 +194,13 @@ public class Settings {
     public static final BooleanSetting REEL_DOWNLOAD_BUTTON = new BooleanSetting("reel_download_button", true, NOT_REQUIRED);
     public static final BooleanSetting STORY_DOWNLOAD_BUTTON = new BooleanSetting("story_download_button", true, NOT_REQUIRED);
     public static final BooleanSetting AUDIO_PAGE_DOWNLOAD_BUTTON = new BooleanSetting("audio_page_download_button", true, NOT_REQUIRED);
+    // "download" keeps a surface's download button; "action" puts the action button in its place.
+    public static final StringSetting ACTION_BUTTON_FEED = new StringSetting("action_button_feed", "download", NOT_REQUIRED);
+    public static final StringSetting ACTION_BUTTON_REELS = new StringSetting("action_button_reels", "download", NOT_REQUIRED);
+    public static final StringSetting ACTION_BUTTON_ICON = new StringSetting("action_button_icon", "sliders", NOT_REQUIRED);
+    // ActionMenuConfig JSON; empty for the default menu.
+    public static final StringSetting ACTION_BUTTON_ACTIONS = new StringSetting("action_button_actions", "", NOT_REQUIRED);
+    public static final BooleanSetting ACTION_BUTTON_SHOW_DATE = new BooleanSetting("action_button_show_date", true, NOT_REQUIRED);
     public static final BooleanSetting ENABLE_DIRECT_DOWNLOAD = new BooleanSetting("enable_direct_download", false, REQUIRED);
     public static final StringSetting DOWNLOAD_CONFLICT_POLICY = new StringSetting("download_conflict_policy", "rename", NOT_REQUIRED);
     public static final BooleanSetting DOWNLOAD_USERNAME_FOLDER = new BooleanSetting("download_username_folder", false, NOT_REQUIRED);
@@ -321,6 +329,9 @@ public class Settings {
             FEED_LONG_PRESS_PREVIEW.key,
             HIDE_COMMENT_GIFTS_BUTTON.key,
             STORY_POLL_VOTE_COUNTS.key,
+            ACTION_BUTTON_FEED.key,
+            ACTION_BUTTON_REELS.key,
+            Constants.SPOOKD_FRAGMENT_ACTION_BUTTON,
             "spookd_report_bug",
             "spookd_request_feature",
             "spookd_gallery_backup"

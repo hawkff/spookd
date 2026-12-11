@@ -18,6 +18,7 @@ import android.os.Build;
 import android.preference.PreferenceScreen;
 import android.preference.Preference;
 import android.preference.PreferenceCategory;
+import android.view.View;
 import java.text.NumberFormat;
 import java.util.TreeMap;
 import java.util.Map;
@@ -122,6 +123,8 @@ public class ScreenBuilder {
             buildFontSection();
         } else if (Constants.SPOOKD_FRAGMENT_GLASS_STYLE.equals(fragmentName)) {
             buildGlassStyleSection();
+        } else if (Constants.SPOOKD_FRAGMENT_ACTION_BUTTON.equals(fragmentName)) {
+            buildActionButtonSection();
         }
     }
 
@@ -1682,6 +1685,19 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.feedDownloadButton || SettingsStatus.reelDownloadButton) {
+            addPreference(
+                    helper.availableWhen(
+                            helper.buttonPreference(
+                                    str("spookd_action_button"),
+                                    str("spookd_action_button_desc"),
+                                    Constants.SPOOKD_FRAGMENT_ACTION_BUTTON
+                            ),
+                            str("spookd_enable_download"),
+                            () -> SharedPref.getBooleanPref(Settings.ENABLE_DOWNLOAD)
+                    )
+            );
+        }
         addPreference(
                 helper.switchPreference(
                         str("spookd_enable_direct_download"),
@@ -1900,6 +1916,74 @@ public class ScreenBuilder {
         addPreference(galleryLimitPreference("spookd_gallery_max_size_gb", "spookd_gallery_max_size_gb_desc",
                 Settings.GALLERY_MAX_SIZE_GB,
                 () -> Pref.galleryMaxBytes() / 1_000_000_000L));
+    }
+
+    /** Which download buttons the action button replaces, its icon and its menu. */
+    public void buildActionButtonSection() {
+        if (!SettingsStatus.feedDownloadButton && !SettingsStatus.reelDownloadButton) return;
+
+        CharSequence[] kinds = {str("spookd_action_button_kind_download"), str("spookd_action_button_kind_action")};
+        CharSequence[] kindValues = {"download", Pref.ACTION_BUTTON};
+        if (SettingsStatus.feedDownloadButton) {
+            addPreference(choicePreference("spookd_action_button_feed", Settings.ACTION_BUTTON_FEED, kinds, kindValues));
+        }
+        if (SettingsStatus.reelDownloadButton) {
+            addPreference(choicePreference("spookd_action_button_reels", Settings.ACTION_BUTTON_REELS, kinds, kindValues));
+        }
+
+        ListPref icon = new ListPref(context) {
+            @Override
+            protected void onSetInitialValue(boolean restoreValue, Object defaultValue) {
+                super.onSetInitialValue(restoreValue, defaultValue);
+                setEntries(new CharSequence[]{
+                        str("spookd_action_button_icon_sliders"), str("spookd_action_button_icon_ghost")});
+                setEntryValues(new CharSequence[]{"sliders", "ghost"});
+            }
+
+            @Override
+            protected void onBindView(View view) {
+                super.onBindView(view);
+                InstagramPreferenceStyle.bindIcon(view, "ghost".equals(getValue())
+                        ? "spookd_action_ghost" : "instagram_sliders_pano_outline_24");
+            }
+        };
+        icon.setTitle(str("spookd_action_button_icon"));
+        icon.setDialogTitle(icon.getTitle());
+        icon.setSummary("%s");
+        icon.setKey(Settings.ACTION_BUTTON_ICON.key);
+        icon.setDefaultValue(Settings.ACTION_BUTTON_ICON.defaultValue);
+        addPreference(icon);
+
+        ActionMenuEditorPreference actions = new ActionMenuEditorPreference(context);
+        actions.setTitle(str("spookd_action_button_actions"));
+        actions.setSummary(str("spookd_action_button_actions_desc"));
+        addPreference(actions);
+
+        addPreference(
+                helper.switchPreference(
+                        str("spookd_action_button_show_date"),
+                        str("spookd_action_button_show_date_desc"),
+                        Settings.ACTION_BUTTON_SHOW_DATE
+                )
+        );
+    }
+
+    private ListPref choicePreference(String titleKey, StringSetting setting, CharSequence[] entries,
+                                      CharSequence[] values) {
+        ListPref preference = new ListPref(context) {
+            @Override
+            protected void onSetInitialValue(boolean restoreValue, Object defaultValue) {
+                super.onSetInitialValue(restoreValue, defaultValue);
+                setEntries(entries);
+                setEntryValues(values);
+            }
+        };
+        preference.setTitle(str(titleKey));
+        preference.setDialogTitle(preference.getTitle());
+        preference.setSummary("%s");
+        preference.setKey(setting.key);
+        preference.setDefaultValue(setting.defaultValue);
+        return preference;
     }
 
     /** A cleanup limit whose summary shows the limit in force and that 0 turns it off, also after edits. */

@@ -67,6 +67,7 @@ public class Constants {
     public static final String SPOOKD_FRAGMENT_PLAYBACK = "spookd_frag_playback";
     public static final String SPOOKD_FRAGMENT_PATCHES = "spookd_frag_patches";
     public static final String SPOOKD_FRAGMENT_GLASS_STYLE = "spookd_frag_glass_style";
+    public static final String SPOOKD_FRAGMENT_ACTION_BUTTON = "spookd_frag_action_button";
 
     public static void load() {
         StorageUtils.setStorageAccessLauncher(ctx -> ActivityHook.launchFragment(ctx, "spookd_download_set_path"));

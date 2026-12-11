@@ -33,7 +33,7 @@ import app.morphe.extension.instagram.patches.dm.vault.ViewerMedia;
 import app.morphe.extension.shared.Utils;
 
 /** Export, share and open actions of the private gallery. */
-final class GalleryActions {
+public final class GalleryActions {
     static final String SHARE_DIR = "piko_share";
     // Folders of items returned to Instagram's picker, which imports them later on its own thread.
     static final String PICK_PREFIX = "pick-";
@@ -128,6 +128,47 @@ final class GalleryActions {
      */
     static Uri shareCopy(Context context, File dir, String name, boolean vault, long id, File file) throws Exception {
         return copy(context, dir, "", name, vault, id, file);
+    }
+
+    /**
+     * A download target that saves {@code name} as a fresh share copy, clearing earlier ones first, then offers the
+     * share sheet over {@code activity}. Its calls run on the download thread.
+     */
+    public static DownloadRequest.PrivateTarget shareTarget(Activity activity, String name) {
+        String fileName = name.replace('/', '_');
+        return new DownloadRequest.PrivateTarget() {
+            private File folder;
+
+            @Override
+            public File partFile() throws IOException {
+                folder = new File(clearShared(activity), UUID.randomUUID().toString());
+                if (!folder.mkdirs()) throw new IOException("Cannot create " + folder);
+                return new File(folder, fileName + ".part");
+            }
+
+            @Override
+            public boolean exists() {
+                return false;
+            }
+
+            @Override
+            public boolean publish(File part) throws IOException {
+                File file = new File(folder, fileName);
+                if (!part.renameTo(file)) throw new IOException("Cannot finish " + file);
+                Uri uri;
+                try {
+                    uri = shareUri(fileProviderAuthority(activity), folder.getName(), file.getName());
+                } catch (PackageManager.NameNotFoundException e) {
+                    throw new IOException(e);
+                }
+                ArrayList<Uri> uris = new ArrayList<>();
+                uris.add(uri);
+                Utils.runOnMainThread(() -> {
+                    if (!activity.isFinishing()) share(activity, uris, mimeType(fileName, null));
+                });
+                return true;
+            }
+        };
     }
 
     /** Bytes the picks in {@code dir} still hold; runs on the caller's background thread. */

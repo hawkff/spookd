@@ -42,6 +42,7 @@ import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.patches.download.gallery.DownloadHistory;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryActions;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryKind;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
@@ -156,7 +157,7 @@ public class DownloadUtils {
 
     }
 
-    private static void downloadDialogBox(Context context, MediaData mediaInfo, int position, DownloadMediaGroup group,
+    static void downloadDialogBox(Context context, MediaData mediaInfo, int position, DownloadMediaGroup group,
                                           DialogInterface.OnDismissListener onDismiss) throws Exception {
         MediaData currentMediaData = mediaInfo.getMediaAt(position);
         int filenameIndex = group.currentFilenameIndex(position);
@@ -323,7 +324,7 @@ public class DownloadUtils {
         }
     }
 
-    private static void downloadAllMedia(Context context, DownloadMediaGroup group) throws Exception {
+    static void downloadAllMedia(Context context, DownloadMediaGroup group) throws Exception {
         int total = group.size();
         List<Integer> indexes = new ArrayList<>(total);
         for (int index = 0; index < total; index++) indexes.add(index);
@@ -356,13 +357,29 @@ public class DownloadUtils {
         InstagramDownloadBatch.enqueue(context, requests);
     }
 
+    /**
+     * Fetches the item at {@code position} the way a download would, into a share copy instead of the download
+     * folder or the gallery and without a history row, then offers the share sheet.
+     */
+    static void shareMedia(Activity activity, MediaData post, int position, DownloadMediaGroup group, PostType hint)
+            throws Exception {
+        MediaData item = post.getMediaAt(position);
+        String username = post.getUserData().getUsername();
+        DownloadRequest request = buildMediaRequest(post, item, position, group.currentFilenameIndex(position),
+                MediaType.ANY, null, username + "_" + item.getDownloadFilename(MediaType.ANY), null,
+                System.currentTimeMillis(), hint);
+        request.tracker = null;
+        request.privateTarget = GalleryActions.shareTarget(activity, request.fileName);
+        enqueueDownload(activity, request);
+    }
+
     public static void downloadMedia(Context context, MediaData mediaInfo, int position, MediaType mediaType) throws Exception {
         downloadMedia(context, mediaInfo, position, position, mediaType, null);
     }
 
     /** {@code hint} is the gallery tab's post type when the type the media reads may be its fallback. */
-    private static void downloadMedia(Context context, MediaData mediaInfo, int position, int filenameIndex,
-                                      MediaType mediaType, PostType hint) throws Exception {
+    static void downloadMedia(Context context, MediaData mediaInfo, int position, int filenameIndex,
+                              MediaType mediaType, PostType hint) throws Exception {
         String username = mediaInfo.getUserData().getUsername();
         String subFolder = getSubfolderName(username);
 

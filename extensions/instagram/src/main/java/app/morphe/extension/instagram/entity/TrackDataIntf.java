@@ -45,6 +45,12 @@ public class TrackDataIntf extends Entity implements AudioMediaInterface {
         return String.valueOf(this.getValue("audio_asset_id"));
     }
 
+    @Override
+    public String getAudioId() throws Exception {
+        Object id = this.getValue("audio_asset_id");
+        return id == null ? null : String.valueOf(id);
+    }
+
     public String getSongName() throws Exception {
         return (String) this.getValue("title");
     }

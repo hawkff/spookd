@@ -62,6 +62,8 @@ public class FragmentHook {
             actionBarTitleKey = "spookd_patches_title";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_GLASS_STYLE)){
             actionBarTitleKey = "spookd_floating_tab_bar_glass_style";
+        }else if(key.equals(Constants.SPOOKD_FRAGMENT_ACTION_BUTTON)){
+            actionBarTitleKey = "spookd_action_button";
         }
 
         if(actionBarTitleKey!=null){

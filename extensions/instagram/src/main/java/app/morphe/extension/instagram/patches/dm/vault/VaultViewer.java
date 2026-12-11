@@ -13,7 +13,10 @@ import android.media.MediaDataSource;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.util.DisplayMetrics;
+import android.view.GestureDetector;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -48,6 +51,7 @@ import app.morphe.extension.shared.Utils;
 public final class VaultViewer extends Dialog {
     // Bitmaps above this many pixels are sampled down; drawing a much larger one throws.
     private static final long MAX_PIXELS = 16_000_000;
+    private static final float MAX_ZOOM = 5f;
     private static final Executor LOADER = Executors.newSingleThreadExecutor();
     private static final Map<Activity, VaultViewer> shown = new WeakHashMap<>();
     private static final Set<Activity> confirmed = Collections.newSetFromMap(new WeakHashMap<>());
@@ -307,8 +311,50 @@ public final class VaultViewer extends Dialog {
         ImageView view = new ImageView(activity);
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
         view.setImageBitmap(bitmap);
+        zoomable(view);
         root.addView(view, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Two fingers zoom the photo up to {@link #MAX_ZOOM}x, one finger pans it while zoomed, a double tap resets it. */
+    private void zoomable(ImageView view) {
+        ScaleGestureDetector pinch = new ScaleGestureDetector(activity,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override
+                    public boolean onScale(ScaleGestureDetector detector) {
+                        float scale = Math.max(1f, Math.min(MAX_ZOOM, view.getScaleX() * detector.getScaleFactor()));
+                        view.setScaleX(scale);
+                        view.setScaleY(scale);
+                        pan(view, 0, 0);
+                        return true;
+                    }
+                });
+        GestureDetector gestures = new GestureDetector(activity, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onScroll(MotionEvent down, MotionEvent move, float dx, float dy) {
+                pan(view, -dx, -dy);
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent event) {
+                view.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f);
+                return true;
+            }
+        });
+        view.setOnTouchListener((v, event) -> {
+            pinch.onTouchEvent(event);
+            if (!pinch.isInProgress()) gestures.onTouchEvent(event);
+            return true;
+        });
+    }
+
+    /** Moves the zoomed photo, keeping its edges at or beyond the screen's. */
+    private static void pan(View view, float dx, float dy) {
+        float limitX = view.getWidth() * (view.getScaleX() - 1) / 2;
+        float limitY = view.getHeight() * (view.getScaleY() - 1) / 2;
+        view.setTranslationX(Math.max(-limitX, Math.min(limitX, view.getTranslationX() + dx)));
+        view.setTranslationY(Math.max(-limitY, Math.min(limitY, view.getTranslationY() + dy)));
     }
 
     private void play(ViewerMedia vault, boolean video) {

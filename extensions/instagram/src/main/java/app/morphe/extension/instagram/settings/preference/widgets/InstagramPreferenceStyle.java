@@ -568,16 +568,19 @@ public final class InstagramPreferenceStyle {
         checkBox.setChecked(checked);
         row.addView(checkBox, new LinearLayout.LayoutParams(dp(context, 32), dp(context, 48)));
 
-        ImageView iconView = new ImageView(context);
-        UI.setThemedIcon(iconView, iconName);
-        iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
-                dp(context, 24),
-                dp(context, 24)
-        );
-        iconParams.setMarginStart(dp(context, 8));
-        iconParams.setMarginEnd(dp(context, 12));
-        row.addView(iconView, iconParams);
+        // A null icon leaves the title next to the check box.
+        if (iconName != null) {
+            ImageView iconView = new ImageView(context);
+            UI.setThemedIcon(iconView, iconName);
+            iconView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
+                    dp(context, 24),
+                    dp(context, 24)
+            );
+            iconParams.setMarginStart(dp(context, 8));
+            iconParams.setMarginEnd(dp(context, 12));
+            row.addView(iconView, iconParams);
+        }
 
         TextView titleView = new TextView(context);
         titleView.setText(title);
