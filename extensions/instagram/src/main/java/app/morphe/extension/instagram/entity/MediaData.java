@@ -299,8 +299,6 @@ public class MediaData extends Entity {
         return found;
     }
 
-    // Through the app's getter, not the dict field it caches into: that field can stay null until
-    // the getter has run once.
     private String getVideoDashManifest() throws Exception {
         return (String) modelValue("video_dash_manifest");
     }

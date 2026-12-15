@@ -39,8 +39,7 @@ public class ViewStoryMentionsPatch {
                         String fullName = userData.getFullName();
                         String username = userData.getUsername();
                         String userId = userData.getUserId();
-                        ImageUrl lowResDP = userData.getLowResProfilePicture();
-                        boolean isVerified = userData.isVerified();
+                        boolean isVerified = Boolean.TRUE.equals(userData.isVerified());
 
                         IgdsPeopleCell cell = new IgdsPeopleCell(activity);
                         View.OnClickListener openProfile = v ->
@@ -48,7 +47,12 @@ public class ViewStoryMentionsPatch {
 
                         setPrimaryText(cell, fullName, isVerified);
                         setSupportingText(cell, username);
-                        setProfileImage(cell, lowResDP, openProfile);
+                        try {
+                            ImageUrl avatar = userData.getLowResProfilePicture();
+                            if (avatar != null) setProfileImage(cell, avatar, openProfile);
+                        } catch (Exception ignored) {
+                            // A missing avatar should not hide the mention or its profile link.
+                        }
                         cell.setOnClickListener(openProfile);
                         if (username != null && !username.isEmpty()) {
                             View.OnLongClickListener copy = v -> copyUsername(username);
