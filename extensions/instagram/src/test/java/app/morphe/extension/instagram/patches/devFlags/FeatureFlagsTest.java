@@ -273,8 +273,8 @@ public class FeatureFlagsTest {
     }
 
     @Test
-    public void hideSwitchControlsInboxSuggestionsEvenWithAnOldRecommendedDelay() {
-        createHost();
+    public void on456HideSwitchControlsInboxSuggestionsEvenWithAnOldRecommendedDelay() throws Exception {
+        create456Host();
         FlagsSharedPref.setStringPref("75196::8", "3000"); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
         FlagsSharedPref.setStringPref("111509::17", "25"); // ig_search_ta_nullstate_suggestions::android_max_recent_count
         SettingsStatus.recommendedFlags = true;
