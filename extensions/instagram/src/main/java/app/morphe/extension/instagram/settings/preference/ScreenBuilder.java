@@ -36,6 +36,7 @@ import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.analyzer.AutoRefresh;
 import app.morphe.extension.instagram.patches.analyzer.ProfileAnalyzer;
+import app.morphe.extension.instagram.patches.customise.appicon.AppIcons;
 import app.morphe.extension.instagram.patches.customise.font.FontStorage;
 import app.morphe.extension.instagram.patches.download.gallery.DownloadHistory;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
@@ -1227,7 +1228,7 @@ public class ScreenBuilder {
                     )
             );
         }
-        if (SettingsStatus.changeAppIcon) {
+        if (SettingsStatus.changeAppIcon && AppIcons.isSupported(context)) {
             addPreference(new AppIconPreference(context));
         }
         if (SettingsStatus.fontSection()) {

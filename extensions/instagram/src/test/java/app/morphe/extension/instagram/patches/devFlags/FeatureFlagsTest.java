@@ -38,17 +38,21 @@ import java.util.stream.Collectors;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
+import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.Helper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
+import app.morphe.extension.instagram.utils.Pref;
 import org.json.JSONObject;
 import app.morphe.extension.shared.Utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -119,6 +123,54 @@ public class FeatureFlagsTest {
         assertFalse(choices.contains("23744::0,55416::7,76431::0"));
         choices.edit().putString(uploads, "default").commit();
         assertTrue(FlagsSharedPref.getAll().isEmpty());
+    }
+
+    // Stand in for Instagram's ID lookup, using the high word as the test flag's group ID.
+    public static class TestFlagIds {
+        public static int A00(long specifier) {
+            return (int) (specifier >>> 32);
+        }
+    }
+
+    @Test
+    public void captionCommentSheetsFollowDisableCommentsAndFocusLockExpiry() throws Exception {
+        create456Host();
+        long feed = 103882L << 32;
+        long reels = (99585L << 32) | (1L << 16);
+        FlagOverrides<Boolean> original = ReflectionHelpers.getStaticField(HookFlags.class, "boolOverrides");
+        ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", TestFlagIds.class);
+        try {
+            ReflectionHelpers.setStaticField(HookFlags.class, "boolOverrides", new FlagOverrides<Boolean>(Map.of()));
+            SettingsStatus.disableComments = false;
+            settings.edit().putBoolean(Settings.DISABLE_COMMENTS.key, true).apply();
+            assertNull(HookFlags.handleBoolFlags(feed));
+
+            SettingsStatus.disableComments = true;
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(feed));
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(reels));
+            assertNull(HookFlags.handleBoolFlags(99585L << 32)); // ig4a_reels_caption_learn_more::is_enabled_for_ads
+            assertNull(HookFlags.handleBoolFlags(86275L << 32)); // ig_android_reels_watch_and_comment::is_enabled
+
+            settings.edit().putBoolean(Settings.DISABLE_COMMENTS.key, false).apply();
+            ReflectionHelpers.setStaticField(HookFlags.class, "boolOverrides",
+                    new FlagOverrides<>(Map.of("103882::0", true)));
+            assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(feed));
+            assertNull(HookFlags.handleBoolFlags(reels));
+
+            Pref.setFocusLockFormat("2");
+            SharedPref.setBooleanPref(FocusLock.SELECTION_PREFIX + Settings.DISABLE_COMMENTS.key, true);
+            Pref.setFocusLockUntil(String.valueOf(System.currentTimeMillis() + 60_000));
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(feed));
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(reels));
+            Pref.setFocusLockUntil(String.valueOf(System.currentTimeMillis() - 1));
+            assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(feed));
+            assertNull(HookFlags.handleBoolFlags(reels));
+        } finally {
+            SettingsStatus.disableComments = false;
+            ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", null);
+            ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdMethodCache", null);
+            ReflectionHelpers.setStaticField(HookFlags.class, "boolOverrides", original);
+        }
     }
 
     @Test

@@ -44,6 +44,7 @@ public class HookFlags {
     private static final String SEARCH_SUGGESTIONS = "130063::0"; // ig_su_in_search_null_state_fbid::is_enabled
     private static final String LEGACY_SEARCH_SUGGESTIONS = "63806::0"; // ig_su_in_search_null_state::is_enabled
     private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+
     // Older catalogs also grouped the search layout and styling flags with the visibility flag.
     private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
             PROFILE_SUGGESTIONS, LEGACY_SEARCH_SUGGESTIONS, SEARCH_SUGGESTIONS, INBOX_SUGGESTIONS_DELAY,
@@ -450,19 +451,19 @@ public class HookFlags {
 
     public static Boolean handleBoolFlags(long mobileConfigSpecifier) {
         FlagOverrides<Boolean> overrides = boolOverrides;
-        if (overrides != null && overrides.isEmpty()) return null;
+        if (overrides != null && overrides.isEmpty()
+                && (!SettingsStatus.disableComments || SafeStartup.featuresOff())) return null;
         try {
-            // Sometimes I want to block all the subflags inside a universal ID.
-            // In which case I would only add the universal ID in the BOOL_MAP map.
-            // If a boolean value is found then it will return else it will check for for the usual config ID
-            int universalIdValue = universalIdCache.get(mobileConfigSpecifier, universalIdLookup);
-            if (overrides != null) return overrides.get(universalIdValue, FlagOverrides.paramId(mobileConfigSpecifier));
-            String universalId = String.valueOf(universalIdValue);
-            Boolean universalFlag = BOOL_FLAGS.getOrDefault(universalId, null);
-            if(universalFlag!=null) return universalFlag;
+            int id = universalIdCache.get(mobileConfigSpecifier, universalIdLookup);
+            int param = FlagOverrides.paramId(mobileConfigSpecifier);
+            // Feed and organic Reels caption sheets follow Focus Lock even when it expires mid-session.
+            if (((id == 103882 && param == 0) || (id == 99585 && param == 1))
+                    && Pref.hideCommentButtons() && !SafeStartup.featuresOff()) return false;
 
-            String configId = universalId + "::" + DeveloperOptionsItem.getParamId(mobileConfigSpecifier);
-            return BOOL_FLAGS.getOrDefault(configId, null);
+            if (overrides != null) return overrides.get(id, param);
+            String universalId = String.valueOf(id);
+            Boolean universalFlag = BOOL_FLAGS.get(universalId);
+            return universalFlag != null ? universalFlag : BOOL_FLAGS.get(universalId + "::" + param);
         } catch (Exception e) {
             PikoUtils.logger(e);
         }

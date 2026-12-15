@@ -12,6 +12,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
+import android.database.ContentObserver;
 import android.database.Cursor;
 import android.content.Context;
 import android.content.Intent;
@@ -54,12 +55,14 @@ import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.io.FilterInputStream;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
 import app.morphe.extension.crimera.constants.ExtensionStrings;
@@ -148,12 +151,7 @@ public class MediaDownloader {
                 && !StorageUtils.checkStoragePermissions()) {
             // Automatic requests must never open a folder picker, even if a grant was revoked while queued.
             if (batch.stream().anyMatch(request -> !request.quiet)) StorageUtils.allowStorageAccess();
-            executor.execute(() -> {
-                for (DownloadRequest request : batch) {
-                    if (request.tracker != null) request.tracker.ended(false, null,
-                            new IOException("Download folder access is missing"));
-                }
-            });
+            executor.execute(() -> failBatch(batch, new IOException("Download folder access is missing")));
             return;
         }
         executor.execute(() -> {
@@ -174,11 +172,7 @@ public class MediaDownloader {
                 PikoUtils.logger(e);
                 quiet = batch.stream().allMatch(request -> request.quiet);
                 showToast(ExtensionStrings.DOWNLOAD_ERROR + e.getMessage());
-                // Callers release per-request bookkeeping, such as pending captures, only when a request ends.
-                for (DownloadRequest request : batch) {
-                    if (request.onFinished != null) callback(() -> request.onFinished.accept(false));
-                    if (request.tracker != null) callback(() -> request.tracker.ended(false, null, e));
-                }
+                failBatch(batch, e);
                 return;
             }
             for (DownloadRequest request : batch) {
@@ -187,12 +181,24 @@ public class MediaDownloader {
         });
     }
 
-    private Set<String> directoryNames(DownloadRequest request) throws Exception {
-        Set<String> names = new HashSet<>();
-        for (Map.Entry<String, Uri> child : getChildDocuments(getTargetDirectoryUri(request)).entrySet()) {
-            if (child.getValue() == null) names.add(child.getKey());
+    private static void failBatch(List<DownloadRequest> batch, Throwable failure) {
+        for (DownloadRequest request : batch) {
+            closeCached(request.cachedMedia);
+            closeCached(request.cachedAudio);
+            if (request.onFinished != null) callback(() -> request.onFinished.accept(false));
+            if (request.tracker != null) callback(() -> request.tracker.ended(false, null, failure));
         }
-        return names;
+    }
+
+    private Set<String> directoryNames(DownloadRequest request) throws Exception {
+        return readChildren(getTargetDirectoryUri(request), (cursor, loading) -> {
+            if (loading) return null;
+            Set<String> names = new HashSet<>();
+            while (cursor.moveToNext()) {
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) names.add(cursor.getString(0));
+            }
+            return names;
+        });
     }
 
     private void runDownloadTask(DownloadRequest request, Predicate<DownloadRequest> prepare) {
@@ -372,9 +378,10 @@ public class MediaDownloader {
                     result.alreadyDownloading = true;
                     return;
                 }
-                Map<String, Uri> children = getChildDocuments(targetDirectoryUri);
-                Uri existing = request.conflictPolicy == DownloadRequest.ConflictPolicy.RENAME ? null
-                        : children.get(request.fileName);
+                // Only rename can let the provider resolve conflicts missing from a partial listing.
+                boolean rename = request.conflictPolicy == DownloadRequest.ConflictPolicy.RENAME;
+                FolderListing listing = getChildDocuments(targetDirectoryUri, request.fileName, rename);
+                Uri existing = listing.existing;
                 if (existing != null && request.conflictPolicy == DownloadRequest.ConflictPolicy.SKIP) {
                     if (!request.quiet) showToast(ExtensionStrings.DOWNLOAD_MEDIA_EXISTS);
                     return;
@@ -383,20 +390,27 @@ public class MediaDownloader {
                 if (replacing) {
                     result.document = existing;
                 } else {
-                    request.fileName = DownloadFileNames.findAvailable(request.fileName, children.keySet());
+                    // The listing may not show documents another downloader has already claimed.
+                    if (rename && !ACTIVE_DESTINATIONS.isEmpty()) {
+                        String prefix = targetDirectoryUri + "/";
+                        for (String active : ACTIVE_DESTINATIONS) {
+                            if (active.startsWith(prefix)) listing.names.add(Uri.decode(active.substring(prefix.length())));
+                        }
+                    }
+                    request.fileName = DownloadFileNames.findAvailable(request.fileName, listing.names);
                     result.document = DocumentsContract.createDocument(
                             context.getContentResolver(), targetDirectoryUri,
                             getMimeType(request.fileName), request.fileName
                     );
+                    if (result.document == null) throw new IOException("Could not create download file");
+                    if (listing.partial) request.fileName = createdFileName(result.document, request.fileName);
                 }
-                result.activeDestination = targetDirectoryUri.buildUpon().appendPath(request.fileName).build().toString();
-                ACTIVE_DESTINATIONS.add(result.activeDestination);
+                String destination = targetDirectoryUri.buildUpon().appendPath(request.fileName).build().toString();
+                if (!ACTIVE_DESTINATIONS.add(destination)) throw new IOException("Download name already in use");
+                result.activeDestination = destination;
             }
             result.started = true;
             if (request.tracker != null) request.tracker.started();
-            if (result.document == null) {
-                throw new IOException("Could not create download file");
-            }
 
             String downloadStartString = ExtensionStrings.DOWNLOAD_ONGOING + request.fileName;
             builder.setContentTitle(downloadStartString);
@@ -955,7 +969,7 @@ public class MediaDownloader {
         if (request.conflictPolicy != DownloadRequest.ConflictPolicy.SKIP) return false;
         synchronized (CREATE_DOCUMENT_LOCK) {
             Uri directory = getTargetDirectoryUri(request, false);
-            return directory != null && getChildDocuments(directory).get(request.fileName) != null;
+            return directory != null && findChild(directory, request.fileName, false) != null;
         }
     }
 
@@ -981,7 +995,7 @@ public class MediaDownloader {
         for (String folderName : request.subFolder.split("/")) {
             if (!folderName.isBlank()) {
                 parentUri = createDirectories ? getOrCreateDirectory(parentUri, folderName)
-                        : findChildDirectory(parentUri, folderName);
+                        : findChild(parentUri, folderName, true);
                 if (parentUri == null) return null;
             }
         }
@@ -990,7 +1004,7 @@ public class MediaDownloader {
     }
 
     private Uri getOrCreateDirectory(Uri parentUri, String folderName) throws Exception {
-        Uri existingDirectoryUri = findChildDirectory(parentUri, folderName);
+        Uri existingDirectoryUri = findChild(parentUri, folderName, true);
         if (existingDirectoryUri != null) {
             return existingDirectoryUri;
         }
@@ -1008,8 +1022,8 @@ public class MediaDownloader {
         return directoryUri;
     }
 
-    /** The folder's children as display name, document id and mime type, once its provider has loaded them all without an error. */
-    private Cursor queryChildren(Uri parentUri) throws IOException {
+    /** A null result while loading means that the missing rows could still change the decision. */
+    private <T> T readChildren(Uri parentUri, BiFunction<Cursor, Boolean, T> read) throws IOException {
         Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
                 parentUri, DocumentsContract.getDocumentId(parentUri)
         );
@@ -1019,43 +1033,100 @@ public class MediaDownloader {
                 DocumentsContract.Document.COLUMN_MIME_TYPE
         };
         long deadline = SystemClock.uptimeMillis() + FOLDER_LOAD_TIMEOUT_MS;
-        while (true) {
-            Cursor cursor = context.getContentResolver().query(childrenUri, projection, null, null, null);
-            if (cursor == null) throw new IOException("Could not read download folder");
-            Bundle extras = cursor.getExtras() != null ? cursor.getExtras() : Bundle.EMPTY;
-            String error = extras.getString(DocumentsContract.EXTRA_ERROR);
-            if (error == null && !extras.getBoolean(DocumentsContract.EXTRA_LOADING)) return cursor;
-            cursor.close();
-            if (error != null) throw new IOException(error);
-            if (SystemClock.uptimeMillis() > deadline) throw new IOException("Download folder is still loading");
-            SystemClock.sleep(250);
+        Cursor cursor = null;
+        try {
+            while (true) {
+                // Some providers stop loading when their last cursor closes.
+                Cursor previous = cursor;
+                cursor = context.getContentResolver().query(childrenUri, projection, null, null, null);
+                if (previous != null) previous.close();
+                if (cursor == null) throw new IOException("Could not read download folder");
+                Bundle extras = cursor.getExtras();
+                String error = extras == null ? null : extras.getString(DocumentsContract.EXTRA_ERROR);
+                if (error != null) throw new IOException(error);
+                boolean loading = extras != null && extras.getBoolean(DocumentsContract.EXTRA_LOADING);
+                T result = read.apply(cursor, loading);
+                if (!loading || result != null) return result;
+
+                long remaining = deadline - SystemClock.uptimeMillis();
+                if (remaining <= 0) throw new IOException("Download folder is still loading");
+                waitForFolderChange(cursor, remaining);
+            }
+        } finally {
+            if (cursor != null) cursor.close();
         }
     }
 
-    private Map<String, Uri> getChildDocuments(Uri parentUri) throws IOException {
-        Map<String, Uri> children = new HashMap<>();
-        try (Cursor cursor = queryChildren(parentUri)) {
+    private static void waitForFolderChange(Cursor cursor, long remaining) throws IOException {
+        CountDownLatch changed = new CountDownLatch(1);
+        ContentObserver observer = new ContentObserver(null) {
+            @Override
+            public void onChange(boolean selfChange) {
+                changed.countDown();
+            }
+        };
+        cursor.registerContentObserver(observer);
+        try {
+            // Recheck even if the provider finished before the observer was registered.
+            changed.await(Math.min(remaining, 1000), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException(e);
+        } finally {
+            cursor.unregisterContentObserver(observer);
+        }
+    }
+
+    private static final class FolderListing {
+        final Set<String> names = new HashSet<>();
+        Uri existing;
+        final boolean partial;
+
+        FolderListing(boolean partial) {
+            this.partial = partial;
+        }
+    }
+
+    private FolderListing getChildDocuments(Uri parentUri, String fileName, boolean rename) throws IOException {
+        return readChildren(parentUri, (cursor, loading) -> {
+            if (loading && !rename) return null;
+            FolderListing listing = new FolderListing(loading);
             while (cursor.moveToNext()) {
                 // Directories reserve names too, but must never be treated as downloaded media.
-                Uri document = DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2)) ? null
-                        : DocumentsContract.buildDocumentUriUsingTree(parentUri, cursor.getString(1));
-                children.put(cursor.getString(0), document);
+                String name = cursor.getString(0);
+                listing.names.add(name);
+                if (!rename && fileName.equals(name) && !DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
+                    listing.existing = DocumentsContract.buildDocumentUriUsingTree(parentUri, cursor.getString(1));
+                    break;
+                }
             }
-        }
-        return children;
+            return listing;
+        });
     }
 
-    private Uri findChildDirectory(Uri parentUri, String displayName) throws IOException {
-        try (Cursor cursor = queryChildren(parentUri)) {
+    private String createdFileName(Uri document, String requested) {
+        String[] projection = {DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+        try (Cursor cursor = context.getContentResolver().query(document, projection, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String name = cursor.getString(0);
+                if (name != null && !name.isBlank()) return name;
+            }
+        } catch (RuntimeException ignored) {
+            // The provider may permit a new file before its metadata can be queried.
+        }
+        return requested;
+    }
+
+    private Uri findChild(Uri parentUri, String displayName, boolean directory) throws IOException {
+        return readChildren(parentUri, (cursor, loading) -> {
             while (cursor.moveToNext()) {
                 if (displayName.equals(cursor.getString(0))
-                        && DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
+                        && directory == DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) {
                     return DocumentsContract.buildDocumentUriUsingTree(parentUri, cursor.getString(1));
                 }
             }
-        }
-
-        return null;
+            return null;
+        });
     }
 
     private String getMimeType(String fileName) {
