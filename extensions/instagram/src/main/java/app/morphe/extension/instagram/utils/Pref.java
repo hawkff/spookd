@@ -276,7 +276,7 @@ public class Pref {
     }
 
     public static boolean hideCommentButtons() {
-        return lockable(Settings.DISABLE_COMMENTS) && SettingsStatus.disableComments;
+        return SettingsStatus.disableComments && lockable(Settings.DISABLE_COMMENTS);
     }
 
     public static boolean limitFollowingFeed() {

@@ -8,14 +8,18 @@ package app.morphe.extension.instagram.patches.focusLock;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.text.format.DateFormat;
 
 import java.util.Date;
 
-import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
 
 /**
  * Commitment mode: once locked, the selected distraction-free protections are forced on
@@ -138,14 +142,49 @@ public class FocusLock {
 
     public static boolean lock() {
         long until = System.currentTimeMillis() + FocusLockDuration.millis();
-        return Pref.setFocusLockFormat(FORMAT) && saveLockForRestart(until);
+        return saveLockForRestart(until);
+    }
+
+    private static String previousValue(SharedPreferences prefs, String key) {
+        try {
+            return prefs.getString(key, null);
+        } catch (ClassCastException ignored) {
+            // A backup can contain a numeric timestamp instead of a string.
+            return null;
+        }
     }
 
     private static boolean saveLockForRestart(long until) {
-        // The confirmation dialog kills the process immediately on success, before apply() can finish.
-        return Pref.setFocusLockUntil(String.valueOf(until))
-                && Pref.setFocusLockUnlockRequestedAt("0")
-                && SharedPref.flush();
+        Context context = Utils.getContext();
+        if (context == null) return false;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(Constants.SPOOKD_SETTINGS, Context.MODE_PRIVATE);
+            String end = Settings.FOCUS_LOCK_UNTIL.key;
+            String request = Settings.FOCUS_LOCK_UNLOCK_REQUESTED_AT.key;
+            String format = Settings.FOCUS_LOCK_FORMAT.key;
+            SharedPreferences.Editor previous = prefs.edit()
+                    .putString(end, previousValue(prefs, end))
+                    .putString(request, previousValue(prefs, request));
+            SharedPreferences.Editor update = prefs.edit()
+                    .putString(end, String.valueOf(until))
+                    .putString(request, "0");
+            if (until != 0) {
+                previous.putString(format, previousValue(prefs, format));
+                update.putString(format, FORMAT);
+            }
+
+            // The dialog restarts immediately. A failed commit can still change the in-memory lock.
+            boolean saved = false;
+            try {
+                saved = update.commit();
+                return saved;
+            } finally {
+                if (!saved) previous.apply();
+            }
+        } catch (RuntimeException e) {
+            Logger.printException(() -> "Could not save Focus Lock", e);
+            return false;
+        }
     }
 
     public static boolean requestUnlock() {
