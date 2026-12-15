@@ -124,8 +124,9 @@ private fun micLongPressFingerprint(start: MethodReference) = Fingerprint(
     returnType = "V",
     parameters = listOf("Landroid/view/MotionEvent;"),
     filters = listOf(
-        fieldAccess(opcode = Opcode.SGET_OBJECT),
-        // The state.
+        // The listener's state holder, then the state written to it.
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT),
+        fieldAccess(opcode = Opcode.SGET_OBJECT, location = MatchAfterImmediately()),
         fieldAccess(opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),
         // The controller, through a relay.
         fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
@@ -294,7 +295,7 @@ val sendAudioAsVoicePatch = patch(
             .map { (it as ReferenceInstruction).reference as MethodReference }
         // The send reads the thread's id from the controller's thread field.
         val threadField = controllerFields.singleOrNull { field ->
-            !field.type.startsWith("Ljava/") && sendCalls.any { call ->
+            field.type.startsWith("L") && !field.type.startsWith("Ljava/") && sendCalls.any { call ->
                 call.returnType == STRING_CLASS && call.parameterTypes.map { it.toString() } == listOf(field.type)
             }
         } ?: throw PatchException("Expected one thread field in $controller")
@@ -387,25 +388,29 @@ val sendAudioAsVoicePatch = patch(
 
         micLongPressFingerprint(start).let {
             val method = it.method
-            val stateField = it.instructionMatches[1].instruction.getReference<FieldReference>()!!
-            val relayField = it.instructionMatches[2].instruction.getReference<FieldReference>()!!
-            val controllerField = it.instructionMatches[3].instruction.getReference<FieldReference>()!!
+            val stateHolder = it.instructionMatches[0].fieldReference
+            val stateField = it.instructionMatches[2].fieldReference
+            val relayField = it.instructionMatches[3].fieldReference
+            val controllerField = it.instructionMatches[4].fieldReference
             val ignoredState = voiceRecordingStateFingerprint("RECOVERING_FROM_FAILURE").instructionMatches[1]
                 .instruction.getReference<FieldReference>()!!
             val idleState = voiceRecordingStateFingerprint("IDLE").instructionMatches[1]
                 .instruction.getReference<FieldReference>()!!
-            if (stateField.definingClass != method.definingClass || relayField.definingClass != method.definingClass ||
-                controllerField.definingClass != relayField.type || controllerField.type != controller
+            if (stateHolder.definingClass != method.definingClass || stateField.definingClass != stateHolder.type ||
+                relayField.definingClass != method.definingClass || controllerField.definingClass != relayField.type ||
+                controllerField.type != controller
             ) {
-                throw PatchException("Unexpected fields in the mic's long press: $stateField, $relayField, $controllerField")
+                throw PatchException("Unexpected fields in the mic's long press: $stateHolder, $stateField, $relayField, $controllerField")
             }
             if (ignoredState.type != stateField.type || idleState.type != stateField.type) {
                 throw PatchException("$ignoredState or $idleState is not a state of $stateField")
             }
 
             // Once the sheet closes, the mic leaves the ignored state unless it is still held down.
-            val listenerField = classDefBy(controller).instanceFields.singleOrNull { field -> field.type == method.definingClass }
+            val listener = classDefBy(method.definingClass)
+            val listenerField = controllerFields.singleOrNull { it.type in listener.interfaces }
                 ?: throw PatchException("Expected one mic listener field in $controller")
+            requirePublic("$listenerField", listenerField.accessFlags)
             val micView = micViewBindFingerprint(method.definingClass).instructionMatches
             val viewsField = micView[0].instruction.getReference<FieldReference>()!!
             val viewField = micView[1].instruction.getReference<FieldReference>()!!
@@ -414,11 +419,15 @@ val sendAudioAsVoicePatch = patch(
             }
             replaceStub(
                 "restoreMic",
-                3,
+                4,
                 """
                 check-cast p0, $controller
-                iget-object p0, p0, $controller->${listenerField.name}:${listenerField.type}
-                iget-object v0, p0, $stateField
+                iget-object p0, p0, $listenerField
+                instance-of v0, p0, ${listener.type}
+                if-eqz v0, :spookd_mic_done
+                check-cast p0, ${listener.type}
+                iget-object v2, p0, $stateHolder
+                iget-object v0, v2, $stateField
                 sget-object v1, $ignoredState
                 if-ne v0, v1, :spookd_mic_done
                 iget-object v0, p0, $viewsField
@@ -429,13 +438,13 @@ val sendAudioAsVoicePatch = patch(
                 if-nez v0, :spookd_mic_done
                 :spookd_mic_idle
                 sget-object v1, $idleState
-                iput-object v1, p0, $stateField
+                iput-object v1, v2, $stateField
                 :spookd_mic_done
                 return-void
                 """,
             )
-            // p0 and the event take two registers; the hook needs one more.
-            if (method.implementation!!.registerCount < 3) throw PatchException("No free register in $method")
+            // Keep p0 and the event intact when falling through to the native long press.
+            if (method.implementation!!.registerCount < 4) throw PatchException("Expected two free registers in $method")
 
             // Its release ignores the recovering state, so neither hold-to-record nor tap-to-record starts.
             method.addInstructions(
@@ -446,8 +455,9 @@ val sendAudioAsVoicePatch = patch(
                 invoke-static {v0}, $EXTENSION_CLASS->onMicLongPress(Ljava/lang/Object;)Z
                 move-result v0
                 if-eqz v0, :spookd_voice_record
+                iget-object v1, p0, $stateHolder
                 sget-object v0, $ignoredState
-                iput-object v0, p0, $stateField
+                iput-object v0, v1, $stateField
                 return-void
                 """.trimIndent(),
                 ExternalLabel("spookd_voice_record", method.getInstruction(0)),

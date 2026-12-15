@@ -79,6 +79,8 @@ val profileAnalyzerPatch =
             val following = listRequest(FollowingListRequestFingerprint.originalMethod)
             val converter = FollowListConverterFingerprint.originalMethod
             if (followers.converterType != converter.definingClass || following.converterType != converter.definingClass ||
+                followers.converterInit != following.converterInit ||
+                following.converterInit.parameterTypes.first().toString() != following.callerType ||
                 followers.converterKind == following.converterKind ||
                 followers.taskFactory != following.taskFactory || followers.operationFactory != following.operationFactory
             ) {
@@ -101,7 +103,7 @@ val profileAnalyzerPatch =
             val holderConstructors = holder.methods.filter { it.name == "<init>" }
             val holderInit = when {
                 holderConstructors.any { it.parameterTypes.isEmpty() } -> "$holderType-><init>()V"
-                // The app allocates a holder without constructors this way (0C6Z.smali:7935-7937).
+                // The app calls Object's constructor directly when its holder has none.
                 holderConstructors.isEmpty() && holder.superclass == "Ljava/lang/Object;" ->
                     "Ljava/lang/Object;-><init>()V"
                 else -> throw PatchException("The follow list request holder has no constructor without arguments")

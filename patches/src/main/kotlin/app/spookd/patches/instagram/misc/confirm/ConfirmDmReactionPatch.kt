@@ -23,7 +23,7 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val STRING = "Ljava/lang/String;"
-private const val MESSAGE_TYPE = "LX/03VY;"
+private const val MESSAGE_TYPE = "LX/06nQ;"
 private const val VIEW = "Landroid/view/View;"
 private const val FRAGMENT = "Landroidx/fragment/app/Fragment;"
 private const val THREAD_KEY = "Lcom/instagram/model/direct/DirectThreadKey;"
@@ -70,7 +70,7 @@ val confirmDmReactionPatch =
             binding.addInstructions(
                 0,
                 """
-                iget-object v3, p0, $owner->A01:LX/06y6;
+                iget-object v3, p0, $owner->A01:LX/08Uk;
                 invoke-virtual {v3}, $FRAGMENT->isResumed()Z
                 move-result v4
                 if-eqz v4, :stale
@@ -84,24 +84,24 @@ val confirmDmReactionPatch =
                 move-result v4
                 if-eqz v4, :stale
                 iget-object v1, p0, $owner->A02:$USER_SESSION_CLASS
-                invoke-virtual {v3}, LX/06y6;->getSession()LX/01xj;
+                invoke-virtual {v3}, LX/08Uk;->getSession()LX/05jX;
                 move-result-object v3
                 if-ne v1, v3, :stale
                 invoke-virtual {v1}, $USER_SESSION_CLASS->hasEnded()Z
                 move-result v4
                 if-nez v4, :stale
-                iget-object v4, p0, $owner->A07:LX/0Wkl;
-                invoke-static {v4}, LX/0C3B;->A0V(LX/0Wkl;)LX/05Ew;
+                iget-object v4, p0, $owner->A07:LX/0pwf;
+                invoke-static {v4}, LX/01Fo;->A04(LX/0pwf;)LX/05XE;
                 move-result-object v3
-                invoke-virtual {v3}, LX/05Ew;->Bbz()$THREAD_KEY
+                invoke-virtual {v3}, LX/05XE;->BBS()$THREAD_KEY
                 move-result-object v2
                 if-eqz v2, :stale
-                invoke-static {p1, v4}, LX/0C3D;->A0P(${STRING}LX/0Wkl;)LX/05NJ;
+                invoke-static {p1, v4}, LX/01Fo;->A03(${STRING}LX/0pwf;)LX/06Gw;
                 move-result-object v4
                 if-eqz v4, :stale
                 invoke-virtual {v2}, $THREAD_KEY->A00()$STRING
                 move-result-object v2
-                iget-object v3, p0, $owner->A01:LX/06y6;
+                iget-object v3, p0, $owner->A01:LX/08Uk;
                 invoke-virtual {v3}, $FRAGMENT->getActivity()Landroidx/fragment/app/FragmentActivity;
                 move-result-object v3
                 if-eqz v3, :stale

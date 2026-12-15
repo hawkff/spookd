@@ -41,7 +41,7 @@ private object PresenceLabelFingerprint : Fingerprint(
         opcode(Opcode.CHECK_CAST, location = MatchAfterImmediately()),
         // Last activity time in milliseconds.
         fieldAccess(type = "J", opcode = Opcode.IGET_WIDE, location = MatchAfterImmediately()),
-        literal(0x7f1100b1L), // direct_digest_is_active_x_mins_ago
+        literal(0x7f1100bfL), // direct_digest_is_active_x_mins_ago
         methodCall(smali = "Landroid/content/res/Resources;->getQuantityString(II[Ljava/lang/Object;)Ljava/lang/String;"),
     ),
 )

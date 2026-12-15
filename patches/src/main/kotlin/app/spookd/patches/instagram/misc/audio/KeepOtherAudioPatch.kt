@@ -53,7 +53,7 @@ private object AudioFocusRequestFingerprint : Fingerprint(
 
 // The helper subclass shared by an account's players, which hands focus from one player to the next.
 private object SharedAudioFocusReleaseFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
     returnType = "V",
     parameters = listOf(FOCUS_LISTENER, "L", "Z"),
     filters = listOf(literal(36333902906095646L)),
@@ -62,16 +62,16 @@ private object SharedAudioFocusReleaseFingerprint : Fingerprint(
 // Its request, which remembers the player before it asks the helper for focus.
 private object SharedAudioFocusRequestFingerprint : Fingerprint(
     classFingerprint = SharedAudioFocusReleaseFingerprint,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
     returnType = "V",
-    parameters = listOf(FOCUS_LISTENER, "Ljava/lang/Integer;"),
+    parameters = listOf(FOCUS_LISTENER, "L", "L", "Ljava/lang/Integer;"),
     filters = listOf(methodCall(smali = "$FOCUS_LISTENER->onAudioFocusChange(I)V")),
 )
 
 private const val AUDIO_FOCUS_REQUEST = "Landroid/media/AudioFocusRequest;"
 private const val AUDIO_MANAGER = "Landroid/media/AudioManager;"
 private const val REQUEST_FOCUS = "$AUDIO_MANAGER->requestAudioFocus($AUDIO_FOCUS_REQUEST)I"
-private const val SOUND_STATE = "LX/03ih;"
+private const val SOUND_STATE = "LX/03he;"
 
 // The foreground observer first resets a stale choice, then checks whether to unmute for other media.
 private object SoundOnForOtherMediaFingerprint : Fingerprint(
@@ -198,7 +198,9 @@ val keepOtherAudioPatch =
         execute {
             val helper = AudioFocusRequestFingerprint.classDef
             val sharedRequest = SharedAudioFocusRequestFingerprint.method
-            if (SharedAudioFocusRequestFingerprint.classDef.superclass != helper.type) {
+            if (SharedAudioFocusRequestFingerprint.classDef.superclass != helper.type ||
+                sharedRequest.parameterTypes[2].toString() != sharedRequest.definingClass
+            ) {
                 throw PatchException("Unexpected shared audio focus helper")
             }
             // The helper's entry for a player, which goes on to the request.

@@ -25,10 +25,10 @@ internal fun installCapturedAccountActionHooks() {
         it.name == "currentSession" && AccessFlags.STATIC.isSet(it.accessFlags) &&
             it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/Object;"
     }.installAccountBridge(1, """
-        invoke-static {}, LX/02aY;->A00()LX/02aX;
+        invoke-static {}, LX/02A9;->A00()LX/02A7;
         move-result-object v0
-        invoke-virtual {v0}, LX/02aX;->A07()$USER_SESSION_CLASS
-        move-result-object v0
+        iget-object v0, v0, LX/02A7;->A06:Lcom/instagram/service/session/UserSessionManager;
+        iget-object v0, v0, Lcom/instagram/service/session/UserSessionManager;->A04:$USER_SESSION_CLASS
         return-object v0
     """)
     owner.methods.single {

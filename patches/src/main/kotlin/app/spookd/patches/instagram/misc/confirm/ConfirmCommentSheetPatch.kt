@@ -23,7 +23,7 @@ private object CommentSheetSendFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(
         "Landroidx/fragment/app/FragmentActivity;", "L", "L", "L", "Lcom/instagram/common/gallery/Medium;",
-        USER_SESSION_CLASS, "L", "L", "L", "L", STRING, STRING, STRING, "Z",
+        USER_SESSION_CLASS, "L", "L", "L", STRING, STRING, STRING, "Z",
     ),
     filters = listOf(
         string("\\n{2,}"),
@@ -46,9 +46,9 @@ val confirmCommentSheetPatch =
             val added = method.addConfirmGate(
                 4,
                 """
-                filled-new-array/range {p0 .. p12}, [Ljava/lang/Object;
+                filled-new-array/range {p0 .. p11}, [Ljava/lang/Object;
                 move-result-object v0
-                move/from16 v1, p13
+                move/from16 v1, p12
                 const-class v2, ${method.definingClass}
                 const-string v3, "${method.name}"
                 invoke-static {v0, v1, v2, v3}, $ACTION_CONFIRM->allowCommentSend([Ljava/lang/Object;ZLjava/lang/Class;$STRING)Z

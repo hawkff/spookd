@@ -91,7 +91,8 @@ private fun hookStoryToolbarBinder() {
     val store = instructions.getOrNull(storeIndex)
     val containerField = store?.getReference<FieldReference>()
     if (store?.opcode != Opcode.IPUT_OBJECT || store.registersUsed.firstOrNull() != containerRegister ||
-        containerField?.definingClass != holder.originalClassDef.type || containerField.type != VIEW_DESCRIPTOR
+        containerField == null || containerField.definingClass != holder.originalClassDef.type ||
+        containerField.type != VIEW_DESCRIPTOR
     ) throw PatchException("Unexpected story buttons container field in ${holder.originalMethod}")
 
     val mediaGetters = classDefBy(REEL_ITEM_DESCRIPTOR).methods.filter {

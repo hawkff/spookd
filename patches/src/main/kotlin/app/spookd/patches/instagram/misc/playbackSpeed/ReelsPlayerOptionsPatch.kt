@@ -208,7 +208,7 @@ private fun guardAutomaticSoundOn(store: String): MethodReference {
         filters = listOf(methodCall(smali = setter.toString())),
     ).matchAll(1..1).single()
     val automaticReelsSound = Fingerprint(
-        returnType = "Z", parameters = listOf(USER_SESSION, "Ljava/lang/Boolean;", "Ljava/lang/Boolean;", "I", "Z", "Z"),
+        returnType = "Z", parameters = listOf(USER_SESSION, "Ljava/lang/Boolean;", "Ljava/lang/Boolean;", "I", "Z", "Z", "Z"),
         filters = listOf(methodCall(smali = setter.toString())),
     ).matchAll(1..1).single()
     for (write in listOf(foreground, timer, automaticReelsSound)) {
@@ -296,12 +296,14 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
             code[actualPause].registersUsed == listOf(tapItem, navigator) &&
             code[previewPause].registersUsed == listOf(tapItem, navigator) &&
             pauseGate == code[audioRead - 3].getReference<MethodReference>() &&
-            pauseGate.parameters() == listOf(item, code[actualAction + 3].getReference<FieldReference>()!!.definingClass,
+            pauseGate.parameters() == listOf(item, code[actualAction + 2].getReference<FieldReference>()!!.definingClass,
                 controllerField.definingClass, "Z") &&
             code[actualPause + 3].opcode == Opcode.INVOKE_STATIC && code[actualGate].opcode == Opcode.IF_EQZ &&
             code[actualPause + 4].opcode == Opcode.MOVE_RESULT && code[actualPause + 4].registersUsed.single() == scratch &&
-            code[actualAction].opcode == Opcode.CONST_16 && tapNavigator == navigator &&
-            code[actualAction + 3].opcode == Opcode.IGET_OBJECT && code[actualAction + 3].registersUsed == listOf(scratch, state) &&
+            code[actualAction].opcode == Opcode.INVOKE_STATIC_RANGE &&
+            code[actualAction].getReference<MethodReference>()?.toString() == "LX/000H;->A1C(I)Z" &&
+            code[actualAction + 1].opcode == Opcode.MOVE_RESULT && tapNavigator == navigator &&
+            code[actualAction + 2].opcode == Opcode.IGET_OBJECT && code[actualAction + 2].registersUsed == listOf(scratch, state) &&
             setOf(tapItem, state, navigator, scratch).size == 4 &&
             listOf(tapItem, navigator, scratch, previewScratch, pendingScratch, focusController).all { it in 0..15 } &&
             listOf(pendingRead, audioRead, focusCheck, actualAction).all { code[it].location.labels.isEmpty() } &&

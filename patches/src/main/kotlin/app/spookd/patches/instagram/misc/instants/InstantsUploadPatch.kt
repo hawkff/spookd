@@ -33,7 +33,7 @@ private const val INSTANTS_UPLOAD_DESCRIPTOR = "$INSTANTS_DESCRIPTOR/upload/Inst
 private const val CAPTURED_FRAME_CLASS =
     "Lcom/instagram/quicksnap/camera/ui/QuickSnapCameraShutterButtonComponent\$processCapturedFrame\$1\$job\$1\$1;"
 private const val FUNCTION1 = "Lkotlin/jvm/functions/Function1;"
-private const val FILE_HANDLER = "LX/0yfg;"
+private const val FILE_HANDLER = "LX/0rzp;"
 private const val COVER = "Lcom/instagram/quicksnap/camera/ui/QuickSnapCoverFrameLayout;"
 
 /** The Instants camera's setup once its camera is ready: it builds the shutter, then tags the preview view. */
@@ -210,13 +210,13 @@ val sendMediaAsInstantsPatch =
                 return v0
             """)
 
-            // Read the same current state as 0yfg's File arm, including its nullable width fallback.
+            // Read the same current state as the File callback, including its nullable width fallback.
             replaceUploadStub("readVideoCropNative", 5, """
                 check-cast p0, $shutterType
                 iget-object p0, p0, $videoField
                 check-cast p0, $FILE_HANDLER
                 iget-object v0, p0, $FILE_HANDLER->A03:Ljava/lang/Object;
-                invoke-static { v0 }, LX/0020;->A0P(Ljava/lang/Object;)Ljava/lang/Object;
+                invoke-static { v0 }, LX/0633;->A01(Ljava/lang/Object;)Ljava/lang/Object;
                 move-result-object v0
                 check-cast v0, Ljava/lang/Number;
                 if-eqz v0, :display_width
@@ -226,15 +226,16 @@ val sendMediaAsInstantsPatch =
                 :display_width
                 iget-object v0, p0, $FILE_HANDLER->A01:Ljava/lang/Object;
                 check-cast v0, Landroid/content/Context;
-                invoke-static { v0 }, LX/0BRB;->A08(Landroid/content/Context;)I
+                invoke-static { v0 }, LX/0C2a;->A06(Landroid/content/Context;)I
                 move-result v0
                 :margin
                 iget-object v1, p0, $FILE_HANDLER->A02:Ljava/lang/Object;
-                check-cast v1, LX/0331;
-                invoke-static { v1 }, LX/0D6F;->A0O(LX/0331;)I
+                check-cast v1, LX/0633;
+                invoke-static { v1 }, LX/0BE8;->A0l(LX/0633;)I
                 move-result v1
                 iget-object v2, p0, $FILE_HANDLER->A04:Ljava/lang/Object;
-                invoke-static { v2 }, LX/0D8c;->A05(Ljava/lang/Object;)F
+                check-cast v2, LX/0633;
+                invoke-static { v2 }, LX/0BE8;->A00(LX/0633;)F
                 move-result v2
                 int-to-float v0, v0
                 int-to-float v1, v1

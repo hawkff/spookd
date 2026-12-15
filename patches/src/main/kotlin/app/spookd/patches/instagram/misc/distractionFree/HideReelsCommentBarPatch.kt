@@ -47,7 +47,7 @@ private object NativeCommentBarFingerprint : Fingerprint(
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         fieldAccess(definingClass = "this", type = VIEW, opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),
         resourceLiteral(ResourceType.ID, "clips_viewer_cta_button_stub"),
-        methodCall(name = "Hao", parameters = listOf("L"), returnType = "V", opcode = Opcode.INVOKE_INTERFACE),
+        methodCall(smali = "LX/0LlQ;->HUm(LX/036H;)V", opcode = Opcode.INVOKE_INTERFACE),
         opcode(Opcode.RETURN_VOID),
     ),
 )

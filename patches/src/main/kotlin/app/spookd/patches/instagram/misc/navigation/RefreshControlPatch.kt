@@ -64,9 +64,9 @@ private object ReelsTabScrollToTopFingerprint : Fingerprint(
         methodCall(smali = "Ljava/lang/Boolean;->booleanValue()Z"),
         opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
         opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
-        fieldAccess(definingClass = "LX/0A4I;", name = "A0C", type = "Lkotlin/jvm/functions/Function0;",
+        fieldAccess(definingClass = "LX/0Aby;", name = "A0F", type = "Lkotlin/jvm/functions/Function0;",
             opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
-        methodCall(smali = "LX/0A4H;->A02(Z)Z"),
+        methodCall(smali = "LX/0Abx;->A02(Z)Z"),
     ),
 )
 

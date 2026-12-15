@@ -34,9 +34,9 @@ private object FeedCaptionLayoutBindFingerprint : Fingerprint(
     filters = listOf(
         string("row_feed_comment_textview_layout"),
         methodCall(
-            definingClass = "LX/01Vk;",
+            definingClass = "LX/04Kc;",
             name = "<init>",
-            parameters = listOf("Landroid/text/Layout;", "LX/00iT;", "Ljava/lang/Integer;"),
+            parameters = listOf("Landroid/text/Layout;", "LX/06hK;", "Ljava/lang/Integer;"),
             opcode = Opcode.INVOKE_DIRECT,
         ),
     ),
@@ -71,37 +71,38 @@ internal val feedCaptionTapSpansPatch = patch {
             stub.accessFlags, stub.annotations, stub.hiddenApiRestrictions,
             ImmutableMethodImplementation(2, emptyList(), emptyList(), emptyList()),
         ))
-        // 09jh's other constructor (tag 1) is the separately appended More/translation suffix.
+        // Only tag 2 carries the caption. Tag 3 is the More/translation suffix.
         captionMedia.addInstructions(
             0,
             """
-            instance-of v0, p0, LX/01Hl;
+            instance-of v0, p0, LX/06x3;
             if-eqz v0, :full_caption
-            check-cast p0, LX/01Hl;
-            iget-object p0, p0, LX/01Hl;->A00:LX/00x0;
+            check-cast p0, LX/06x3;
+            iget-object p0, p0, LX/06x3;->A00:LX/02h2;
             goto :media
             :full_caption
-            instance-of v0, p0, LX/054c;
+            instance-of v0, p0, LX/08O6;
             if-eqz v0, :alternate_full_caption
-            check-cast p0, LX/054c;
-            iget-object p0, p0, LX/054c;->A00:$MEDIA_CLASS_NAME
+            check-cast p0, LX/08O6;
+            iget-object p0, p0, LX/08O6;->A00:$MEDIA_CLASS_NAME
             return-object p0
             :alternate_full_caption
-            instance-of v0, p0, LX/06Bf;
+            instance-of v0, p0, LX/07h0;
             if-eqz v0, :tagged_span
-            check-cast p0, LX/06Bf;
-            iget-object p0, p0, LX/06Bf;->A00:$MEDIA_CLASS_NAME
+            check-cast p0, LX/07h0;
+            iget-object p0, p0, LX/07h0;->A00:$MEDIA_CLASS_NAME
             return-object p0
             :tagged_span
-            instance-of v0, p0, LX/09jh;
+            instance-of v0, p0, LX/0Jhv;
             if-eqz v0, :not_caption
-            check-cast p0, LX/09jh;
-            iget v0, p0, LX/09jh;->${'$'}t:I
+            check-cast p0, LX/0Jhv;
+            iget v0, p0, LX/0Jhv;->${'$'}t:I
+            add-int/lit8 v0, v0, -0x2
             if-nez v0, :not_caption
-            iget-object p0, p0, LX/09jh;->A00:Ljava/lang/Object;
-            check-cast p0, LX/00x0;
+            iget-object p0, p0, LX/0Jhv;->A00:Ljava/lang/Object;
+            check-cast p0, LX/02h2;
             :media
-            iget-object p0, p0, LX/00x0;->A03:$MEDIA_CLASS_NAME
+            iget-object p0, p0, LX/02h2;->A02:$MEDIA_CLASS_NAME
             return-object p0
             :not_caption
             const/4 v0, 0x0

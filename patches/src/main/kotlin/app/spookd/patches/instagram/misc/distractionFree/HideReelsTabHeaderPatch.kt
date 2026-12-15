@@ -25,7 +25,7 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val CLIPS_VIEWER_ACTION_BAR = "Linstagram/features/clips/viewer/actionbar/ClipsViewerActionBar;"
-private const val HEADER_MODEL = "LX/0AL8;"
+private const val HEADER_MODEL = "LX/0BB5;"
 
 // Binds the Reels header to its viewer's model, which names the surface the viewer was opened from.
 private object ReelsHeaderBindFingerprint : Fingerprint(
@@ -48,7 +48,7 @@ val hideReelsTabHeaderPatch =
         dependsOn(settingsPatch)
 
         execute {
-            ReelsHeaderBindFingerprint.let {
+            ReelsHeaderBindFingerprint.matchAll(1..1).single().let {
                 val header = it.instructionMatches[0].getInstruction<TwoRegisterInstruction>().registerB
                 val sourceRead = it.instructionMatches[1]
                 val source = sourceRead.getInstruction<TwoRegisterInstruction>().registerA

@@ -23,7 +23,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 
 // Whether Instagram's Reels PiP experiment (the version that remembers the choice) is on for the account.
 private object ReelsPipAvailableFingerprint : Fingerprint(
-    definingClass = "LX/076m;",
+    definingClass = "LX/07XT;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf(USER_SESSION_CLASS, "Z"),
@@ -32,7 +32,7 @@ private object ReelsPipAvailableFingerprint : Fingerprint(
 
 // The user's stored Reels PiP choice, off until turned on in Instagram's Reels menu.
 private object ReelsPipChosenFingerprint : Fingerprint(
-    definingClass = "LX/0ATr;",
+    definingClass = "LX/0Bbj;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf(USER_SESSION_CLASS, "Z"),

@@ -6,10 +6,12 @@
 
 package app.spookd.patches.instagram.misc.distractionFree
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.hookFlags.hookFlagsPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
+import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.addFlags
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
@@ -31,8 +33,23 @@ import com.android.tools.smali.dexlib2.Opcode
 private object RecommendOnFacebookUpsellFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
-    parameters = listOf("Lcom/instagram/common/session/UserSession;"),
+    parameters = listOf(USER_SESSION_CLASS),
     strings = listOf("PREFERENCE_REELS_RECOMMEND_ON_FACEBOOK_SHOULD_SHOW_CONSUMPTION_UPSELL"),
+)
+
+// 458 removed the consumption upsell from the selector, including its session-only eligibility check.
+private object ReelsSelectorWithoutUpsellFingerprint : Fingerprint(
+    definingClass = "LX/0DIj;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    parameters = listOf(USER_SESSION_CLASS, MEDIA_CLASS_NAME, "LX/0DIj;", "LX/0DIx;", "Ljava/lang/Integer;"),
+    returnType = "LX/0bb6;",
+    filters = listOf(
+        methodCall(smali = "LX/0DJ1;->A01($MEDIA_CLASS_NAME)Z"),
+        methodCall(smali = "LX/0DV1;-><init>($USER_SESSION_CLASS${MEDIA_CLASS_NAME}Ljava/lang/Integer;ZZZZ)V"),
+    ),
+    custom = { _, owner ->
+        owner.methods.none { it.returnType == "Z" && it.parameterTypes.singleOrNull()?.toString() == USER_SESSION_CLASS }
+    },
 )
 
 // Accounts Center prompts (logout, story viewers, after sharing, profile photo): content per entry point.
@@ -79,11 +96,17 @@ val hideMetaPromotionsPatch =
         dependsOn(settingsPatch, hookFlagsPatch)
 
         execute {
-            RecommendOnFacebookUpsellFingerprint.matchAll(1..1).single().method.returnFalseWhileHidingMetaPromotions()
+            val upsell = RecommendOnFacebookUpsellFingerprint.matchAll(0..1).singleOrNull()
+            if (upsell != null) {
+                upsell.method.returnFalseWhileHidingMetaPromotions()
+            } else {
+                ReelsSelectorWithoutUpsellFingerprint.matchAll(1..1)
+            }
 
             val store = AccountsCenterUpsellContentFingerprint.matchAll(1..1).single().method.definingClass
-            // Two identical getters read the same eligibility map.
-            accountsCenterUpsellEligibleFingerprint(store).matchAll(2..2).forEach {
+            val getters = accountsCenterUpsellEligibleFingerprint(store).matchAll(2..2)
+            require(getters.map { it.instructionMatches[1].fieldReference }.distinct().size == 1)
+            getters.forEach {
                 it.method.returnFalseWhileHidingMetaPromotions()
             }
 

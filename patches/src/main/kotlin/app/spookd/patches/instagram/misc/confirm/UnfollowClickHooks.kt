@@ -28,19 +28,19 @@ import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
-private const val BUTTON = "LX/04Hj;"
-private const val CLICK = "LX/02Xh;"
-private const val MODEL = "LX/02Xe;"
-private const val STATUS = "LX/02ea;"
-private const val PRIVACY = "LX/02eb;"
-private const val RELATIONSHIP = "LX/0GL0;"
+private const val BUTTON = "LX/06Xg;"
+private const val CLICK = "LX/06Yd;"
+private const val MODEL = "LX/06Ya;"
+private const val STATUS = "LX/05lR;"
+private const val PRIVACY = "LX/02df;"
+private const val RELATIONSHIP = "LX/0Kdc;"
 private const val STRING = "Ljava/lang/String;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val UNFOLLOW_CLICK = "$PATCHES_DESCRIPTOR/confirm/UnfollowClick;"
-private const val STOCK_ACTION = "$BUTTON->A03(LX/0M0b;$USER_SESSION_CLASS$BUTTON$MODEL)V"
+private const val STOCK_ACTION = "$BUTTON->A03(LX/03E8;$USER_SESSION_CLASS$BUTTON$MODEL)V"
 private const val NATIVE_RELATIONSHIP = "$BUTTON->A00($STATUS$USER_SESSION_CLASS$MODEL)$RELATIONSHIP"
-private const val SELECTOR = "LX/04WI;"
-private const val FOLLOW_ACTION = "LX/0GLt;"
+private const val SELECTOR = "LX/05MC;"
+private const val FOLLOW_ACTION = "LX/0I37;"
 
 internal fun installUnfollowClickHooks() {
     installCapturedAccountActionHooks()
@@ -49,9 +49,9 @@ internal fun installUnfollowClickHooks() {
         helper.methods.single { it.name == name }.installAccountBridge(locals, code)
     bridge("target", 2, """
         check-cast p0, $MODEL
-        iget-object v0, p0, LX/06Qc;->A01:LX/0BVH;
+        iget-object v0, p0, LX/07v9;->A01:LX/0Tad;
         const/16 v1, 0xd1b
-        invoke-interface {v0, v1}, LX/0BVH;->DU8(I)$STRING
+        invoke-interface {v0, v1}, LX/0Tad;->DBn(I)$STRING
         move-result-object v0
         return-object v0
     """)
@@ -81,7 +81,7 @@ internal fun installUnfollowClickHooks() {
     bridge("dispatch", 4, """
         const/4 v0, 0x0
         aget-object v0, p0, v0
-        check-cast v0, LX/0M0b;
+        check-cast v0, LX/03E8;
         const/4 v1, 0x1
         aget-object v1, p0, v1
         check-cast v1, $USER_SESSION_CLASS
@@ -94,7 +94,7 @@ internal fun installUnfollowClickHooks() {
         invoke-static {v0, v1, v2, v3}, $checkedAction
         return-void
     """)
-    val delegates = listOf("LX/0Glo;->G8k()V", "LX/0Gml;->G8s()V", "LX/0Gmk;->G8r()V")
+    val delegates = listOf("LX/0Npy;->FyF()V", "LX/0NqA;->FyN()V", "LX/0Npz;->FyM()V")
     bridge("dispatchTail", 1, """
         if-eqz p0, :done
         const/4 v0, 0x1
@@ -103,15 +103,15 @@ internal fun installUnfollowClickHooks() {
         if-eq p1, v0, :second
         const/4 v0, 0x3
         if-ne p1, v0, :done
-        check-cast p0, LX/0Gmk;
+        check-cast p0, LX/0Npz;
         invoke-interface {p0}, ${delegates[2]}
         return-void
         :second
-        check-cast p0, LX/0Gml;
+        check-cast p0, LX/0NqA;
         invoke-interface {p0}, ${delegates[1]}
         return-void
         :first
-        check-cast p0, LX/0Glo;
+        check-cast p0, LX/0Npy;
         invoke-interface {p0}, ${delegates[0]}
         :done
         return-void
@@ -124,10 +124,13 @@ internal fun installUnfollowClickHooks() {
     }
     val sites = body.indices.filter { body[it].hasReference(Opcode.INVOKE_STATIC, STOCK_ACTION) }
     val inputs = listOf(listOf(8, 13, 0, 4), listOf(8, 13, 0, 4), listOf(6, 7, 0, 4), listOf(2, 4, 0, 3))
+    val tails = listOf("A0A:LX/0Npy;", "A0D:LX/0NqA;", "A0C:LX/0Npz;")
     if (click.implementation!!.registerCount != 26 || sites.size != 4 || sites.map { body[it].registers() } != inputs ||
-        delegates.withIndex().any { (route, call) -> !body[sites[route] + 3].hasReference(Opcode.INVOKE_INTERFACE, call) }
-    ) throw PatchException("Unexpected 456 unfollow click tails")
-    val tails = listOf("A0A:LX/0Glo;", "A0D:LX/0Gml;", "A0C:LX/0Gmk;")
+        delegates.withIndex().any { (route, call) ->
+            !body[sites[route] + 1].hasReference(Opcode.IGET_OBJECT, "$BUTTON->${tails[route]}") ||
+                !body[sites[route] + 3].hasReference(Opcode.INVOKE_INTERFACE, call)
+        }
+    ) throw PatchException("Unexpected 458 unfollow click tails")
     for ((route, site) in sites.withIndex().reversed()) {
         val args = inputs[route].joinToString { "v$it" }
         // v12 carries null/String through the shared telemetry join, including paths that skip A03.
@@ -157,11 +160,11 @@ private fun installUnfollowNativeHandoff(): String {
     val action = mutableClassDefBy(FOLLOW_ACTION)
     val selector = mutableClassDefBy(SELECTOR)
     val a03 = controller.methods.unfollowNativeMethod("A03", "V", 32, true)
-    val a09 = controller.methods.unfollowNativeMethod("A09", "V", 39, false)
-    val buttonAction = controller.methods.unfollowNativeMethod("A01", "V", 55, true)
+    val a09 = controller.methods.unfollowNativeMethod("A09", "V", 42, false)
+    val buttonAction = controller.methods.unfollowNativeMethod("A01", "V", 57, true)
     val actionEntry = action.methods.unfollowNativeMethod("A01", STATUS, 35, true)
-    val resolveUser = action.methods.unfollowNativeMethod("A00", STATUS, 66, true)
-    val chooseOperation = selector.methods.unfollowNativeMethod("A0A", STATUS, 82, false)
+    val resolveUser = action.methods.unfollowNativeMethod("A00", STATUS, 64, true)
+    val chooseOperation = selector.methods.unfollowNativeMethod("A0B", STATUS, 81, false)
     val a03Check = a03.unfollowCopy("spookdUnfollowAfterCallback").also(controller.methods::add)
     val a09Check = a09.unfollowCopy("spookdUnfollowBeforeUpdate").also(controller.methods::add)
     val buttonCheck = buttonAction.unfollowCopy("spookdUnfollowButtonAction").also(controller.methods::add)
@@ -173,17 +176,17 @@ private fun installUnfollowNativeHandoff(): String {
     a03Check.replaceInstruction(callbackRead, "invoke-static {}, $UNFOLLOW_CLICK->capturedCallback()$OBJECT")
     a03Check.addInstructions(callbackRead + 1, "move-result-object v0\ncheck-cast v0, Lkotlin/jvm/functions/Function0;")
     val callback = a03Check.unfollowSite(Opcode.INVOKE_INTERFACE, "Lkotlin/jvm/functions/Function0;->invoke()$OBJECT")
-    a03Check.addInstructionsAtControlFlowLabel(callback + 1, relationshipCheck(10, 7, 9, 5, 6))
+    a03Check.addInstructionsAtControlFlowLabel(callback + 1, relationshipCheck(12, 9, 11, 7, 8))
     a03Check.unfollowPass(a09, a09Check, Opcode.INVOKE_VIRTUAL_RANGE, 16, 10, 2)
 
     val a09Body = a09Check.implementation!!.instructions
-    val renderCall = "LX/0Ham;->H2a($STATUS)V"
+    val renderCall = "LX/0Nvd;->Gun($STATUS)V"
     val render = a09Check.unfollowSite(Opcode.INVOKE_INTERFACE, renderCall)
     val lookup = (0 until render).singleOrNull {
-        a09Body[it].hasReference(Opcode.INVOKE_STATIC, NATIVE_RELATIONSHIP) && a09Body[it].registers() == listOf(7, 9, 10)
+        a09Body[it].hasReference(Opcode.INVOKE_STATIC, NATIVE_RELATIONSHIP) && a09Body[it].registers() == listOf(11, 7, 10)
     } ?: throw PatchException("Expected pre-render unfollow relationship read")
     a09Check.addInstructions(render, """
-        invoke-static {v11}, $UNFOLLOW_CLICK->renderAllowed($OBJECT)Z
+        invoke-static {v8}, $UNFOLLOW_CLICK->renderAllowed($OBJECT)Z
         move-result v1
         if-nez v1, :render
         goto :after_render
@@ -192,41 +195,42 @@ private fun installUnfollowNativeHandoff(): String {
     """.trimIndent(), ExternalLabel("after_render", a09Check.getInstruction(render + 1)))
     a09Check.addInstructions(lookup + 4, """
         iget-object v1, v0, $RELATIONSHIP->A01:$PRIVACY
-        ${relationshipCheck(11, 9, 10, 6, 1)}
+        ${relationshipCheck(8, 7, 10, 9, 1)}
     """.trimIndent())
-    a09Check.unfollowPass(buttonAction, buttonCheck, Opcode.INVOKE_STATIC_RANGE, 15, 13)
+    a09Check.unfollowPass(buttonAction, buttonCheck, Opcode.INVOKE_STATIC_RANGE, 19, 13)
 
     val nativeAction = buttonCheck.unfollowSite(Opcode.INVOKE_STATIC_RANGE, actionEntry.unfollowDescriptor())
     // The remaining body only renders/announces the result; a rebound button belongs to another target.
     buttonCheck.addInstructions(nativeAction + 3, """
         invoke-static {v5}, $UNFOLLOW_CLICK->renderAllowed($OBJECT)Z
-        move-result v0
-        if-nez v0, :render
+        move-result v12
+        if-nez v12, :render
         return-void
     """.trimIndent(), ExternalLabel("render", buttonCheck.getInstruction(nativeAction + 3)))
-    buttonCheck.unfollowPass(actionEntry, entryCheck, Opcode.INVOKE_STATIC_RANGE, 16, 24)
+    buttonCheck.unfollowPass(actionEntry, entryCheck, Opcode.INVOKE_STATIC_RANGE, 18, 24)
     entryCheck.unfollowPass(resolveUser, userCheck, Opcode.INVOKE_STATIC_RANGE, 0, 30)
-    userCheck.unfollowPass(chooseOperation, operationCheck, Opcode.INVOKE_VIRTUAL_RANGE, 8, 30)
+    userCheck.unfollowPass(chooseOperation, operationCheck, Opcode.INVOKE_VIRTUAL_RANGE, 7, 29)
 
-    val nativeRead = operationCheck.unfollowSite(Opcode.INVOKE_VIRTUAL, "LX/02qC;->A0R($STATUS$PRIVACY$STRING)$STATUS")
+    val nativeRead = operationCheck.unfollowSite(Opcode.INVOKE_VIRTUAL, "LX/03iC;->A0V($STATUS$PRIVACY$STRING)$STATUS")
     val nativeBody = operationCheck.implementation!!.instructions
     if (nativeBody[nativeRead].registers() != listOf(12, 0, 2, 8) ||
         nativeBody[nativeRead + 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
-        !nativeBody[nativeRead + 2].hasReference(Opcode.INVOKE_VIRTUAL, "Ljava/lang/Enum;->ordinal()I")
+        !nativeBody[nativeRead + 2].hasReference(Opcode.INVOKE_VIRTUAL, "Ljava/lang/Enum;->ordinal()I") ||
+        nativeBody[nativeRead + 2].registers() != listOf(8)
     ) throw PatchException("Missing unfollow final ordinal")
     operationCheck.addInstructions(nativeRead + 2, """
         move-object/from16 v16, v5
         move-object/from16 v17, v15
-        invoke-virtual {v6}, $USER->CnA()$STRING
+        invoke-virtual {v6}, $USER->CRF()$STRING
         move-result-object v18
-        invoke-virtual {v6}, $USER->A7M()$STRING
+        invoke-virtual {v6}, $USER->A09()$STRING
         move-result-object v19
         move-object/from16 v20, v8
         move-object/from16 v21, v2
         invoke-static/range {v16 .. v21}, $UNFOLLOW_CLICK->checkFinalRelationship($OBJECT$STRING$STRING$STRING$OBJECT$OBJECT)V
     """.trimIndent())
     operationCheck.addInstructionsAtControlFlowLabel(nativeRead, "move-object/from16 v15, v8")
-    val operation = operationCheck.unfollowSite(Opcode.INVOKE_STATIC, "LX/0GLy;->A00($STATUS)Ljava/lang/Integer;")
+    val operation = operationCheck.unfollowSite(Opcode.INVOKE_STATIC, "LX/09Tc;->A00($STATUS)Ljava/lang/Integer;")
     operationCheck.addInstructionsAtControlFlowLabel(operation, "invoke-static {v2}, $UNFOLLOW_CLICK->checkOperation($OBJECT)V")
     return a03Check.unfollowDescriptor()
 }
@@ -235,9 +239,9 @@ private fun relationshipCheck(controller: Int, session: Int, model: Int, status:
     move-object/from16 v16, v$controller
     move-object/from16 v17, v$session
     move-object/from16 v18, v$model
-    iget-object v13, v$model, LX/06Qc;->A01:LX/0BVH;
+    iget-object v15, v$model, LX/07v9;->A01:LX/0Tad;
     const/16 v14, 0xd1b
-    invoke-interface {v13, v14}, LX/0BVH;->DU8(I)$STRING
+    invoke-interface {v15, v14}, LX/0Tad;->DBn(I)$STRING
     move-result-object v19
     move-object/from16 v20, v$status
     move-object/from16 v21, v$privacy

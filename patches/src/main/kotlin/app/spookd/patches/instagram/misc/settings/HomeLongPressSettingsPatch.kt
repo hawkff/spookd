@@ -11,7 +11,6 @@ import app.spookd.patches.instagram.misc.internalStuffs.developerOptions.HomeIco
 import app.spookd.patches.instagram.misc.internalStuffs.developerOptions.unlockDeveloperOptionPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
-import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -33,7 +32,6 @@ import app.morphe.util.findInstructionIndicesReversed
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
 private const val MAIN_ACTIVITY = "Lcom/instagram/mainactivity/InstagramMainActivity;"
 private const val TAB_SHORTCUTS = "$PATCHES_DESCRIPTOR/navigation/TabShortcuts;"
@@ -63,21 +61,21 @@ internal object CreateTabButtonFingerprint : Fingerprint(
     ),
 )
 
-// The Profile tab's hold gesture, which opens Instagram's account switcher.
+// Profile holds and double-taps share a listener. Only double-taps open the account switcher on 458.
+private object ProfileTabDoubleTapFingerprint : Fingerprint(
+    name = "onDoubleTap",
+    returnType = "Z",
+    parameters = listOf("Landroid/view/MotionEvent;"),
+    strings = listOf("account_switch_button_tapped", "number_of_logged_in_accounts"),
+)
+
 internal object ProfileTabLongPressFingerprint : Fingerprint(
+    classFingerprint = ProfileTabDoubleTapFingerprint,
     name = "onLongPress",
     returnType = "V",
     parameters = listOf("Landroid/view/MotionEvent;"),
-    filters = listOf(
-        fieldAccess(type = MAIN_ACTIVITY, opcode = Opcode.IGET_OBJECT, location = MatchFirst()),
-        fieldAccess(
-            definingClass = MAIN_ACTIVITY,
-            type = USER_SESSION_CLASS,
-            opcode = Opcode.IGET_OBJECT,
-            location = MatchAfterImmediately(),
-        ),
-        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
-    ),
+    isStatic = false,
+    filters = listOf(opcode(Opcode.RETURN_VOID, location = MatchFirst())),
 )
 
 /** Hooks every tab but Home; false, with nothing changed, when either hook point has an unexpected shape. */
@@ -115,14 +113,10 @@ private fun planTabShortcuts(tabButton: Match, profileHold: MutableMethod): (() 
     }
     val profileTabButtonField = classDefBy(profileHold.definingClass).fields
         .singleOrNull { it.type == tabButtonView.definingClass } ?: return null
-    // The hook needs the activity read first: it overwrites its target, which is free until then.
-    val activityRead = profileHold.getInstruction(0)
-    if (activityRead.opcode != Opcode.IGET_OBJECT || activityRead !is TwoRegisterInstruction) return null
-    val scratchRegister = activityRead.registerA
-    val listenerRegister = activityRead.registerB
-    if (scratchRegister == listenerRegister ||
+    // The empty onLongPress has no locals and never reads the event. Reuse p1 for the view.
+    if (profileHold.implementation?.registerCount != 2 ||
         listenerSetters.isEmpty() || listenerSetters.any { (index, _, _) -> index >= insertIndex } ||
-        listOf(tabButtonRegister, viewRegister, tabRegister, scratchRegister, listenerRegister).any { it > 0xf } ||
+        listOf(tabButtonRegister, viewRegister, tabRegister).any { it > 0xf } ||
         listenerSetters.any { (_, call, scratch) -> listOf(call.registerC, call.registerD, scratch).any { it > 0xf } }
     ) {
         return null
@@ -150,15 +144,11 @@ private fun planTabShortcuts(tabButton: Match, profileHold: MutableMethod): (() 
         profileHold.addInstructions(
             0,
             """
-                iget-object v$scratchRegister, v$listenerRegister, $profileTabButtonField
-                invoke-virtual {v$scratchRegister}, $tabButtonView
-                move-result-object v$scratchRegister
-                invoke-static {v$scratchRegister}, $TAB_SHORTCUTS->onProfileLongPress(Landroid/view/View;)Z
-                move-result v$scratchRegister
-                if-eqz v$scratchRegister, :original
-                return-void
+                iget-object p1, p0, $profileTabButtonField
+                invoke-virtual {p1}, $tabButtonView
+                move-result-object p1
+                invoke-static {p1}, $TAB_SHORTCUTS->onProfileLongPress(Landroid/view/View;)Z
             """.trimIndent(),
-            ExternalLabel("original", profileHold.getInstruction(0)),
         )
     }
 }

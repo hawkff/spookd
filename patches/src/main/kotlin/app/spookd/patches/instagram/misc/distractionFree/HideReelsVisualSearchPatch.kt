@@ -10,6 +10,7 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -25,14 +26,16 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
 // Reels side buttons: the visual search button is built only when its UI state is the visible one.
 private object ReelsVisualSearchButtonFingerprint : Fingerprint(
-    definingClass = "LX/0FAp;",
-    parameters = listOf("LX/00eT;"),
-    returnType = "LX/06Rk;",
+    definingClass = "LX/0JxE;",
+    parameters = listOf("LX/02l3;"),
+    returnType = "LX/07x4;",
+    strings = listOf("clips_ufi_more_button_component", "ufi_count"),
     filters = listOf(
-        methodCall(smali = "LX/0Nfu;->EF3()LX/0Msy;"),
+        methodCall(smali = "LX/0TA7;->Dzy()LX/0Qdj;", opcode = Opcode.INVOKE_INTERFACE_RANGE),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         opcode(Opcode.INSTANCE_OF, location = MatchAfterImmediately()),
-        methodCall(smali = "LX/0aRI;-><init>(LX/0BxQ;LX/0FBF;J)V"),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        methodCall(smali = "LX/0hG8;-><init>(LX/0Dv0;LX/0Jz5;J)V"),
     ),
 )
 
@@ -46,12 +49,15 @@ val hideReelsVisualSearchPatch =
         dependsOn(settingsPatch)
 
         execute {
-            ReelsVisualSearchButtonFingerprint.let {
+            ReelsVisualSearchButtonFingerprint.matchAll(1..1).single().let {
                 val state = it.instructionMatches[1].getInstruction<OneRegisterInstruction>().registerA
                 val check = it.instructionMatches[2]
                 val test = check.getInstruction<TwoRegisterInstruction>()
                 val scratch = test.registerA
-                if (state != test.registerB || state == scratch) throw PatchException("Unexpected Reels visual search state")
+                val branch = it.instructionMatches[3].getInstruction<OneRegisterInstruction>()
+                if (state != test.registerB || state == scratch || branch.registerA != scratch ||
+                    check.typeReference != it.instructionMatches.last().methodReference.parameterTypes[1].toString()
+                ) throw PatchException("Unexpected Reels visual search state")
                 it.method.apply {
                     // Without a state the button is skipped, as Instagram does when it is unavailable.
                     addInstructions(

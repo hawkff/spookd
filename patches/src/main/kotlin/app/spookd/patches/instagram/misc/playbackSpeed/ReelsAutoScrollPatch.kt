@@ -26,7 +26,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 
 // Instagram's final check whether Reels auto-scroll is available: the 83371::0 flag or a server text setting.
 private object ReelsAutoScrollAvailableFingerprint : Fingerprint(
-    definingClass = "LX/076m;",
+    definingClass = "LX/07XT;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf(USER_SESSION_CLASS, "Z"),

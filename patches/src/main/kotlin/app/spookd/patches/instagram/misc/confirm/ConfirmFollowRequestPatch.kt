@@ -19,18 +19,21 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 
 internal const val FOLLOW_REQUEST_CONFIRM = "$PATCHES_DESCRIPTOR/confirm/FollowRequestConfirm;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private const val UTIL = "Lcom/instagram/user/follow/ConfirmFollowerUtil;"
 private const val ACTIVITY = "Lcom/instagram/newsfeed/fragment/NewsfeedYouComposeFragment;"
-private const val CALLBACK = "LX/0XAF;"
-private const val CONTROLLER = "LX/0BRY;"
-private const val BLOKS = "LX/0MFT;"
+private const val CALLBACK = "LX/0lim;"
+private const val CONTROLLER = "LX/0BWf;"
+private const val ACCEPT_USER = "$UTIL->A03(Landroidx/fragment/app/FragmentActivity;LX/03E8;$USER_SESSION_CLASS${CALLBACK}LX/0Wc9;Z)V"
+private const val BLOKS = "LX/0RDP;"
 
 @Suppress("unused")
 val confirmFollowRequestPatch = patch(
@@ -53,10 +56,10 @@ private fun installFollowRequestDispatchHooks() {
         helper.methods.single { it.name == name }.installAccountBridge(locals, code)
     bridge("requestState", 1, """
         check-cast p0, $USER_SESSION_CLASS
-        invoke-static {p0, p1}, LX/022R;->A0g($USER_SESSION_CLASS$STRING)$USER
+        invoke-static {p0, p1}, LX/0233;->A0i($USER_SESSION_CLASS$STRING)$USER
         move-result-object v0
         if-eqz v0, :unknown
-        invoke-virtual {v0}, $USER->AHe()Z
+        invoke-virtual {v0}, $USER->A8F()Z
         move-result v0
         return v0
         :unknown
@@ -64,28 +67,38 @@ private fun installFollowRequestDispatchHooks() {
         return v0
     """)
     bridge("legacyTarget", 1, """
-        check-cast p0, LX/0Pfj;
-        invoke-virtual {p0}, LX/0Pfj;->A08()LX/0PW0;
+        check-cast p0, LX/0Wc9;
+        invoke-virtual {p0}, LX/0Wc9;->A0G()LX/0Uuv;
         move-result-object v0
-        invoke-static {v0}, LX/0066;->A0b(LX/06Qj;)$STRING
+        invoke-static {v0}, LX/07vU;->A0A(LX/07vU;)$STRING
         move-result-object v0
         return-object v0
     """)
     bridge("userId", 1, """
         check-cast p0, $USER
-        invoke-virtual {p0}, $USER->A7M()$STRING
+        invoke-virtual {p0}, $USER->A09()$STRING
         move-result-object v0
         return-object v0
     """)
     bridge("userPending", 1, """
         check-cast p0, $USER
-        invoke-virtual {p0}, $USER->AHe()Z
+        invoke-virtual {p0}, $USER->A8F()Z
         move-result v0
         return v0
     """)
-    bridge("controllerSession", 1, """
-        check-cast p0, $CONTROLLER
-        iget-object v0, p0, $CONTROLLER->A0C:$USER_SESSION_CLASS
+    bridge("controllerSession", 2, """
+        check-cast p0, [Ljava/lang/Object;
+        const/4 v0, 0x3
+        aget-object v0, p0, v0
+        check-cast v0, LX/0faV;
+        iget-object v0, v0, LX/0faV;->A02:$OBJECT
+        check-cast v0, $CONTROLLER
+        iget-object v0, v0, $CONTROLLER->A0C:$USER_SESSION_CLASS
+        const/4 v1, 0x2
+        aget-object v1, p0, v1
+        if-eq v0, v1, :current
+        const/4 v0, 0x0
+        :current
         return-object v0
     """)
 
@@ -105,67 +118,66 @@ private fun installFollowRequestDispatchHooks() {
     bridge("activityTarget", 6, """
         const/4 v0, 0x0
         aget-object v1, p0, v0
-        sget-object v2, LX/0BYt;->A0D:LX/0BYt;
+        sget-object v2, LX/0C42;->A0D:LX/0C42;
         if-ne v1, v2, :no
         const/4 v1, 0x3
         aget-object v1, p0, v1
-        instance-of v2, v1, LX/0BVU;
+        instance-of v2, v1, LX/0Bqe;
         if-eqz v2, :story
-        check-cast v1, LX/0BVU;
-        iget-object v1, v1, LX/0BVU;->A01:LX/0UTu;
+        check-cast v1, LX/0Bqe;
+        iget-object v1, v1, LX/0Bqe;->A01:LX/0I39;
         const/4 v2, 0x4
         aget-object v2, p0, v2
-        instance-of v3, v2, LX/0BTT;
+        instance-of v3, v2, LX/0BW8;
         if-eqz v3, :no
-        check-cast v2, LX/0BTT;
-        iget-object v2, v2, LX/0BTT;->A00:LX/036u;
-        sget-object v3, LX/036u;->A09:LX/036u;
+        check-cast v2, LX/0BW8;
+        iget-object v2, v2, LX/0BW8;->A00:LX/0DZx;
+        sget-object v3, LX/0DZx;->A07:LX/0DZx;
         if-eq v2, v3, :no
-        iget-object v1, v1, LX/0UTu;->A02:LX/0KGQ;
-        invoke-interface {v1}, LX/0KGQ;->E9B()$USER
+        iget-object v1, v1, LX/0I39;->A02:LX/0lkt;
+        invoke-interface {v1}, LX/0lkt;->Dtr()$USER
         move-result-object v1
         goto :pending
         :story
-        instance-of v2, v1, LX/0BPG;
+        instance-of v2, v1, LX/0BTs;
         if-eqz v2, :no
         const/4 v2, 0x4
         aget-object v2, p0, v2
-        instance-of v3, v2, LX/0BTT;
+        instance-of v3, v2, LX/0BW8;
         if-eqz v3, :story_user
-        check-cast v2, LX/0BTT;
-        iget-object v2, v2, LX/0BTT;->A00:LX/036u;
-        sget-object v3, LX/036u;->A09:LX/036u;
+        check-cast v2, LX/0BW8;
+        iget-object v2, v2, LX/0BW8;->A00:LX/0DZx;
+        sget-object v3, LX/0DZx;->A07:LX/0DZx;
         if-ne v2, v3, :story_user
         const/4 v2, 0x1
         aget-object v2, p0, v2
         check-cast v2, $USER_SESSION_CLASS
         const/4 v3, 0x0
-        invoke-static {v2, v3}, LX/01vl;->A02(LX/07B9;Z)LX/0ojz;
+        invoke-static {v2, v3}, LX/05iX;->A02(LX/08Zc;Z)LX/0Ua6;
         move-result-object v2
-        check-cast v2, Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;
         const-wide v4, 0x81097000063657L
-        invoke-interface {v2, v4, v5}, Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;->Bdz(J)Z
+        invoke-static {v2, v4, v5}, LX/000H;->A1H(${OBJECT}J)Z
         move-result v2
         if-nez v2, :no
         :story_user
-        check-cast v1, LX/0BPG;
-        iget-object v1, v1, LX/0BPG;->A01:LX/0BP3;
-        iget-object v1, v1, LX/0BP3;->A02:LX/03T7;
-        iget-object v2, v1, LX/03T7;->A0D:$STRING
-        const/16 v3, 0x16a
+        check-cast v1, LX/0BTs;
+        iget-object v1, v1, LX/0BTs;->A01:LX/0BTb;
+        iget-object v1, v1, LX/0BTb;->A02:LX/05C8;
+        iget-object v2, v1, LX/05C8;->A0D:$STRING
+        const/16 v3, 0x121
         invoke-static {v3}, LX/0005;->A00(I)$STRING
         move-result-object v3
         invoke-virtual {v3, v2}, $STRING->equals($OBJECT)Z
         move-result v2
         if-eqz v2, :no
-        invoke-virtual {v1}, LX/03T7;->A07()$USER
+        invoke-virtual {v1}, LX/05C8;->A07()$USER
         move-result-object v1
         if-eqz v1, :no
         :pending
-        invoke-virtual {v1}, $USER->AHe()Z
+        invoke-virtual {v1}, $USER->A8F()Z
         move-result v2
         if-eqz v2, :no
-        invoke-virtual {v1}, $USER->A7M()$STRING
+        invoke-virtual {v1}, $USER->A09()$STRING
         move-result-object v0
         return-object v0
         :no
@@ -175,7 +187,7 @@ private fun installFollowRequestDispatchHooks() {
     bridge("dispatchActivity", 7, """
         const/4 v0, 0x0
         aget-object v0, p0, v0
-        check-cast v0, LX/0BYt;
+        check-cast v0, LX/0C42;
         const/4 v1, 0x1
         aget-object v1, p0, v1
         check-cast v1, $USER_SESSION_CLASS
@@ -184,17 +196,17 @@ private fun installFollowRequestDispatchHooks() {
         check-cast v2, $ACTIVITY
         const/4 v3, 0x3
         aget-object v3, p0, v3
-        check-cast v3, LX/0BO8;
+        check-cast v3, LX/0BT9;
         const/4 v4, 0x4
         aget-object v4, p0, v4
-        check-cast v4, LX/0UUy;
+        check-cast v4, LX/0Q6j;
         const/4 v5, 0x5
         aget-object v5, p0, v5
         check-cast v5, $STRING
         const/4 v6, 0x6
         aget-object v6, p0, v6
         check-cast v6, Lkotlin/jvm/functions/Function0;
-        invoke-static/range {v0 .. v6}, $ACTIVITY->A08(LX/0BYt;${USER_SESSION_CLASS}${ACTIVITY}LX/0BO8;LX/0UUy;${STRING}Lkotlin/jvm/functions/Function0;)V
+        invoke-static/range {v0 .. v6}, $ACTIVITY->A08(LX/0C42;${USER_SESSION_CLASS}${ACTIVITY}LX/0BT9;LX/0Q6j;${STRING}Lkotlin/jvm/functions/Function0;)V
         return-void
     """)
     if (!activity.addConfirmGate(1, """
@@ -206,24 +218,23 @@ private fun installFollowRequestDispatchHooks() {
 
     val activityBody = activity.implementation!!.instructions
     val accepts = activityBody.indices.filter { index ->
-        (activityBody[index] as? ReferenceInstruction)?.reference.toString() == "LX/0Xjf;->AfG(LX/02ea;$USER)V"
+        (activityBody[index] as? ReferenceInstruction)?.reference.toString() == "LX/0a1j;->AWl(LX/05lR;$USER)V"
     }
     if (accepts.size != 2) throw PatchException("Unexpected Activity follow request optimistic dispatches")
     for (accept in accepts.asReversed()) {
         val user = (activityBody[accept] as com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction).registerE
         activity.addInstructions(accept, """
             invoke-static {v$user}, $FOLLOW_REQUEST_CONFIRM->allowActivityUser($OBJECT)Z
-            move-result v14
-            if-nez v14, :accept
+            move-result v15
+            if-nez v15, :accept
             return-void
         """.trimIndent(), ExternalLabel("accept", activity.getInstruction(accept)))
     }
 
     val handler = mutableClassDefBy(BLOKS).methods.single { it.name == "A00" }
-    val lookup = handler.implementation!!.instructions.indexOfFirst {
-        (it as? ReferenceInstruction)?.reference.toString() == "LX/022R;->A0g($USER_SESSION_CLASS$STRING)$USER"
-    }
-    if (lookup < 0) throw PatchException("Missing Bloks follow requester lookup")
+    val lookup = handler.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
+        (instruction as? ReferenceInstruction)?.reference.toString() == "LX/0233;->A0i($USER_SESSION_CLASS$STRING)$USER"
+    }?.index ?: throw PatchException("Expected one Bloks follow requester lookup")
     handler.addInstructions(lookup, """
         invoke-static {v7, v6, v5, v3}, $FOLLOW_REQUEST_CONFIRM->allowBloks($OBJECT${STRING}I$OBJECT)Z
         move-result v0
@@ -234,24 +245,24 @@ private fun installFollowRequestDispatchHooks() {
     installBloksMissCallbackCast()
     val bloksDispatch = "spookdDispatchFollowRequest"
     addAccountBridge(BLOKS, bloksDispatch, listOf(USER_SESSION_CLASS, STRING, "I", CALLBACK), "V", 4, """
-        invoke-static {p0, p1}, LX/022R;->A0g($USER_SESSION_CLASS$STRING)$USER
+        invoke-static {p0, p1}, LX/0233;->A0i($USER_SESSION_CLASS$STRING)$USER
         move-result-object v2
         if-eqz v2, :miss
-        invoke-static {p0}, LX/04mw;->A00(LX/07B9;)LX/04mw;
+        invoke-static {p0}, LX/05rP;->A00(LX/08Zc;)LX/05rP;
         move-result-object v1
-        new-instance v0, LX/0PBd;
+        new-instance v0, LX/0VdN;
         invoke-direct {v0}, Ljava/lang/Object;-><init>()V
-        iput-object v2, v0, LX/0PBd;->A02:$USER
-        iput p2, v0, LX/0PBd;->A00:I
-        iput-object p3, v0, LX/0PBd;->A01:$CALLBACK
-        invoke-virtual {v1, v0}, LX/04mw;->A01(LX/0LNE;)V
+        iput-object v2, v0, LX/0VdN;->A02:$USER
+        iput p2, v0, LX/0VdN;->A00:I
+        iput-object p3, v0, LX/0VdN;->A01:$CALLBACK
+        invoke-virtual {v1, v0}, LX/05rP;->A01(LX/0F7n;)V
         return-void
         :miss
-        sget-object v1, LX/01WG;->A02:LX/01WG;
+        sget-object v1, LX/02Jy;->A02:LX/02Jy;
         const/4 v2, 0x0
-        new-instance v0, LX/0Qoc;
-        invoke-direct {v0, p2, v2, p3, p0}, LX/0Qoc;-><init>(IILjava/lang/Object;Ljava/lang/Object;)V
-        invoke-virtual {v1, p0, v0, p1}, LX/01WG;->A02(${USER_SESSION_CLASS}LX/0Wmy;$STRING)V
+        new-instance v0, LX/0Wrk;
+        invoke-direct {v0, p2, v2, p3, p0}, LX/0Wrk;-><init>(IILjava/lang/Object;Ljava/lang/Object;)V
+        invoke-virtual {v1, p0, v0, p1}, LX/02Jy;->A02(${USER_SESSION_CLASS}LX/0TpL;$STRING)V
         return-void
     """)
     bridge("bloksCallbackType", 1, """
@@ -265,25 +276,63 @@ private fun installFollowRequestDispatchHooks() {
         return-void
     """)
 
-    val userEntry = mutableClassDefBy(CONTROLLER).methods.single { it.name == "A0H" && it.parameterTypes.size == 4 }
-    userEntry.name = "spookdAcceptFollowRequestUser"
-    addAccountBridge(CONTROLLER, "A0H", listOf(CONTROLLER, CALLBACK, USER, "Z"), "V", 0, """
-        invoke-static {p0, p1, p2, p3}, $FOLLOW_REQUEST_CONFIRM->acceptUser($OBJECT$OBJECT${OBJECT}Z)V
-        return-void
-    """)
-    bridge("dispatchUser", 0, """
-        check-cast p0, $CONTROLLER
-        check-cast p1, $CALLBACK
-        check-cast p2, $USER
-        invoke-static {p0, p1, p2, p3}, $CONTROLLER->${userEntry.name}($CONTROLLER$CALLBACK${USER}Z)V
+    // 458 inlines the controller handoff at both sites. Keep the evaluated model and native callback wrapper.
+    for ((owner, name, first) in listOf(Triple(CONTROLLER, "A97", 10), Triple("LX/0BR6;", "FWU", 5))) {
+        val entry = mutableClassDefBy(owner).methods.single { it.name == name }
+        val body = entry.implementation!!.instructions
+        val call = body.indices.singleOrNull { index ->
+            (body[index] as? ReferenceInstruction)?.reference.toString() == ACCEPT_USER
+        } ?: throw PatchException("Missing controller follow request handoff: $owner->$name")
+        val args = body[call] as? RegisterRangeInstruction
+        val wrapper = (0 until call).singleOrNull { index ->
+            (body[index] as? ReferenceInstruction)?.reference.toString() == "LX/0faV;-><init>(I${OBJECT.repeat(3)})V"
+        } ?: throw PatchException("Expected one follow request callback wrapper: $owner->$name")
+        val wrapperArgs = if (owner == CONTROLLER) listOf(2, 1, 9, 0, 10) else listOf(8, 10, 3, 0, 2)
+        val callbackRegister = first + 3
+        val copy = body.subList(wrapper + 1, call).lastOrNull {
+            it.opcode.setsRegister() && it.registersUsed.firstOrNull() == callbackRegister
+        }
+        val hasWrapper = if (callbackRegister == wrapperArgs.first()) copy == null
+            else copy?.opcode == Opcode.MOVE_OBJECT && copy.registersUsed == listOf(callbackRegister, wrapperArgs.first())
+        if (!hasWrapper || args?.startRegister != first || args.registerCount != 6 ||
+            body[wrapper].registersUsed != wrapperArgs) {
+            throw PatchException("Unexpected controller follow request inputs: $owner->$name")
+        }
+        entry.replaceInstruction(call, "invoke-static {v$first, v${first + 1}, v${first + 2}, v${first + 5}}, $FOLLOW_REQUEST_CONFIRM->acceptUser($OBJECT$OBJECT${OBJECT}Z)V")
+        entry.addInstructions(call, """
+            filled-new-array/range {v$first .. v${first + 4}}, [Ljava/lang/Object;
+            move-result-object v$first
+            iget-object v${first + 1}, v${first + 3}, LX/0faV;->A00:$OBJECT
+            iget-object v${first + 2}, v${first + 3}, LX/0faV;->A01:$OBJECT
+        """.trimIndent())
+    }
+    bridge("dispatchUser", 6, """
+        check-cast p0, [Ljava/lang/Object;
+        const/4 v0, 0x0
+        aget-object v0, p0, v0
+        check-cast v0, Landroidx/fragment/app/FragmentActivity;
+        const/4 v1, 0x1
+        aget-object v1, p0, v1
+        check-cast v1, LX/03E8;
+        const/4 v2, 0x2
+        aget-object v2, p0, v2
+        check-cast v2, $USER_SESSION_CLASS
+        const/4 v3, 0x3
+        aget-object v3, p0, v3
+        check-cast v3, $CALLBACK
+        const/4 v4, 0x4
+        aget-object v4, p0, v4
+        check-cast v4, LX/0Wc9;
+        move v5, p3
+        invoke-static/range {v0 .. v5}, $ACCEPT_USER
         return-void
     """)
 
     bridge("callbackSession", 1, """
-        check-cast p0, LX/0I9V;
-        iget-object v0, p0, LX/0I9V;->A00:$OBJECT
-        check-cast v0, LX/0DVE;
-        iget-object v0, v0, LX/0DVE;->A01:$USER_SESSION_CLASS
+        check-cast p0, LX/09Dp;
+        iget-object v0, p0, LX/09Dp;->A00:$OBJECT
+        check-cast v0, LX/02Vt;
+        iget-object v0, v0, LX/02Vt;->A01:$USER_SESSION_CLASS
         return-object v0
     """)
     bridge("dispatchCallback", 0, """
@@ -291,18 +340,25 @@ private fun installFollowRequestDispatchHooks() {
         invoke-interface {p0, p1}, Lkotlin/jvm/functions/Function1;->invoke($OBJECT)$OBJECT
         return-void
     """)
-    val callback = mutableClassDefBy("LX/0I9V;").methods.single { it.name == "invoke" }
+    val callback = mutableClassDefBy("LX/09Dp;").methods.single { it.name == "A0M" }
     val callbackBody = callback.implementation!!.instructions
     val acceptCall = callbackBody.indices.singleOrNull { index ->
-        (callbackBody[index] as? ReferenceInstruction)?.reference.toString() ==
-            "$UTIL->A03(Landroidx/fragment/app/FragmentActivity;LX/0M0b;$USER_SESSION_CLASS${CALLBACK}LX/0Pfj;Z)V"
+        (callbackBody[index] as? ReferenceInstruction)?.reference.toString() == ACCEPT_USER
     } ?: throw PatchException("Missing user callback follow request dispatch")
-    val userCast = (0 until acceptCall).lastOrNull { index ->
+    val userCast = (0 until acceptCall).singleOrNull { index ->
         callbackBody[index].opcode == Opcode.CHECK_CAST &&
             (callbackBody[index] as? ReferenceInstruction)?.reference.toString() == USER
     } ?: throw PatchException("Missing user callback follow requester")
+    val callbackP0 = callback.implementation!!.registerCount - 2
+    if (!AccessFlags.STATIC.isSet(callback.accessFlags) || callback.parameterTypes != listOf(OBJECT, OBJECT) ||
+        callback.returnType != OBJECT || callbackP0 !in 1..14 ||
+        callbackBody[userCast].registersUsed != listOf(callbackP0) ||
+        callbackBody.first().opcode != Opcode.CHECK_CAST ||
+        callbackBody.first().registersUsed != listOf(callbackP0 + 1) ||
+        (callbackBody.first() as? ReferenceInstruction)?.reference.toString() != callback.definingClass
+    ) throw PatchException("Unexpected follow request callback registers")
     callback.addInstructions(userCast + 1, """
-        invoke-static {p0, v6}, $FOLLOW_REQUEST_CONFIRM->allowCallback($OBJECT$OBJECT)Z
+        invoke-static {p1, p0}, $FOLLOW_REQUEST_CONFIRM->allowCallback($OBJECT$OBJECT)Z
         move-result v0
         if-nez v0, :native
         sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
@@ -310,36 +366,36 @@ private fun installFollowRequestDispatchHooks() {
     """.trimIndent(), ExternalLabel("native", callback.getInstruction(userCast + 1)))
 
     bridge("callbackModelTarget", 3, """
-        check-cast p0, LX/06Qc;
-        iget-object v0, p0, LX/06Qc;->A01:LX/0BVH;
+        check-cast p0, LX/07v9;
+        iget-object v0, p0, LX/07v9;->A01:LX/0Tad;
         const v1, -0x58d9a243
-        invoke-interface {v0, v1}, LX/0BVH;->H4L(I)LX/0BVH;
+        invoke-interface {v0, v1}, LX/0Tad;->GwZ(I)LX/0Tad;
         move-result-object v0
         const-string v2, "itas-android"
-        invoke-interface {v0, v2, v1}, LX/0BVH;->AUC(${STRING}I)LX/0BVH;
+        invoke-interface {v0, v2, v1}, LX/0Tad;->AH0(${STRING}I)LX/0Tad;
         move-result-object v0
-        new-instance v1, LX/0Pfj;
-        invoke-direct {v1, v0}, LX/0Pfj;-><init>(LX/0BVH;)V
+        new-instance v1, LX/0Wc9;
+        invoke-direct {v1, v0}, LX/0Wc9;-><init>(LX/0Tad;)V
         invoke-static {v1}, $FOLLOW_REQUEST_CONFIRM->legacyTarget($OBJECT)$STRING
         move-result-object v0
         return-object v0
     """)
-    val modelCallback = mutableClassDefBy("LX/0Vio;").methods.single { it.name == "invoke" }
+    val modelCallback = mutableClassDefBy("LX/0kht;").methods.single { it.name == "invoke" }
     val modelBody = modelCallback.implementation!!.instructions
     val modelAccept = modelBody.indices.singleOrNull { index ->
-        (modelBody[index] as? ReferenceInstruction)?.reference.toString() ==
-            "$UTIL->A03(Landroidx/fragment/app/FragmentActivity;LX/0M0b;$USER_SESSION_CLASS${CALLBACK}LX/0Pfj;Z)V"
+        (modelBody[index] as? ReferenceInstruction)?.reference.toString() == ACCEPT_USER
     } ?: throw PatchException("Missing model callback follow request dispatch")
-    val requester = (0 until modelAccept).lastOrNull { index ->
+    // The reject branch also decodes a user, but from a different model and session.
+    val requester = (0 until modelAccept).singleOrNull { index ->
         (modelBody[index] as? ReferenceInstruction)?.reference.toString() ==
-            "LX/05yD;->A01(LX/0BVH;LX/0Gim;Z)$USER"
-    } ?: throw PatchException("Missing model callback requester")
+            "LX/03oU;->A01(LX/0Tad;LX/02ek;Z)$USER" && modelBody[index].registersUsed == listOf(3, 0, 5)
+    } ?: throw PatchException("Expected one model callback requester")
     if (modelCallback.implementation!!.registerCount != 17 ||
         modelBody[requester + 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
-        (modelBody[requester + 1] as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA != 3
+        (modelBody[requester + 1] as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA != 4
     ) throw PatchException("Unexpected model callback requester registers")
     modelCallback.addInstructions(requester + 2, """
-        invoke-static {p0, v6, v9, v3}, $FOLLOW_REQUEST_CONFIRM->allowModelCallback(${OBJECT.repeat(4)})Z
+        invoke-static {p0, v1, v9, v4}, $FOLLOW_REQUEST_CONFIRM->allowModelCallback(${OBJECT.repeat(4)})Z
         move-result v0
         if-nez v0, :model_callback
         sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
@@ -347,18 +403,20 @@ private fun installFollowRequestDispatchHooks() {
     """.trimIndent(),
         ExternalLabel("model_callback", modelCallback.getInstruction(requester + 2)))
 
-    val nativeReview = mutableClassDefBy("LX/0Srl;").methods.single { it.name == "invokeSuspend" }
+    val nativeReview = mutableClassDefBy("LX/0Slx;").methods.single { it.name == "invokeSuspend" }
     val nativeAccept = nativeReview.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() ==
-            "$UTIL->A06(Landroid/content/Context;$USER_SESSION_CLASS${CALLBACK}LX/0Pfj;LX/0Yza;Lkotlin/jvm/functions/Function3;Z)$OBJECT"
+            "$UTIL->A06(Landroid/content/Context;$USER_SESSION_CLASS${CALLBACK}LX/0Wc9;LX/0LhE;Lkotlin/jvm/functions/Function3;Z)$OBJECT"
     } ?: throw PatchException("Missing native review follow request dispatch")
-    val nativeArgs = nativeAccept.value as? com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+    val nativeArgs = nativeAccept.value as? RegisterRangeInstruction
         ?: throw PatchException("Unexpected native review invoke")
-    if (nativeArgs.startRegister != 8 || nativeArgs.registerCount != 8) {
+    if (nativeArgs.startRegister != 12 || nativeArgs.registerCount != 8) {
         throw PatchException("Unexpected native review follow request registers")
     }
-    nativeReview.addInstructions(nativeAccept.index,
-        "invoke-static {v10, v12, v11}, $FOLLOW_REQUEST_CONFIRM->preserveNativeAccept($OBJECT$OBJECT$OBJECT)V")
+    nativeReview.addInstructions(nativeAccept.index, """
+        move-object/from16 v1, v16
+        invoke-static {v14, v1, v15}, $FOLLOW_REQUEST_CONFIRM->preserveNativeAccept($OBJECT$OBJECT$OBJECT)V
+    """.trimIndent())
 
     val requestUseCase = "Lcom/instagram/newsfeed/followrequests/domain/FollowRequestUseCase;"
     bridge("useCaseSession", 1, """
@@ -367,38 +425,38 @@ private fun installFollowRequestDispatchHooks() {
         return-object v0
     """)
     bridge("eventUser", 1, """
-        check-cast p0, LX/0PBd;
-        iget-object v0, p0, LX/0PBd;->A02:$USER
+        check-cast p0, LX/0VdN;
+        iget-object v0, p0, LX/0VdN;->A02:$USER
         return-object v0
     """)
     bridge("eventCallback", 1, """
-        check-cast p0, LX/0PBd;
-        iget-object v0, p0, LX/0PBd;->A01:$CALLBACK
+        check-cast p0, LX/0VdN;
+        iget-object v0, p0, LX/0VdN;->A01:$CALLBACK
         return-object v0
     """)
-    val eventDelivery = mutableClassDefBy("LX/0E3f;").methods.single { it.name == "invokeSuspend" }
+    val eventDelivery = mutableClassDefBy("LX/0I55;").methods.single { it.name == "invokeSuspend" }
     val eventBody = eventDelivery.implementation!!.instructions
     val acceptEvent = eventBody.indices.singleOrNull { index ->
         eventBody[index].opcode == Opcode.CHECK_CAST &&
-            (eventBody[index] as? ReferenceInstruction)?.reference.toString() == "LX/0PBd;"
+            (eventBody[index] as? ReferenceInstruction)?.reference.toString() == "LX/0VdN;"
     } ?: throw PatchException("Missing Requests Accept event")
-    val eventOwner = (acceptEvent + 1 until eventBody.size).first { index ->
-        eventBody[index].opcode == Opcode.CHECK_CAST &&
-            (eventBody[index] as? ReferenceInstruction)?.reference.toString() == requestUseCase
-    }
+    val eventOwner = (acceptEvent + 1 until eventBody.size).first { eventBody[it].opcode == Opcode.CHECK_CAST }
+    if (eventBody[acceptEvent].registersUsed != listOf(10) || eventBody[eventOwner].registersUsed != listOf(8) ||
+        (eventBody[eventOwner] as ReferenceInstruction).reference.toString() != requestUseCase
+    ) throw PatchException("Unexpected Requests Accept event owner")
     eventDelivery.addInstructions(eventOwner + 1, """
         invoke-static {v8, v10}, $FOLLOW_REQUEST_CONFIRM->allowUseCaseEvent($OBJECT$OBJECT)Z
-        move-result v0
-        if-nez v0, :accept_event
-        sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v0
+        move-result v2
+        if-nez v2, :accept_event
+        sget-object v2, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
+        return-object v2
     """.trimIndent(), ExternalLabel("accept_event", eventDelivery.getInstruction(eventOwner + 1)))
 
     val useCase = mutableClassDefBy(requestUseCase)
         .methods.single { it.name == "A00" }
     val useCaseCall = useCase.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() ==
-            "$UTIL->A06(Landroid/content/Context;$USER_SESSION_CLASS${CALLBACK}LX/0Pfj;LX/0Yza;Lkotlin/jvm/functions/Function3;Z)$OBJECT"
+            "$UTIL->A06(Landroid/content/Context;$USER_SESSION_CLASS${CALLBACK}LX/0Wc9;LX/0LhE;Lkotlin/jvm/functions/Function3;Z)$OBJECT"
     }?.index ?: throw PatchException("Missing list follow request coroutine handoff")
     useCase.addInstructions(useCaseCall, """
         invoke-static {v7, p2, v9, v8}, $FOLLOW_REQUEST_CONFIRM->bindServiceTarget($OBJECT$STRING$OBJECT$OBJECT)Z
@@ -409,8 +467,8 @@ private fun installFollowRequestDispatchHooks() {
     """.trimIndent(), ExternalLabel("continue_accept", useCase.getInstruction(useCaseCall)))
 
     bridge("modelTarget", 1, """
-        check-cast p0, LX/06Qj;
-        invoke-static {p0}, LX/0066;->A0b(LX/06Qj;)$STRING
+        check-cast p0, LX/07vU;
+        invoke-static {p0}, LX/07vU;->A0A(LX/07vU;)$STRING
         move-result-object v0
         return-object v0
     """)
@@ -425,7 +483,7 @@ private fun installFollowRequestDispatchHooks() {
     val dataSource = "Lcom/instagram/newsfeed/followrequests/data/FollowRequestsActionDataSource;"
     val deleteHandoff = delete.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() ==
-            "$dataSource->A01(LX/0GL1;LX/0Yza;Lkotlin/jvm/functions/Function0;Z)$OBJECT"
+            "$dataSource->A01(LX/0RgZ;LX/0LhE;Lkotlin/jvm/functions/Function0;Z)$OBJECT"
     }?.index ?: throw PatchException("Missing list delete handoff")
     delete.addInstructions(deleteHandoff, """
         invoke-static {p0, p1, v2, p2, v0}, $FOLLOW_REQUEST_CONFIRM->bindDeleteModel($OBJECT$STRING$OBJECT$OBJECT$OBJECT)Z
@@ -437,40 +495,40 @@ private fun installFollowRequestDispatchHooks() {
     val deleteCoroutine = mutableClassDefBy(dataSource).methods.single { it.name == "A01" }
     val deleteSend = deleteCoroutine.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() ==
-            "LX/04WI;->A0D($STRING${STRING}LX/0Yza;)$OBJECT"
+            "LX/05MC;->A0E($STRING${STRING}LX/0LhE;)$OBJECT"
     }?.index ?: throw PatchException("Missing list delete dispatch")
     deleteCoroutine.addInstructions(deleteSend, """
-        move-object/from16 v11, p0
-        iget-object v11, v11, $dataSource->A02:$USER_SESSION_CLASS
-        invoke-static {v13, v11, v1, p1}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
-        move-result v11
-        if-nez v11, :delete_send
-        sget-object v11, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v11
+        iget-object p2, v3, LX/05MC;->A02:$USER_SESSION_CLASS
+        invoke-static {p3, p2, v1, p1}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
+        move-result p2
+        if-nez p2, :delete_send
+        sget-object p2, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
+        return-object p2
     """.trimIndent(), ExternalLabel("delete_send", deleteCoroutine.getInstruction(deleteSend)))
-    val legacyDelete = mutableClassDefBy("LX/0AvE;").methods.single { it.name == "invokeSuspend" }
+    val legacyDelete = mutableClassDefBy("LX/0J58;").methods.single { it.name == "invokeSuspend" }
     val legacyDeleteBody = legacyDelete.implementation!!.instructions
-    val legacySend = legacyDeleteBody.indices.lastOrNull { index ->
+    val legacySend = legacyDeleteBody.indices.singleOrNull { index ->
         (legacyDeleteBody[index] as? ReferenceInstruction)?.reference.toString() ==
-            "LX/04WI;->A0D($STRING${STRING}LX/0Yza;)$OBJECT"
-    } ?: throw PatchException("Missing legacy list delete dispatch")
-    val legacyUser = (0 until legacySend).last { index ->
-        legacyDeleteBody[index].opcode == Opcode.CHECK_CAST &&
+            "LX/05MC;->A0E($STRING${STRING}LX/0LhE;)$OBJECT"
+    } ?: throw PatchException("Expected one legacy list delete dispatch")
+    val legacyUser = (0 until legacySend).singleOrNull { index ->
+        legacyDeleteBody[index].opcode == Opcode.CHECK_CAST && legacyDeleteBody[index].registersUsed == listOf(6) &&
             (legacyDeleteBody[index] as? ReferenceInstruction)?.reference.toString() == USER
-    }
+    } ?: throw PatchException("Expected one legacy list delete requester")
     legacyDelete.addInstructions(legacySend, """
+        iget-object v8, v3, LX/05MC;->A02:$USER_SESSION_CLASS
         const/4 v9, 0x0
-        invoke-static {v0, v8, v3, v9}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
+        invoke-static {v0, v8, v2, v9}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
         move-result v10
         if-nez v10, :legacy_delete_send
         sget-object v10, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
         return-object v10
     """.trimIndent(), ExternalLabel("legacy_delete_send", legacyDelete.getInstruction(legacySend)))
     legacyDelete.addInstructions(legacyUser + 1, """
-        iget-object v8, v0, LX/0AvE;->A02:$OBJECT
-        check-cast v8, LX/0Bs2;
-        iget-object v8, v8, LX/0Bs2;->A02:$USER_SESSION_CLASS
-        invoke-virtual {v6}, $USER->A7M()$STRING
+        iget-object v8, v0, LX/0J58;->A02:$OBJECT
+        check-cast v8, LX/0IrV;
+        iget-object v8, v8, LX/0IrV;->A02:$USER_SESSION_CLASS
+        invoke-virtual {v6}, $USER->A09()$STRING
         move-result-object v9
         invoke-static {v0, v8, v9}, $FOLLOW_REQUEST_CONFIRM->startDelete($OBJECT$OBJECT$STRING)Z
         move-result v10
@@ -481,47 +539,46 @@ private fun installFollowRequestDispatchHooks() {
 
     bridge("dispatchLegacyDelete", 0, """
         check-cast p0, $USER
-        check-cast p1, LX/0CSu;
-        invoke-static {p0, p1, p2}, LX/0CSu;->A00(${USER}LX/0CSu;I)V
+        check-cast p1, LX/0SIq;
+        invoke-static {p0, p1, p2}, LX/0SIq;->A00(${USER}LX/0SIq;I)V
         return-void
     """)
     installFollowRequestDeleteOperationHooks()
 
     val acceptCoroutine = mutableClassDefBy(UTIL).methods.single { it.name == "A00" }
     val preflight = acceptCoroutine.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
-        (instruction as? ReferenceInstruction)?.reference.toString() == "$CALLBACK->FWL(${STRING}LX/0Yza;)$OBJECT"
+        (instruction as? ReferenceInstruction)?.reference.toString() == "$CALLBACK->FKW(${STRING}LX/0LhE;)$OBJECT"
     }?.index ?: throw PatchException("Missing follow request preflight callback")
     acceptCoroutine.addInstructions(preflight, """
-        invoke-static {v4}, $FOLLOW_REQUEST_CONFIRM->shouldCheckAccept($OBJECT)Z
+        invoke-static {v5}, $FOLLOW_REQUEST_CONFIRM->shouldCheckAccept($OBJECT)Z
+        move-result v3
+        if-eqz v3, :preflight
+        invoke-static {v13}, LX/07vU;->A0A(LX/07vU;)$STRING
+        move-result-object v3
+        invoke-static {v4, v3, v5}, $FOLLOW_REQUEST_CONFIRM->startAccept($OBJECT$STRING$OBJECT)Z
+        move-result v3
+        if-nez v3, :preflight
+        sget-object v3, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
+        return-object v3
+    """.trimIndent(), ExternalLabel("preflight", acceptCoroutine.getInstruction(preflight)))
+    val service = acceptCoroutine.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
+        (instruction as? ReferenceInstruction)?.reference.toString() ==
+            "LX/05MC;->A0D(Ljava/lang/Boolean;Ljava/lang/Boolean;${STRING}LX/0LhE;)$OBJECT"
+    }?.index ?: throw PatchException("Expected one follow request accept service")
+    acceptCoroutine.addInstructions(service, """
+        invoke-static {v4, v3, v5}, $FOLLOW_REQUEST_CONFIRM->allowService($OBJECT$STRING$OBJECT)Z
         move-result v14
-        if-eqz v14, :preflight
-        invoke-static {v13}, LX/0066;->A0b(LX/06Qj;)$STRING
-        move-result-object v14
-        invoke-static {v3, v14, v4}, $FOLLOW_REQUEST_CONFIRM->startAccept($OBJECT$STRING$OBJECT)Z
-        move-result v14
-        if-nez v14, :preflight
+        if-nez v14, :send
         sget-object v14, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
         return-object v14
-    """.trimIndent(), ExternalLabel("preflight", acceptCoroutine.getInstruction(preflight)))
-    val service = acceptCoroutine.implementation!!.instructions.indexOfFirst {
-        (it as? ReferenceInstruction)?.reference.toString() == "LX/04WI;->A0C(Ljava/lang/Boolean;Ljava/lang/Boolean;${STRING}LX/0Yza;)$OBJECT"
-    }
-    if (service < 0) throw PatchException("Missing follow request accept service")
-    acceptCoroutine.addInstructions(service, """
-        move-object/from16 v12, v14
-        invoke-static {v3, v12, v4}, $FOLLOW_REQUEST_CONFIRM->allowService($OBJECT$STRING$OBJECT)Z
-        move-result v12
-        if-nez v12, :send
-        sget-object v12, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v12
     """.trimIndent(), ExternalLabel("send", acceptCoroutine.getInstruction(service)))
 }
 
 private fun installBloksMissCallbackCast() {
-    val owner = "LX/0Qoc;"
-    val concrete = "LX/0Qoi;"
+    val owner = "LX/0Wrk;"
+    val concrete = "LX/0R6a;"
     val delivery = mutableClassDefBy(owner).methods.singleOrNull {
-        it.name == "GaO" && it.parameterTypes.map(CharSequence::toString) == listOf(USER) && it.returnType == "V"
+        it.name == "GRF" && it.parameterTypes.map(CharSequence::toString) == listOf(USER) && it.returnType == "V"
     } ?: throw PatchException("Missing Bloks cache-miss callback delivery")
     val code = delivery.implementation!!.instructions.toList()
     val cast = code.indices.singleOrNull { index ->
@@ -532,16 +589,16 @@ private fun installBloksMissCallbackCast() {
     val expected = listOf(
         Triple(Opcode.IGET, "$owner->A00:I", listOf(2, 4)),
         Triple(Opcode.IGET_OBJECT, "$owner->A02:$OBJECT", listOf(1, 4)),
-        Triple(Opcode.CHECK_CAST, "LX/07B9;", listOf(1)),
+        Triple(Opcode.CHECK_CAST, "LX/08Zc;", listOf(1)),
         Triple(Opcode.IGET_OBJECT, "$owner->A01:$OBJECT", listOf(0, 4)),
         Triple(Opcode.CHECK_CAST, concrete, listOf(0)),
-        Triple(Opcode.INVOKE_STATIC, "LX/04mw;->A00(LX/07B9;)LX/04mw;", listOf(1)),
+        Triple(Opcode.INVOKE_STATIC, "LX/05rP;->A00(LX/08Zc;)LX/05rP;", listOf(1)),
         Triple(Opcode.MOVE_RESULT_OBJECT, null, listOf(3)),
-        Triple(Opcode.NEW_INSTANCE, "LX/0PBd;", listOf(1)),
+        Triple(Opcode.NEW_INSTANCE, "LX/0VdN;", listOf(1)),
         Triple(Opcode.INVOKE_DIRECT, "Ljava/lang/Object;-><init>()V", listOf(1)),
-        Triple(Opcode.IPUT_OBJECT, "LX/0PBd;->A02:$USER", listOf(5, 1)),
-        Triple(Opcode.IPUT, "LX/0PBd;->A00:I", listOf(2, 1)),
-        Triple(Opcode.IPUT_OBJECT, "LX/0PBd;->A01:$CALLBACK", listOf(0, 1)),
+        Triple(Opcode.IPUT_OBJECT, "LX/0VdN;->A02:$USER", listOf(5, 1)),
+        Triple(Opcode.IPUT, "LX/0VdN;->A00:I", listOf(2, 1)),
+        Triple(Opcode.IPUT_OBJECT, "LX/0VdN;->A01:$CALLBACK", listOf(0, 1)),
     )
     val mode = code.getOrNull(2) as? BuilderOffsetInstruction
         ?: throw PatchException("Missing Bloks cache-miss mode branch")
@@ -560,10 +617,10 @@ private fun installBloksMissCallbackCast() {
         ?: throw PatchException("Missing Bloks cache-miss publication branch")
     if (publish.opcode != Opcode.GOTO ||
         (code[publish.target.location.index] as? ReferenceInstruction)?.reference?.toString() !=
-        "LX/04mw;->A01(LX/0LNE;)V" || code[publish.target.location.index].registersUsed != listOf(3, 1)
+        "LX/05rP;->A01(LX/0F7n;)V" || code[publish.target.location.index].registersUsed != listOf(3, 1)
     ) throw PatchException("Unexpected Bloks cache-miss event publication")
 
-    // Mode 0 only stores this callback into an XAF field; no concrete callback API is used.
+    // Mode 0 only stores this callback in an interface field; no concrete callback API is used.
     delivery.replaceInstruction(cast, "check-cast v0, $CALLBACK")
     val emitted = delivery.implementation!!.instructions
     if (delivery.implementation!!.registerCount != 6 || emitted.size != code.size || emitted[cast].opcode != Opcode.CHECK_CAST ||

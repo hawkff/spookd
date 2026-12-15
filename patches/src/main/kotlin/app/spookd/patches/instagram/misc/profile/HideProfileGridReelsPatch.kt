@@ -43,7 +43,7 @@ private const val PROFILE_GRID_PIN_SYNC_FLAG = 2324163209394682455L
 
 // Older grid store: native checks on the wrapped post, then public visibility only.
 internal object ProfileGridMediaFilterFingerprint : Fingerprint(
-    definingClass = "LX/0IiY;",
+    definingClass = "LX/05CG;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf("L"),
@@ -58,7 +58,7 @@ internal object ProfileGridMediaFilterFingerprint : Fingerprint(
 
 // Profile grid filter over grid items (newer grid store): the same checks on the item's post.
 internal object ProfileGridItemFilterFingerprint : Fingerprint(
-    definingClass = "LX/0IiZ;",
+    definingClass = "LX/0Bhf;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf("L"),
@@ -66,8 +66,9 @@ internal object ProfileGridItemFilterFingerprint : Fingerprint(
         methodCall(opcode = Opcode.INVOKE_SUPER, returnType = "Z"),
         // The item's post.
         fieldAccess(opcode = Opcode.IGET_OBJECT, type = MEDIA_CLASS_NAME),
-        // Its visibility.
-        methodCall(definingClass = MEDIA_CLASS_NAME, returnType = "Ljava/lang/String;", parameters = listOf()),
+        // The visibility getter is inlined through the post's data field.
+        fieldAccess(definingClass = MEDIA_CLASS_NAME, type = "LX/05xE;", opcode = Opcode.IGET_OBJECT),
+        fieldAccess(definingClass = "LX/05xE;", type = "Ljava/lang/String;", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
         fieldAccess(opcode = Opcode.SGET_OBJECT, type = "Ljava/util/Map;"),
         methodCall(smali = MAP_GET),
     ),
@@ -118,7 +119,7 @@ val hideProfileGridReelsPatch =
             val superFilter = wrappedFilter.instructionMatches[1].methodReference
             val bridge = Fingerprint(
                 definingClass = superFilter.definingClass,
-                name = "Hot",
+                accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL, AccessFlags.BRIDGE, AccessFlags.SYNTHETIC),
                 returnType = "Z",
                 parameters = listOf("Ljava/lang/Object;"),
                 filters = listOf(
@@ -183,9 +184,10 @@ val hideProfileGridReelsPatch =
                 ).getReference<MethodReference>()!!
                 // Failed: what Instagram's load-more row checks right after loading, to show Retry.
                 val failed = Fingerprint(
-                    definingClass = "LX/0IPM;",
+                    definingClass = "LX/0BHi;",
                     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-                    returnType = "LX/02LY;",
+                    parameters = listOf("LX/0B10;"),
+                    returnType = "LX/03MG;",
                     filters = listOf(
                         methodCall(smali = isLoading.toString()),
                         methodCall(definingClass = loader, returnType = "Z"),

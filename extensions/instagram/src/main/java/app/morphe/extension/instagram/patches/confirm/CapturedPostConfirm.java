@@ -80,10 +80,8 @@ final class CapturedPostConfirm {
                     && parent.equals(postId(media)) && !liked(session, media)), null, () -> {
                 feedState.set(new Object[] {originalState, state});
                 try {
-                    Object[] args = Arrays.copyOfRange(refs, 1, refs.length + 1);
-                    args[args.length - 1] = state;
-                    invokeUnchecked(refs[0].getClass(), "spookdFeedLikeTail", refs[0], args);
-                    if (accessible != null) accessible.announceForAccessibility(accessible.getContext().getString(0x7f135054));
+                    invokeUnchecked(refs[0].getClass(), "spookdFeedLikeTail", refs[0], Arrays.copyOfRange(refs, 1, refs.length));
+                    if (accessible != null) accessible.announceForAccessibility(accessible.getContext().getString(0x7f13530c));
                 } finally {
                     feedState.remove();
                 }
@@ -102,16 +100,16 @@ final class CapturedPostConfirm {
     }
 
     static void performRepost(Object[] incoming, int last, Object optimistic) {
-        Object[] refs = incoming.clone();
-        Object[] args = Arrays.copyOf(refs, refs.length + 1);
-        args[refs.length] = last;
-        Class<?> owner = refs[3].getClass();
-        if (refs[5] != null || !Pref.confirmRepost()) {
+        Object[] args = Arrays.copyOf(incoming, incoming.length + 1);
+        args[incoming.length] = last;
+        Object handler = args[2];
+        Class<?> owner = handler.getClass();
+        if (args[4] != null || !Pref.confirmRepost()) {
             invokeUnchecked(owner, "A00", null, args);
             return;
         }
         try {
-            Object session = field(refs[3], "A07");
+            Object session = field(handler, "A07");
             String account = accountId(session);
             if (!currentAccount(session, account)) { blocked(); return; }
             // Capture the parent, selected child and carousel index before any local change.
@@ -140,42 +138,42 @@ final class CapturedPostConfirm {
     }
 
     private static Object feedActionSession(Object handler) throws ReflectiveOperationException {
-        if ("X.04p2".equals(handler.getClass().getName())) {
+        if ("X.04m6".equals(handler.getClass().getName())) {
             Object session = field(handler, "A00");
             return session == feedActionSession(field(handler, "A02")) ? session : null;
         }
-        if (!"X.04p1".equals(handler.getClass().getName())) throw new IllegalArgumentException("Unknown feed action handler");
+        if (!"X.04m5".equals(handler.getClass().getName())) throw new IllegalArgumentException("Unknown feed action handler");
         return field(handler, "A01");
     }
 
     private static boolean liked(Object session, Object media) throws ReflectiveOperationException {
-        Object repository = invoke(Class.forName("X.02pi"), "A01", null, session);
-        Object key = invoke(Class.forName("X.08Ng"), "A00", null, media);
-        return Boolean.TRUE.equals(invoke(repository.getClass(), "A0T", repository, key));
+        Object repository = invoke(Class.forName("X.03hX"), "A01", null, session);
+        Object key = invoke(Class.forName("X.0Klo"), "A00", null, media);
+        return Boolean.TRUE.equals(invoke(repository.getClass(), "A0X", repository, key));
     }
 
     private static boolean plainRepost(Object session, String parent) throws ReflectiveOperationException {
-        if (!Boolean.FALSE.equals(invoke(Class.forName("X.02xs"), "A1P", null, session))) return false;
-        Object status = invoke(Class.forName("X.0XO0"), "A00", null, session, parent);
-        Object pending = invoke(Class.forName("X.063k"), "A00", null, session);
+        if (!Boolean.FALSE.equals(invoke(Class.forName("X.05oP"), "A1K", null, session))) return false;
+        Object status = invoke(Class.forName("X.0Lds"), "A00", null, session, parent);
+        Object pending = invoke(Class.forName("X.08MW"), "A00", null, session);
         Object entries = field(pending, "A01");
         Map<?, ?> operations = (Map<?, ?>) invoke(entries.getClass(), "getValue", entries);
         return status instanceof Enum && "NOT_REPOSTED".equals(((Enum<?>) status).name())
-                && invoke(Class.forName("X.0CrU"), "A00", null, session, parent) == null
+                && invoke(Class.forName("X.0bnw"), "A00", null, session, parent) == null
                 && !operations.containsKey(parent);
     }
 
     private static String postId(Object media) throws ReflectiveOperationException {
-        return (String) invoke(media.getClass(), "getId", media);
+        return (String) field(field(media, "A09"), "AAH");
     }
 
-    private static String accountId(Object session) throws ReflectiveOperationException {
+    static String accountId(Object session) throws ReflectiveOperationException {
         return (String) invoke(session.getClass(), "getUserId", session);
     }
 
-    private static boolean currentAccount(Object session, String account) throws ReflectiveOperationException {
-        Object manager = invoke(Class.forName("X.02aY"), "A00", null);
-        Object current = invoke(manager.getClass(), "A07", manager);
+    static boolean currentAccount(Object session, String account) throws ReflectiveOperationException {
+        Object manager = invoke(Class.forName("X.02A9"), "A00", null);
+        Object current = invoke(manager.getClass(), "A06", manager);
         return currentAccount(session, account, current);
     }
 

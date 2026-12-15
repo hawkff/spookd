@@ -57,7 +57,7 @@ internal fun followListRequestCallFingerprint(builderDescriptor: String) = Finge
         opcode(Opcode.NEW_INSTANCE),
         methodCall(
             name = "<init>",
-            parameters = listOf("Ljava/lang/Object;", "I"),
+            parameters = listOf("L", "I"),
             location = MatchAfterImmediately(),
         ),
         // Mapped operation.
@@ -77,11 +77,11 @@ internal object FollowListConverterFingerprint : Fingerprint(
 
 /** The session's GraphQL executor lookup called by the native follow-list screen. */
 internal fun graphQLExecutorFingerprint(executorType: String) = Fingerprint(
-    definingClass = "LX/0213;",
-    name = "A0J",
+    definingClass = "LX/01J0;",
+    name = "A0F",
     returnType = executorType,
     parameters = listOf("L"),
-    filters = listOf(literal(0x58006)),
+    filters = listOf(literal(0xc001)),
 )
 
 /**
