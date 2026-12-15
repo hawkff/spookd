@@ -10,6 +10,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.content.SharedPreferences;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -17,7 +19,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.annotation.RealObject;
 import org.robolectric.shadows.ShadowContextImpl;
 import org.robolectric.shadows.ShadowQueuedWork;
 import org.robolectric.util.ReflectionHelpers;
@@ -27,6 +31,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Tab;
 import app.morphe.extension.instagram.settings.Settings;
@@ -65,6 +70,37 @@ public class FocusLockTest {
     @Implements(className = "android.app.SharedPreferencesImpl$EditorImpl", isInAndroidSdk = false)
     public static class AsyncEditor {}
 
+    @Implements(className = "android.app.SharedPreferencesImpl$EditorImpl", isInAndroidSdk = false)
+    public static class FailedCommit {
+        @RealObject private SharedPreferences.Editor editor;
+
+        @Implementation
+        protected boolean commit() {
+            editor.apply();
+            return false;
+        }
+    }
+
+    @Test
+    @Config(shadows = FailedCommit.class)
+    public void failedSaveRestoresThePreviousLockAndItsPendingRequest() {
+        Pref.setFocusLockFormat("1");
+        assertFalse(FocusLock.lock());
+        assertFalse(FocusLock.isLocked());
+        assertEquals("1", Pref.focusLockFormat());
+
+        long until = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(1);
+        long requested = System.currentTimeMillis() - FocusLock.COOLING_OFF_MS;
+        Pref.setFocusLockFormat("2");
+        Pref.setFocusLockUntil(String.valueOf(until));
+        Pref.setFocusLockUnlockRequestedAt(String.valueOf(requested));
+        assertTrue(FocusLock.canUnlockNow());
+        assertFalse(FocusLock.unlock());
+        assertEquals(until, FocusLock.lockedUntil());
+        assertEquals(requested, FocusLock.unlockRequestedAt());
+        assertTrue(FocusLock.canUnlockNow());
+    }
+
     private static void restartImmediately() {
         ShadowQueuedWork.reset();
         ShadowContextImpl.reset();
@@ -102,6 +138,15 @@ public class FocusLockTest {
         assertFalse(FocusLock.blocksReels());
         assertFalse(Pref.disableExplore());
         assertEquals(0L, FocusLock.unlockRequestedAt());
+    }
+
+    @Test
+    public void lockReplacesANumericRequestTimestampFromABackup() {
+        RuntimeEnvironment.getApplication().getSharedPreferences(Constants.SPOOKD_SETTINGS, 0)
+                .edit().putLong(Settings.FOCUS_LOCK_UNLOCK_REQUESTED_AT.key, 1L).apply();
+        assertTrue(FocusLock.lock());
+        assertTrue(FocusLock.isActive());
+        assertEquals("0", Pref.focusLockUnlockRequestedAt());
     }
 
     @Test

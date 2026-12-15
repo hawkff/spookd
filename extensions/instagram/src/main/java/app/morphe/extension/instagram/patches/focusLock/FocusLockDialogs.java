@@ -26,7 +26,7 @@ public class FocusLockDialogs {
         } else if (FocusLock.canUnlockNow()) {
             confirmUnlock(context);
         } else if (FocusLock.isUnlockPending()) {
-            FocusLock.cancelUnlockRequest();
+            if (!FocusLock.cancelUnlockRequest()) PikoUtils.toast(str("spookd_setting_save_failed"));
             refresh(button);
         } else {
             confirmRequestUnlock(context, button);
@@ -57,6 +57,8 @@ public class FocusLockDialogs {
                         PikoUtils.toast(str("spookd_focus_lock_locked_toast"));
                         // Some hooks read preferences once at class-load time, so restart.
                         InstaUtils.restartApp(Utils.getContext());
+                    } else {
+                        PikoUtils.toast(str("spookd_setting_save_failed"));
                     }
                 })
                 .show();
@@ -72,7 +74,7 @@ public class FocusLockDialogs {
                 .setMessage(message)
                 .setNegativeButton(str("spookd_cancel"), null)
                 .setPositiveButton(str("spookd_ok"), (d, w) -> {
-                    FocusLock.requestUnlock();
+                    if (!FocusLock.requestUnlock()) PikoUtils.toast(str("spookd_setting_save_failed"));
                     refresh(button);
                 })
                 .show();
@@ -86,6 +88,8 @@ public class FocusLockDialogs {
                 .setPositiveButton(str("spookd_ok"), (d, w) -> {
                     if (FocusLock.unlock()) {
                         InstaUtils.restartApp(Utils.getContext());
+                    } else if (FocusLock.canUnlockNow()) {
+                        PikoUtils.toast(str("spookd_setting_save_failed"));
                     }
                 })
                 .show();
