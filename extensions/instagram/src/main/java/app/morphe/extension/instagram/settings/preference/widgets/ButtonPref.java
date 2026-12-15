@@ -213,16 +213,16 @@ public class ButtonPref extends Preference {
             return UI.DRAWABLE_LINK_ICON;
         }
         if (key.equals(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE)) {
-            return UI.DRAWABLE_FRAME_CROSSED_ICON;
+            return UI.DRAWABLE_TARGET_ICON;
         }
         if (key.equals(Constants.SPOOKD_FRAGMENT_MISC)) {
-            return UI.DRAWABLE_SHAPES_ICON;
+            return UI.DRAWABLE_APPEARANCE_ICON;
         }
         if (key.equals(Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA)) {
             return UI.DRAWABLE_DOWNLOAD_ICON;
         }
         if (key.equals(Constants.SPOOKD_FRAGMENT_NAV_BTNS)) {
-            return UI.DRAWABLE_STACK_ICON;
+            return UI.DRAWABLE_NAVIGATION_ICON;
         }
         if (key.equals(Constants.SPOOKD_FRAGMENT_DEV_OPTIONS)) {
             return UI.DRAWABLE_GEAR_ICON;
@@ -237,7 +237,7 @@ public class ButtonPref extends Preference {
             return UI.DRAWABLE_SHARE_TO_DIRECT;
         }
         if (key.equals(Constants.SPOOKD_FRAGMENT_FILTER_CONTENT)) {
-            return UI.DRAWABLE_SHARE_TO_REEL;
+            return UI.DRAWABLE_FILTER_ICON;
         }
         if(key.equals(Constants.SPOOKD_FRAGMENT_INSTANTS)){
             return UI.DRAWABLE_INSTANTS_ICON;

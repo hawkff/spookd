@@ -1,7 +1,5 @@
 package app.spookd.patches.instagram.misc.copytext
 
-import app.spookd.patches.instagram.entity.mediadata.MediaCaptionGetterFingerprint
-import app.spookd.patches.instagram.entity.mediadata.captionTextGetterFingerprint
 import app.spookd.patches.instagram.entity.profileinfo.ProfileUserInfoViewBinderFingerprint
 import app.spookd.patches.instagram.entity.profileinfo.profileInfoEntity
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
@@ -11,13 +9,11 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
-import app.spookd.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
@@ -34,33 +30,7 @@ private object IgTextLayoutViewOnTouchEventFingerprint : Fingerprint(
     parameters = listOf("Landroid/view/MotionEvent;"),
 )
 
-private object CaptionTextExtensionFingerprint : Fingerprint(
-    definingClass = COPY_TEXT_CLASS,
-    name = "originalCaption",
-)
-
 private fun hookCaptionLongPress() {
-    // Media's original caption model, not the laid-out text or its separately stored headline.
-    val caption = MediaCaptionGetterFingerprint.originalMethod
-    val textName = captionTextGetterFingerprint(MediaCaptionGetterFingerprint.instructionMatches.last().typeReference)
-        .originalMethod.name
-    val text = classDefBy(caption.returnType).methods.single {
-        it.name == textName && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
-    }
-    CaptionTextExtensionFingerprint.method.addInstructions(
-        0,
-        """
-        check-cast p0, ${caption.definingClass}
-        invoke-virtual { p0 }, $caption
-        move-result-object p0
-        if-eqz p0, :done
-        invoke-interface { p0 }, $text
-        move-result-object p0
-        :done
-        check-cast p0, Ljava/lang/String;
-        return-object p0
-        """.trimIndent(),
-    )
     hookFeedCaptionLayouts("$COPY_TEXT_CLASS->onCaptionLayout")
     val touch = IgTextLayoutViewOnTouchEventFingerprint.method
     // p0 and p1 must fit invoke-static's 4-bit registers, with v0 free at entry.

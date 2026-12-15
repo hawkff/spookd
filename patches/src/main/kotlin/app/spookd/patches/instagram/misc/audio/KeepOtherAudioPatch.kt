@@ -46,7 +46,7 @@ private object AudioFocusRequestFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(FOCUS_LISTENER),
     filters = listOf(
-        literal(36328255029337077L),
+        literal(36327855597378316L),
         methodCall(smali = "Landroid/media/AudioManager;->requestAudioFocus(${FOCUS_LISTENER}II)I"),
     ),
 )
@@ -56,7 +56,7 @@ private object SharedAudioFocusReleaseFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf(FOCUS_LISTENER, "L", "Z"),
-    filters = listOf(literal(36334358172628764L)),
+    filters = listOf(literal(36333902906095646L)),
 )
 
 // Its request, which remembers the player before it asks the helper for focus.
@@ -81,7 +81,7 @@ private object SoundOnForOtherMediaFingerprint : Fingerprint(
     filters = listOf(
         methodCall(smali = "$SOUND_STATE->A08(Z)Z"),
         methodCall(smali = "$AUDIO_MANAGER->getStreamVolume(I)I"),
-        literal(36334358172497690L),
+        literal(36333902905964572L),
         methodCall(smali = "$SOUND_STATE->A05(Z)V"),
     ),
 )

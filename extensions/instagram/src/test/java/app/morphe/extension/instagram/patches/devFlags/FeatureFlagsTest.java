@@ -40,6 +40,7 @@ import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
+import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -91,7 +92,7 @@ public class FeatureFlagsTest {
         Files.write(cache, catalog.getBytes(StandardCharsets.UTF_8));
         SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
         choices.edit().putString(group, "disable").putString("97046::1", "enable")
-                .putString("80122::1", "80").putString("111509::17", "25").commit();
+                .putString("80122::1", "80").putString("75196::8", "3000").putString("111509::17", "25").commit();
 
         assertEquals(List.of(group, "159126::0", "117613::0"), RecommendedFlags.getFlags(false).stream()
                 .map(flag -> flag.getCode().key).collect(Collectors.toList()));
@@ -101,6 +102,7 @@ public class FeatureFlagsTest {
         assertTrue(FlagsSharedPref.extendedOverrides(Map.of("93316", "string:stale")).isEmpty());
         assertEquals("disable", choices.getString(group, null));
         assertEquals("80", choices.getString("80122::1", null));
+        assertEquals("3000", choices.getString("75196::8", null));
     }
 
     @Test
@@ -198,7 +200,7 @@ public class FeatureFlagsTest {
     }
 
     @Test
-    public void hidingSuggestionsDisablesOnlyTheSearchAndProfileVisibilityFlags() {
+    public void hidingSuggestionsChangesVisibilityWithoutChangingTheSearchLayout() {
         settings.edit().putBoolean("show_search_suggested_accounts", true)
                 .putBoolean("show_profile_suggested_accounts", true).apply();
         Map<String, Boolean> previous = new HashMap<>(Map.of(
@@ -214,7 +216,8 @@ public class FeatureFlagsTest {
         assertEquals(Map.of(
                 "130063::0", false, // ig_su_in_search_null_state_fbid::is_enabled
                 "63806::0", false, // ig_su_in_search_null_state::is_enabled
-                "33903::2", false), overrides); // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "33903::2", false, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "80010::0", true), overrides); // ig4a_direct_remove_suggestions::should_remove_suggestions
         assertEquals(Map.of("111509::3", true), previous); // ig_search_ta_nullstate_suggestions::is_android_enabled
     }
 
@@ -257,13 +260,15 @@ public class FeatureFlagsTest {
                 "130063::3", false, // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
                 "130063::2", false, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
                 "63806::0", true, // ig_su_in_search_null_state::is_enabled
-                "33903::2", false)); // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "33903::2", false, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "80010::0", true)); // ig4a_direct_remove_suggestions::should_remove_suggestions
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, false);
         assertTrue(overrides.isEmpty());
         assertTrue(previous.isEmpty());
         assertTrue(HookFlags.ownsCatalogEntry("63806::0")); // ig_su_in_search_null_state::is_enabled
         assertTrue(HookFlags.ownsCatalogEntry("33903::2")); // ig_account_discovery_launcher::self_profile_chaining_enabled
+        assertTrue(HookFlags.ownsCatalogEntry("80010::0")); // ig4a_direct_remove_suggestions::should_remove_suggestions
         // 130063::0 = ig_su_in_search_null_state_fbid::is_enabled
         // 130063::4 = ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
         // 130063::3 = ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
@@ -287,6 +292,57 @@ public class FeatureFlagsTest {
         SettingsStatus.recommendedFlags = false;
         assertEquals(Map.of("75196::8", 9_000_000_000L), HookFlags.loadLongFlags(true)); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
         assertTrue(HookFlags.loadLongFlags(false).isEmpty());
+    }
+
+    @Test
+    public void inboxSuggestionsRespectBothPatchesAndKeepFollowRequests() throws Exception {
+        createHost("458.0.0.58.163");
+        boolean dedicated = SettingsStatus.disableDiscoverPeople;
+        boolean recommended = SettingsStatus.recommendedFlags;
+        Boolean featuresOff = ReflectionHelpers.getStaticField(SafeStartup.class, "featuresOff");
+        ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", false);
+        ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", TestFlagIds.class);
+        try {
+            SettingsStatus.disableDiscoverPeople = true;
+            SettingsStatus.recommendedFlags = false;
+            HookFlags.load();
+            assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(80010L << 32));
+            assertTrue(HookFlags.hideInboxSuggestions("suggested_accounts_to_follow"));
+            assertTrue(HookFlags.hideInboxSuggestions("people_who_follow_you"));
+            assertTrue(HookFlags.hideInboxSuggestions("message_suggestions"));
+            assertFalse(HookFlags.hideInboxSuggestions("pending_follow_requests"));
+            assertFalse(HookFlags.hideInboxSuggestions("unknown"));
+            assertFalse(HookFlags.hideInboxSuggestions(null));
+
+            SettingsStatus.disableDiscoverPeople = false;
+            SettingsStatus.recommendedFlags = true;
+            HookFlags.load();
+            assertFalse(HookFlags.hideInboxSuggestions("message_suggestions"));
+            assertNull(HookFlags.handleBoolFlags(80010L << 32));
+
+            settings.edit().putBoolean(Settings.hideSuggestedAccounts().key, true).commit();
+            SettingsStatus.recommendedFlags = false;
+            HookFlags.load();
+            assertFalse(HookFlags.hideInboxSuggestions("message_suggestions"));
+
+            SettingsStatus.recommendedFlags = true;
+            FlagsSharedPref.setStringPref("90917::0", "string:saved");
+            HookFlags.load();
+            assertTrue(HookFlags.hideInboxSuggestions("message_suggestions"));
+            assertEquals("saved", HookFlags.handleStringFlags(90917L << 32));
+
+            ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", true);
+            HookFlags.load();
+            assertFalse(HookFlags.hideInboxSuggestions("message_suggestions"));
+            assertNull(HookFlags.handleBoolFlags(80010L << 32));
+            assertNull(HookFlags.handleStringFlags(90917L << 32));
+        } finally {
+            SettingsStatus.disableDiscoverPeople = dedicated;
+            SettingsStatus.recommendedFlags = recommended;
+            ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", featuresOff);
+            ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", null);
+            ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdMethodCache", null);
+        }
     }
 
     public static class Host extends PreferenceActivity {}

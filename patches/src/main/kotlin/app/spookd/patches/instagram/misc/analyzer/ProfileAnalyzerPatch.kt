@@ -1,8 +1,5 @@
 package app.spookd.patches.instagram.misc.analyzer
 
-import app.spookd.patches.instagram.entity.userdata.FollowerCountUserTreeDictFingerprint
-import app.spookd.patches.instagram.entity.userdata.FollowingCountUserTreeDictFingerprint
-import app.spookd.patches.instagram.entity.userdata.ProfilePicIdUserTreeDictFingerprint
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
 import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
 import app.spookd.patches.instagram.misc.settings.SettingsStatusLoadFingerprint
@@ -70,11 +67,6 @@ val profileAnalyzerPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            // The own counts and each row's picture id; the shared user entity wires them only when found.
-            FollowerCountUserTreeDictFingerprint.match()
-            FollowingCountUserTreeDictFingerprint.match()
-            ProfilePicIdUserTreeDictFingerprint.match()
-
             // The session manager method that makes a session current; the per-account patch may hook it too.
             val currentSession = SetCurrentUserSessionFingerprint.method
             val currentSessionReturn = currentSession.findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT)

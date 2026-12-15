@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as REQUEST_USER
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -31,7 +32,6 @@ private const val REQUEST_ROW_MODEL = "LX/0I8D;"
 private const val REQUEST_ROW_ACCEPT = "LX/0Sd7;"
 private const val LEGACY_REQUEST_LIST = "LX/0CSu;"
 private const val LEGACY_REQUEST_ACTIONS = "LX/0Bs2;"
-private const val REQUEST_USER = "Lcom/instagram/user/model/User;"
 private const val REQUEST_VIEW = "Landroid/view/View;"
 private const val REQUEST_CLICK = "Landroid/view/View\$OnClickListener;"
 private const val SET_REQUEST_CLICK = "LX/01vM;->A00($REQUEST_CLICK$REQUEST_VIEW)V"

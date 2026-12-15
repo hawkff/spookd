@@ -5,6 +5,7 @@
  */
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as USER
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -21,7 +22,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
-private const val USER = "Lcom/instagram/user/model/User;"
 private const val CAPTURE = "$FOLLOW_REQUEST_CONFIRM->captureDeleteContinuation($OBJECT)V"
 private const val INHERIT = "$FOLLOW_REQUEST_CONFIRM->inheritDeleteContinuation($OBJECT$OBJECT)V"
 

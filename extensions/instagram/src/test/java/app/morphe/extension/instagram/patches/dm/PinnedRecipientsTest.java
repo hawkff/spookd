@@ -221,12 +221,14 @@ public class PinnedRecipientsTest {
     @Test
     public void theProfileIsFoundInTheEntryTheEntityOrAKeywordItHolds() throws Exception {
         User user = new User("friend");
-        assertSame(user, PinnedRecipients.userIn(new Holder(user)));
-        assertSame(user, PinnedRecipients.userIn(new Holder(new Holder(user))));
+        String userClass = User.class.getName();
+        assertNull(PinnedRecipients.userIn(new Holder(user), Holder.class.getName()));
+        assertSame(user, PinnedRecipients.userIn(new Holder(user), userClass));
+        assertSame(user, PinnedRecipients.userIn(new Holder(new Holder(user)), userClass));
         // A profile shown as a keyword: entry, then entity, then keyword.
-        assertSame(user, PinnedRecipients.userIn(new Holder(new Holder(new Holder(user)))));
-        assertNull(PinnedRecipients.userIn(new Holder("#tag")));
-        assertNull(PinnedRecipients.userIn(null));
+        assertSame(user, PinnedRecipients.userIn(new Holder(new Holder(new Holder(user))), userClass));
+        assertNull(PinnedRecipients.userIn(new Holder("#tag"), userClass));
+        assertNull(PinnedRecipients.userIn(null, userClass));
     }
 
     /** One object field, like Instagram's entries, entities and keywords. */

@@ -1,5 +1,6 @@
 package app.spookd.patches.instagram.misc.story
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as USER
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -25,7 +26,6 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/story/viewers/StoryViewerSearch;"
 private const val DASHBOARD_FRAGMENT = "Linstagram/features/stories/dashboard/fragment/ReelDashboardFragment;"
 private const val REEL_ITEM = "Lcom/instagram/model/reels/ReelItem;"
-private const val USER = "Lcom/instagram/user/model/User;"
 private const val LIST = "Ljava/util/List;"
 
 // The viewer list screen of your own story.

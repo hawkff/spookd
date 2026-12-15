@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
@@ -57,14 +58,14 @@ val confirmFeedLikePatch = patch(
             addInstructions(0, """
                 invoke-direct {p0, p2}, $preAction
                 move-object v0, p3
-                iget-object v1, p2, LX/04n8;->A07:Lcom/instagram/feed/media/Media;
+                iget-object v1, p2, LX/04n8;->A07:$MEDIA_CLASS_NAME
                 move-object v2, p5
                 invoke-interface {p1}, LX/0M0b;->getModuleName()Ljava/lang/String;
                 move-result-object v3
                 move-object v4, p4
                 iget v5, p5, LX/0024;->A0E:I
                 invoke-static {v1}, $ACTION_CONFIRM->requireCapturedPostStillValid(Ljava/lang/Object;)V
-                invoke-interface/range {v0 .. v5}, LX/0Gnm;->FxF(Lcom/instagram/feed/media/Media;LX/0024;Ljava/lang/String;Lkotlin/jvm/functions/Function0;I)V
+                invoke-interface/range {v0 .. v5}, LX/0Gnm;->FxF(${MEDIA_CLASS_NAME}LX/0024;Ljava/lang/String;Lkotlin/jvm/functions/Function0;I)V
                 return-void
             """.trimIndent())
         })
@@ -89,7 +90,7 @@ val confirmFeedLikePatch = patch(
             return v0
         """.trimIndent(), ExternalLabel("feed_allowed", method.getInstruction(split + 1)))
         val action = Fingerprint(definingClass = "LX/04p1;", name = "FxF", returnType = "V",
-            parameters = listOf("Lcom/instagram/feed/media/Media;", "LX/0024;", "Ljava/lang/String;",
+            parameters = listOf(MEDIA_CLASS_NAME, "LX/0024;", "Ljava/lang/String;",
                 "Lkotlin/jvm/functions/Function0;", "I")).matchAll(1..1).single().method
         val dispatch = action.implementation!!.instructions.indices.singleOrNull {
             val reference = (action.implementation!!.instructions[it] as? ReferenceInstruction)?.reference as? MethodReference

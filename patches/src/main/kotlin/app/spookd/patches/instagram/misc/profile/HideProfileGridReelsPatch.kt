@@ -38,8 +38,8 @@ import com.android.tools.smali.dexlib2.iface.reference.Reference
 internal const val PROFILE_EXTRAS = "$PATCHES_DESCRIPTOR/userprofile/ProfileExtras;"
 
 private const val MAP_GET = "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;"
-private const val PROFILE_GRID_COUNT_REPAIR_FLAG = 36327069612791055L
-private const val PROFILE_GRID_PIN_SYNC_FLAG = 2324163643186379008L
+private const val PROFILE_GRID_COUNT_REPAIR_FLAG = 36326713130505228L
+private const val PROFILE_GRID_PIN_SYNC_FLAG = 2324163209394682455L
 
 // Older grid store: native checks on the wrapped post, then public visibility only.
 internal object ProfileGridMediaFilterFingerprint : Fingerprint(

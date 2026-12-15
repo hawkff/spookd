@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
@@ -203,7 +204,7 @@ private fun hookStoryLikeClick(): Boolean {
         if-eqz v13, :story_unverified
         iget-object v13, v13, $STORY_ITEM_MODEL->A05:$REEL_ITEM
         if-eqz v13, :story_unverified
-        iget-object v14, v13, $REEL_ITEM->A1B:Lcom/instagram/feed/media/Media;
+        iget-object v14, v13, $REEL_ITEM->A1B:$MEDIA_CLASS_NAME
         if-eqz v14, :story_unverified
         iget-object v14, v13, $REEL_ITEM->A1I:Ljava/lang/Integer;
         sget-object v12, LX/0007;->A01:Ljava/lang/Integer;

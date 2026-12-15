@@ -281,7 +281,6 @@ public final class ActionButton {
         }
     }
 
-    private static final String MEDIA_CLASS = "com.instagram.feed.media.Media";
     private static final Object DIRECT_BUTTON_TAG = new Object();
     private static boolean directHeaderLogged;
 
@@ -290,15 +289,17 @@ public final class ActionButton {
      * fields. Returns false when it holds none or the menu could not open, so Save can go ahead.
      */
     static boolean showDirect(Context context, View anchor, Object source) {
+        // The patch replaces this with the binary name of Instagram's media model.
+        String mediaClass = "mediaClass";
         Object media = null;
-        for (int depth = 0; media == null && depth <= 3; depth++) media = findMedia(source, depth);
+        for (int depth = 0; media == null && depth <= 3; depth++) media = findMedia(source, depth, mediaClass);
         if (media == null) return false;
         return show(Surface.DM, context, anchor, null, media, 0, null);
     }
 
-    static Object findMedia(Object source, int depth) {
+    static Object findMedia(Object source, int depth, String mediaClass) {
         if (source == null || depth < 0) return null;
-        if (MEDIA_CLASS.equals(source.getClass().getName())) return source;
+        if (mediaClass.equals(source.getClass().getName())) return source;
         if (depth == 0) return null;
         try {
             for (Class<?> type = source.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
@@ -306,10 +307,10 @@ public final class ActionButton {
                     Class<?> fieldType = field.getType();
                     if (fieldType.isPrimitive() || fieldType.isArray() || Modifier.isStatic(field.getModifiers())) continue;
                     String name = fieldType.getName();
-                    if (!MEDIA_CLASS.equals(name) && (name.startsWith("java.") || name.startsWith("android.")
+                    if (!mediaClass.equals(name) && (name.startsWith("java.") || name.startsWith("android.")
                             || name.startsWith("kotlin.") || name.equals(UserSession.class.getName()))) continue;
                     field.setAccessible(true);
-                    Object found = findMedia(field.get(source), depth - 1);
+                    Object found = findMedia(field.get(source), depth - 1, mediaClass);
                     if (found != null) return found;
                 }
             }

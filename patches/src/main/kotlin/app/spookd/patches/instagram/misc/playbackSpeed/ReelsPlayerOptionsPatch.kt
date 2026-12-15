@@ -198,7 +198,7 @@ private fun guardAutomaticSoundOn(store: String): MethodReference {
         name = "onAppForegrounded", returnType = "V", parameters = emptyList(),
         filters = listOf(
             methodCall(smali = "Landroid/media/AudioManager;->getStreamVolume(I)I"),
-            literal(36334358172497690L),
+            literal(36333902905964572L),
             methodCall(definingClass = store, parameters = listOf("Z"), returnType = "V"),
         ),
     ).matchAll(1..1).single()

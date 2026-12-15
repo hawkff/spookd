@@ -6,12 +6,14 @@
 
 package app.spookd.patches.instagram.links.distractionFree
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.storyBindingFingerprint
 import app.spookd.patches.instagram.utils.storyComponentType
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -80,7 +82,7 @@ private fun hideReelLikes() {
         ),
     ).instructionMatches.last().fieldReference
     val selector = Fingerprint(
-        parameters = listOf(USER_SESSION_CLASS, "Lcom/instagram/feed/media/Media;", "L", "Ljava/lang/String;", "Ljava/lang/String;"),
+        parameters = listOf(USER_SESSION_CLASS, MEDIA_CLASS_NAME, "L", "Ljava/lang/String;", "Ljava/lang/String;"),
         returnType = "L",
         filters = listOf(
             string("mutual_follower"),
@@ -147,19 +149,18 @@ private fun hideStoryLikes() {
     )
 
     val component = storyComponentType("StoryLikeButtonViewComponent")
-    val regular = Fingerprint(
-        parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
-        returnType = "V",
+    val regular = storyBindingFingerprint(
+        component,
         filters = listOf(
-            checkCast(component),
+            opcode(Opcode.CHECK_CAST),
             fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
             fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN, location = MatchAfterImmediately()),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
             methodCall(
                 definingClass = component,
-                opcode = Opcode.INVOKE_STATIC,
-                parameters = listOf("Lcom/instagram/ui/widget/bouncyufibutton/IgBouncyUfiButtonImageView;", component),
+                opcode = Opcode.INVOKE_DIRECT,
+                parameters = listOf("Lcom/instagram/ui/widget/bouncyufibutton/IgBouncyUfiButtonImageView;"),
                 returnType = "V",
                 location = MatchAfterImmediately(),
             ),

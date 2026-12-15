@@ -5,6 +5,7 @@
  */
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as USER
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -25,7 +26,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 internal const val FOLLOW_REQUEST_CONFIRM = "$PATCHES_DESCRIPTOR/confirm/FollowRequestConfirm;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
-private const val USER = "Lcom/instagram/user/model/User;"
 private const val UTIL = "Lcom/instagram/user/follow/ConfirmFollowerUtil;"
 private const val ACTIVITY = "Lcom/instagram/newsfeed/fragment/NewsfeedYouComposeFragment;"
 private const val CALLBACK = "LX/0XAF;"
@@ -143,7 +143,7 @@ private fun installFollowRequestDispatchHooks() {
         invoke-static {v2, v3}, LX/01vl;->A02(LX/07B9;Z)LX/0ojz;
         move-result-object v2
         check-cast v2, Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;
-        const-wide v4, 0x8109940006371aL
+        const-wide v4, 0x81097000063657L
         invoke-interface {v2, v4, v5}, Lcom/facebook/mobileconfig/factory/MobileConfigUnsafeContext;->Bdz(J)Z
         move-result v2
         if-nez v2, :no

@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.instants
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as USER
 import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.entity.mediadata.mediaDataEntity
 import app.spookd.patches.instagram.misc.settings.accountSettingsPatch
@@ -42,7 +43,6 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val INSTANTS_DOWNLOAD_HOOK_DESCRIPTOR = "$INSTANTS_DESCRIPTOR/InstantsDownloadHook;"
 private const val VIEWER_MODEL = "Lcom/instagram/quicksnap/viewer/viewmodel/QuickSnapConsumptionViewModel;"
-private const val USER = "Lcom/instagram/user/model/User;"
 private const val DISPLAY_BRIDGE = "spookdRetainDisplayedInstant"
 private const val STRING_EQUALS = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z"
 

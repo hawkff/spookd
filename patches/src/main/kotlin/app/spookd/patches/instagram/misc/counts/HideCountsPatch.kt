@@ -1,5 +1,6 @@
 package app.spookd.patches.instagram.misc.counts
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -212,7 +213,7 @@ private fun hideReelCounts() {
 private fun hideReelLikedBy() {
     val likedBy = LikedByTypeFingerprint.matchAll(1..1).single().instructionMatches.last().fieldReference
     val selector = Fingerprint(
-        parameters = listOf(USER_SESSION_CLASS, "Lcom/instagram/feed/media/Media;", "L", "Ljava/lang/String;", "Ljava/lang/String;"),
+        parameters = listOf(USER_SESSION_CLASS, MEDIA_CLASS_NAME, "L", "Ljava/lang/String;", "Ljava/lang/String;"),
         returnType = "L",
         filters = listOf(
             string("mutual_follower"),

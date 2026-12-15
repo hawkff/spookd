@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME as MEDIA
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
@@ -16,7 +17,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 
-private const val MEDIA = "Lcom/instagram/feed/media/Media;"
 
 // Static post action of the comment composer; it reads the composer's text first.
 private object CommentPostFingerprint : Fingerprint(

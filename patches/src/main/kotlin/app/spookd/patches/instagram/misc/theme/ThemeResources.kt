@@ -76,14 +76,14 @@ private val themedWhiteSurfaceAttrs =
 
 private val amoledDayOverrides =
     mapOf(
-        "igds_prism_black" to "#ff000000",
+        PRISM_BLACK to "#ff000000",
     )
 
 private val amoledNightOverrides =
     mapOf(
         "igds_secondary_background" to "@color/bds_black",
         "igds_elevated_background" to "@color/bds_black",
-        "igds_prism_black" to "#ff000000",
+        PRISM_BLACK to "#ff000000",
     )
 
 private val stockLightOverflowStampBackgrounds =
@@ -413,7 +413,7 @@ private fun applyLegacyAmoledTheme() {
     document("res/values-night/colors.xml").use { document ->
         val colors = document.getElementsByTagName("color")
         amoledNightOverrides
-            .filterKeys { it != "igds_prism_black" }
+            .filterKeys { it != PRISM_BLACK }
             .forEach { (name, value) ->
                 colors.findElementByAttributeValueOrThrow("name", name).textContent = value
             }

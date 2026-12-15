@@ -37,7 +37,7 @@ private object CommentLikeActionFingerprint : Fingerprint(
     definingClass = COMMENT_LIST,
     returnType = "V",
     parameters = listOf("L", "L", STRING, STRING, "Z"),
-    filters = listOf(literal(0x810f9c00075728L)),
+    filters = listOf(literal(0x810f4500075625L)),
 )
 
 // The like tap updates the media's cached comment previews before calling the repository.

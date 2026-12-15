@@ -5,6 +5,7 @@
  */
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as USER
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -38,7 +39,6 @@ private const val OBJECT = "Ljava/lang/Object;"
 private const val UNFOLLOW_CLICK = "$PATCHES_DESCRIPTOR/confirm/UnfollowClick;"
 private const val STOCK_ACTION = "$BUTTON->A03(LX/0M0b;$USER_SESSION_CLASS$BUTTON$MODEL)V"
 private const val NATIVE_RELATIONSHIP = "$BUTTON->A00($STATUS$USER_SESSION_CLASS$MODEL)$RELATIONSHIP"
-private const val USER = "Lcom/instagram/user/model/User;"
 private const val SELECTOR = "LX/04WI;"
 private const val FOLLOW_ACTION = "LX/0GLt;"
 

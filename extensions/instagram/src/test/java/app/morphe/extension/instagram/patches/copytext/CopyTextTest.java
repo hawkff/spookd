@@ -37,11 +37,9 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
-import org.robolectric.annotation.RealObject;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.entity.ProfileInfo;
-import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -50,7 +48,7 @@ import app.morphe.extension.instagram.utils.Pref;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE,
         instrumentedPackages = "app.morphe.extension.instagram.entity",
-        shadows = {CopyTextTest.ShadowProfileInfo.class, CopyTextTest.ShadowUserData.class})
+        shadows = CopyTextTest.ShadowProfileInfo.class)
 public class CopyTextTest {
     private final boolean savedStatus = SettingsStatus.copyTextOnLongPress;
     private boolean switched;
@@ -99,7 +97,7 @@ public class CopyTextTest {
         return clipboard.hasPrimaryClip() ? clipboard.getPrimaryClip().getItemAt(0).getText().toString() : null;
     }
 
-    // 456's header model holds the view model; the active state holds the profile user.
+    // The header model holds the view model; the active state holds the profile user.
     static final class HeaderModel {
         final ProfileViewModel fieldName;
 
@@ -125,17 +123,16 @@ public class CopyTextTest {
     }
 
     static final class UserFixture {
-        // The unpatched UserData accessor still reads a field; the patched accessor returns the user itself.
-        final UserFixture fieldName = this;
         final String fullName;
-        final String username = "jane_doename";
 
         UserFixture(String fullName) {
             this.fullName = fullName;
         }
 
-        String methodName() {
-            return fullName;
+        // Unpatched Entity.modelValue calls this name with the JSON key's hash.
+        Object modelAccessor(int key) {
+            if (key == "username".hashCode()) return "jane_doename";
+            return key == "full_name".hashCode() ? fullName : null;
         }
     }
 
@@ -145,16 +142,6 @@ public class CopyTextTest {
         protected static Object getProfileUser(Object viewModel) {
             ProfileState state = viewModel == null ? null : ((ProfileViewModel) viewModel).activeState;
             return state == null ? null : state.user;
-        }
-    }
-
-    @Implements(UserData.class)
-    public static class ShadowUserData {
-        @RealObject private UserData data;
-
-        @Implementation
-        protected String getUsername() {
-            return ((UserFixture) data.getObject()).username;
         }
     }
 

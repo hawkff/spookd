@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.patches.TextLinks;
 import app.morphe.extension.instagram.utils.Pref;
@@ -37,11 +38,6 @@ public final class CopyText {
     private static int fullNameId;
 
     private CopyText() {
-    }
-
-    /** Rewritten at patch time to read the full text from the media's caption model. */
-    private static String originalCaption(Object media) {
-        return null;
     }
 
     /** Called by the feed caption binders; IgTextLayoutView also displays other text. */
@@ -65,7 +61,7 @@ public final class CopyText {
                     && Pref.copyTextOnLongPress() && FEED_CAPTIONS.contains(layout)) {
                 ClickableSpan span = shortestSpanAt(view, layout, event.getX(), event.getY());
                 Object media = span == null ? null : TextLinks.captionMedia(span);
-                if (media != null) caption = originalCaption(media);
+                if (media != null) caption = new MediaData(media).getDescriptionText();
             }
             return onTextTouch(view, event, caption);
         } catch (Throwable t) {

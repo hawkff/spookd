@@ -6,7 +6,10 @@
 
 package app.spookd.patches.instagram.misc.download
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME as MEDIA
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
+import app.crimera.utils.changeString
+import app.crimera.utils.classNameToExtension
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.classDefByOrNull
@@ -19,7 +22,6 @@ import java.util.logging.Logger
 
 private const val ACTION_BUTTON_DESCRIPTOR = "$DOWNLOAD_DESCRIPTOR/ActionButton;"
 private const val CONTROLLER = "Linstagram/features/direct/visual/internal/DirectVisualMessageViewerController;"
-private const val MEDIA = "Lcom/instagram/feed/media/Media;"
 private const val REMIX_MEDIA =
     "Lcom/instagram/direct/visual/model/DirectVisualMessageItemModel\$MediaFields\$RemixMedia;"
 private const val HEADER_FIELD = "viewerInfoContainer"
@@ -37,6 +39,9 @@ private object DirectViewerResumeFingerprint : Fingerprint(
  * the button is left out and Instagram's own Save still opens the menu.
  */
 internal fun hookDirectViewerActionButton() {
+    Fingerprint(definingClass = ACTION_BUTTON_DESCRIPTOR, name = "showDirect")
+        .changeString("mediaClass", classNameToExtension(MEDIA))
+
     val resume = DirectViewerResumeFingerprint.matchOrNull()
     val controller = classDefByOrNull(CONTROLLER)
     val controllerField = resume?.classDef?.instanceFields?.singleOrNull { it.type == CONTROLLER }
