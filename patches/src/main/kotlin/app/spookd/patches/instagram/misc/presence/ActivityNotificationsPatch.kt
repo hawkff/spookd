@@ -50,8 +50,8 @@ private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/dm/presence/ActivityAle
 private const val STRING = "Ljava/lang/String;"
 private const val THREAD_KEY_CLASS = "Lcom/instagram/model/direct/DirectThreadKey;"
 
-// MobileConfig long 0x8213d700032178: Instagram's wait in ms between active status refreshes while the app is open.
-private const val PRESENCE_REFRESH_INTERVAL = 36613561111486840L
+// MobileConfig long 0x82136e000320c9: Instagram's wait in ms between active status refreshes while the app is open.
+private const val PRESENCE_REFRESH_INTERVAL = 36613110139920585L
 
 // Instagram's presence store tells its listeners about its map of presence states by user id after every change.
 private object PresenceStoreNotifyFingerprint : Fingerprint(

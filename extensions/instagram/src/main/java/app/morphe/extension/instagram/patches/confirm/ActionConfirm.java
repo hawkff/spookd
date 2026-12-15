@@ -343,16 +343,16 @@ public final class ActionConfirm {
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || window == null) return null;
 
         Object node = view.getTag(idOf(view, "component_node_info"));
-        Object event = reelStockField(reelStockField(node, "A04"), "A0H");
-        if (!reelStockType(event, "X.01Sf")) return null;
+        Object event = reelStockField(node, "A0K");
+        if (!reelStockType(event, "X.03m5")) return null;
         Object callback = reelStockField(event, "A00");
-        if (reelStockType(callback, "X.026V") && Integer.valueOf(0x42).equals(reelStockField(callback, "$t"))) {
+        if (reelStockType(callback, "X.0KRm") && Integer.valueOf(0x2b).equals(reelStockField(callback, "$t"))) {
             callback = reelStockField(callback, "A00");
         }
-        if (!reelStockType(callback, "X.01Pl")) return null;
+        if (!reelStockType(callback, "X.03g2")) return null;
         Object holder = reelStockField(callback, "A00");
         Object tap = reelStockField(holder, "A00");
-        if (!reelStockType(tap, "X.0JcX") || !Integer.valueOf(0x36).equals(reelStockField(tap, "$t"))) return null;
+        if (!reelStockType(tap, "X.0KWA") || !Integer.valueOf(0x42).equals(reelStockField(tap, "$t"))) return null;
 
         Object component = reelStockField(tap, "A00");
         Object model = reelStockField(component, "A03");
@@ -360,15 +360,16 @@ public final class ActionConfirm {
         Object media = reelStockField(clip, "A0g");
         Object session = reelStockField(component, "A02");
         Object handler = reelStockField(component, "A04");
-        if (reelStockType(handler, "X.0Bix")) handler = reelStockField(handler, "A00");
-        if (reelStockType(handler, "X.0Mfz")) handler = reelStockField(handler, "A00");
+        if (reelStockType(handler, "X.0Dkq")) handler = reelStockField(handler, "A00");
+        if (reelStockType(handler, "X.0Phz")) handler = reelStockField(handler, "A00");
         if (media == null || session == null || handler != refs[0] || clip != refs[2]
                 || reelStockField(model, "A01") != refs[3] || reelStockField(component, "A0A") != refs[9]
                 || reelStockField(handler, "A05") != session || !Boolean.valueOf(enabled).equals(reelStockField(model, "A03"))
-                || !Boolean.valueOf(liked).equals(reelStockField(model, "A04"))
-                || Boolean.TRUE.equals(session.getClass().getMethod("isStopped").invoke(session))) return null;
+                || !Boolean.valueOf(liked).equals(reelStockField(model, "A04"))) return null;
+        String account = CapturedPostConfirm.accountId(session);
+        if (!CapturedPostConfirm.currentAccount(session, account)) return null;
         return new ReelLikeOrigin(view, holder, tap,
-                Arrays.asList(activity, window, node, event, holder, tap, handler, session, clip, media, model, enabled, liked));
+                Arrays.asList(activity, window, node, event, holder, tap, handler, session, account, clip, media, model, enabled, liked));
     }
 
     private static boolean reelStockType(Object value, String name) {
@@ -409,13 +410,13 @@ public final class ActionConfirm {
 
     /**
      * From the comment sheet's static send, before it touches the composer; {@code refs} holds its
-     * reference arguments: the activity, the composer, the text at 10 and the post at 7.
+     * reference arguments: the activity, the composer, the text at 9 and the post holder at 8.
      */
     public static boolean allowCommentSend(Object[] refs, boolean last, Class<?> owner, String name) {
         try {
             Object composer = refs[1];
-            Object text = refs[10];
-            List<Object> state = Arrays.asList(text, refs[7]);
+            Object text = refs[9];
+            List<Object> state = Arrays.asList(text, refs[8]);
             Boolean replay = replayVerdict(composer, state);
             if (replay != null) return replay;
             if (composer == null || !(text instanceof String) || isBlank((String) text) || !Pref.confirmComment()) return true;
@@ -1007,7 +1008,7 @@ public final class ActionConfirm {
     }
 
     /**
-     * From a chat composer's static send, on the main thread, which its send button and the keyboard's send key
+     * From a chat composer's send method on the main thread, which its send button and the keyboard's send key
      * call. {@code edit} is set while a sent message is edited, which is not asked. The composer's text is read
      * through its {@code textField} and that field's {@code textGetter}.
      */
@@ -1022,7 +1023,7 @@ public final class ActionConfirm {
             if (replay != null) return replay;
             if (isBlank(text)) return true;
             return !ask(null, MESSAGE, str("spookd_confirm_message_title"), composer, state,
-                    invoker(composer.getClass(), name, null, new Object[]{composer, false}));
+                    call(composer.getClass().getDeclaredMethod(name, boolean.class), composer, new Object[]{false}));
         } catch (Throwable t) {
             Logger.printException(() -> "allowMessageSend failure", t);
             return true;

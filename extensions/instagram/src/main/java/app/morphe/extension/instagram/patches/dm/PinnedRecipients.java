@@ -52,7 +52,6 @@ import com.instagram.model.direct.DirectThreadKey;
 public final class PinnedRecipients {
     // The chat menu can only list buttons Instagram already has; if a press were not caught, these only open details or a replay.
     private static final String[] PIN_BUTTONS = {"DETAILS", "REPLAY_VISUAL_MESSAGE"};
-    private static final String USER_CLASS = "com.instagram.user.model.User";
     private static final String KEY_PREFIX = "pins_";
     private static final Field[] NO_FIELDS = new Field[0];
     private static final Store STORE = new Store();
@@ -460,7 +459,8 @@ public final class PinnedRecipients {
 
     private static String userIdOf(Object result) {
         try {
-            Object user = userIn(result);
+            // The patch replaces this with the binary name of Instagram's user model.
+            Object user = userIn(result, "userClass");
             return user == null ? null : new UserData(user).getUserId();
         } catch (Exception e) {
             return null;
@@ -471,26 +471,22 @@ public final class PinnedRecipients {
      * The profile of a recent search entry: held by the entry, by the entity it holds, or by what that entity holds (a
      * profile shown as a keyword); null for tags and places.
      */
-    static Object userIn(Object entry) throws IllegalAccessException {
-        return userIn(entry, 3);
+    static Object userIn(Object entry, String userClass) throws IllegalAccessException {
+        return userIn(entry, userClass, 3);
     }
 
-    private static Object userIn(Object value, int depth) throws IllegalAccessException {
+    private static Object userIn(Object value, String userClass, int depth) throws IllegalAccessException {
         if (value == null || depth == 0 || isFramework(value.getClass())) return null;
         Field[] fields = objectFields(value.getClass());
         for (Field field : fields) {
             Object inner = field.get(value);
-            if (inner != null && isUser(inner.getClass())) return inner;
+            if (inner != null && userClass.equals(inner.getClass().getName())) return inner;
         }
         for (Field field : fields) {
-            Object user = userIn(field.get(value), depth - 1);
+            Object user = userIn(field.get(value), userClass, depth - 1);
             if (user != null) return user;
         }
         return null;
-    }
-
-    private static boolean isUser(Class<?> type) {
-        return USER_CLASS.equals(type.getName());
     }
 
     private static Field[] objectFields(Class<?> type) {

@@ -23,20 +23,20 @@ import com.android.tools.smali.dexlib2.AccessFlags
 
 // Whether Instagram's Reels PiP experiment (the version that remembers the choice) is on for the account.
 private object ReelsPipAvailableFingerprint : Fingerprint(
-    definingClass = "LX/076m;",
+    definingClass = "LX/07XT;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf(USER_SESSION_CLASS, "Z"),
-    filters = listOf(literal(0x810a4200003abbL), literal(0x810a4200013abcL)), // 87480::0 and 87480::1
+    filters = listOf(literal(0x810a1b000039f3L), literal(0x810a1b000139f4L)), // 87480::0 and 87480::1
 )
 
 // The user's stored Reels PiP choice, off until turned on in Instagram's Reels menu.
 private object ReelsPipChosenFingerprint : Fingerprint(
-    definingClass = "LX/0ATr;",
+    definingClass = "LX/0Bbj;",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "Z",
     parameters = listOf(USER_SESSION_CLASS, "Z"),
-    filters = listOf(literal(0x810a4200063ac1L)), // 87480::6 selects the session choice instead of the stored preference
+    filters = listOf(literal(0x810a1b000639f9L)), // 87480::6 selects the session choice instead of the stored preference
 )
 
 @Suppress("unused")

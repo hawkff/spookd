@@ -8,9 +8,8 @@ package app.spookd.patches.instagram.misc.story
 
 import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
-import app.spookd.patches.instagram.misc.dm.saveMessages.USER_CACHE_CLASS
 import app.spookd.patches.instagram.misc.dm.saveMessages.UserCacheIdMapFingerprint
-import app.spookd.patches.instagram.misc.dm.saveMessages.UserCacheInstanceFingerprint
+import app.spookd.patches.instagram.misc.dm.saveMessages.userCacheInstanceFingerprint
 import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -51,16 +50,16 @@ val addByLinkPatch =
         dependsOn(settingsPatch, userDataEntity)
 
         execute {
-            val cacheInstance = UserCacheInstanceFingerprint.originalMethod
             val idMap = UserCacheIdMapFingerprint.instructionMatches.last().fieldReference
+            val cacheInstance = userCacheInstanceFingerprint(idMap.definingClass).originalMethod
             // The cache keeps users by id and by username; the lookup reads the username map.
-            val usernameLookup = classDefBy(USER_CACHE_CLASS).methods.singleOrNull { method ->
+            val usernameLookup = classDefBy(idMap.definingClass).methods.singleOrNull { method ->
                 !AccessFlags.STATIC.isSet(method.accessFlags) && method.returnType == USER_MODEL_CLASS_NAME &&
                     method.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") &&
                     method.implementation?.instructions?.any { instruction ->
                         instruction.opcode == Opcode.IGET_OBJECT &&
                             instruction.getReference<FieldReference>()?.let {
-                                it.definingClass == USER_CACHE_CLASS &&
+                                it.definingClass == idMap.definingClass &&
                                     it.type == "Ljava/util/concurrent/ConcurrentMap;" && it != idMap
                             } == true
                     } == true

@@ -253,15 +253,15 @@ public class FriendshipStatusIndicator {
                 boolean useStatusColor = Pref.followBackColorIndicator();
                 if (followed_by && following) {
                     indicatorText = str("spookd_fbi_following_each_other");
-                    indicatorIconDrawable = "fb_ic_friend_confirm_outline_20";
+                    indicatorIconDrawable = "instagram_user_following_outline_24";
                     indicatorColorHex = useStatusColor ? "#3389DF" : null;
                 } else if (followed_by) {
                     indicatorText = str("spookd_fbi_follows_you");
-                    indicatorIconDrawable = "fb_ic_friend_add_outline_20";
+                    indicatorIconDrawable = "instagram_user_follow_outline_24";
                     indicatorColorHex = useStatusColor ? "#3CC176" : null;
                 } else {
                     indicatorText = str("spookd_fbi_doesnt_follows_you");
-                    indicatorIconDrawable = "fb_ic_friend_remove_outline_20";
+                    indicatorIconDrawable = UI.DRAWABLE_USER_UNFOLLOW_ICON;
                     indicatorColorHex = useStatusColor ? "#EB4941" : null;
                 }
 

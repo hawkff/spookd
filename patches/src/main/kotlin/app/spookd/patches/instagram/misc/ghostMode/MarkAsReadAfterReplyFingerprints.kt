@@ -27,6 +27,13 @@ internal object DmTextSendNameFingerprint : Fingerprint(
     filters = listOf(string("send_text_message")),
 )
 
+internal object DmRepliedToMessageFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = List(3) { "Ljava/lang/String;" },
+    filters = listOf(string("DirectRepliedToMessage ")),
+)
+
 // The typing indicator sender of a chat, static with the sender and the chat id.
 internal object DmTypingStartFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),

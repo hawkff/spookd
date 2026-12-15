@@ -25,27 +25,27 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val STRING = "Ljava/lang/String;"
-private const val CLIP = "LX/04Dh;"
+private const val CLIP = "LX/0050;"
 private const val STILL_UNLIKED = "spookdReelLikeStillUnliked"
 
 private object ReelLikeMountFingerprint : Fingerprint(
-    definingClass = "LX/00YS;",
-    name = "A05",
+    definingClass = "LX/00XF;",
+    name = "A04",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "V",
-    parameters = listOf("LX/00TX;", "LX/00YS;", "Ljava/lang/Object;"),
+    parameters = listOf("LX/00TM;", "LX/00XF;", "Ljava/lang/Object;"),
 )
 
 private object ReelLikeUnmountFingerprint : Fingerprint(
-    definingClass = "LX/00YS;",
-    name = "A02",
+    definingClass = "LX/00XF;",
+    name = "A01",
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "V",
     parameters = listOf("Landroid/view/View;"),
 )
 
 private object ReelLikeDelegateEffectFingerprint : Fingerprint(
-    definingClass = "LX/07kC;",
+    definingClass = "LX/08qY;",
     name = "invoke",
     returnType = "Ljava/lang/Object;",
     parameters = emptyList(),
@@ -54,11 +54,11 @@ private object ReelLikeDelegateEffectFingerprint : Fingerprint(
 // The button's handler, not the gesture handler or the analytics method sharing these markers.
 private object ReelLikeTapFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
-    definingClass = "LX/0Biw;",
-    name = "ELF",
+    definingClass = "LX/0Dki;",
+    name = "E6N",
     returnType = "V",
     parameters = listOf(
-        "Landroid/view/View;", CLIP, "LX/09YX;", "LX/0XyU;", STRING, STRING, STRING, STRING,
+        "Landroid/view/View;", CLIP, "LX/0AUw;", "LX/0gzg;", STRING, STRING, STRING, STRING,
         "Lkotlin/jvm/functions/Function1;", "Z", "Z",
     ),
     filters = listOf(string("button_disabled"), string("clips_like"), string("clips_unlike")),
@@ -86,35 +86,27 @@ val confirmReelLikePatch =
             // useCallback1 replaces its delegate even when the mounted event handler is unchanged.
             val store = code.indices.singleOrNull { index ->
                 index >= 3 && code[index].opcode == Opcode.IPUT_OBJECT &&
-                    (code[index] as ReferenceInstruction).reference.toString() == "LX/01Pk;->A00:LX/1Egl;" &&
+                    (code[index] as ReferenceInstruction).reference.toString() == "LX/03g1;->A00:LX/1OyA;" &&
                     code[index - 3].opcode == Opcode.IGET_OBJECT &&
-                    (code[index - 3] as ReferenceInstruction).reference.toString() == "LX/01Pl;->A00:LX/01Pk;" &&
+                    (code[index - 3] as ReferenceInstruction).reference.toString() == "LX/03g2;->A00:LX/03g1;" &&
                     (code[index - 3] as TwoRegisterInstruction).registerA == (code[index] as TwoRegisterInstruction).registerB
             } ?: throw PatchException("Expected one Reel heart delegate replacement")
             val delegate = code[store] as TwoRegisterInstruction
-            // Read the same current repository state that ClipsLikeButtonUseCase uses when it binds.
+            // Read the same clip key and session repository as the native heart handler.
             val stillUnliked = ImmutableMethod(
                 owner, STILL_UNLIKED, listOf(ImmutableMethodParameter(CLIP, emptySet(), null)), "Z",
-                AccessFlags.PUBLIC.value, null, null, MutableMethodImplementation(5),
+                AccessFlags.PUBLIC.value, null, null, MutableMethodImplementation(4),
             ).toMutable().apply {
                 addInstructions(0, """
-                    invoke-static {p1}, LX/0Aac;->A00($CLIP)LX/0Aaw;
+                    sget-object v0, LX/02y9;->A00:LX/02yN;
+                    invoke-virtual {p1, v0}, $CLIP->A0Y(LX/0Njf;)Ljava/lang/Object;
                     move-result-object v0
+                    check-cast v0, LX/02y9;
                     if-eqz v0, :stale
-                    invoke-virtual {v0}, LX/0Aaw;->A09()LX/0BLn;
-                    move-result-object v0
-                    iget-object v0, v0, LX/06Qj;->A01:LX/0BVH;
-                    const v1, -0x4fb6da52
-                    invoke-static {v0, v1}, LX/0020;->A08(LX/0BVH;I)LX/0BVH;
-                    move-result-object v0
-                    const v1, -0x7c8b0eb0
-                    invoke-interface {v0, v1}, LX/0BVH;->H4L(I)LX/0BVH;
-                    move-result-object v0
-                    new-instance v2, LX/00k9;
-                    invoke-direct {v2, v0}, LX/00k9;-><init>(LX/0BVH;)V
-                    iget-object v0, p0, $owner->A0A:LX/07TT;
-                    iget-object v0, v0, LX/07TT;->A03:LX/02pi;
-                    invoke-virtual {v0, v2}, LX/02pi;->A0T(LX/00k9;)Z
+                    iget-object v1, p0, $owner->A05:Lcom/instagram/common/session/UserSession;
+                    invoke-static {v1}, LX/03hX;->A01(Lcom/instagram/common/session/UserSession;)LX/03hX;
+                    move-result-object v1
+                    invoke-virtual {v1, v0}, LX/03hX;->A0X(LX/02y9;)Z
                     move-result v0
                     xor-int/lit8 v0, v0, 0x1
                     return v0

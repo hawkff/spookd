@@ -32,10 +32,10 @@ public class CapturedPostConfirmOffTest {
     public static final class Core {
         static int dispatch;
         static Object[] sent;
-        public static void A00(Object view, Object state, Object graph, Core handler,
+        public static void A00(Object state, Object graph, Core handler,
                                String parent, String undo, String extra, int position) {
             dispatch++;
-            sent = new Object[] {view, state, graph, handler, parent, undo, extra, position};
+            sent = new Object[] {state, graph, handler, parent, undo, extra, position};
         }
     }
 
@@ -83,12 +83,12 @@ public class CapturedPostConfirmOffTest {
     @Test
     public void offRepostKeepsItsOptimisticCallbackAtTheNativeSiteAndDispatchesOriginalArgumentsOnce() {
         assertFalse(ActionConfirm.deferRepostOptimistic(null));
-        Object[] refs = {new Object(), new Object(), new Object(), new Core(), "parent", null, "extra"};
+        Object[] refs = {new Object(), new Object(), new Core(), "parent", null, "extra"};
         Object[] expected = refs.clone();
         ActionConfirm.performCapturedRepost(refs, 8, new Object());
         assertEquals(1, Core.dispatch);
         for (int i = 0; i < expected.length; i++) assertEquals(expected[i], Core.sent[i]);
-        assertEquals(8, Core.sent[7]);
+        assertEquals(8, Core.sent[6]);
     }
 
     @Test
@@ -97,10 +97,11 @@ public class CapturedPostConfirmOffTest {
         Pref.invalidateCaches();
         assertTrue(ActionConfirm.deferRepostOptimistic(null));
         assertFalse(ActionConfirm.deferRepostOptimistic("undo-id"));
-        Object[] refs = {new Object(), new Object(), new Object(), new Core(), "parent", "undo-id", "extra"};
+        // Leave the trailing string null so the old undo slot cannot accidentally pass this test.
+        Object[] refs = {new Object(), new Object(), new Core(), "parent", "undo-id", null};
         ActionConfirm.performCapturedRepost(refs, 3, new Object());
         assertEquals(1, Core.dispatch);
-        assertEquals("undo-id", Core.sent[5]);
+        assertEquals("undo-id", Core.sent[4]);
     }
 
     @Test

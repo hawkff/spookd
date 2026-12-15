@@ -23,6 +23,11 @@ internal object GetUniversalIdHelperClassExtension : Fingerprint(
     definingClass = ITEM_CLASS_DESCRIPTOR,
 )
 
+internal object GetUniversalIdMethodExtension : Fingerprint(
+    name = "getUniversalIdMethod",
+    definingClass = ITEM_CLASS_DESCRIPTOR,
+)
+
 internal object GetQuickExperimentHelperClassExtension : Fingerprint(
     name = "getQuickExperimentHelperClass",
     definingClass = EXTENSION_CLASS_DESCRIPTOR,

@@ -19,6 +19,8 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE)
 public final class ActionButtonFindMediaTest {
+    private static final String MEDIA_CLASS = Media.class.getName();
+
     static class Wrapper {
         Object other = "text";
         Media media;
@@ -41,16 +43,18 @@ public final class ActionButtonFindMediaTest {
         message.wrapper.media = near;
         message.deep.inner.media = far;
 
-        assertNull(ActionButton.findMedia(message, 1));
+        assertNull(ActionButton.findMedia(near, 0, Wrapper.class.getName()));
+        assertSame(near, ActionButton.findMedia(near, 0, MEDIA_CLASS));
+        assertNull(ActionButton.findMedia(message, 1, MEDIA_CLASS));
         assertSame(near, nearest(message));
         message.wrapper.media = null;
         assertSame(far, nearest(message));
-        assertNull(ActionButton.findMedia(message, 2));
+        assertNull(ActionButton.findMedia(message, 2, MEDIA_CLASS));
     }
 
     private static Object nearest(Object source) {
         Object media = null;
-        for (int depth = 0; media == null && depth <= 3; depth++) media = ActionButton.findMedia(source, depth);
+        for (int depth = 0; media == null && depth <= 3; depth++) media = ActionButton.findMedia(source, depth, MEDIA_CLASS);
         return media;
     }
 }

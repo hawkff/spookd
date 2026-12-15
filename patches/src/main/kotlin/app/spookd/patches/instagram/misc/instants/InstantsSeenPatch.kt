@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.instants
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as USER_CLASS
 import app.spookd.patches.instagram.entity.mediadata.mediaDataEntity
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -20,7 +21,6 @@ import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.smali.ExternalLabel
 
 private const val INSTANTS_SEEN_DESCRIPTOR = "$INSTANTS_DESCRIPTOR/InstantsSeen;"
-private const val USER_CLASS = "Lcom/instagram/user/model/User;"
 
 @Suppress("unused")
 val instantsSeenPatch =

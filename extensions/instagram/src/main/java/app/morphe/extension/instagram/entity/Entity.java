@@ -21,6 +21,7 @@ public class Entity {
     private static final ConcurrentHashMap<Class<?>, ConcurrentHashMap<String, Field>> FIELD_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Class<?>, ConcurrentHashMap<String, Method>> METHOD_CACHE = new ConcurrentHashMap<>();
     private static final Class<?>[] NO_PARAM_TYPES = new Class<?>[0];
+    private static final ConcurrentHashMap<Class<?>, Method> MODEL_READERS = new ConcurrentHashMap<>();
 
     public Entity(Object obj) {
         this.obj = obj;
@@ -32,6 +33,18 @@ public class Entity {
 
     public Object getObject(){
         return this.obj;
+    }
+
+    protected Object modelValue(String key) throws Exception {
+        // Every field uses the same reader, so a lookup needs no signature string or parameter array.
+        Class<?> type = obj.getClass();
+        Method reader = MODEL_READERS.get(type);
+        if (reader == null) {
+            reader = type.getDeclaredMethod("modelAccessor", int.class);
+            reader.setAccessible(true);
+            MODEL_READERS.putIfAbsent(type, reader);
+        }
+        return reader.invoke(obj, key.hashCode());
     }
 
     public Class<?> getObjClass() throws ClassNotFoundException {

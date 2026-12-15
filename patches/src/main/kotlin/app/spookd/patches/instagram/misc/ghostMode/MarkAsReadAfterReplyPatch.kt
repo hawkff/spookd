@@ -54,11 +54,12 @@ val markAsReadAfterReplyPatch = patch(
             ?: throw PatchException("Could not resolve the DM send mutation class"))
         val mutationClass = classDefBy(sendClass.superclass
             ?: throw PatchException("Could not resolve the DM mutation class"))
-        // Null unless the message is sent as a reply to another one.
+        // The base getter now handles one send subtype inline before its null fallback.
+        val replyType = DmRepliedToMessageFingerprint.matchAll(1..1).single().originalClassDef.type
         val repliedTo = sendClass.methods.singleOrNull { method ->
-            !AccessFlags.STATIC.isSet(method.accessFlags) && method.parameterTypes.isEmpty() &&
-                method.returnType.startsWith("L") && method.returnType != "Ljava/lang/Object;" &&
-                method.implementation?.instructions?.map { it.opcode } == listOf(Opcode.CONST_4, Opcode.RETURN_OBJECT)
+            AccessFlags.PUBLIC.isSet(method.accessFlags) && !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                method.parameterTypes.isEmpty() && method.returnType == replyType &&
+                method.implementation?.instructions?.map { it.opcode }?.takeLast(2) == listOf(Opcode.CONST_4, Opcode.RETURN_OBJECT)
         } ?: throw PatchException("Could not uniquely resolve the DM send replied-to getter")
         // The chat key of a message or a reaction.
         val subject = mutationClass.methods.singleOrNull { method ->

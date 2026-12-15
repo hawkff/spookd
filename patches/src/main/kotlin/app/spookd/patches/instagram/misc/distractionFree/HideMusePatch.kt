@@ -35,15 +35,19 @@ private object MuseProfileBannerFingerprint : Fingerprint(
 
 // Builds the share sheet's horizontal actions, one case per action key; Muse's key is "hatch".
 private object ShareSheetActionsFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),
     returnType = "Ljava/util/ArrayList;",
-    parameters = listOf("L", "Ljava/lang/Object;"),
-    strings = listOf("snapchat", "system_share_sheet"),
+    parameters = listOf("Ljava/lang/Object;"),
     filters = listOf(
+        opcode(Opcode.SPARSE_SWITCH),
         string("hatch"),
         methodCall(smali = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z", location = MatchAfterImmediately()),
         // Whether the action key is Muse's.
         opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        // The later hatch comparison is outside the action switch.
+        string("snapchat"),
+        string("system_share_sheet"),
     ),
 )
 
@@ -57,7 +61,7 @@ val hideMusePatch =
         dependsOn(settingsPatch, hookFlagsPatch)
 
         execute {
-            MuseProfileBannerFingerprint.method.apply {
+            MuseProfileBannerFingerprint.matchAll(1..1).single().method.apply {
                 val free = findFreeRegister(0)
                 addInstructions(
                     0,
@@ -72,9 +76,10 @@ val hideMusePatch =
                 )
             }
 
-            ShareSheetActionsFingerprint.let {
-                val isMuse = it.instructionMatches.last()
+            ShareSheetActionsFingerprint.matchAll(1..1).single().let {
+                val isMuse = it.instructionMatches[3]
                 val register = isMuse.getInstruction<OneRegisterInstruction>().registerA
+                require(it.instructionMatches[4].getInstruction<OneRegisterInstruction>().registerA == register)
                 it.method.addInstructions(
                     isMuse.index + 1,
                     """

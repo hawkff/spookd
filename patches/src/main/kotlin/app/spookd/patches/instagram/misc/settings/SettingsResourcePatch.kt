@@ -9,7 +9,7 @@ package app.spookd.patches.instagram.misc.settings
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.packageMetadata
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceXml
 import app.morphe.util.ResourceGroup
 import app.morphe.util.copyResources
 import org.w3c.dom.Element
@@ -72,6 +72,7 @@ val settingsResourcePatch =
                     "spookd_settings_shortcut_foreground.xml",
                     "spookd_ghost_icon.xml",
                     "spookd_action_ghost.xml",
+                    "spookd_navigation_bar_icon.xml",
                 ),
                 ResourceGroup("color", "spookd_settings_shortcut_gradient.xml"),
                 ResourceGroup(
@@ -79,5 +80,22 @@ val settingsResourcePatch =
                     "spookd_tabler_icons_license.txt",
                 ),
             )
+            applySettingsShortcutGear()
         }
     }
+
+private fun applySettingsShortcutGear() {
+    // Keep the launcher's adaptive icon padding and gradient around the same gear as the action bar.
+    resourceXml("res/drawable/threads_icons_cotton_gear_outline_24.xml").use { gear ->
+        val paths = gear.root.children
+        check(gear.root.tag == "vector" && paths.size == 2 && paths.all { it.tag == "path" }) {
+            "Unexpected Instagram settings gear"
+        }
+        resourceXml("res/drawable/spookd_settings_shortcut_foreground.xml").use { foreground ->
+            val group = foreground.elements("group").single()
+            paths.forEach { path ->
+                group.appendCopy(path).setAttribute("android:fillColor", "@color/spookd_settings_shortcut_gradient")
+            }
+        }
+    }
+}

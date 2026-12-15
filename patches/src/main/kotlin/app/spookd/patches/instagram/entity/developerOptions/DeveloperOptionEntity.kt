@@ -22,9 +22,9 @@ val developerOptionsEntity =
 
             ExperimentsGetMobileConfigSpecifier.let {
                 GetExperimentItemHelperClassExtension.changeFirstString(classNameToExtension(it.originalClassDef.type))
-                GetUniversalIdHelperClassExtension.changeFirstString(
-                    classNameToExtension(it.instructionMatches[1].methodReference.definingClass),
-                )
+                val lookup = it.instructionMatches[1].methodReference
+                GetUniversalIdHelperClassExtension.changeFirstString(classNameToExtension(lookup.definingClass))
+                GetUniversalIdMethodExtension.changeFirstString(lookup.name)
             }
         }
     }

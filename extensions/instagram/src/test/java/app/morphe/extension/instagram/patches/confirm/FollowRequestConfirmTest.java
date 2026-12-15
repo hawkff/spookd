@@ -584,7 +584,7 @@ public class FollowRequestConfirmTest extends CapturedAccountActionTestSupport {
         Object deleteMode = new Object();
         approveList(session, true, () -> {
             FollowRequestConfirm.captureLegacyDeleteContinuation(otherMode, 1);
-            FollowRequestConfirm.captureLegacyDeleteContinuation(deleteMode, 0x45);
+            FollowRequestConfirm.captureLegacyDeleteContinuation(deleteMode, 0x3a);
         });
         active = new Object();
         assertTrue(FollowRequestConfirm.startDelete(otherMode, session, model.id));

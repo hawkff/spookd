@@ -46,32 +46,32 @@ private object AudioFocusRequestFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf(FOCUS_LISTENER),
     filters = listOf(
-        literal(36328255029337077L),
+        literal(36327855597378316L),
         methodCall(smali = "Landroid/media/AudioManager;->requestAudioFocus(${FOCUS_LISTENER}II)I"),
     ),
 )
 
 // The helper subclass shared by an account's players, which hands focus from one player to the next.
 private object SharedAudioFocusReleaseFingerprint : Fingerprint(
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
     returnType = "V",
     parameters = listOf(FOCUS_LISTENER, "L", "Z"),
-    filters = listOf(literal(36334358172628764L)),
+    filters = listOf(literal(36333902906095646L)),
 )
 
 // Its request, which remembers the player before it asks the helper for focus.
 private object SharedAudioFocusRequestFingerprint : Fingerprint(
     classFingerprint = SharedAudioFocusReleaseFingerprint,
-    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL, AccessFlags.DECLARED_SYNCHRONIZED),
     returnType = "V",
-    parameters = listOf(FOCUS_LISTENER, "Ljava/lang/Integer;"),
+    parameters = listOf(FOCUS_LISTENER, "L", "L", "Ljava/lang/Integer;"),
     filters = listOf(methodCall(smali = "$FOCUS_LISTENER->onAudioFocusChange(I)V")),
 )
 
 private const val AUDIO_FOCUS_REQUEST = "Landroid/media/AudioFocusRequest;"
 private const val AUDIO_MANAGER = "Landroid/media/AudioManager;"
 private const val REQUEST_FOCUS = "$AUDIO_MANAGER->requestAudioFocus($AUDIO_FOCUS_REQUEST)I"
-private const val SOUND_STATE = "LX/03ih;"
+private const val SOUND_STATE = "LX/03he;"
 
 // The foreground observer first resets a stale choice, then checks whether to unmute for other media.
 private object SoundOnForOtherMediaFingerprint : Fingerprint(
@@ -81,7 +81,7 @@ private object SoundOnForOtherMediaFingerprint : Fingerprint(
     filters = listOf(
         methodCall(smali = "$SOUND_STATE->A08(Z)Z"),
         methodCall(smali = "$AUDIO_MANAGER->getStreamVolume(I)I"),
-        literal(36334358172497690L),
+        literal(36333902905964572L),
         methodCall(smali = "$SOUND_STATE->A05(Z)V"),
     ),
 )
@@ -198,7 +198,9 @@ val keepOtherAudioPatch =
         execute {
             val helper = AudioFocusRequestFingerprint.classDef
             val sharedRequest = SharedAudioFocusRequestFingerprint.method
-            if (SharedAudioFocusRequestFingerprint.classDef.superclass != helper.type) {
+            if (SharedAudioFocusRequestFingerprint.classDef.superclass != helper.type ||
+                sharedRequest.parameterTypes[2].toString() != sharedRequest.definingClass
+            ) {
                 throw PatchException("Unexpected shared audio focus helper")
             }
             // The helper's entry for a player, which goes on to the request.

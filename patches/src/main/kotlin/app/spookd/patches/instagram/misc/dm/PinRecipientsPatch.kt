@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.dm
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
 import app.spookd.patches.instagram.misc.distractionFree.RECENT_SEARCH_DATA_SOURCE
 import app.spookd.patches.instagram.misc.distractionFree.RecentSearchResultsFingerprint
@@ -15,6 +16,9 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.crimera.utils.changeString
+import app.crimera.utils.classNameToExtension
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -67,6 +71,9 @@ val pinRecipientsPatch =
         dependsOn(settingsPatch, hiddenChatsSharePatch, userDataEntity)
 
         execute {
+            Fingerprint(definingClass = PINNED_RECIPIENTS_CLASS, name = "userIdOf")
+                .changeString("userClass", classNameToExtension(USER_MODEL_CLASS_NAME))
+
             MenuOpenFingerprint.method.apply {
                 val list = parameters.indexOfFirst { it.type == "Ljava/util/List;" }
                 val menu = parameters.indexOfFirst { it.type == MenuButtonsLabelsFingerprint.classDef.type }

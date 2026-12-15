@@ -1,5 +1,6 @@
 package app.spookd.patches.instagram.misc.counts
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -40,21 +41,16 @@ private val feedCountFlags = listOf(
     ", shouldShowRepostCount=" to "showFeedRepostCount",
 )
 
-// The branch skips the likes-only text when the row has no likes to show.
-private object FeedLikesRowFingerprint : Fingerprint(
-    parameters = listOf("L"),
-    returnType = "L",
+// Video posts can append likers to the view count before caching the combined text.
+private object FeedViewCountFormatterFingerprint : Fingerprint(
+    isStatic = true,
+    parameters = listOf("Landroid/content/Context;", "L", "L", "Ljava/lang/String;"),
+    returnType = "Ljava/lang/CharSequence;",
     filters = listOf(
-        string("row_feed_textview_likes"),
-        methodCall(
-            opcode = Opcode.INVOKE_STATIC,
-            parameters = listOf("Landroid/content/Context;", "L", "L", "Ljava/lang/String;"),
-            returnType = "Ljava/lang/CharSequence;",
-        ),
-        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-        opcode(Opcode.GOTO_16, location = MatchAfterImmediately()),
-        fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN, location = MatchAfterImmediately()),
-        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        string("itas-android"),
+        methodCall(smali = "Ljava/util/List;->isEmpty()Z"),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        methodCall(name = "put", definingClass = "Landroid/util/LruCache;"),
     ),
 )
 
@@ -129,41 +125,56 @@ private fun hideFeedCounts() {
 
 /** Leaves out the feed's likes row, and the likers its views line appends. */
 private fun hideFeedLikedBy() {
-    val row = FeedLikesRowFingerprint.matchAll(1..1).single()
+    val likers = FeedViewCountFormatterFingerprint.matchAll(1..1).single()
+    val videoText = Fingerprint(
+        parameters = listOf("Landroid/content/Context;"),
+        returnType = "Ljava/lang/CharSequence;",
+        filters = listOf(methodCall(reference = likers.originalMethod)),
+    ).matchAll(1..1).single().originalMethod
+    val row = Fingerprint(
+        classFingerprint = Fingerprint(filters = listOf(string("row_feed_textview_likes"))),
+        parameters = listOf("L"),
+        returnType = "L",
+        filters = listOf(
+            methodCall(reference = videoText),
+            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+            opcode(Opcode.GOTO, location = MatchAfterImmediately()),
+            fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN, location = MatchAfterImmediately()),
+            opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+            // Hide like buttons may already have added an early return before this read.
+            fieldAccess(type = videoText.definingClass, opcode = Opcode.IGET_OBJECT),
+            methodCall(
+                definingClass = videoText.definingClass,
+                parameters = listOf("Landroid/content/Context;", "Z"),
+                returnType = "Ljava/lang/CharSequence;",
+                location = MatchAfterImmediately(),
+            ),
+            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+            opcode(Opcode.GOTO_16, location = MatchAfterImmediately()),
+        ),
+    ).matchAll(1..1).single()
     val method = row.method
-    val instructions = method.implementation!!.instructions
-    val branch = row.instructionMatches.last()
-    // Keep the likes branch's opening instructions together for Hide like buttons in either patch order.
-    val read = (branch.index + 1..minOf(branch.index + 8, instructions.size - 3)).firstOrNull {
-        instructions[it].opcode == Opcode.IGET_OBJECT && instructions[it + 1].opcode == Opcode.CONST_16
-    } ?: throw PatchException("Feed likes text branch not found")
+    val branch = row.instructionMatches[4]
     val emptyText = method.getInstruction(
         method.getInstruction<BuilderOffsetInstruction>(branch.index).target.location.index,
     )
-    if (emptyText.getReference<StringReference>()?.string != "") {
+    if (emptyText.getReference<StringReference>()?.string != "" ||
+        emptyText.registersUsed != row.instructionMatches[7].instruction.registersUsed
+    ) {
         throw PatchException("Feed likes text branch does not fall back to empty text")
     }
-    // The flag register is overwritten on both paths before its next read.
-    val flag = branch.instruction.registersUsed.single()
+    // Keep the branch through the formatter call intact for Hide like buttons in either patch order.
     method.addInstructions(
-        read + 2,
+        row.instructionMatches.last().index,
         """
         invoke-static {}, $HIDE_COUNTS->hideLikedBy()Z
-        move-result v$flag
-        if-nez v$flag, :empty_text
+        move-result t0
+        if-nez t0, :empty_text
         """.trimIndent(),
         ExternalLabel("empty_text", emptyText),
     )
 
-    val formatter = row.instructionMatches[1].methodReference
-    val likers = Fingerprint(
-        definingClass = formatter.definingClass,
-        name = formatter.name,
-        parameters = formatter.parameterTypes.map { it.toString() },
-        returnType = formatter.returnType,
-        filters = listOf(methodCall(smali = "Ljava/util/List;->isEmpty()Z")),
-    ).matchAll(1..1).single()
-    val isEmpty = likers.instructionMatches.first()
+    val isEmpty = likers.instructionMatches[1]
     val list = isEmpty.instruction.registersUsed.single()
     likers.method.addInstructionsAtControlFlowLabel(
         isEmpty.index,
@@ -212,7 +223,7 @@ private fun hideReelCounts() {
 private fun hideReelLikedBy() {
     val likedBy = LikedByTypeFingerprint.matchAll(1..1).single().instructionMatches.last().fieldReference
     val selector = Fingerprint(
-        parameters = listOf(USER_SESSION_CLASS, "Lcom/instagram/feed/media/Media;", "L", "Ljava/lang/String;", "Ljava/lang/String;"),
+        parameters = listOf(USER_SESSION_CLASS, MEDIA_CLASS_NAME, "L", "Ljava/lang/String;", "Ljava/lang/String;"),
         returnType = "L",
         filters = listOf(
             string("mutual_follower"),

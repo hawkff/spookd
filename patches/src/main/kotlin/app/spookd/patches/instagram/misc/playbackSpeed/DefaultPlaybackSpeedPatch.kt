@@ -38,12 +38,14 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val PLAYBACK_SPEED_CLASS = "$PATCHES_DESCRIPTOR/PlaybackSpeed;"
 private const val OBJECT = "Ljava/lang/Object;"
-private const val ITEM = "LX/04Dh;"
-private const val CONTROLLER = "LX/07Ft;"
-private const val REEL_PLAYER = "LX/0BYx;"
-private const val SPEED_OPTION = "LX/003F;"
+private const val ITEM = "LX/0050;"
+private const val CONTROLLER = "LX/084h;"
+private const val REEL_PLAYER = "LX/0T7u;"
+private const val REEL_LISTENER = "LX/0KUA;"
+private const val REEL_START = "Gfy"
+private const val SPEED_OPTION = "LX/01v0;"
 private const val FLOAT = "Ljava/lang/Float;"
-private const val SPEED_SETTER = "LX/03Jc;->A0U(F)V"
+private const val SPEED_SETTER = "LX/06B8;->A0Z(F)V"
 
 // IgVideoPlayerImpl's prepared callback; its parameter is the player that owns the speed.
 internal object VideoPreparedFingerprint : Fingerprint(
@@ -52,21 +54,26 @@ internal object VideoPreparedFingerprint : Fingerprint(
     filters = listOf(string("IgVideoPlayerImpl.onPreparedInternal")),
 )
 
+// The controller stores the restore callback and now sets speed directly on the attached player.
 private object ReelSetSpeedFingerprint : Fingerprint(
-    definingClass = REEL_PLAYER,
-    name = "Hcd",
+    definingClass = CONTROLLER,
+    name = "A1q",
     returnType = "V",
-    parameters = listOf("F"),
-    filters = listOf(methodCall(smali = SPEED_SETTER)),
+    parameters = listOf("Lkotlin/jvm/functions/Function1;", "F"),
+    filters = listOf(
+        fieldAccess(opcode = Opcode.IPUT_OBJECT, definingClass = CONTROLLER, name = "A1g", type = "Lkotlin/jvm/functions/Function1;"),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = REEL_PLAYER, name = "A0C"),
+        methodCall(smali = SPEED_SETTER),
+    ),
 )
 
 // The Reels player's listener, which IgVideoPlayerImpl notifies.
 internal object ReelPreparedListenerFingerprint : Fingerprint(
-    definingClass = "LX/0ECk;",
-    name = "Gni",
+    definingClass = REEL_LISTENER,
+    name = "GfF",
     returnType = "V",
-    parameters = listOf("LX/00i4;", "Z"),
-    filters = listOf(methodCall(smali = "$CONTROLLER->A1Y(${ITEM}LX/0AWz;Z)V")),
+    parameters = listOf("LX/04PO;", "Z"),
+    filters = listOf(methodCall(smali = "$CONTROLLER->A0L(${ITEM}LX/0Iew;${CONTROLLER}Lkotlin/jvm/functions/Function0;)V")),
 )
 
 // The feed video controller, the listener of feed players.
@@ -75,38 +82,55 @@ private object FeedVideoControllerFingerprint : Fingerprint(
 )
 
 // The boxed speed is still optional. Change only the rate that stock is about to apply.
-private fun hookReelSpeedRestore() {
-    for (name in listOf("A08", "A0L")) {
+private fun hookReelSpeedRestore(grootField: FieldReference) {
+    val (restore, player) = ReelSetSpeedFingerprint.instructionMatches
+    require(player.fieldReference.type == grootField.definingClass) { "Unexpected Reels video player" }
+    for ((owner, name) in listOf(CONTROLLER to "A0I", REEL_LISTENER to REEL_START)) {
         val match = Fingerprint(
-            definingClass = CONTROLLER,
+            definingClass = owner,
             name = name,
             returnType = "V",
-            filters = listOf(
-                fieldAccess(opcode = Opcode.IGET_OBJECT, name = "A1c", type = "Lkotlin/jvm/functions/Function1;"),
-                opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
-                methodCall(smali = "Lkotlin/jvm/functions/Function1;->invoke($OBJECT)$OBJECT", location = MatchAfterImmediately()),
-                opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
-                opcode(Opcode.CHECK_CAST, MatchAfterImmediately()),
-                opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
-                methodCall(smali = "Ljava/lang/Number;->floatValue()F", location = MatchAfterImmediately()),
-                opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
-                methodCall(smali = "LX/0AWz;->Hcd(F)V", location = MatchAfterImmediately()),
-            ),
+            filters = buildList {
+                add(fieldAccess(opcode = Opcode.IGET_OBJECT, reference = restore.fieldReference))
+                add(opcode(Opcode.IF_EQZ, MatchAfterImmediately()))
+                add(methodCall(smali = "Lkotlin/jvm/functions/Function1;->invoke($OBJECT)$OBJECT", location = MatchAfterImmediately()))
+                add(opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()))
+                add(opcode(Opcode.CHECK_CAST, MatchAfterImmediately()))
+                add(opcode(Opcode.IF_EQZ, MatchAfterImmediately()))
+                add(methodCall(smali = "Ljava/lang/Number;->floatValue()F", location = MatchAfterImmediately()))
+                add(opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()))
+                if (owner == CONTROLLER) {
+                    add(opcode(Opcode.MOVE_OBJECT, MatchAfterImmediately()))
+                    add(opcode(Opcode.CHECK_CAST, MatchAfterImmediately()))
+                }
+                add(fieldAccess(opcode = Opcode.IGET_OBJECT, reference = player.fieldReference, location = MatchAfterImmediately()))
+                add(opcode(Opcode.IF_EQZ, MatchAfterImmediately()))
+                add(fieldAccess(opcode = Opcode.IGET_OBJECT, reference = grootField, location = MatchAfterImmediately()))
+                add(opcode(Opcode.IF_EQZ, MatchAfterImmediately()))
+                add(methodCall(smali = SPEED_SETTER, location = MatchAfterImmediately()))
+            },
         ).match()
         val matches = match.instructionMatches
         val code = match.method.instructions
         val call = matches[2].instruction.registersUsed
         val speed = matches[4].instruction.registersUsed.single()
         val item = call[1]
+        // Both paths reuse the boxed speed register for the player after unboxing into a separate register.
+        val rate = matches[7].instruction.registersUsed.single()
+        val (readPlayer, hasPlayer, readGroot, hasGroot, setter) = matches.takeLast(5)
+        val receiver = readPlayer.instruction.registersUsed.first()
         require(
             matches[4].instruction.getReference<TypeReference>()?.type == FLOAT &&
                 matches[5].instruction.registersUsed.single() == speed &&
                 matches[6].instruction.registersUsed.single() == speed &&
-                matches[7].instruction.registersUsed.single() == speed &&
-                matches[8].instruction.registersUsed.last() == speed &&
+                (owner != CONTROLLER || matches[9].instruction.getReference<TypeReference>()?.type == REEL_PLAYER) &&
+                hasPlayer.instruction.registersUsed.single() == receiver &&
+                readGroot.instruction.registersUsed == listOf(receiver, receiver) &&
+                hasGroot.instruction.registersUsed.single() == receiver &&
+                setter.instruction.registersUsed == listOf(receiver, rate) && receiver == speed && rate != speed &&
                 call[0] == speed && matches[0].instruction.registersUsed.first() == speed &&
                 item in 0..15 && speed in 0..15 && item != speed &&
-                (matches[1].index..matches[8].index).all { code[it].location.labels.isEmpty() },
+                (matches[1].index..setter.index).all { code[it].location.labels.isEmpty() },
         ) { "Unexpected Reels speed restore in $name" }
         match.method.addInstructions(matches[4].index + 1, """
             invoke-static {v$speed, v$item}, $PLAYBACK_SPEED_CLASS->reelResumeSpeed($FLOAT$OBJECT)$FLOAT
@@ -120,13 +144,13 @@ private fun hookReelMenuSpeed(itemMedia: FieldReference) {
     val notePick = "$PLAYBACK_SPEED_CLASS->onMenuSpeedPicked(${OBJECT}F)V"
     val pickWriters = listOf(
         Fingerprint(
-            definingClass = "LX/09Ip;", name = "A0J", returnType = "V", parameters = listOf(SPEED_OPTION, "LX/09Ip;"),
-            filters = listOf(methodCall(smali = "LX/0EGq;->A03(${SPEED_OPTION}LX/0024;)V")),
+            definingClass = "LX/0AF9;", name = "A0J", returnType = "V", parameters = listOf(SPEED_OPTION, "LX/0AF9;"),
+            filters = listOf(methodCall(smali = "LX/0bLR;->A03(${SPEED_OPTION}LX/01u1;)V")),
         ).method,
         Fingerprint(
-            definingClass = "LX/0DEk;", name = "A08", returnType = "V",
-            parameters = listOf(SPEED_OPTION, "LX/0DEk;", "Ljava/lang/String;", "Z"),
-            filters = listOf(methodCall(smali = "LX/08Lr;->A03(${FLOAT}Ljava/lang/String;F)V")),
+            definingClass = "LX/0JjW;", name = "A07", returnType = "V",
+            parameters = listOf(SPEED_OPTION, "LX/0JjW;", "Z", "Z"),
+            filters = listOf(methodCall(smali = "LX/09Cn;->A03(${FLOAT}FZ)V")),
         ).method,
     )
     // Record the choice before either writer compares it against its previously stored speed.
@@ -147,23 +171,24 @@ private fun hookReelMenuSpeed(itemMedia: FieldReference) {
     }
 
     val sheet = Fingerprint(
-        definingClass = "LX/0lsj;", name = "invoke", parameters = listOf(OBJECT), returnType = OBJECT,
+        definingClass = "LX/0bWG;", name = "invoke", parameters = listOf(OBJECT), returnType = OBJECT,
         filters = listOf(
             opcode(Opcode.CHECK_CAST),
-            fieldAccess(opcode = Opcode.IGET_OBJECT, name = "A08", definingClass = "LX/0gRm;", type = "LX/0jAJ;",
+            fieldAccess(opcode = Opcode.IGET_OBJECT, name = "A09", definingClass = "LX/0oEg;", type = "LX/0plX;",
                 location = MatchAfterImmediately()),
-            methodCall(smali = "LX/0jAJ;->FGf(${FLOAT}F)V"),
+            methodCall(smali = "LX/0plX;->F4I(F$FLOAT)V"),
         ),
     ).match()
     val (optionCast, delegate) = sheet.instructionMatches
     val option = optionCast.instruction.registersUsed.single()
     val (scratch, helper) = delegate.instruction.registersUsed
-    val mediaSource = classDefBy("LX/0gRm;").fields.single { it.type == "LX/0mgm;" }
+    val mediaSource = classDefBy(delegate.fieldReference.definingClass).fields.single { it.type == "LX/0na7;" }
+    val mediaGetter = classDefBy(mediaSource.type).methods.single { it.parameterTypes.isEmpty() && it.returnType == MEDIA_CLASS_NAME }
     require(optionCast.instruction.getReference<TypeReference>()?.type == SPEED_OPTION &&
         setOf(scratch, option, helper).size == 3 && listOf(scratch, option, helper).all { it in 0..15 } &&
         sheet.method.instructions[delegate.index].location.labels.isEmpty()) { "Unexpected Reels speed sheet selection" }
     val noteSheetPick = addReelMethod(
-        "LX/0lsj;", "spookdNoteSheetSpeed", listOf(MEDIA_CLASS_NAME, SPEED_OPTION), "V", registers = 3,
+        sheet.method.definingClass, "spookdNoteSheetSpeed", listOf(MEDIA_CLASS_NAME, SPEED_OPTION), "V", registers = 3,
         flags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
         instructions = """
             iget v0, p1, $rate
@@ -174,7 +199,7 @@ private fun hookReelMenuSpeed(itemMedia: FieldReference) {
     sheet.method.addInstructions(delegate.index, """
         iget-object v$scratch, v$helper, $mediaSource
         if-eqz v$scratch, :stock
-        invoke-interface {v$scratch}, LX/0mgm;->CrB()$MEDIA_CLASS_NAME
+        invoke-interface {v$scratch}, $mediaGetter
         move-result-object v$scratch
         invoke-static {v$scratch, v$option}, $noteSheetPick
         :stock
@@ -233,7 +258,7 @@ val defaultPlaybackSpeedPatch =
             val position = intGetters.single { m -> m.has { (it as? WideLiteralInstruction)?.wideLiteral == 86_400_000L } }
             val duration = intGetters.single { method ->
                 method.has { it.opcode == Opcode.LONG_TO_INT } && method.has {
-                    it.opcode == Opcode.IGET_WIDE && it.getReference<FieldReference>()?.toString() == "LX/03Li;->A1C:J"
+                    it.opcode == Opcode.IGET_WIDE && it.getReference<FieldReference>()?.toString() == "LX/09es;->A1D:J"
                 }
             }
             require(position != duration) { "Unexpected video player getters" }
@@ -304,10 +329,10 @@ val defaultPlaybackSpeedPatch =
                 """,
             )
             prepared.addInstruction(0, "invoke-direct/range {p0 .. p1}, $onPrepared")
-            val startCallback = "${notify.definingClass}->GoU($source)V"
+            val startCallback = "${notify.definingClass}->$REEL_START($source)V"
             for (method in classDefBy(owner).methods.filter { candidate ->
                 candidate.has { it.getReference<MethodReference>()?.toString() == startCallback }
-            }.also { require(it.size == 2 && it.any { method -> method.name == "GoS" }) }) {
+            }.also { require(it.size == 2 && it.any { method -> method.name == "Gfw" }) }) {
                 val start = Fingerprint(
                     definingClass = owner, name = method.name, parameters = method.parameters(), returnType = method.returnType,
                     filters = listOf(
@@ -379,7 +404,7 @@ val defaultPlaybackSpeedPatch =
                 :none
                 return-void
             """)
-            hookReelSpeedRestore()
+            hookReelSpeedRestore(grootField)
             hookReelMenuSpeed(itemMedia)
 
             enableSettings("defaultPlaybackSpeed")

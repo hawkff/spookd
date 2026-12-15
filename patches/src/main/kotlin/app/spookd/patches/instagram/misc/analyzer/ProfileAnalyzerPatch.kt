@@ -1,8 +1,5 @@
 package app.spookd.patches.instagram.misc.analyzer
 
-import app.spookd.patches.instagram.entity.userdata.FollowerCountUserTreeDictFingerprint
-import app.spookd.patches.instagram.entity.userdata.FollowingCountUserTreeDictFingerprint
-import app.spookd.patches.instagram.entity.userdata.ProfilePicIdUserTreeDictFingerprint
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
 import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
 import app.spookd.patches.instagram.misc.settings.SettingsStatusLoadFingerprint
@@ -70,11 +67,6 @@ val profileAnalyzerPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            // The own counts and each row's picture id; the shared user entity wires them only when found.
-            FollowerCountUserTreeDictFingerprint.match()
-            FollowingCountUserTreeDictFingerprint.match()
-            ProfilePicIdUserTreeDictFingerprint.match()
-
             // The session manager method that makes a session current; the per-account patch may hook it too.
             val currentSession = SetCurrentUserSessionFingerprint.method
             val currentSessionReturn = currentSession.findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT)
@@ -87,6 +79,8 @@ val profileAnalyzerPatch =
             val following = listRequest(FollowingListRequestFingerprint.originalMethod)
             val converter = FollowListConverterFingerprint.originalMethod
             if (followers.converterType != converter.definingClass || following.converterType != converter.definingClass ||
+                followers.converterInit != following.converterInit ||
+                following.converterInit.parameterTypes.first().toString() != following.callerType ||
                 followers.converterKind == following.converterKind ||
                 followers.taskFactory != following.taskFactory || followers.operationFactory != following.operationFactory
             ) {
@@ -109,7 +103,7 @@ val profileAnalyzerPatch =
             val holderConstructors = holder.methods.filter { it.name == "<init>" }
             val holderInit = when {
                 holderConstructors.any { it.parameterTypes.isEmpty() } -> "$holderType-><init>()V"
-                // The app allocates a holder without constructors this way (0C6Z.smali:7935-7937).
+                // The app calls Object's constructor directly when its holder has none.
                 holderConstructors.isEmpty() && holder.superclass == "Ljava/lang/Object;" ->
                     "Ljava/lang/Object;-><init>()V"
                 else -> throw PatchException("The follow list request holder has no constructor without arguments")

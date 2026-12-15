@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.userProfile
 
+import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -25,7 +26,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 // Builds the profile tab names; the tab controller already knows "profile_saved".
 internal object ProfileTabNamesFingerprint : Fingerprint(
     returnType = "Ljava/util/List;",
-    parameters = listOf("Lcom/instagram/user/model/User;"),
+    parameters = listOf(USER_MODEL_CLASS_NAME),
     strings = listOf("profile_media_grid", "profile_reposts", "profile_tagged_media_photos_of_you"),
     filters = listOf(
         // Own-profile flag, the first boolean the builder reads from itself.

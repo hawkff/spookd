@@ -61,6 +61,24 @@ public class ActionConfirmChatSendTest {
     }
 
     @Test
+    public void sheetApprovalTracksThePostHolderAndTextRatherThanTheInsightsHost() {
+        Object[] refs = new Object[12];
+        refs[1] = new Object();
+        refs[7] = new Object();
+        refs[8] = new Object();
+        refs[9] = "draft";
+        List<Object> asked = Arrays.asList(refs[9], refs[8]);
+        Runnable replay = () -> ActionConfirm.allowCommentSend(refs, false, Object.class, "unused");
+
+        assertTrue(ActionConfirm.runConfirmed(refs[1], asked, replay));
+        refs[8] = new Object();
+        assertFalse(ActionConfirm.runConfirmed(refs[1], asked, replay));
+        refs[8] = asked.get(1);
+        refs[9] = "edited";
+        assertFalse(ActionConfirm.runConfirmed(refs[1], asked, replay));
+    }
+
+    @Test
     public void anEditIsSentWithoutReadingTheComposer() {
         int[] reads = {0};
         Composer composer = new Composer(() -> {

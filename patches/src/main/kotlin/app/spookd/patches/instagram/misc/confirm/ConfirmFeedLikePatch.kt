@@ -6,30 +6,31 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
-import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private object FeedHeartTapFingerprint : Fingerprint(
-    definingClass = "LX/00v0;", name = "ELE", returnType = "Z",
-    parameters = listOf("LX/0IA4;", "LX/04n8;", "LX/0Gnm;", "Lkotlin/jvm/functions/Function0;"),
+    definingClass = "LX/04fH;", name = "E6M", returnType = "Z",
+    parameters = listOf("LX/0Nxw;", "LX/04Sx;", "LX/0Nqn;", "Lkotlin/jvm/functions/Function0;"),
 )
 
 @Suppress("unused")
@@ -43,44 +44,50 @@ val confirmFeedLikePatch = patch(
     execute {
         val method = FeedHeartTapFingerprint.matchAll(1..1).single().method
         val owner = method.definingClass
-        val preAction = "$owner->A00(LX/04n8;)V"
-        val split = method.implementation!!.instructions.indices.singleOrNull {
-            (method.implementation!!.instructions[it] as? ReferenceInstruction)?.reference.toString() == preAction
+        val code = method.implementation!!.instructions
+        val split = code.indices.singleOrNull {
+            (code[it] as? ReferenceInstruction)?.reference.toString() == "LX/06li;->A01:LX/06li;"
         } ?: throw PatchException("Expected one feed heart pre-action")
+        val intercept = (0 until split).singleOrNull { code[it].opcode == Opcode.IF_EQZ }
+            ?: throw PatchException("Expected one feed heart interceptor")
+        if (code[split].opcode != Opcode.SGET_OBJECT || code[split - 1].opcode != Opcode.RETURN ||
+            code[intercept - 1].opcode != Opcode.MOVE_OBJECT_FROM16 || method.implementation!!.registerCount != 28) {
+            throw PatchException("Unexpected feed heart pre-action layout")
+        }
         val handler = mutableClassDefBy(owner)
         if (handler.methods.any { it.name == "spookdFeedLikeTail" }) throw PatchException("Duplicate feed continuation")
-        val parameters = method.parameterTypes.map { it.toString() } + "LX/0024;"
-        handler.methods.add(ImmutableMethod(
-            owner, "spookdFeedLikeTail", parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, "V",
-            AccessFlags.PUBLIC.value, null, null, MutableMethodImplementation(12),
-        ).toMutable().apply {
-            addInstructions(0, """
-                invoke-direct {p0, p2}, $preAction
-                move-object v0, p3
-                iget-object v1, p2, LX/04n8;->A07:Lcom/instagram/feed/media/Media;
-                move-object v2, p5
-                invoke-interface {p1}, LX/0M0b;->getModuleName()Ljava/lang/String;
-                move-result-object v3
-                move-object v4, p4
-                iget v5, p5, LX/0024;->A0E:I
-                invoke-static {v1}, $ACTION_CONFIRM->requireCapturedPostStillValid(Ljava/lang/Object;)V
-                invoke-interface/range {v0 .. v5}, LX/0Gnm;->FxF(Lcom/instagram/feed/media/Media;LX/0024;Ljava/lang/String;Lkotlin/jvm/functions/Function0;I)V
-                return-void
-            """.trimIndent())
-        })
-        val prepare = handler.methods.single { it.name == "A00" && it.parameterTypes == listOf("LX/04n8;") }
-        val stateRead = prepare.implementation!!.instructions.indices.singleOrNull {
-            (prepare.implementation!!.instructions[it] as? ReferenceInstruction)?.reference.toString() == "LX/04n8;->A08:LX/0024;"
-        } ?: throw PatchException("Expected one feed pre-action state read")
-        val state = (prepare.getInstruction(stateRead) as TwoRegisterInstruction).registerA
-        prepare.addInstructions(stateRead + 1, """
-            invoke-static {v$state}, $ACTION_CONFIRM->capturedFeedState(Ljava/lang/Object;)Ljava/lang/Object;
-            move-result-object v$state
-            check-cast v$state, LX/0024;
-        """.trimIndent())
+        // Keep the native interaction, conditional pre-actions and dispatch, but don't intercept a second time.
+        val tail = ImmutableMethod(owner, "spookdFeedLikeTail", method.parameters, method.returnType,
+            method.accessFlags, null, null, method.implementation).toMutable()
+        tail.removeInstructions(intercept, split - intercept)
+        val prepare = handler.methods.single { it.name == "A01" && it.parameterTypes == listOf("LX/04Sx;") }
+        for (part in listOf(tail, prepare)) {
+            val body = part.implementation!!.instructions
+            val reads = body.indices.filter {
+                (body[it] as? ReferenceInstruction)?.reference.toString() == "LX/04Sx;->A08:LX/01u1;"
+            }
+            if (reads.size != (if (part == tail) 2 else 1)) throw PatchException("Unexpected feed state reads")
+            for (read in reads.asReversed()) {
+                val state = (body[read] as TwoRegisterInstruction).registerA
+                part.addInstructions(read + 1, """
+                    invoke-static {v$state}, $ACTION_CONFIRM->capturedFeedState(Ljava/lang/Object;)Ljava/lang/Object;
+                    move-result-object v$state
+                    check-cast v$state, LX/01u1;
+                """.trimIndent())
+            }
+        }
+        val tailCode = tail.implementation!!.instructions
+        val handoff = tailCode.indices.singleOrNull {
+            (tailCode[it] as? ReferenceInstruction)?.reference.toString() ==
+                "LX/0Nqn;->FmH(${MEDIA_CLASS_NAME}LX/01u1;Ljava/lang/String;Lkotlin/jvm/functions/Function0;I)V"
+        } ?: throw PatchException("Expected one feed heart handoff")
+        val handoffMedia = (tailCode[handoff] as RegisterRangeInstruction).startRegister + 1
+        tail.addInstructions(handoff, "invoke-static/range {v$handoffMedia .. v$handoffMedia}, $ACTION_CONFIRM->requireCapturedPostStillValid(Ljava/lang/Object;)V")
+        handler.methods.add(tail)
         // Replace the boundary instruction so native branches also enter the gate.
+        val marker = (code[split] as OneRegisterInstruction).registerA
         method.replaceInstruction(split, "filled-new-array/range {p0 .. p4}, [Ljava/lang/Object;")
-        method.addInstructions(split + 1, "invoke-direct {p0, p2}, $preAction")
+        method.addInstructions(split + 1, "sget-object v$marker, LX/06li;->A01:LX/06li;")
         method.addInstructions(split + 1, """
             move-result-object v0
             invoke-static {v0}, $ACTION_CONFIRM->allowCapturedFeedLike([Ljava/lang/Object;)Z
@@ -88,26 +95,26 @@ val confirmFeedLikePatch = patch(
             if-nez v0, :feed_allowed
             return v0
         """.trimIndent(), ExternalLabel("feed_allowed", method.getInstruction(split + 1)))
-        val action = Fingerprint(definingClass = "LX/04p1;", name = "FxF", returnType = "V",
-            parameters = listOf("Lcom/instagram/feed/media/Media;", "LX/0024;", "Ljava/lang/String;",
+        val action = Fingerprint(definingClass = "LX/04m5;", name = "FmH", returnType = "V",
+            parameters = listOf(MEDIA_CLASS_NAME, "LX/01u1;", "Ljava/lang/String;",
                 "Lkotlin/jvm/functions/Function0;", "I")).matchAll(1..1).single().method
         val dispatch = action.implementation!!.instructions.indices.singleOrNull {
             val reference = (action.implementation!!.instructions[it] as? ReferenceInstruction)?.reference as? MethodReference
-            reference != null && reference.definingClass == "LX/0BYa;" && reference.name == "A02"
+            reference != null && reference.definingClass == "LX/0enX;" && reference.name == "A03"
         } ?: throw PatchException("Expected one feed heart dispatch")
         val dispatchCall = action.getInstruction(dispatch) as? RegisterRangeInstruction
             ?: throw PatchException("Expected a range feed heart dispatch")
         if (dispatchCall.registerCount != 26) throw PatchException("Unexpected feed heart dispatch arguments")
         val media = dispatchCall.startRegister + 6
         action.addInstructions(dispatch, "invoke-static/range {v$media .. v$media}, $ACTION_CONFIRM->requireCapturedPostStillValid(Ljava/lang/Object;)V")
-        val accessible = Fingerprint(definingClass = "LX/07t9;", name = "invoke",
-            parameters = listOf("Ljava/lang/Object;")).matchAll(1..1).single().method
+        val accessible = Fingerprint(definingClass = "LX/08yZ;", name = "A00",
+            parameters = listOf("I", "Ljava/lang/Object;", "Ljava/lang/Object;")).matchAll(1..1).single().method
         val accessibleTap = accessible.implementation!!.instructions.indices.singleOrNull {
             (accessible.implementation!!.instructions[it] as? ReferenceInstruction)?.reference.toString() ==
-                "LX/0Hfl;->ELE(LX/0IA4;LX/04n8;LX/0Gnm;Lkotlin/jvm/functions/Function0;)Z"
+                "LX/0Nvw;->E6M(LX/0Nxw;LX/04Sx;LX/0Nqn;Lkotlin/jvm/functions/Function0;)Z"
         } ?: throw PatchException("Expected one accessible feed heart")
         accessible.addInstructions(accessibleTap + 2, "invoke-static {}, $ACTION_CONFIRM->clearFeedAccessibility()V")
-        accessible.addInstructions(accessibleTap, "invoke-static/range {p1 .. p1}, $ACTION_CONFIRM->stageFeedAccessibility(Ljava/lang/Object;)V")
+        accessible.addInstructions(accessibleTap, "invoke-static/range {p2 .. p2}, $ACTION_CONFIRM->stageFeedAccessibility(Ljava/lang/Object;)V")
         enableSettings("confirmFeedLike")
     }
 }

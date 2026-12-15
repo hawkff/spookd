@@ -37,8 +37,8 @@ public class FilterStory {
 
                 if (!userTypes.isEmpty()) {
                     UserData userData = reelResponseItem.getUserData();
-                    if (userTypes.contains("verified") && userData.isVerified()) continue;
-                    if (userTypes.contains("unverified") && !userData.isVerified()) continue;
+                    Boolean verified = userData == null ? null : userData.isVerified();
+                    if (verified != null && userTypes.contains(verified ? "verified" : "unverified")) continue;
                 }
 
                 int mediaCount = reelResponseItem.getMediaCount();

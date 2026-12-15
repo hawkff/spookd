@@ -25,16 +25,16 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val IGDS_ACTION_BAR_CLASS = "Lcom/instagram/igds/components/actionbar/IgdsActionBar;"
 private const val LINEAR_LAYOUT_CLASS = "Landroid/widget/LinearLayout;"
-private const val AUDIO_PAGE_HANDLER = "LX/0ici;"
-private const val AUDIO_PAGE_BAR_MODEL = "LX/0Yg9;"
-private const val PAGE_AUDIO = "LX/0mvh;"
-private const val ORIGINAL_PAGE_AUDIO = "LX/0hiV;"
+private const val AUDIO_PAGE_HANDLER = "LX/0RZS;"
+private const val AUDIO_PAGE_BAR_MODEL = "LX/0bcH;"
+private const val PAGE_AUDIO = "LX/0oml;"
+private const val ORIGINAL_PAGE_AUDIO = "LX/0fiM;"
 private const val ORIGINAL_SOUND = "Lcom/instagram/api/schemas/OriginalSoundDataIntf;"
 
 // The same IGDS bind handles initial inflation and refresh; the Prime bar is a separate path.
 private object AudioPageActionBarBindFingerprint : Fingerprint(
     definingClass = AUDIO_PAGE_HANDLER,
-    name = "A06",
+    name = "A05",
     returnType = "V",
     parameters = listOf(AUDIO_PAGE_HANDLER),
 )
@@ -67,7 +67,7 @@ val audioPageDownloadButtonPatch =
                 ?: throw PatchException("Expected one audio page bind exit")
             val barRead = instructions.first()
             val barConfig = instructions.indexOfFirst {
-                it.getReference<MethodReference>()?.toString() == "$IGDS_ACTION_BAR_CLASS->A04(LX/0A41;Z)V"
+                it.getReference<MethodReference>()?.toString() == "$IGDS_ACTION_BAR_CLASS->A04(LX/03Dq;Z)V"
             }
             val pillText = instructions.indexOfFirst {
                 it.getReference<MethodReference>()?.toString() == "Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V"

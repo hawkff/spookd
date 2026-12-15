@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.confirm
 
+import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
@@ -39,31 +40,31 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableField
 private const val UFI_BUTTON = "Lcom/instagram/ui/widget/bouncyufibutton/IgBouncyUfiButtonImageView;"
 private const val VIEW = "Landroid/view/View;"
 private const val CLICK_LISTENER = "Landroid/view/View\$OnClickListener;"
-private const val STORY_HEART = "LX/0ECn;"
-private const val STORY_HEART_CLICK = "LX/0BRH;"
-private const val STORY_HEART_PRESENTER = "LX/0DnX;"
-private const val STORY_PRESENTER_BASE = "LX/0Jg4;"
-private const val STORY_VIEW_MODEL = "LX/0ClU;"
-private const val STORY_ITEM_MODEL = "LX/0EgR;"
+private const val STORY_HEART = "LX/01V7;"
+private const val STORY_HEART_CLICK = "LX/0S4W;"
+private const val STORY_HEART_PRESENTER = "LX/0KBp;"
+private const val STORY_PRESENTER_BASE = "LX/0KPn;"
+private const val STORY_VIEW_MODEL = "LX/024o;"
+private const val STORY_ITEM_MODEL = "LX/0JZN;"
 private const val REEL_ITEM = "Lcom/instagram/model/reels/ReelItem;"
 private const val OBJECT = "Ljava/lang/Object;"
 
 private fun hookStoryLikeClick(): Boolean {
-    // The concrete component registers case 6 on toolbar_like_button, not the sponsored stub.
+    // The concrete component registers case 4 on toolbar_like_button, not the sponsored stub.
     val constructor = Fingerprint(
         name = "<init>", definingClass = STORY_HEART, returnType = "V",
         filters = listOf(
-            literal(0x7f0b4391),
-            literal(6),
+            literal(0x7f0b43c4),
+            literal(4),
             methodCall(smali = "$STORY_HEART_CLICK-><init>(${OBJECT}I)V", opcode = Opcode.INVOKE_DIRECT),
-            methodCall(smali = "LX/01vM;->A00($CLICK_LISTENER$VIEW)V", opcode = Opcode.INVOKE_STATIC,
+            methodCall(smali = "LX/01vR;->A00($CLICK_LISTENER$VIEW)V", opcode = Opcode.INVOKE_STATIC,
                 location = MatchAfterImmediately()),
         ),
     ).matchAllOrNull()?.singleOrNull() ?: return false
     val install = constructor.instructionMatches.last().getInstruction<FiveRegisterInstruction>()
     val newListener = constructor.instructionMatches[2].getInstruction<FiveRegisterInstruction>()
     val case = constructor.instructionMatches[1].getInstruction<OneRegisterInstruction>()
-    if (newListener.registerCount != 3 || newListener.registerC != install.registerC || newListener.registerD != 11 ||
+    if (newListener.registerCount != 3 || newListener.registerC != install.registerC || newListener.registerD != 12 ||
         newListener.registerE != case.registerA || install.registerCount != 2 || install.registerD != 3
     ) return false
 
@@ -71,7 +72,7 @@ private fun hookStoryLikeClick(): Boolean {
         name = "onClick", definingClass = STORY_HEART_CLICK, returnType = "V", parameters = listOf(VIEW),
         filters = listOf(
             literal(0xbb5f319),
-            methodCall(smali = "LX/05OM;->A05(I)I", location = MatchAfterImmediately()),
+            methodCall(smali = "LX/049d;->A05(I)I", location = MatchAfterImmediately()),
             opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
             fieldAccess(definingClass = STORY_HEART_CLICK, name = "A00", type = OBJECT,
                 opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
@@ -79,7 +80,7 @@ private fun hookStoryLikeClick(): Boolean {
         ),
     ).matchAllOrNull()?.singleOrNull() ?: return false
     val presenterBind = Fingerprint(
-        name = "A0R", definingClass = STORY_PRESENTER_BASE, returnType = "V", parameters = listOf(STORY_ITEM_MODEL),
+        name = "A0P", definingClass = STORY_PRESENTER_BASE, returnType = "V", parameters = listOf(STORY_ITEM_MODEL),
         filters = listOf(
             checkCast(STORY_HEART_PRESENTER),
             fieldAccess(definingClass = STORY_PRESENTER_BASE, name = "A00", type = STORY_ITEM_MODEL, opcode = Opcode.IPUT_OBJECT,
@@ -87,19 +88,19 @@ private fun hookStoryLikeClick(): Boolean {
         ),
     ).matchAllOrNull()?.singleOrNull() ?: return false
     val componentBind = Fingerprint(
-        name = "A0A", definingClass = "LX/0Jg6;", returnType = "V", parameters = listOf(OBJECT, OBJECT),
+        name = "A0R", definingClass = STORY_HEART, returnType = "V", parameters = listOf(OBJECT),
         filters = listOf(
-            checkCast(STORY_HEART),
+            checkCast(STORY_VIEW_MODEL),
             fieldAccess(definingClass = STORY_HEART, name = "A00", type = STORY_VIEW_MODEL, opcode = Opcode.IPUT_OBJECT),
         ),
     ).matchAllOrNull()?.singleOrNull() ?: return false
     val liked = Fingerprint(
-        name = "A0W", definingClass = STORY_HEART_PRESENTER, returnType = "Z", parameters = emptyList(),
+        name = "A0U", definingClass = STORY_HEART_PRESENTER, returnType = "Z", parameters = emptyList(),
         filters = listOf(fieldAccess(definingClass = STORY_ITEM_MODEL, type = REEL_ITEM, opcode = Opcode.IGET_OBJECT)),
     ).matchAllOrNull()?.singleOrNull()?.method ?: return false
 
     val produce = Fingerprint(
-        name = "A0S", definingClass = STORY_HEART_PRESENTER, returnType = STORY_VIEW_MODEL, parameters = emptyList(),
+        name = "A0Q", definingClass = STORY_HEART_PRESENTER, returnType = STORY_VIEW_MODEL, parameters = emptyList(),
         filters = listOf(
             opcode(Opcode.MOVE_OBJECT_FROM16),
             fieldAccess(definingClass = STORY_PRESENTER_BASE, name = "A00", type = STORY_ITEM_MODEL,
@@ -118,13 +119,13 @@ private fun hookStoryLikeClick(): Boolean {
     val sourceRegs = sourceRead.getInstruction<TwoRegisterInstruction>()
     val modelReturns = producerCode.instructions.indices.filter { index ->
         val insn = producerCode.instructions[index]
-        insn.opcode == Opcode.RETURN_OBJECT && (insn as OneRegisterInstruction).registerA == 6
+        insn.opcode == Opcode.RETURN_OBJECT && (insn as OneRegisterInstruction).registerA == 7
     }
     val equalsCast = modelEquals.instructionMatches.single()
-    if (producerCode.registerCount != 19 || produce.instructionMatches[0].index != 0 ||
-        receiverCopy.registerA != 5 || receiverCopy.registerB != 18 || sourceRegs.registerA != 3 || sourceRegs.registerB != 5 ||
+    if (producerCode.registerCount != 20 || produce.instructionMatches[0].index != 0 ||
+        receiverCopy.registerA != 5 || receiverCopy.registerB != 19 || sourceRegs.registerA != 7 || sourceRegs.registerB != 5 ||
         AccessFlags.STATIC.isSet(producer.accessFlags) || modelReturns.size != 3 ||
-        producerCode.instructions.drop(1).any { 18 in it.registersUsed } ||
+        producerCode.instructions.drop(1).any { 19 in it.registersUsed } ||
         producerCode.instructions.count { it.opcode == Opcode.RETURN_OBJECT } != 4 ||
         modelReturns.any {
             producerCode.instructions[it - 1].opcode != Opcode.INVOKE_DIRECT_RANGE ||
@@ -138,8 +139,9 @@ private fun hookStoryLikeClick(): Boolean {
     val clickMethod = click.method
     val implementation = clickMethod.implementation ?: return false
     val origin = click.instructionMatches[3].getInstruction<TwoRegisterInstruction>()
-    if (implementation.registerCount != 22 || origin.registerB != 3 || origin.registerA != 8 ||
-        !AccessFlags.STATIC.isSet(componentBind.method.accessFlags) ||
+    val marker = click.instructionMatches[0].getInstruction<OneRegisterInstruction>().registerA
+    if (implementation.registerCount != 22 || marker in 4..14 || origin.registerB != 3 || origin.registerA != 8 ||
+        AccessFlags.STATIC.isSet(componentBind.method.accessFlags) ||
         AccessFlags.STATIC.isSet(presenterBind.method.accessFlags) || AccessFlags.STATIC.isSet(clickMethod.accessFlags) ||
         AccessFlags.STATIC.isSet(liked.accessFlags) || !AccessFlags.PUBLIC.isSet(liked.accessFlags)
     ) return false
@@ -147,7 +149,7 @@ private fun hookStoryLikeClick(): Boolean {
     val sourceItem = ImmutableField(STORY_VIEW_MODEL, "spookdStorySourceItem", REEL_ITEM,
         AccessFlags.PUBLIC.value or AccessFlags.SYNTHETIC.value, null, emptySet(), emptySet())
     modelEquals.classDef.fields.add(sourceItem.toMutable())
-    // Both publishers call A0S; keep its first item-model read, not a second read at delivery.
+    // Both publishers call A0Q; keep its first item-model read, not a second read at delivery.
     for (index in modelReturns.asReversed()) {
         // Untagged models retain the stock comparison when confirmation is off.
         producer.addInstructions(index, """
@@ -156,10 +158,10 @@ private fun hookStoryLikeClick(): Boolean {
             if-eqz v3, :return_model
             move-object/from16 v3, p0
             iget-object v3, v3, $STORY_ITEM_MODEL->A05:$REEL_ITEM
-            iput-object v3, v6, $sourceItem
+            iput-object v3, v7, $sourceItem
         """.trimIndent(), ExternalLabel("return_model", producer.getInstruction(index)))
     }
-    producer.addInstruction(sourceRead.index + 1, "move-object/16 p0, v3")
+    producer.addInstruction(sourceRead.index + 1, "move-object/16 p0, v7")
     // StateFlow must not keep the previous model when a different item produces the same visual state.
     val equalsMethod = modelEquals.method
     val equalsResume = equalsMethod.getInstruction(equalsCast.index + 1)
@@ -171,7 +173,8 @@ private fun hookStoryLikeClick(): Boolean {
         return v0
     """.trimIndent(), ExternalLabel("story_model_equal", equalsResume))
 
-    val start = click.instructionMatches.first().index
+    // The switch jumps to the marker constant. Gate after it, before native click logging starts.
+    val start = click.instructionMatches[1].index
     val nativeStart = clickMethod.getInstruction(start)
     clickMethod.addInstructions(
         start,
@@ -190,7 +193,7 @@ private fun hookStoryLikeClick(): Boolean {
         const/4 v9, 0x0
         const/4 v10, 0x0
         const/4 v11, 0x0
-        iget-object v7, v6, LX/0Lgt;->A00:$OBJECT
+        iget-object v7, v6, LX/0Mo0;->A00:$OBJECT
         instance-of v12, v7, $STORY_HEART_PRESENTER
         if-eqz v12, :story_unverified
         check-cast v7, $STORY_HEART_PRESENTER
@@ -203,10 +206,10 @@ private fun hookStoryLikeClick(): Boolean {
         if-eqz v13, :story_unverified
         iget-object v13, v13, $STORY_ITEM_MODEL->A05:$REEL_ITEM
         if-eqz v13, :story_unverified
-        iget-object v14, v13, $REEL_ITEM->A1B:Lcom/instagram/feed/media/Media;
+        iget-object v14, v13, $REEL_ITEM->A1A:$MEDIA_CLASS_NAME
         if-eqz v14, :story_unverified
-        iget-object v14, v13, $REEL_ITEM->A1I:Ljava/lang/Integer;
-        sget-object v12, LX/0007;->A01:Ljava/lang/Integer;
+        iget-object v14, v13, $REEL_ITEM->A1H:Ljava/lang/Integer;
+        sget-object v12, LX/0008;->A01:Ljava/lang/Integer;
         if-ne v14, v12, :story_unverified
         iget-object v11, v9, $sourceItem
         invoke-virtual {v7}, $liked

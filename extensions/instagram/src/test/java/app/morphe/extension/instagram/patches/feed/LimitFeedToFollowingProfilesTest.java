@@ -36,6 +36,8 @@ public class LimitFeedToFollowingProfilesTest {
         assertFalse(LimitFeedToFollowingProfiles.allowHomeFeedCache(false));
         assertEquals("favorites", sentSource(Map.of(SOURCE, "favorites"), Map.of()));
         assertEquals("favorites", sentSource(Map.of(), Map.of(SOURCE, "favorites")));
+        assertEquals("favorites", sentSource(Map.of(SOURCE, "feed_recs"), Map.of(SOURCE, "favorites")));
+        assertEquals("following", sentSource(Map.of(SOURCE, "favorites"), Map.of(SOURCE, "feed_recs")));
         assertEquals("following", sentSource(Map.of(), Map.of()));
         assertEquals("following", sentSource(Map.of(SOURCE, "homecoming_all"), Map.of()));
         assertEquals("following", sentSource(Map.of(), Map.of(SOURCE, "feed_recs")));
@@ -70,7 +72,7 @@ public class LimitFeedToFollowingProfilesTest {
 
     private static String sentSource(Map<String, String> feedParameters, Map<String, String> requestParameters) {
         Map<String, String> sent = new HashMap<>(feedParameters);
-        sent.putAll(LimitFeedToFollowingProfiles.filterRequestParameters(feedParameters, requestParameters));
+        sent.putAll(LimitFeedToFollowingProfiles.filterRequestParameters(feedParameters.get(SOURCE), requestParameters));
         return sent.get(SOURCE);
     }
 }

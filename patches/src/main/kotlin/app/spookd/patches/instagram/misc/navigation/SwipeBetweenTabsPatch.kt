@@ -31,7 +31,7 @@ private object SwipeableTabsCheckFingerprint : Fingerprint(
     returnType = "Z",
     parameters = listOf(USER_SESSION_CLASS),
     filters = listOf(
-        literal(0x208107b700102a11L),
+        literal(0x2081079d00102954L),
         methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf(USER_SESSION_CLASS), returnType = "Z"),
     ),
 )

@@ -373,7 +373,7 @@ public final class FollowRequestConfirm {
     }
 
     public static void captureLegacyDeleteContinuation(Object continuation, int mode) {
-        if (mode == 0x45) captureDeleteContinuation(continuation);
+        if (mode == 0x3a) captureDeleteContinuation(continuation);
     }
 
     public static void inheritDeleteContinuation(Object origin, Object continuation) {
