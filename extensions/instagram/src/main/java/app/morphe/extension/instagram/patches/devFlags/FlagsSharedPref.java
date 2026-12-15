@@ -102,6 +102,7 @@ public class FlagsSharedPref extends BaseSharedPref {
                 }
             }
         }
+        overrides.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return overrides;
     }
 
@@ -130,6 +131,7 @@ public class FlagsSharedPref extends BaseSharedPref {
         } catch (Exception e) {
             PikoUtils.logger(e);
         }
+        outFlags.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return outFlags;
     }
 }

@@ -10,6 +10,8 @@ package app.morphe.extension.instagram.patches.devFlags;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 import org.json.JSONArray;
@@ -44,10 +46,24 @@ public class RecommendedFlags {
             // 75689::8 = ig_android_video_super_resolution_ml::enable_story_1080
             "75689::0", "75689::1", "75689::2", "75689::3", "75689::4", "75689::5", "75689::6", "75689::7", "75689::8"
     );
+    private static final Set<String> UNAVAILABLE_FLAGS_458;
+    static {
+        Set<String> unavailable = new HashSet<>(UNAVAILABLE_FLAGS_456);
+        Collections.addAll(unavailable,
+                "93316", // ig_story_highlights
+                "124823", // ig_relevance_explore_lab_android
+                "122162::2", // ig_android_meta_ai_2_share_sheet::pin_meta_ai_enabled
+                "72006::9", // ig_android_reels_gestures::enable_fullscreen_view_in_overflow_menu
+                "75196::8", // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+                "80122::1"); // igd_webp_device_gallery::webp_compression_quality
+        UNAVAILABLE_FLAGS_458 = Collections.unmodifiableSet(unavailable);
+    }
     private static final Set<Runnable> changeListeners = new CopyOnWriteArraySet<>();
 
     static Set<String> unavailableFlags() {
-        return "456.0.0.53.78".equals(Utils.getAppVersionName()) ? UNAVAILABLE_FLAGS_456 : Set.of();
+        String version = Utils.getAppVersionName();
+        if ("458.0.0.58.163".equals(version)) return UNAVAILABLE_FLAGS_458;
+        return "456.0.0.53.78".equals(version) ? UNAVAILABLE_FLAGS_456 : Set.of();
     }
 
     public static void addChangeListener(Runnable listener) {
@@ -86,8 +102,14 @@ public class RecommendedFlags {
         return getFlags(true);
     }
 
+    private static boolean available(String code, Set<String> unavailable) {
+        if (code.isEmpty() || HookFlags.ownsCatalogEntry(code)) return false;
+        return code.indexOf(',') < 0 ? !unavailable.contains(code)
+                : !unavailable.containsAll(Arrays.asList(code.split(",")));
+    }
+
     public static List<Flag> getFlags(boolean notifyErrors) {
-        List<Flag> flags = new ArrayList();
+        List<Flag> flags = new ArrayList<>();
         try {
             JSONArray arr = readFlagsFromFileDir(notifyErrors);
             Set<String> unavailable = unavailableFlags();
@@ -95,15 +117,15 @@ public class RecommendedFlags {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject obj = arr.getJSONObject(i);
                 String code = obj.optString("code");
-                if (code.isEmpty() || unavailable.containsAll(Arrays.asList(code.split(",")))
-                        || HookFlags.ownsCatalogEntry(code)) continue;
+                if (!available(code, unavailable)) continue;
                 if (MENU_ICON.equals(code)) hasMenuIcon = true;
                 flags.add(new Flag(obj));
                 // Older patches read only top-level entries, so nesting keeps 456-only flags out of their lists.
                 JSONArray parameters = obj.optJSONArray("parameters");
                 if (parameters != null) {
                     for (int j = 0; j < parameters.length(); j++) {
-                        flags.add(new Flag(parameters.getJSONObject(j)));
+                        JSONObject parameter = parameters.getJSONObject(j);
+                        if (available(parameter.optString("code"), unavailable)) flags.add(new Flag(parameter));
                     }
                 }
             }

@@ -212,7 +212,7 @@ public class HookFlags {
             BOOL_FLAGS.put("110316::11", false);
             BOOL_FLAGS.put("119736::6", false);
             BOOL_FLAGS.put("121836::0", false);
-            BOOL_FLAGS.put("122162::2", false);
+            if (!RecommendedFlags.unavailableFlags().contains("122162::2")) BOOL_FLAGS.put("122162::2", false);
             BOOL_FLAGS.put("122162::3", false);
             BOOL_FLAGS.put("128853::13", false);
             BOOL_FLAGS.put("145349::1", false);
@@ -393,7 +393,7 @@ public class HookFlags {
 
     static Map<String, Long> loadLongFlags(boolean hideSuggestedAccounts) {
         Map<String, Long> flags = SettingsStatus.recommendedFlags ? FlagsSharedPref.getAllLong() : new HashMap<>();
-        if (hideSuggestedAccounts) {
+        if (hideSuggestedAccounts && !RecommendedFlags.unavailableFlags().contains(INBOX_SUGGESTIONS_DELAY)) {
             // Older catalogs used this delay to suppress inbox suggestion requests.
             flags.put(INBOX_SUGGESTIONS_DELAY, 9_000_000_000L);
         } else {
