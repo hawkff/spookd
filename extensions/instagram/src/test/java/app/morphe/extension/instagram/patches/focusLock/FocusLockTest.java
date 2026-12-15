@@ -56,6 +56,9 @@ public class FocusLockTest {
 
     private static void resetStore() {
         ReflectionHelpers.setField(ReflectionHelpers.getStaticField(SharedPref.class, "INSTANCE"), "sp", null);
+        // Robolectric replaces the preferences, but the static cache still listens to the old store.
+        ReflectionHelpers.setField(ReflectionHelpers.getStaticField(FocusLock.class, "LOCKED_UNTIL"), "listening", false);
+        Pref.invalidateCaches();
     }
 
     // Robolectric's default editor waits for disk on apply(), masking writes lost at process exit.
@@ -66,7 +69,6 @@ public class FocusLockTest {
         ShadowQueuedWork.reset();
         ShadowContextImpl.reset();
         resetStore();
-        Pref.invalidateCaches();
     }
 
     @Test
