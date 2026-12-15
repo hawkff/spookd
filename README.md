@@ -32,9 +32,11 @@ or ban accounts that use them.
 
 | App | Version | Architecture |
 | --- | --- | --- |
-| Instagram | 456.0.0.53.78 | arm64-v8a |
+| Instagram | 458.0.0.58.163 | arm64-v8a |
 
-Other versions fail to patch or lose features.
+For Instagram 456.0.0.53.78, use
+[v0.1.2](https://github.com/hawkff/spookd/releases/tag/v0.1.2).
+Other versions may fail to patch or lose features.
 
 ## What you get
 
