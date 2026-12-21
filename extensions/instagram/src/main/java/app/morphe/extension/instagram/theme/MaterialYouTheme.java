@@ -267,6 +267,12 @@ public final class MaterialYouTheme {
             Context context = splashView.getContext();
             boolean instagramDark = resolveSplashDark(context);
             ThemeMode effectiveMode = resolveSplashMode(instagramDark);
+            // The system draws the starting window without the seeded colors; recoloring it on exit would flash.
+            if (MaterialYouState.hasMaterialYou(effectiveMode) && !MaterialYouState.hasAmoled(effectiveMode)
+                    && MaterialYouState.parseSeedColor((instagramDark ? ColorTarget.DARK : ColorTarget.LIGHT)
+                            .resolve(colorPreferences(context).getAll())) != null) {
+                return;
+            }
             splashView.setBackgroundColor(
                     resolveSplashBackgroundColor(context, effectiveMode, instagramDark)
             );
