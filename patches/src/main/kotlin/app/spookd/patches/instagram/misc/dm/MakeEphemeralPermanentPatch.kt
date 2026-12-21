@@ -113,14 +113,9 @@ val makeEphemeralPermanentPatch =
                     """.trimIndent(),
                 )
             }
-            // The parameters sit above v15, so they are copied to v0 and v1 (unused at the start) to be passed on.
-            VisualMessageBindFingerprint.method.addInstructions(
+            VisualMessageBindFingerprint.method.addInstruction(
                 0,
-                """
-                move-object/from16 v0, p1
-                move-object/from16 v1, p2
-                invoke-static {v0, v1}, $PATCHES_DESCRIPTOR/dm/EphemeralMediaCaption;->onBind(Ljava/lang/Object;Ljava/lang/Object;)V
-                """,
+                "invoke-static {p1, p2}, $PATCHES_DESCRIPTOR/dm/EphemeralMediaCaption;->onBind(Ljava/lang/Object;Ljava/lang/Object;)V",
             )
 
             enableSettings("unlimitedReplaysOnEphemeralMedia")

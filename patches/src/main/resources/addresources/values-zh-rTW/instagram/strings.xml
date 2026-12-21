@@ -631,4 +631,36 @@
     <string name="spookd_rec_flag_110097_5_name" formatted="false">"將私訊貼圖按鈕移至加號功能表"</string>
     <string name="spookd_rec_flag_87754_2_name" formatted="false">"在私訊加號功能表中顯示繪圖工具"</string>
     <string name="spookd_rec_flag_87754_2_desc" formatted="false">"停用即可移除繪圖工具。若功能表內無任何項目，加號按鈕將會消失"</string>
+    <string name="spookd_material_you_seed_title">Material You</string>
+    <string name="spookd_material_you_seed_summary_system">系統</string>
+    <string name="spookd_material_you_seed_red">紅色</string>
+    <string name="spookd_material_you_seed_orange">橘色</string>
+    <string name="spookd_material_you_seed_yellow">黃色</string>
+    <string name="spookd_material_you_seed_green">綠色</string>
+    <string name="spookd_material_you_seed_cyan">青色</string>
+    <string name="spookd_material_you_seed_blue">藍色</string>
+    <string name="spookd_material_you_seed_purple">紫色</string>
+    <string name="spookd_material_you_seed_pink">粉紅色</string>
+    <string name="spookd_material_you_seed_brown">棕色</string>
+    <string name="spookd_material_you_seed_gray">灰色</string>
+    <string name="spookd_material_you_seed_custom">自訂</string>
+    <string name="spookd_material_you_seed_hue">色相</string>
+    <string name="spookd_material_you_seed_sv">飽和度與亮度</string>
+    <string name="spookd_material_you_seed_levels">飽和度 %1$d%%，亮度 %2$d%%</string>
+    <string name="spookd_material_you_seed_common">使用常用色彩</string>
+    <string name="spookd_material_you_seed_modes">淺色與深色模式色彩</string>
+    <string name="spookd_material_you_seed_light">淺色模式</string>
+    <string name="spookd_material_you_seed_dark">深色模式</string>
+    <string name="spookd_material_you_seed_white">淺色模式使用白色背景</string>
+    <string name="spookd_material_you_seed_reset">重設顏色</string>
+    <string name="spookd_material_you_seed_reset_confirm">清除已儲存的色彩、兩個模式皆改用系統色彩並關閉白色背景？</string>
+    <string name="spookd_material_you_seed_save_failed">無法儲存色彩。請再試一次</string>
+    <string name="spookd_copy_media_comment">複製媒體留言</string>
+    <string name="spookd_copy_media_comment_desc">新增按鈕以複製貼文與 Reels 留言中的圖片與 GIF</string>
+    <string name="spookd_copy_media">複製媒體</string>
+    <string name="spookd_media_copy_failed">無法複製媒體</string>
+    <string name="spookd_navigation_saved_shortcut_label">已儲存</string>
+    <string name="spookd_back">返回</string>
+    <string name="spookd_select">選擇</string>
+    <string name="spookd_apply">套用</string>
 </resources>

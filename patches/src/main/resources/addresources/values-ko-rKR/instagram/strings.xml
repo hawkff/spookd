@@ -587,4 +587,6 @@
     <string name="spookd_back">뒤로</string>
     <string name="spookd_select">선택</string>
     <string name="spookd_apply">적용</string>
+    <string name="spookd_copy_media_comment_desc">게시물 및 릴스 댓글에서 이미지와 GIF를 복사할 수 있는 버튼을 추가합니다</string>
+    <string name="spookd_navigation_saved_shortcut_label">저장됨</string>
 </resources>

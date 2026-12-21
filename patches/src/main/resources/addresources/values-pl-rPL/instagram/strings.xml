@@ -510,4 +510,36 @@
     <string name="spookd_rec_flag_97046_0_name" formatted="false">"Ukryj \"Remiks\" i \"Sekwencja\" w menu rolek"</string>
     <string name="spookd_rec_flag_79665_16_name" formatted="false">"Przesuwany układ zakładek"</string>
     <string name="spookd_rec_flag_79665_16_desc" formatted="false">"Wybierz \"Włącz\", aby przesuwać w lewo lub w prawo między głównymi zakładkami. Wybierz \"Wyłącz\", aby użyć klasycznego układu z przyciskiem wiadomości w prawym górnym rogu kanału głównego"</string>
+    <string name="spookd_material_you_seed_title">Kolor Material You</string>
+    <string name="spookd_material_you_seed_summary_system">Systemowy</string>
+    <string name="spookd_material_you_seed_red">Czerwony</string>
+    <string name="spookd_material_you_seed_orange">Pomarańczowy</string>
+    <string name="spookd_material_you_seed_yellow">Żółty</string>
+    <string name="spookd_material_you_seed_green">Zielony</string>
+    <string name="spookd_material_you_seed_cyan">Cyjanowy</string>
+    <string name="spookd_material_you_seed_blue">Niebieski</string>
+    <string name="spookd_material_you_seed_purple">Fioletowy</string>
+    <string name="spookd_material_you_seed_pink">Różowy</string>
+    <string name="spookd_material_you_seed_brown">Brązowy</string>
+    <string name="spookd_material_you_seed_gray">Szary</string>
+    <string name="spookd_material_you_seed_custom">Własny</string>
+    <string name="spookd_material_you_seed_hue">Odcień</string>
+    <string name="spookd_material_you_seed_sv">Nasycenie i jasność</string>
+    <string name="spookd_material_you_seed_levels">Nasycenie %1$d%%, jasność %2$d%%</string>
+    <string name="spookd_material_you_seed_common">Użyj wspólnego koloru</string>
+    <string name="spookd_material_you_seed_modes">Kolory trybu jasnego i ciemnego</string>
+    <string name="spookd_material_you_seed_light">Tryb jasny</string>
+    <string name="spookd_material_you_seed_dark">Tryb ciemny</string>
+    <string name="spookd_material_you_seed_white">Białe tło w trybie jasnym</string>
+    <string name="spookd_material_you_seed_reset">Resetuj kolory</string>
+    <string name="spookd_material_you_seed_reset_confirm">Wyczyścić zapisane kolory, użyć kolorów systemowych dla obu trybów i wyłączyć białe tło?</string>
+    <string name="spookd_material_you_seed_save_failed">Nie udało się zapisać koloru. Spróbuj ponownie</string>
+    <string name="spookd_copy_media_comment">Skopiuj multimedia z komentarzy</string>
+    <string name="spookd_copy_media_comment_desc">Dodaje przycisk do kopiowania obrazów i GIF-ów z komentarzy pod postami i rolkami</string>
+    <string name="spookd_copy_media">Skopiuj multimedia</string>
+    <string name="spookd_media_copy_failed">Nie udało się skopiować multimediów</string>
+    <string name="spookd_navigation_saved_shortcut_label">Zapisane</string>
+    <string name="spookd_back">Wstecz</string>
+    <string name="spookd_select">Wybierz</string>
+    <string name="spookd_apply">Zastosuj</string>
 </resources>

@@ -116,7 +116,7 @@
     <string name="spookd_disable_screenshot_detection">Disable screenshot detection</string>
     <string name="spookd_view_dm_anonymously">View direct messages anonymously</string>
     <string name="spookd_mark_as_read_after_reply">Mark as read after reply</string>
-    <string name="spookd_mark_as_read_after_reply_desc">Mark a chat as read after you send a reply, even when viewing direct messages anonymously or using all ghost modes</string>
+    <string name="spookd_mark_as_read_after_reply_desc">Mark a chat as read after you reply or react, even when viewing DMs anonymously</string>
     <string name="spookd_keep_seen_locally">Keep seen locally</string>
     <string name="spookd_keep_seen_locally_desc">While viewing direct messages anonymously, chats you open still show as read on this device, without telling the other person</string>
     <string name="spookd_mark_seen_on">Mark chats seen on</string>
@@ -635,8 +635,6 @@
     <string name="spookd_mute_stories">Mute stories</string>
     <string name="spookd_mute_stories_desc">Stories play without sound until you turn sound on in the story viewer, for example with the volume buttons. Reels and feed videos are not muted by this.</string>
     <string name="spookd_story_speed_panel_photo">Speed and seek works on video stories only</string>
-    <string name="spookd_hide_story_follow_button">Hide story follow button</string>
-    <string name="spookd_hide_story_follow_button_desc">Hides the follow button at the top of stories from accounts you do not follow</string>
     <string name="spookd_hide_story_midcards">Hide story promo cards</string>
     <string name="spookd_hide_story_midcards_desc">Turns off the Add Yours, music, trending and suggested account cards that Instagram puts between stories. Cards the server sends with the stories may still show</string>
     <string name="spookd_story_poll_vote_counts">Show poll vote counts</string>
@@ -1652,4 +1650,7 @@
     <string name="spookd_navigation_saved_shortcut_label">Saved</string>
     <string name="spookd_select">Select</string>
     <string name="spookd_apply">Apply</string>
+    <string name="spookd_disable_feed_auto_refresh">Disable feed auto-refresh</string>
+    <string name="spookd_hide_follow_button">Hide follow button</string>
+    <string name="spookd_open_reels_on_following">Open Reels on Following</string>
 </resources>

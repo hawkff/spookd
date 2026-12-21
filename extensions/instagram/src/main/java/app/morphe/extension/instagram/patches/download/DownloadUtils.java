@@ -354,13 +354,15 @@ public class DownloadUtils {
         String subFolder = getSubfolderName(username);
         PostType hint = group.hint();
         List<DownloadRequest> requests = new ArrayList<>(indexes.size());
+        CarouselImageDownload carousel = CarouselImageDownload.forPost(group.carouselParent);
         long downloadTimestampMillis = System.currentTimeMillis();
         for (int index : new TreeSet<>(indexes)) {
             if (index < 0 || index >= total) throw new IllegalArgumentException("Invalid media index");
             MediaData child = group.itemAt(index);
             MediaData root = group.carouselParent == null ? child : group.carouselParent;
             requests.add(buildMediaRequest(root, child, group.carouselParent == null ? 0 : index, index, MediaType.ANY,
-                    subFolder, username + "_" + child.getDownloadFilename(MediaType.ANY), null, downloadTimestampMillis, hint));
+                    subFolder, username + "_" + child.getDownloadFilename(MediaType.ANY), null, downloadTimestampMillis, hint,
+                    carousel));
         }
         InstagramDownloadBatch.enqueue(context, requests);
     }
@@ -496,7 +498,8 @@ public class DownloadUtils {
                     fileName,
                     null,
                     System.currentTimeMillis(),
-                    hint
+                    hint,
+                    mediaType == MediaType.ANY ? CarouselImageDownload.forPost(mediaInfo) : null
             );
             if (mediaType == MediaType.IMAGE && mediaData.isVideo()) {
                 request.readDashIndexes = mediaData.getDashIndexReader();
@@ -658,7 +661,25 @@ public class DownloadUtils {
             PostType hint
     ) throws Exception {
         return buildMediaRequest(rootMediaData, childMediaData, postPosition, filenameIndex, mediaType, subFolder,
-                fallbackFileName, variant, downloadTimestampMillis, hint, false, null);
+                fallbackFileName, variant, downloadTimestampMillis, hint, null);
+    }
+
+    /** {@code carousel} refreshes the post's photos at a larger size before they are downloaded; null skips it. */
+    private static DownloadRequest buildMediaRequest(
+            MediaData rootMediaData,
+            MediaData childMediaData,
+            int postPosition,
+            int filenameIndex,
+            MediaType mediaType,
+            String subFolder,
+            String fallbackFileName,
+            MediaInterface variant,
+            long downloadTimestampMillis,
+            PostType hint,
+            CarouselImageDownload carousel
+    ) throws Exception {
+        return buildMediaRequest(rootMediaData, childMediaData, postPosition, filenameIndex, mediaType, subFolder,
+                fallbackFileName, variant, downloadTimestampMillis, hint, false, null, carousel);
     }
 
     /**
@@ -677,7 +698,8 @@ public class DownloadUtils {
             long downloadTimestampMillis,
             PostType hint,
             boolean keepMediaId,
-            DownloadRequest.ConflictPolicy conflictPolicy
+            DownloadRequest.ConflictPolicy conflictPolicy,
+            CarouselImageDownload carousel
     ) throws Exception {
         boolean isVideo = mediaType.equals(MediaType.VIDEO)
                 || (mediaType.equals(MediaType.ANY) && childMediaData.isVideo());
@@ -757,7 +779,7 @@ public class DownloadUtils {
             request.audioUrl = variant == null ? null : variant.getAudioUrl();
             request.readDashIndexes = childMediaData.getDashIndexReader();
             request.audioToAacLc = Pref.dashAudioAacLc();
-            DownloadSources.addVideoSources(request, childMediaData, variant);
+            DownloadSources.addVideoSources(request, rootMediaData, childMediaData, variant);
             if (progressiveUrl != null && !progressiveUrl.trim().isEmpty() && !progressiveUrl.equals(mediaUrl)) {
                 request.fallbackUrl = progressiveUrl;
             }
@@ -774,7 +796,7 @@ public class DownloadUtils {
             if (originalImage != null && !originalImage.getUrl().equals(mediaUrl)) request.fallbackUrl = originalImage.getUrl();
         }
         if (!isVideo && variant == null && (mediaType == MediaType.ANY || mediaType == MediaType.IMAGE)) {
-            DownloadSources.addBestImageFallbacks(request, childMediaData);
+            DownloadSources.addBestImageFallbacks(request, childMediaData, carousel);
         }
         if (originalImage != null) {
             DownloadSources.addFinalImageFallbacks(request, childMediaData, originalImage);
@@ -1117,7 +1139,7 @@ public class DownloadUtils {
         String username = current.getUserData().getUsername();
         return buildMediaRequest(current, item, 0, filenameIndex, MediaType.ANY,
                 getSubfolderName(username), username + "_" + item.getDownloadFilename(MediaType.ANY), null,
-                System.currentTimeMillis(), PostType.STORY, true, conflictPolicy);
+                System.currentTimeMillis(), PostType.STORY, true, conflictPolicy, null);
     }
 
     /** Builds a displayed Instant's request while its media and account still belong to the viewer. */

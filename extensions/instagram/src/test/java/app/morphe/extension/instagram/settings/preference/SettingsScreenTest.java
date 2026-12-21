@@ -16,9 +16,11 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.AlertDialog;
 import android.os.Looper;
+import android.preference.MultiSelectListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
+import android.preference.SwitchPreference;
 
 import org.junit.After;
 import org.junit.Before;
@@ -33,6 +35,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
@@ -84,6 +87,9 @@ public class SettingsScreenTest {
         SettingsStatus.downloadVoiceMessage = installed;
         SettingsStatus.customFont = installed;
         SettingsStatus.hideNavigationButtons = installed;
+        SettingsStatus.hideFollowButton = installed;
+        SettingsStatus.disableFeedAutoRefresh = installed;
+        SettingsStatus.openReelsOnFollowing = installed;
         SettingsStatus.enableDeveloperOptions = installed;
     }
 
@@ -91,6 +97,103 @@ public class SettingsScreenTest {
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
         new ScreenBuilder(host, screen, new PreferenceHelper(host)).buildFragment(key);
         return screen;
+    }
+
+    private MultiSelectListPreference openFollowButtonPicker() {
+        PreferenceScreen screen = open(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE);
+        return (MultiSelectListPreference) screen.findPreference(Settings.HIDE_FOLLOW_BUTTON_SURFACES.key);
+    }
+
+    // spookd caches the location choices; its listener belongs to an earlier test's store.
+    private static void write(Runnable change) {
+        change.run();
+        Pref.invalidateCaches();
+    }
+
+    @Test
+    public void followButtonLocationsPreserveSeparateLegacyChoicesUntilSaved() {
+        SettingsStatus.hideFollowButton();
+        Pref.invalidateCaches();
+        assertTrue(Pref.showFeedFollowButton(true));
+        assertTrue(Pref.showReelsFollowButton(true));
+        assertEquals(2, Pref.storyFollowButtonState(2));
+
+        write(() -> SharedPref.setBooleanPref("hide_story_follow_button", true));
+        assertEquals(0, Pref.storyFollowButtonState(2));
+        assertTrue(Pref.showReelsFollowButton(true));
+
+        write(() -> SharedPref.setBooleanPref("hide_reels_follow_button", true));
+        assertFalse(Pref.showReelsFollowButton(true));
+        assertTrue(Pref.showFeedFollowButton(true));
+
+        MultiSelectListPreference picker = openFollowButtonPicker();
+        assertEquals(Set.of("stories", "reels"), picker.getValues());
+
+        write(() -> assertTrue(picker.getOnPreferenceChangeListener().onPreferenceChange(picker, Set.of())));
+        assertTrue(openFollowButtonPicker().getValues().isEmpty());
+        assertTrue(Pref.showReelsFollowButton(true));
+        assertEquals(2, Pref.storyFollowButtonState(2));
+
+        assertFalse(Pref.showReelsFollowButton(false));
+        assertFalse(Pref.showFeedFollowButton(false));
+        assertEquals(0, Pref.storyFollowButtonState(0));
+    }
+
+    @Test
+    public void followButtonHasOnePickerAndOnlyHidesSelectedLocations() {
+        SettingsStatus.hideFollowButton();
+        Pref.invalidateCaches();
+        MultiSelectListPreference picker = openFollowButtonPicker();
+        assertEquals(str("spookd_hide_follow_button"), picker.getTitle());
+        assertNull(open(Constants.SPOOKD_FRAGMENT_STORY).findPreference("hide_story_follow_button"));
+
+        write(() -> assertTrue(picker.getOnPreferenceChangeListener()
+                .onPreferenceChange(picker, Set.of("posts", "stories"))));
+        assertFalse(Pref.showFeedFollowButton(true));
+        assertTrue(Pref.showReelsFollowButton(true));
+        assertEquals(0, Pref.storyFollowButtonState(1));
+
+        SettingsStatus.hideFollowButton = false;
+        assertNull(openFollowButtonPicker());
+        assertTrue(Pref.showFeedFollowButton(true));
+        assertEquals(1, Pref.storyFollowButtonState(1));
+    }
+
+    @Test
+    public void feedAutoRefreshSwitchWorksOnlyWhenPatched() {
+        String key = Settings.DISABLE_FEED_AUTO_REFRESH.key;
+        String title = str("spookd_disable_feed_auto_refresh");
+        SettingsStatus.disableFeedAutoRefresh();
+        SwitchPreference toggle = (SwitchPreference) open(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE).findPreference(key);
+        assertNotNull(toggle);
+        assertEquals(title, toggle.getTitle());
+        assertFalse(toggle.isChecked());
+        assertFalse(Pref.disableFeedAutoRefresh());
+        assertTrue(SettingsSearchIndex.create(open(Constants.SPOOKD_FRAGMENT_SETTINGS), this::open)
+                .search(title).stream().anyMatch(result -> key.equals(result.preferenceKey)));
+
+        SharedPref.setBooleanPref(key, true);
+        assertTrue(Pref.disableFeedAutoRefresh());
+        SettingsStatus.disableFeedAutoRefresh = false;
+        assertFalse(Pref.disableFeedAutoRefresh());
+        assertNull(open(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE).findPreference(key));
+    }
+
+    @Test
+    public void openReelsOnFollowingIsAPlaybackSettingThatRequiresItsPatch() {
+        String key = Settings.OPEN_REELS_ON_FOLLOWING.key;
+        SettingsStatus.openReelsOnFollowing();
+        assertTrue(SettingsStatus.playbackSection());
+        SwitchPreference toggle = (SwitchPreference) open(Constants.SPOOKD_FRAGMENT_PLAYBACK).findPreference(key);
+        assertNotNull(toggle);
+        assertEquals(str("spookd_open_reels_on_following"), toggle.getTitle());
+        assertFalse(Pref.openReelsOnFollowing());
+
+        SharedPref.setBooleanPref(key, true);
+        assertTrue(Pref.openReelsOnFollowing());
+        SettingsStatus.openReelsOnFollowing = false;
+        assertFalse(Pref.openReelsOnFollowing());
+        assertNull(open(Constants.SPOOKD_FRAGMENT_PLAYBACK).findPreference(key));
     }
 
     @Test
