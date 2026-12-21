@@ -44,7 +44,9 @@ public final class CopyMediaImage {
     private final Long initialClipTimestamp;
 
     private CopyMediaImage(Context context) {
-        this.context = context;
+        // The download can outlive the comment sheet; do not keep its Activity.
+        Context application = context.getApplicationContext();
+        this.context = application != null ? application : context;
         clipboard = context.getSystemService(ClipboardManager.class);
         initialClipTimestamp = clipTimestamp();
     }
@@ -183,6 +185,7 @@ public final class CopyMediaImage {
     }
 
     static void cleanup(Context context) {
+        if (context == null) return;
         File[] files = new File(context.getCacheDir(), DIRECTORY).listFiles();
         if (files == null) return;
         long cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
