@@ -23,6 +23,7 @@ import app.morphe.extension.instagram.patches.dm.vault.ViewerMedia;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.InstaUtils;
 
 /** The Media info sheet of one private gallery item: what the gallery stored, and what its file says. */
 final class MediaInfo {
