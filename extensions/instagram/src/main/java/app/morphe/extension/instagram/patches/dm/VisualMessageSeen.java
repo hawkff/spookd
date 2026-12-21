@@ -18,7 +18,7 @@ import android.widget.LinearLayout;
 
 import java.lang.ref.WeakReference;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ui.Dim;
@@ -108,7 +108,7 @@ public final class VisualMessageSeen {
     private static View createButton(LinearLayout row) {
         ImageView button = new ImageView(row.getContext());
         button.setTag(BUTTON_TAG);
-        UI.setThemedIcon(button, UI.DRAWABLE_EYE_ICON);
+        InstagramUi.setThemedIcon(button, InstagramUi.DRAWABLE_EYE_ICON);
         // The viewer is dark in both themes, like the story viewer's eye button.
         button.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_ATOP);
         button.setScaleType(ImageView.ScaleType.CENTER);

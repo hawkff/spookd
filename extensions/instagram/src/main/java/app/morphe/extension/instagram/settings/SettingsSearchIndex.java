@@ -17,7 +17,7 @@ import java.util.List;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
-import app.morphe.extension.instagram.settings.preference.RecommendedFlagsScreen;
+import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
 import app.morphe.extension.instagram.settings.preference.widgets.ButtonPref;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;

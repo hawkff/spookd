@@ -411,6 +411,9 @@ public final class StorySeenButton {
                         view -> markCurrentStory(bindingState));
             } else {
                 button.setOnClickListener(null);
+                if (seenState == StorySeenBridge.SeenState.PENDING) {
+                    refreshAfterTimeout(button, bindingState);
+                }
             }
             return toolbar;
         } catch (Throwable throwable) {
@@ -473,10 +476,7 @@ public final class StorySeenButton {
             StorySeenBridge.SeenState state = StorySeenBridge.state(story.session, story.item);
             StorySeenButtonView.showState(button, state);
             if (state == StorySeenBridge.SeenState.PENDING) {
-                button.postDelayed(
-                        () -> refreshExpiredPendingBinding(bindingState),
-                        StorySeenRequestScope.PERMIT_TTL_MILLIS + 1L
-                );
+                refreshAfterTimeout(button, bindingState);
             }
             StoryAdvance.afterMarkSeen();
             return;
@@ -539,6 +539,13 @@ public final class StorySeenButton {
                 button.setOnClickListener(null);
             }
         });
+    }
+
+    private static void refreshAfterTimeout(ImageView button, BindingState bindingState) {
+        button.postDelayed(
+                () -> refreshExpiredPendingBinding(bindingState),
+                StorySeenRequestScope.PERMIT_TTL_MILLIS + 1L
+        );
     }
 
     private static void refreshExpiredPendingBinding(BindingState bindingState) {

@@ -21,6 +21,7 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
 import com.instagram.common.session.UserSession;
+import app.morphe.extension.instagram.utils.InstaUtils;
 
 /** The Copy story link entry of the story menu, shown even where Instagram hides Share. */
 public final class StoryLink {
@@ -47,7 +48,7 @@ public final class StoryLink {
             if (url == null) {
                 Utils.showToastShort(str("spookd_story_link_unavailable"));
             } else {
-                Utils.setClipboard(Links.processSharedUrl(url));
+                InstaUtils.setClipboard(Links.processSharedUrl(url));
                 Utils.showToastShort(str("spookd_story_link_copied"));
             }
         } catch (Exception e) {

@@ -29,7 +29,7 @@ import android.widget.TextView;
 import java.util.List;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Item;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Section;
@@ -195,7 +195,7 @@ public class ActionMenuEditorPreference extends Preference {
         for (int i = 0; i < ActionMenuConfig.ICONS.size(); i++) {
             String icon = ActionMenuConfig.ICONS.get(i);
             ImageView option = new ImageView(context);
-            UI.setThemedIcon(option, icon);
+            InstagramUi.setThemedIcon(option, icon);
             option.setPadding(inset, inset, inset, inset);
             option.setContentDescription(str("spookd_action_section_icon_choice", i + 1));
             option.setTag(icon);

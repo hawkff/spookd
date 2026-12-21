@@ -35,7 +35,7 @@ import java.util.TreeMap;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.devFlags.FlagsSharedPref;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SwitchPref;
@@ -83,7 +83,7 @@ public class SettingsLayoutTest {
 
     private static PreferenceScreen open(Host host, String fragmentName) {
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
-        new ScreenBuilder(host, screen, new Helper(host)).buildFragment(fragmentName);
+        new ScreenBuilder(host, screen, new PreferenceHelper(host)).buildFragment(fragmentName);
         return screen;
     }
 
@@ -230,7 +230,7 @@ public class SettingsLayoutTest {
     public void unavailableRowsSayWhichSettingTurnsThemOn() {
         Host host = createHost();
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
-        Helper helper = new Helper(host);
+        PreferenceHelper helper = new PreferenceHelper(host);
         boolean[] parentOn = {false};
         Preference toggle = helper.availableWhen(
                 helper.switchPreference("Child", "", Settings.DASH_AUDIO_AAC_LC), "Parent", () -> parentOn[0]);
@@ -289,7 +289,7 @@ public class SettingsLayoutTest {
         try {
             SettingsStatus.enableDeveloperOptions = true;
             PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
-            Helper helper = new Helper(host);
+            PreferenceHelper helper = new PreferenceHelper(host);
             new ScreenBuilder(host, screen, helper).buildFragment(Constants.SPOOKD_FRAGMENT_DEV_OPTIONS);
             SwitchPref metaConfig = (SwitchPref) screen.findPreference(Settings.DIRECTLY_OPEN_METACONFIG.key);
 

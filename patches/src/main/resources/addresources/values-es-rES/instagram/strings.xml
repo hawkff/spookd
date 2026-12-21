@@ -631,4 +631,36 @@
     <string name="spookd_rec_flag_110097_5_name" formatted="false">"Mueve el botón de pegatina DM al menú +"</string>
     <string name="spookd_rec_flag_87754_2_name" formatted="false">"Mostrar la herramienta de dibujo en el menú DM +"</string>
     <string name="spookd_rec_flag_87754_2_desc" formatted="false">"Desactivar para eliminar la herramienta de dibujo. El botón + desaparece si el menú está vacío"</string>
+    <string name="spookd_material_you_seed_title">Color de Material You</string>
+    <string name="spookd_material_you_seed_summary_system">Sistema</string>
+    <string name="spookd_material_you_seed_red">Rojo</string>
+    <string name="spookd_material_you_seed_orange">Naranja</string>
+    <string name="spookd_material_you_seed_yellow">Amarillo</string>
+    <string name="spookd_material_you_seed_green">Verde</string>
+    <string name="spookd_material_you_seed_cyan">Cian</string>
+    <string name="spookd_material_you_seed_blue">Azul</string>
+    <string name="spookd_material_you_seed_purple">Morado</string>
+    <string name="spookd_material_you_seed_pink">Rosa</string>
+    <string name="spookd_material_you_seed_brown">Marrón</string>
+    <string name="spookd_material_you_seed_gray">Gris</string>
+    <string name="spookd_material_you_seed_custom">Personalizado</string>
+    <string name="spookd_material_you_seed_hue">Matiz</string>
+    <string name="spookd_material_you_seed_sv">Saturación y brillo</string>
+    <string name="spookd_material_you_seed_levels">Saturación %1$d%%, brillo %2$d%%</string>
+    <string name="spookd_material_you_seed_common">Usar un color común</string>
+    <string name="spookd_material_you_seed_modes">Colores de los modos claro y oscuro</string>
+    <string name="spookd_material_you_seed_light">Modo claro</string>
+    <string name="spookd_material_you_seed_dark">Modo oscuro</string>
+    <string name="spookd_material_you_seed_white">Fondo blanco en modo claro</string>
+    <string name="spookd_material_you_seed_reset">Restablecer colores</string>
+    <string name="spookd_material_you_seed_reset_confirm">¿Limpiar los colores guardados, usar los colores del sistema en ambos modos y desactivar el fondo blanco?</string>
+    <string name="spookd_material_you_seed_save_failed">No se pudo guardar el color. Inténtalo de nuevo</string>
+    <string name="spookd_copy_media_comment">Copiar contenido de comentarios</string>
+    <string name="spookd_copy_media_comment_desc">Añade un botón para copiar imágenes y GIF de los comentarios en publicaciones y reels</string>
+    <string name="spookd_copy_media">Copiar contenido</string>
+    <string name="spookd_media_copy_failed">No se pudo copiar el contenido</string>
+    <string name="spookd_navigation_saved_shortcut_label">Guardado</string>
+    <string name="spookd_back">Atrás</string>
+    <string name="spookd_select">Seleccionar</string>
+    <string name="spookd_apply">Aplicar</string>
 </resources>

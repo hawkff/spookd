@@ -8,8 +8,8 @@ package app.spookd.patches.instagram.misc.story
 
 import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
-import app.spookd.patches.instagram.misc.dm.saveMessages.UserCacheIdMapFingerprint
-import app.spookd.patches.instagram.misc.dm.saveMessages.userCacheInstanceFingerprint
+import app.spookd.patches.instagram.misc.dm.saveDeletedMessages.UserCacheIdMapFingerprint
+import app.spookd.patches.instagram.misc.dm.saveDeletedMessages.userCacheInstanceFingerprint
 import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM

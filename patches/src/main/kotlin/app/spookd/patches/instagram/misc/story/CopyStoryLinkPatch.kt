@@ -9,7 +9,7 @@ package app.spookd.patches.instagram.misc.story
 import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.entity.mediadata.mediaDataEntity
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
-import app.spookd.patches.instagram.links.privacy.REEL_ITEM_CLASS
+import app.spookd.patches.instagram.misc.ghostMode.story.REEL_ITEM_CLASS
 import app.spookd.patches.instagram.misc.download.storyViewerItemList
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.misc.stories.OnCLickStoryButtonFingerprint

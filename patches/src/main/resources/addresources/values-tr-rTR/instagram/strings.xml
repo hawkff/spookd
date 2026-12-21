@@ -561,4 +561,36 @@
     <string name="spookd_rec_flag_97246_11_name" formatted="false">"Çözme sırasında video kapak fotoğraflarını tonla"</string>
     <string name="spookd_rec_flag_107411_1_name" formatted="false">"Akışta yinelenen HDR içerikleri için Samsung düzeltmesini kullan"</string>
     <string name="spookd_rec_flag_107732_12_name" formatted="false">"Hata raporlarında HDR ekran görüntülerini içer"</string>
+    <string name="spookd_material_you_seed_title">Material You rengi</string>
+    <string name="spookd_material_you_seed_summary_system">Sistem</string>
+    <string name="spookd_material_you_seed_red">Kırmızı</string>
+    <string name="spookd_material_you_seed_orange">Turuncu</string>
+    <string name="spookd_material_you_seed_yellow">Sarı</string>
+    <string name="spookd_material_you_seed_green">Yeşil</string>
+    <string name="spookd_material_you_seed_cyan">Camgöbeği</string>
+    <string name="spookd_material_you_seed_blue">Mavi</string>
+    <string name="spookd_material_you_seed_purple">Mor</string>
+    <string name="spookd_material_you_seed_pink">Pembe</string>
+    <string name="spookd_material_you_seed_brown">Kahverengi</string>
+    <string name="spookd_material_you_seed_gray">Gri</string>
+    <string name="spookd_material_you_seed_custom">Özel</string>
+    <string name="spookd_material_you_seed_hue">Renk tonu</string>
+    <string name="spookd_material_you_seed_sv">Doygunluk ve parlaklık</string>
+    <string name="spookd_material_you_seed_levels">Doygunluk %1$d%%, parlaklık %2$d%%</string>
+    <string name="spookd_material_you_seed_common">Ortak rengi kullan</string>
+    <string name="spookd_material_you_seed_modes">Açık ve karanlık mod renkleri</string>
+    <string name="spookd_material_you_seed_light">Aydınlık mod</string>
+    <string name="spookd_material_you_seed_dark">Karanlık mod</string>
+    <string name="spookd_material_you_seed_white">Aydınlık modda beyaz arka plan</string>
+    <string name="spookd_material_you_seed_reset">Renkleri sıfırla</string>
+    <string name="spookd_material_you_seed_reset_confirm">Kaydedilmiş renkleri silip, her iki modda da sistem renklerini kullanıp beyaz arka planı devre dışı bırakmak?</string>
+    <string name="spookd_material_you_seed_save_failed">Renk kaydedilemedi. Tekrar deneyin</string>
+    <string name="spookd_copy_media_comment">Yorum medyasını kopyala</string>
+    <string name="spookd_copy_media_comment_desc">Gönderi ve Reels yorumlarındaki resimleri ve GIF’leri kopyalamak için bir düğme ekler</string>
+    <string name="spookd_copy_media">Medyayı kopyala</string>
+    <string name="spookd_media_copy_failed">Medya kopyalanamadı</string>
+    <string name="spookd_navigation_saved_shortcut_label">Kaydedildi</string>
+    <string name="spookd_back">Geri</string>
+    <string name="spookd_select">Seç</string>
+    <string name="spookd_apply">Uygula</string>
 </resources>

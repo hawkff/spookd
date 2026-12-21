@@ -214,6 +214,10 @@ public class Pref {
         return viewDmAnonymously || allGhostModes;
     }
 
+    public static boolean openReelsOnFollowing() {
+        return SettingsStatus.openReelsOnFollowing && on(Settings.OPEN_REELS_ON_FOLLOWING);
+    }
+
     public static boolean resumeReelsAfterScrolling() {
         return on(Settings.RESUME_REELS_AFTER_SCROLLING);
     }
@@ -285,6 +289,10 @@ public class Pref {
 
     public static boolean hideFeedPosts() {
         return on(Settings.HIDE_FEED_POSTS) && SettingsStatus.hideFeedPosts;
+    }
+
+    public static boolean disableFeedAutoRefresh() {
+        return SettingsStatus.disableFeedAutoRefresh && on(Settings.DISABLE_FEED_AUTO_REFRESH);
     }
 
     public static boolean hideStoriesTray() {
@@ -623,7 +631,10 @@ public class Pref {
 
     /** Read on every feed, Reels and story bind, so each selection is cached until it changes. */
     private static Cached<Set<String>> buttonLocations(ButtonLocationSetting setting) {
-        return new Cached<>(setting::selectedLocations, setting.key, setting.legacyKey());
+        String[] legacy = setting.legacyKeys();
+        String[] keys = Arrays.copyOf(legacy, legacy.length + 1);
+        keys[legacy.length] = setting.key;
+        return new Cached<>(setting::selectedLocations, keys);
     }
 
     private static boolean hidesButton(boolean patched, Cached<Set<String>> locations, String location) {
@@ -716,9 +727,25 @@ public class Pref {
         return lockable(Settings.HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET);
     }
 
-       public static boolean showReelsFollowButton(boolean original) {
-        boolean hide = lockable(Settings.HIDE_REELS_FOLLOW_BUTTON) && SettingsStatus.hideReelsFollowButton;
-        return original && !hide;
+    private static final Cached<Set<String>> HIDE_FOLLOW_LOCATIONS = buttonLocations(Settings.HIDE_FOLLOW_BUTTON_SURFACES);
+
+    /** Read on every feed, Reels and story bind. Focus Lock can hide the Reels button without a stored choice. */
+    private static boolean isFollowButtonHidden(String location) {
+        if (!SettingsStatus.hideFollowButton) return false;
+        if ("reels".equals(location) && FocusLock.isForced(Settings.HIDE_REELS_FOLLOW_BUTTON)) return true;
+        return hidesButton(true, HIDE_FOLLOW_LOCATIONS, location);
+    }
+
+    public static boolean showFeedFollowButton(boolean original) {
+        return original && !isFollowButtonHidden("posts");
+    }
+
+    public static boolean showReelsFollowButton(boolean original) {
+        return original && !isFollowButtonHidden("reels");
+    }
+
+    public static int storyFollowButtonState(int original) {
+        return isFollowButtonHidden("stories") ? 0 : original;
     }
 
     public static boolean enableDevOptions() {
@@ -879,10 +906,6 @@ public class Pref {
 
     public static boolean loopStory() {
         return on(Settings.LOOP_STORY);
-    }
-
-    public static int storyFollowButtonState(int original) {
-        return on(Settings.HIDE_STORY_FOLLOW_BUTTON) ? 0 : original;
     }
 
     public static boolean viewStoryMentions() {
@@ -1121,6 +1144,10 @@ public class Pref {
 
     public static boolean commentSaveMediaButton() {
         return on(Settings.COMMENT_SAVE_MEDIA_BUTTON) && SettingsStatus.saveMediaCommentButton;
+    }
+
+    public static boolean commentCopyMediaButton() {
+        return SettingsStatus.copyMediaCommentButton && on(Settings.COMMENT_COPY_MEDIA_BUTTON);
     }
 
     public static String changeLikeAnimation() {

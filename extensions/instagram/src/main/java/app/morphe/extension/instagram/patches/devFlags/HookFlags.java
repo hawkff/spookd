@@ -43,6 +43,8 @@ public class HookFlags {
     private static final String PROFILE_SUGGESTIONS = "33903::2"; // ig_account_discovery_launcher::self_profile_chaining_enabled
     private static final String SEARCH_SUGGESTIONS = "130063::0"; // ig_su_in_search_null_state_fbid::is_enabled
     private static final String LEGACY_SEARCH_SUGGESTIONS = "63806::0"; // ig_su_in_search_null_state::is_enabled
+    private static final String STORY_NETEGO_SUGGESTIONS = "110765::0"; // ig_su_stories_netego_migration::is_enabled
+    private static final String STORY_MIDCARD_SUGGESTIONS = "119286::4"; // ig_android_stories_midcard_platform::enable_su_midcard
     private static final String REMOVE_INBOX_SUGGESTIONS = "80010::0"; // ig4a_direct_remove_suggestions::should_remove_suggestions
     private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
     private static volatile boolean hideSuggestedAccounts;
@@ -50,7 +52,7 @@ public class HookFlags {
     // Older catalogs also grouped the search layout and styling flags with the visibility flag.
     private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
             PROFILE_SUGGESTIONS, LEGACY_SEARCH_SUGGESTIONS, SEARCH_SUGGESTIONS, INBOX_SUGGESTIONS_DELAY,
-            REMOVE_INBOX_SUGGESTIONS,
+            REMOVE_INBOX_SUGGESTIONS, STORY_NETEGO_SUGGESTIONS, STORY_MIDCARD_SUGGESTIONS,
             "130063::4", // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
             "130063::3", // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
             "130063::2", // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
@@ -380,11 +382,19 @@ public class HookFlags {
 
     static void applyFeatureFlags(SharedPreferences settings, Map<String, Boolean> previous,
                                   Map<String, Boolean> overrides, boolean hideSuggestedAccounts) {
+        if (Pref.openReelsOnFollowing()) {
+            // Without sticky mode the dropdown drops For You. Inline switching keeps both feeds in the tab.
+            overrides.put("100761::3", true); // enable_reels_sticky_following_subtab
+            overrides.put("100761::11", true); // enable_reels_sticky_following_subtab_inline_switch
+        }
+
         previous.keySet().removeAll(SUGGESTED_ACCOUNT_KEYS);
         if (hideSuggestedAccounts) {
             overrides.put(PROFILE_SUGGESTIONS, false);
             overrides.put(SEARCH_SUGGESTIONS, false);
             overrides.put(LEGACY_SEARCH_SUGGESTIONS, false);
+            overrides.put(STORY_NETEGO_SUGGESTIONS, false);
+            overrides.put(STORY_MIDCARD_SUGGESTIONS, false);
             overrides.put(REMOVE_INBOX_SUGGESTIONS, true);
         } else {
             // A reload reuses the boolean map populated by the other patches.

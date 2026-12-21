@@ -12,7 +12,7 @@ import android.content.Context;
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.settings.preference.RecommendedFlagsScreen;
+import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
 
 @SuppressWarnings("deprecation")
 public class FragmentHook {

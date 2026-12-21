@@ -55,8 +55,9 @@ public final class FocusLockTargets {
                 REELS_TAB_KEY, "spookd_focus_lock_reels_tab", "spookd_focus_lock_reels_tab_desc");
         add(targets, SettingsStatus.disableReelsScrolling,
                 Settings.DISABLE_REELS_SCROLLING, "spookd_disable_reels_scrolling", null);
-        add(targets, SettingsStatus.hideReelsFollowButton,
-                Settings.HIDE_REELS_FOLLOW_BUTTON, "spookd_hide_reels_follow_button", null);
+        add(targets, SettingsStatus.hideFollowButton,
+                Settings.HIDE_REELS_FOLLOW_BUTTON,
+                "spookd_hide_reels_follow_button", "spookd_hide_reels_follow_button_desc");
         add(targets, SettingsStatus.disableExplore,
                 Settings.DISABLE_EXPLORE, "spookd_disable_explore", null);
         add(targets, SettingsStatus.disableStories,

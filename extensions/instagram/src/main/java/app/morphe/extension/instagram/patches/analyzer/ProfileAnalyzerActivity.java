@@ -33,7 +33,7 @@ import java.util.Objects;
 import java.util.concurrent.Executor;
 
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.instagram.utils.Pref;
@@ -229,7 +229,7 @@ public final class ProfileAnalyzerActivity {
             toolbar.setBaselineAligned(false);
             toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
             ImageView back = new ImageView(activity);
-            UI.setThemedIcon(back, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
             back.setOnClickListener(v -> activity.finish());
             TextView title = new TextView(activity);
             title.setText(str("spookd_profile_analyzer"));
@@ -256,7 +256,7 @@ public final class ProfileAnalyzerActivity {
             clearAction.setOnClickListener(v -> confirm("spookd_profile_analyzer_clear_history_confirm",
                     "spookd_profile_analyzer_clear", CLEAR_HISTORY));
             deleteAction = actionButton(header, str("spookd_profile_analyzer_delete_data"),
-                    UI.getThemedColour("igds_color_error_or_destructive"));
+                    InstagramUi.getThemedColor("igds_color_error_or_destructive"));
             deleteAction.setOnClickListener(v -> confirm("spookd_profile_analyzer_delete_data_confirm",
                     "spookd_delete", DELETE_DATA));
 
@@ -265,7 +265,7 @@ public final class ProfileAnalyzerActivity {
             adapter = new RowsAdapter();
             list.setAdapter(adapter);
             list.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            list.setDivider(new ColorDrawable(UI.getThemedColour("igds_color_separator")));
+            list.setDivider(new ColorDrawable(InstagramUi.getThemedColor("igds_color_separator")));
             list.setDividerHeight(1);
             list.setOnItemClickListener((parent, view, position, id) -> openProfile(
                     parent.getItemAtPosition(position)));

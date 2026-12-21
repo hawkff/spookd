@@ -9,8 +9,6 @@ package app.morphe.extension.instagram.utils;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
-import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -25,13 +23,9 @@ import java.net.HttpURLConnection;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.entity.DeveloperOptions;
+import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.customise.appicon.AppIcons;
-import app.morphe.extension.instagram.patches.customise.font.FontStorage;
-import app.morphe.extension.instagram.settings.SafeStartup;
-import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.instagram.patches.dm.InboxLock;
-import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.requests.Requester;
@@ -41,45 +35,18 @@ import static app.morphe.extension.shared.requests.Route.Method.GET;
 
 public class InstaUtils {
 
-    public static void decompileExperiments(boolean asJson) {
-        String appVersionName = Utils.getAppVersionName();
-        DeveloperOptions developerOptions = new DeveloperOptions();
-
-        String fileName = appVersionName + " Experiments";
-        boolean fileDone = false;
-        String data = "";
-        String fileDoneTxt = " failed";
-
-        if (asJson) {
-            fileName += ".json";
-            data = developerOptions.toJSONObject().toString();
-        } else {
-            fileName += ".txt";
-            data = developerOptions.toString();
-        }
-        fileDone = PikoUtils.pikoWriteFile(fileName, Constants.DEFAULT_SPOOKD_FOLDER, data, false);
-        fileDoneTxt = fileDone ? " created" : fileDoneTxt;
-        PikoUtils.toast(fileName + fileDoneTxt);
+    public static void setClipboard(CharSequence text) {
+        Utils.setClipboard(text);
+        CopyMediaImage.cancelPending();
     }
 
-    public static void showResetSettingsDialog(Context context) {
-        if (FocusLock.isActive()) {
-            PikoUtils.toast(str("spookd_focus_lock_blocked_action"));
-            return;
-        }
-        // A reset would also turn Inbox lock off, so it has to be confirmed first while the lock is up.
-        if (InboxLock.mustConfirmToDisable() && context instanceof Activity) {
-            InboxLock.confirmIfLocked((Activity) context, () -> showResetSettingsDialog(context), null);
-            return;
-        }
-        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(context))
-                .setTitle(str("spookd_reset_pref_confirm"))
-                .setNegativeButton(str("spookd_cancel"), null)
-                .setPositiveButton(
-                        str("spookd_ok"),
-                        (dialogInterface, which) -> SafeStartup.runSave(InstaUtils::deletePref)
-                )
-                .show();
+    public static void exportExperiments(boolean asJson) {
+        String appVersionName = Utils.getAppVersionName();
+        DeveloperOptions developerOptions = new DeveloperOptions();
+        String fileName = appVersionName + " Experiments" + (asJson ? ".json" : ".txt");
+        String data = asJson ? developerOptions.toJSONObject().toString() : developerOptions.toString();
+        boolean written = PikoUtils.pikoWriteFile(fileName, Constants.DEFAULT_SPOOKD_FOLDER, data, false);
+        PikoUtils.toast(fileName + (written ? " created" : " failed"));
     }
 
     /**
@@ -99,17 +66,6 @@ public class InstaUtils {
             Logger.printException(() -> "Failed to relaunch the app", e);
         }
         Process.killProcess(Process.myPid());
-    }
-
-    public static void deletePref(){
-        // The font file lives outside the preferences, so a reset removes it separately.
-        FontStorage.delete();
-        if(Pref.clearAllPreferences()){
-            PikoUtils.toast(str("spookd_reset_pref_success"));
-            restartApp(Utils.getContext());
-        }else{
-            PikoUtils.toast(str("spookd_reset_pref_failed"));
-        }
     }
 
     public static void downloadFile(String host, String endpoint, File outputFile, Runnable onComplete) {

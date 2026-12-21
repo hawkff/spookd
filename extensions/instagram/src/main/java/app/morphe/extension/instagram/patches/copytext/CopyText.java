@@ -26,6 +26,7 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.InstaUtils;
 
 /** Copies a post caption, or the name in a profile header, when it is long-pressed. */
 @SuppressWarnings("unused")
@@ -260,7 +261,7 @@ public final class CopyText {
 
     /** A toast that fails to show does not undo the copy, so the release is still consumed. */
     private static void copy(String text) {
-        Utils.setClipboard(text);
+        InstaUtils.setClipboard(text);
         try {
             Utils.showToastShort(str("spookd_copied"));
         } catch (Throwable t) {

@@ -631,4 +631,36 @@
     <string name="spookd_rec_flag_110097_5_name" formatted="false">"Перемістити кнопку наліпок у Direct до меню «+»"</string>
     <string name="spookd_rec_flag_87754_2_name" formatted="false">"Показувати інструмент малювання в меню «+» у Direct"</string>
     <string name="spookd_rec_flag_87754_2_desc" formatted="false">"Вимкніть, щоб прибрати інструмент малювання. Кнопка «+» зникне, якщо меню буде порожнім"</string>
+    <string name="spookd_material_you_seed_title">Колір Material You</string>
+    <string name="spookd_material_you_seed_summary_system">Системний</string>
+    <string name="spookd_material_you_seed_red">Червоний</string>
+    <string name="spookd_material_you_seed_orange">Помаранчевий</string>
+    <string name="spookd_material_you_seed_yellow">Жовтий</string>
+    <string name="spookd_material_you_seed_green">Зелений</string>
+    <string name="spookd_material_you_seed_cyan">Блакитний</string>
+    <string name="spookd_material_you_seed_blue">Синій</string>
+    <string name="spookd_material_you_seed_purple">Фіолетовий</string>
+    <string name="spookd_material_you_seed_pink">Рожевий</string>
+    <string name="spookd_material_you_seed_brown">Коричневий</string>
+    <string name="spookd_material_you_seed_gray">Сірий</string>
+    <string name="spookd_material_you_seed_custom">Власний</string>
+    <string name="spookd_material_you_seed_hue">Відтінок</string>
+    <string name="spookd_material_you_seed_sv">Насиченість і яскравість</string>
+    <string name="spookd_material_you_seed_levels">Насиченість %1$d%%, яскравість %2$d%%</string>
+    <string name="spookd_material_you_seed_common">Використовувати спільний колір</string>
+    <string name="spookd_material_you_seed_modes">Кольори світлого та темного режимів</string>
+    <string name="spookd_material_you_seed_light">Світлий режим</string>
+    <string name="spookd_material_you_seed_dark">Темний режим</string>
+    <string name="spookd_material_you_seed_white">Білий фон у світлому режимі</string>
+    <string name="spookd_material_you_seed_reset">Скинути кольори</string>
+    <string name="spookd_material_you_seed_reset_confirm">Очистити збережені кольори, використовувати системні кольори для обох режимів і вимкнути білий фон?</string>
+    <string name="spookd_material_you_seed_save_failed">Не вдалося зберегти колір. Спробуйте знову</string>
+    <string name="spookd_copy_media_comment">Копіювання медіа з коментарів</string>
+    <string name="spookd_copy_media_comment_desc">Додає кнопку для копіювання зображень і GIF із коментарів до дописів і Reels</string>
+    <string name="spookd_copy_media">Копіювати медіа</string>
+    <string name="spookd_media_copy_failed">Не вдалося скопіювати медіа</string>
+    <string name="spookd_navigation_saved_shortcut_label">Збережене</string>
+    <string name="spookd_back">Назад</string>
+    <string name="spookd_select">Вибрати</string>
+    <string name="spookd_apply">Застосувати</string>
 </resources>

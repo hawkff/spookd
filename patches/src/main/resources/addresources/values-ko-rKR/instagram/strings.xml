@@ -557,4 +557,36 @@
     <string name="spookd_rec_flag_78165_369_name" formatted="false">"SDR 비디오 재생을 위한 색 공간 설정 건너뛰기"</string>
     <string name="spookd_rec_flag_120903_0_name" formatted="false">"인코딩 태그를 사용하여 슈퍼 화이트용 HDR 식별"</string>
     <string name="spookd_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR 동영상 캡처"</string>
+    <string name="spookd_material_you_seed_title">Material You 색상</string>
+    <string name="spookd_material_you_seed_summary_system">시스템</string>
+    <string name="spookd_material_you_seed_red">빨간색</string>
+    <string name="spookd_material_you_seed_orange">주황색</string>
+    <string name="spookd_material_you_seed_yellow">노란색</string>
+    <string name="spookd_material_you_seed_green">초록색</string>
+    <string name="spookd_material_you_seed_cyan">청록색</string>
+    <string name="spookd_material_you_seed_blue">파란색</string>
+    <string name="spookd_material_you_seed_purple">보라색</string>
+    <string name="spookd_material_you_seed_pink">뷴홍색</string>
+    <string name="spookd_material_you_seed_brown">갈색</string>
+    <string name="spookd_material_you_seed_gray">회색</string>
+    <string name="spookd_material_you_seed_custom">사용자 정의</string>
+    <string name="spookd_material_you_seed_hue">색조</string>
+    <string name="spookd_material_you_seed_sv">채도 및 밝기</string>
+    <string name="spookd_material_you_seed_levels">채도 %1$d%%, 밝기 %2$d%%</string>
+    <string name="spookd_material_you_seed_common">공통 색상 사용</string>
+    <string name="spookd_material_you_seed_modes">밝은 모드 및 어두운 모드 색상</string>
+    <string name="spookd_material_you_seed_light">밝은 모드</string>
+    <string name="spookd_material_you_seed_dark">어두운 모드</string>
+    <string name="spookd_material_you_seed_white">밝은 모드에서의 흰색 배경</string>
+    <string name="spookd_material_you_seed_reset">색상 초기화</string>
+    <string name="spookd_material_you_seed_reset_confirm">저장된 색상을 지우고, 두 모드 모두에 시스템 색상을 사용하고 흰색 배경을 비활성화하시겠습니까?</string>
+    <string name="spookd_material_you_seed_save_failed">색상을 저장할 수 없습니다. 다시 시도하세요</string>
+    <string name="spookd_copy_media_comment">미디어 댓글 복사</string>
+    <string name="spookd_copy_media">미디어 복사</string>
+    <string name="spookd_media_copy_failed">미디어를 복사할 수 없습니다</string>
+    <string name="spookd_back">뒤로</string>
+    <string name="spookd_select">선택</string>
+    <string name="spookd_apply">적용</string>
+    <string name="spookd_copy_media_comment_desc">게시물 및 릴스 댓글에서 이미지와 GIF를 복사할 수 있는 버튼을 추가합니다</string>
+    <string name="spookd_navigation_saved_shortcut_label">저장됨</string>
 </resources>

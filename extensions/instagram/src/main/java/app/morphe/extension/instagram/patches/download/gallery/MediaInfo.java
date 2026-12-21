@@ -23,6 +23,7 @@ import app.morphe.extension.instagram.patches.dm.vault.ViewerMedia;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.InstaUtils;
 
 /** The Media info sheet of one private gallery item: what the gallery stored, and what its file says. */
 final class MediaInfo {
@@ -98,7 +99,7 @@ final class MediaInfo {
                 .setPositiveButton(str("spookd_ok"), null);
         if (!TextUtils.isEmpty(link)) {
             builder.setNeutralButton(str("spookd_gallery_copy_link"), (d, which) -> {
-                Utils.setClipboard(link);
+                InstaUtils.setClipboard(link);
                 Utils.showToastShort(str("spookd_copied"));
             });
         }

@@ -17,6 +17,7 @@ import android.preference.EditTextPreference;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -44,7 +45,7 @@ import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
 import app.morphe.extension.instagram.utils.Pref;
@@ -62,6 +63,13 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk = 30, manifest = Config.NONE)
 public class FeatureFlagsTest {
     private final SharedPreferences settings = RuntimeEnvironment.getApplication().getSharedPreferences(Constants.SPOOKD_SETTINGS, 0);
+
+    @After
+    public void resetPatchStatus() {
+        SettingsStatus.recommendedFlags = false;
+        SettingsStatus.disableDiscoverPeople = false;
+        SettingsStatus.openReelsOnFollowing = false;
+    }
 
     @Test
     public void readingV3On456FiltersRemovedFlagsWithoutChangingTheCatalog() throws Exception {
@@ -200,6 +208,24 @@ public class FeatureFlagsTest {
     }
 
     @Test
+    public void followingStartKeepsBothReelsFeedsAvailableWithoutChangingTheHomeFeed() {
+        createHost();
+        Map<String, Boolean> overrides = new HashMap<>();
+        SettingsStatus.openReelsOnFollowing();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertTrue(overrides.isEmpty());
+
+        settings.edit().putBoolean(Settings.OPEN_REELS_ON_FOLLOWING.key, true).apply();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertEquals(Map.of("100761::3", true, "100761::11", true), overrides);
+
+        SettingsStatus.openReelsOnFollowing = false;
+        overrides.clear();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertTrue(overrides.isEmpty());
+    }
+
+    @Test
     public void hidingSuggestionsChangesVisibilityWithoutChangingTheSearchLayout() {
         settings.edit().putBoolean("show_search_suggested_accounts", true)
                 .putBoolean("show_profile_suggested_accounts", true).apply();
@@ -210,6 +236,8 @@ public class FeatureFlagsTest {
                 "130063::2", true, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
                 "63806::0", true, // ig_su_in_search_null_state::is_enabled
                 "33903::2", true, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "110765::0", true, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", true, // ig_android_stories_midcard_platform::enable_su_midcard
                 "111509::3", true)); // ig_search_ta_nullstate_suggestions::is_android_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, true);
@@ -217,6 +245,8 @@ public class FeatureFlagsTest {
                 "130063::0", false, // ig_su_in_search_null_state_fbid::is_enabled
                 "63806::0", false, // ig_su_in_search_null_state::is_enabled
                 "33903::2", false, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "110765::0", false, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", false, // ig_android_stories_midcard_platform::enable_su_midcard
                 "80010::0", true), overrides); // ig4a_direct_remove_suggestions::should_remove_suggestions
         assertEquals(Map.of("111509::3", true), previous); // ig_search_ta_nullstate_suggestions::is_android_enabled
     }
@@ -260,6 +290,8 @@ public class FeatureFlagsTest {
                 "130063::3", false, // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
                 "130063::2", false, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
                 "63806::0", true, // ig_su_in_search_null_state::is_enabled
+                "110765::0", false, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", false, // ig_android_stories_midcard_platform::enable_su_midcard
                 "33903::2", false, // ig_account_discovery_launcher::self_profile_chaining_enabled
                 "80010::0", true)); // ig4a_direct_remove_suggestions::should_remove_suggestions
         Map<String, Boolean> overrides = new HashMap<>();
@@ -351,7 +383,7 @@ public class FeatureFlagsTest {
         return createHost("456.0.0.53.78");
     }
 
-    private static Host createHost(String versionName) throws PackageManager.NameNotFoundException {
+    static Host createHost(String versionName) throws PackageManager.NameNotFoundException {
         Host host = createHost();
         PackageInfo info = host.getPackageManager().getPackageInfo(host.getPackageName(), 0);
         info.versionName = versionName;
@@ -373,7 +405,7 @@ public class FeatureFlagsTest {
 
     private static PreferenceScreen open(Host host, String fragmentName) {
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
-        new ScreenBuilder(host, screen, new Helper(host)).buildFragment(fragmentName);
+        new ScreenBuilder(host, screen, new PreferenceHelper(host)).buildFragment(fragmentName);
         return screen;
     }
 

@@ -7,8 +7,8 @@
 package app.spookd.patches.instagram.misc.settings
 
 import app.crimera.patches.common.parameterRegisterStart
-import app.spookd.patches.instagram.misc.internalStuffs.developerOptions.HomeIconOnClickListenerFingerprint
-import app.spookd.patches.instagram.misc.internalStuffs.developerOptions.unlockDeveloperOptionPatch
+import app.spookd.patches.instagram.misc.developerOptions.HomeIconOnClickListenerFingerprint
+import app.spookd.patches.instagram.misc.developerOptions.unlockDeveloperOptionPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings

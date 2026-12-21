@@ -67,13 +67,14 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
+import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
 
 public class ScreenBuilder {
     private final Context context;
     private final PreferenceScreen screen;
-    private final Helper helper;
+    private final PreferenceHelper helper;
 
-    public ScreenBuilder(Context context, PreferenceScreen screen, Helper helper) {
+    public ScreenBuilder(Context context, PreferenceScreen screen, PreferenceHelper helper) {
         this.context = context;
         this.screen = screen;
         this.helper = helper;
@@ -601,6 +602,11 @@ public class ScreenBuilder {
         }
     }
 
+    /** A ghost switch that shows as on and locked while Turn on all ghost modes covers it. */
+    private void addGhostSwitch(String title, String summary, BooleanSetting setting) {
+        addPreference(helper.forcedSwitchPreference(title, summary, setting, Pref::getTurnOnAllGhostModes, () -> true));
+    }
+
     public void ghostSection() {
         if (!(SettingsStatus.ghostSection())) return;
 
@@ -617,13 +623,7 @@ public class ScreenBuilder {
                 || SharedPref.getBooleanPref(Settings.TURN_ON_ALL_GHOST_MODES);
         section(str("spookd_section_stories"));
         if (SettingsStatus.viewStoriesAnonymously) {
-            addPreference(
-                    helper.switchPreference(
-                            storiesAnonymously,
-                            "",
-                            Settings.VIEW_STORIES_ANONYMOUSLY
-                    )
-            );
+            addGhostSwitch(storiesAnonymously, "", Settings.VIEW_STORIES_ANONYMOUSLY);
             addPreference(
                     helper.availableWhen(
                             helper.listPreference(
@@ -709,13 +709,7 @@ public class ScreenBuilder {
                 || SharedPref.getBooleanPref(Settings.TURN_ON_ALL_GHOST_MODES);
         section(str("spookd_section_messages"));
         if (SettingsStatus.viewDmAnonymously) {
-            addPreference(
-                    helper.switchPreference(
-                            dmAnonymously,
-                            str("spookd_view_dm_anonymously_desc"),
-                            Settings.VIEW_DM_ANONYMOUSLY
-                    )
-            );
+            addGhostSwitch(dmAnonymously, str("spookd_view_dm_anonymously_desc"), Settings.VIEW_DM_ANONYMOUSLY);
         }
         if (SettingsStatus.dmGhostChats) {
             addPreference(
@@ -771,42 +765,18 @@ public class ScreenBuilder {
             );
         }
         if (SettingsStatus.disableTypingStatus) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_disable_typing_status"),
-                            "",
-                            Settings.DISABLE_TYPING_STATUS
-                    )
-            );
+            addGhostSwitch(str("spookd_disable_typing_status"), "", Settings.DISABLE_TYPING_STATUS);
         }
         if (SettingsStatus.disableScreenshotDetection) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_disable_screenshot_detection"),
-                            "",
-                            Settings.DISABLE_SCREENSHOT_DETECTION
-                    )
-            );
+            addGhostSwitch(str("spookd_disable_screenshot_detection"), "", Settings.DISABLE_SCREENSHOT_DETECTION);
         }
 
         section(str("spookd_section_other"));
         if (SettingsStatus.pauseReelsWatchHistory) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_pause_reels_watch_history"),
-                            "",
-                            Settings.PAUSE_REELS_WATCH_HISTORY
-                    )
-            );
+            addGhostSwitch(str("spookd_pause_reels_watch_history"), "", Settings.PAUSE_REELS_WATCH_HISTORY);
         }
         if (SettingsStatus.viewLiveAnonymously) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_view_live_anonymously"),
-                            "",
-                            Settings.VIEW_LIVE_ANONYMOUSLY
-                    )
-            );
+            addGhostSwitch(str("spookd_view_live_anonymously"), "", Settings.VIEW_LIVE_ANONYMOUSLY);
         }
         if (SettingsStatus.fakeLocation) {
             addPreference(
@@ -906,6 +876,10 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.disableFeedAutoRefresh) {
+            addPreference(helper.switchPreference(
+                    str("spookd_disable_feed_auto_refresh"), "", Settings.DISABLE_FEED_AUTO_REFRESH));
+        }
         if (SettingsStatus.limitFollowingFeed) {
             addLockableSwitch(
                     str("spookd_limit_following_feed"),
@@ -970,12 +944,8 @@ public class ScreenBuilder {
                     Settings.DISABLE_REELS_SCROLLING
             );
         }
-        if (SettingsStatus.hideReelsFollowButton) {
-            addLockableSwitch(
-                    str("spookd_hide_reels_follow_button"),
-                    str("spookd_hide_reels_follow_button_desc"),
-                    Settings.HIDE_REELS_FOLLOW_BUTTON
-            );
+        if (SettingsStatus.hideFollowButton) {
+            addFollowButtonPreference();
         }
         if (SettingsStatus.hideReelsCommentBar) {
             addPreference(helper.switchPreference(str("spookd_hide_reels_comment_bar"), str("spookd_hide_reels_comment_bar_desc"), Settings.HIDE_REELS_COMMENT_BAR));
@@ -1151,6 +1121,22 @@ public class ScreenBuilder {
         }
     }
 
+    /** Feed posts, Reels and stories; Focus Lock can hold the Reels part. */
+    private void addFollowButtonPreference() {
+        MultiSelectListPref picker = (MultiSelectListPref) helper.multiSelectListPref(
+                str("spookd_hide_follow_button"), "", Settings.HIDE_FOLLOW_BUTTON_SURFACES);
+        if (FocusLock.isForced(Settings.HIDE_REELS_FOLLOW_BUTTON)) {
+            // Saving the forced value would keep the Reels follow button hidden after the lock expires.
+            picker.setEntries(new CharSequence[]{
+                    str("spookd_download_buttons_feed"),
+                    str("spookd_download_buttons_stories")
+            });
+            picker.setEntryValues(new CharSequence[]{"posts", "stories"});
+            picker.setSummary(str("spookd_navigation_tab_reels") + " · " + str("spookd_focus_lock_enforced"));
+        }
+        addPreference(picker);
+    }
+
     /** Adds a Distraction free switch, shown forced on while Focus Lock holds it. */
     private void addLockableSwitch(String title, String summary, BooleanSetting setting) {
         addPreference(
@@ -1225,6 +1211,13 @@ public class ScreenBuilder {
                             str("spookd_material_you_title"),
                             str("spookd_material_you_desc"),
                             Settings.MATERIAL_YOU_THEME
+                    )
+            );
+            addPreference(
+                    helper.availableWhen(
+                            new SeedColorPreference(context, str("spookd_material_you_seed_title")),
+                            str("spookd_material_you_title"),
+                            MaterialYouTheme::isMaterialYouEnabled
                     )
             );
         }
@@ -1383,6 +1376,10 @@ public class ScreenBuilder {
         if (!SettingsStatus.playbackSection()) return;
 
         section(str("spookd_section_reels"));
+        if (SettingsStatus.openReelsOnFollowing) {
+            addPreference(helper.switchPreference(
+                    str("spookd_open_reels_on_following"), "", Settings.OPEN_REELS_ON_FOLLOWING));
+        }
         if (SettingsStatus.reelsPlayerOptions) {
             addPreference(helper.switchPreference(
                     str("spookd_reels_start_muted"),
@@ -1483,6 +1480,24 @@ public class ScreenBuilder {
                             str("spookd_copy_comment"),
                             str("spookd_copy_comment_desc"),
                             Settings.COMMENT_COPY_BUTTON
+                    )
+            );
+        }
+        if (SettingsStatus.copyMediaCommentButton) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_copy_media_comment"),
+                            str("spookd_copy_media_comment_desc"),
+                            Settings.COMMENT_COPY_MEDIA_BUTTON
+                    )
+            );
+        }
+        if (SettingsStatus.saveMediaCommentButton) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_save_media_comment"),
+                            str("spookd_save_media_comment_desc"),
+                            Settings.COMMENT_SAVE_MEDIA_BUTTON
                     )
             );
         }
@@ -1717,15 +1732,6 @@ public class ScreenBuilder {
                             ),
                             str("spookd_enable_download"),
                             () -> SharedPref.getBooleanPref(Settings.ENABLE_DOWNLOAD)
-                    )
-            );
-        }
-        if (SettingsStatus.saveMediaCommentButton) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_save_media_comment"),
-                            str("spookd_save_media_comment_desc"),
-                            Settings.COMMENT_SAVE_MEDIA_BUTTON
                     )
             );
         }
@@ -2140,6 +2146,8 @@ public class ScreenBuilder {
         for (NavigationBarPatch.Tab tab : NavigationBarPatch.Tab.values()) {
             boolean home = tab == NavigationBarPatch.Tab.HOME;
             if (!(home ? SettingsStatus.homeLongPressSettings : SettingsStatus.tabShortcuts)) continue;
+            // Saved exists only as the navigation bar's own shortcut.
+            if (tab == NavigationBarPatch.Tab.SAVED && !SettingsStatus.hideNavigationButtons) continue;
             StringSetting setting = TabShortcuts.setting(tab);
             ListPref shortcut = new ListPref(context) {
                 @Override
@@ -2499,15 +2507,6 @@ public class ScreenBuilder {
                     new StoryRingSizePreference(context,
                             str("spookd_customise_story_ring_size"),
                             str("spookd_customise_story_ring_size_desc")
-                    )
-            );
-        }
-        if (SettingsStatus.hideStoryFollowButton) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_hide_story_follow_button"),
-                            str("spookd_hide_story_follow_button_desc"),
-                            Settings.HIDE_STORY_FOLLOW_BUTTON
                     )
             );
         }

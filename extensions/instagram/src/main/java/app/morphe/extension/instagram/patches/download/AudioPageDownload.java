@@ -23,7 +23,7 @@ import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.OriginalSoundDataIntf;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -56,7 +56,7 @@ public final class AudioPageDownload {
             if (reconcile(actionBar, onClick) != null || onClick == null) return;
             ImageView button = new ImageView(actionBar.getContext());
             button.setTag(BUTTON_TAG);
-            UI.setThemedIcon(button, UI.DRAWABLE_DOWNLOAD_ICON);
+            InstagramUi.setThemedIcon(button, InstagramUi.DRAWABLE_DOWNLOAD_ICON);
             button.setScaleType(ImageView.ScaleType.CENTER);
             button.setContentDescription(str("spookd_download_audio"));
             button.setOnClickListener(onClick);

@@ -116,7 +116,7 @@
     <string name="spookd_disable_screenshot_detection">Disable screenshot detection</string>
     <string name="spookd_view_dm_anonymously">View direct messages anonymously</string>
     <string name="spookd_mark_as_read_after_reply">Mark as read after reply</string>
-    <string name="spookd_mark_as_read_after_reply_desc">Mark a chat as read after you send a reply, even when viewing direct messages anonymously or using all ghost modes</string>
+    <string name="spookd_mark_as_read_after_reply_desc">Mark a chat as read after you reply or react, even when viewing DMs anonymously</string>
     <string name="spookd_keep_seen_locally">Keep seen locally</string>
     <string name="spookd_keep_seen_locally_desc">While viewing direct messages anonymously, chats you open still show as read on this device, without telling the other person</string>
     <string name="spookd_mark_seen_on">Mark chats seen on</string>
@@ -635,8 +635,6 @@
     <string name="spookd_mute_stories">Mute stories</string>
     <string name="spookd_mute_stories_desc">Stories play without sound until you turn sound on in the story viewer, for example with the volume buttons. Reels and feed videos are not muted by this.</string>
     <string name="spookd_story_speed_panel_photo">Speed and seek works on video stories only</string>
-    <string name="spookd_hide_story_follow_button">Hide story follow button</string>
-    <string name="spookd_hide_story_follow_button_desc">Hides the follow button at the top of stories from accounts you do not follow</string>
     <string name="spookd_hide_story_midcards">Hide story promo cards</string>
     <string name="spookd_hide_story_midcards_desc">Turns off the Add Yours, music, trending and suggested account cards that Instagram puts between stories. Cards the server sends with the stories may still show</string>
     <string name="spookd_story_poll_vote_counts">Show poll vote counts</string>
@@ -1620,4 +1618,39 @@
     <string name="spookd_rec_flag_110097_5_name" formatted="false">"Move the DM sticker button to the + menu"</string>
     <string name="spookd_rec_flag_87754_2_name" formatted="false">"Show the drawing tool in the DM + menu"</string>
     <string name="spookd_rec_flag_87754_2_desc" formatted="false">"Disable to remove the drawing tool. The + button disappears if the menu is empty"</string>
+    <string name="spookd_material_you_seed_title">Material You color</string>
+    <string name="spookd_material_you_seed_summary_system">System</string>
+    <string name="spookd_material_you_seed_red">Red</string>
+    <string name="spookd_material_you_seed_orange">Orange</string>
+    <string name="spookd_material_you_seed_yellow">Yellow</string>
+    <string name="spookd_material_you_seed_green">Green</string>
+    <string name="spookd_material_you_seed_cyan">Cyan</string>
+    <string name="spookd_material_you_seed_blue">Blue</string>
+    <string name="spookd_material_you_seed_purple">Purple</string>
+    <string name="spookd_material_you_seed_pink">Pink</string>
+    <string name="spookd_material_you_seed_brown">Brown</string>
+    <string name="spookd_material_you_seed_gray">Gray</string>
+    <string name="spookd_material_you_seed_custom">Custom</string>
+    <string name="spookd_material_you_seed_hue">Hue</string>
+    <string name="spookd_material_you_seed_sv">Saturation and brightness</string>
+    <string name="spookd_material_you_seed_levels">Saturation %1$d%%, brightness %2$d%%</string>
+    <string name="spookd_material_you_seed_common">Use common color</string>
+    <string name="spookd_material_you_seed_modes">Light and dark mode colors</string>
+    <string name="spookd_material_you_seed_light">Light mode</string>
+    <string name="spookd_material_you_seed_dark">Dark mode</string>
+    <string name="spookd_material_you_seed_white">White background in light mode</string>
+    <string name="spookd_material_you_seed_reset">Reset colors</string>
+    <string name="spookd_material_you_seed_reset_confirm">Clear saved colors, use system colors for both modes and turn off the white background?</string>
+    <string name="spookd_material_you_seed_hint" translatable="false">#RRGGBB</string>
+    <string name="spookd_material_you_seed_save_failed">Could not save the color. Try again</string>
+    <string name="spookd_copy_media_comment">Copy media comment</string>
+    <string name="spookd_copy_media_comment_desc">Adds a button to copy images and GIFs from comments on posts and reels</string>
+    <string name="spookd_copy_media">Copy media</string>
+    <string name="spookd_media_copy_failed">Could not copy media</string>
+    <string name="spookd_navigation_saved_shortcut_label">Saved</string>
+    <string name="spookd_select">Select</string>
+    <string name="spookd_apply">Apply</string>
+    <string name="spookd_disable_feed_auto_refresh">Disable feed auto-refresh</string>
+    <string name="spookd_hide_follow_button">Hide follow button</string>
+    <string name="spookd_open_reels_on_following">Open Reels on Following</string>
 </resources>

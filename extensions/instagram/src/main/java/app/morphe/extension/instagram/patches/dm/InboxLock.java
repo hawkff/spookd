@@ -42,7 +42,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.settings.SettingsLock;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
@@ -242,7 +242,7 @@ public final class InboxLock {
 
     private static View buildCover(Activity activity) {
         FrameLayout root = new FrameLayout(activity);
-        root.setBackgroundColor(UI.getBackgroundColor());
+        root.setBackgroundColor(InstagramUi.getBackgroundColor());
         root.setClickable(true);
         root.setFocusableInTouchMode(true);
 
@@ -253,12 +253,12 @@ public final class InboxLock {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         ImageView lock = new ImageView(activity);
-        UI.setThemedIcon(lock, UI.DRAWABLE_LOCK_ICON);
+        InstagramUi.setThemedIcon(lock, InstagramUi.DRAWABLE_LOCK_ICON);
         column.addView(lock, new LinearLayout.LayoutParams(Dim.dp48 * 2, Dim.dp48 * 2));
 
         TextView unlock = new TextView(activity);
         unlock.setText(str("spookd_inbox_lock_unlock"));
-        unlock.setTextColor(UI.getThemedColour("igds_color_primary_text"));
+        unlock.setTextColor(InstagramUi.getThemedColor("igds_color_primary_text"));
         SpookdType.apply(unlock, SpookdType.LABEL);
         unlock.setGravity(Gravity.CENTER);
         GradientDrawable highlight = new GradientDrawable();

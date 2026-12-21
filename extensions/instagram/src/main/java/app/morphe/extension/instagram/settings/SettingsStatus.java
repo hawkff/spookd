@@ -8,6 +8,7 @@ package app.morphe.extension.instagram.settings;
 
 import android.os.Build;
 
+import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
@@ -154,10 +155,6 @@ public class SettingsStatus {
     }
     public static boolean customiseStoryRingSize = false;
     public static void customiseStoryRingSize() { customiseStoryRingSize = true; }
-    public static boolean hideStoryFollowButton = false;
-    public static void hideStoryFollowButton() {
-        hideStoryFollowButton = true;
-    }
     public static boolean storyAutoSave = false;
     public static void storyAutoSave() { storyAutoSave = true; }
     public static boolean storyPlayback = false;
@@ -175,7 +172,7 @@ public class SettingsStatus {
     public static boolean storyPollVoteCounts = false;
     public static void storyPollVoteCounts() { storyPollVoteCounts = true; }
     public static boolean storySection() {
-        return (storyFilters || customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos || hideStoryMidcards || storyPollVoteCounts);
+        return (storyFilters || customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos || hideStoryMidcards || storyPollVoteCounts);
     }
 
     //Links section.
@@ -232,6 +229,10 @@ public class SettingsStatus {
     public static void hideFeedPosts() {
         hideFeedPosts = true;
     }
+    public static boolean disableFeedAutoRefresh = false;
+    public static void disableFeedAutoRefresh() {
+        disableFeedAutoRefresh = true;
+    }
     public static boolean hideGroupCreationOnSharesheet = false;
     public static void hideGroupCreationOnSharesheet() {
         hideGroupCreationOnSharesheet = true;
@@ -255,9 +256,9 @@ public class SettingsStatus {
     public static void disableDoubleTapLike() {
         disableDoubleTapLike = true;
     }
-    public static boolean hideReelsFollowButton = false;
-    public static void hideReelsFollowButton() {
-        hideReelsFollowButton = true;
+    public static boolean hideFollowButton = false;
+    public static void hideFollowButton() {
+        hideFollowButton = true;
     }
     public static boolean disableDiscoverPeople = false;
     public static void disableDiscoverPeople() {
@@ -314,7 +315,7 @@ public class SettingsStatus {
     public static boolean hideCounts = false;
     public static void hideCounts() { hideCounts = true; }
     public static boolean distractionFreeSection() {
-        return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
+        return (hideFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableFeedAutoRefresh || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
                 || hideCommentEmojiBar || hideCommentGiftsButton || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
                 || hideRecentSearches || squareExploreGrid || hideReelsCommentBar || hideChatBlendButton || hideInboxInstants || hideReelsTabHeader
                 || restoreAccountSearch || hideMuse || hideCounts || hideMetaPromotions || hideAudioUnavailableToast);
@@ -395,6 +396,8 @@ public class SettingsStatus {
     }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
+    public static boolean openReelsOnFollowing = false;
+    public static void openReelsOnFollowing() { openReelsOnFollowing = true; }
     public static boolean playbackSpeedControls = false;
     public static void playbackSpeedControls() { playbackSpeedControls = true; }
     public static boolean defaultPlaybackSpeed = false;
@@ -423,6 +426,15 @@ public class SettingsStatus {
     }
     public static boolean copyTextOnLongPress = false;
     public static void copyTextOnLongPress() { copyTextOnLongPress = true; }
+    public static boolean copyMediaCommentButton = false;
+    public static void copyMediaCommentButton() {
+        copyMediaCommentButton = true;
+        CopyMediaImage.cleanupOnStartup();
+    }
+    public static boolean saveMediaCommentButton = false;
+    public static void saveMediaCommentButton() {
+        saveMediaCommentButton = true;
+    }
     public static boolean removeEmptyBottomSpace = false;
     public static void removeEmptyBottomSpace() {
         removeEmptyBottomSpace = true;
@@ -439,12 +451,12 @@ public class SettingsStatus {
     }
     // Instagram's PiP view needs Android 15; its row is hidden below it.
     public static boolean playbackSection() {
-        return resumeReelsAfterScrolling || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll
+        return resumeReelsAfterScrolling || openReelsOnFollowing || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll
                 || reelsHoldToPause || (pipForVideos && Build.VERSION.SDK_INT >= 35) || keepOtherAudio;
     }
     public static boolean postsAndLinksSection() {
         return linksSection() || moreOptionsOnPost || improveImageViewing || feedLongPressPreview || copyCommentButton
-                || copyTextOnLongPress || confirmationsSection() || refreshControls;
+                || copyMediaCommentButton || saveMediaCommentButton || copyTextOnLongPress || confirmationsSection() || refreshControls;
     }
 
     //Font section.
@@ -457,10 +469,6 @@ public class SettingsStatus {
     //Download section.
     public static boolean downloadMedia = false;
     public static void downloadMedia() {downloadMedia = true;}
-     public static boolean saveMediaCommentButton = false;
-    public static void saveMediaCommentButton() {
-        saveMediaCommentButton = true;
-    }
     public static boolean feedDownloadButton = false;
     public static void feedDownloadButton() {feedDownloadButton = true;}
     public static boolean reelDownloadButton = false;
@@ -551,6 +559,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_disable_video_autoplay"),SettingsStatus.disableVideoAutoplay);
         FLAGS.put(str("spookd_remove_empty_bottom_space"),SettingsStatus.removeEmptyBottomSpace);
         FLAGS.put(str("spookd_save_media_comment"),SettingsStatus.saveMediaCommentButton);
+        FLAGS.put(str("spookd_copy_media_comment"), SettingsStatus.copyMediaCommentButton);
         FLAGS.put(str("spookd_copy_comment"),SettingsStatus.copyCommentButton);
         FLAGS.put(str("spookd_copy_text_on_long_press"), SettingsStatus.copyTextOnLongPress);
         FLAGS.put(str("spookd_hide_reshare_button"),SettingsStatus.hideReshareButton);
@@ -560,6 +569,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_hide_share_button"), SettingsStatus.hideShareButton);
         FLAGS.put(str("spookd_improve_image_viewing"),SettingsStatus.improveImageViewing);
         FLAGS.put(str("spookd_resume_reels_after_scrolling"), SettingsStatus.resumeReelsAfterScrolling);
+        FLAGS.put(str("spookd_open_reels_on_following"), SettingsStatus.openReelsOnFollowing);
         FLAGS.put(str("spookd_playback_speed_controls"), SettingsStatus.playbackSpeedControls);
         FLAGS.put(str("spookd_default_playback_speed"), SettingsStatus.defaultPlaybackSpeed);
         FLAGS.put(str("spookd_reels_player_options"), SettingsStatus.reelsPlayerOptions);
@@ -583,7 +593,6 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_disable_story_flipping"),SettingsStatus.disableStoryFlipping);
         FLAGS.put(str("spookd_disable_story_swipe_up_reply"), SettingsStatus.disableStorySwipeUpReply);
         FLAGS.put(str("spookd_loop_story"),SettingsStatus.loopStory);
-        FLAGS.put(str("spookd_hide_story_follow_button"),SettingsStatus.hideStoryFollowButton);
         FLAGS.put(str("spookd_view_story_mentions"),SettingsStatus.viewStoryMentions);
         FLAGS.put(str("spookd_story_auto_save"), SettingsStatus.storyAutoSave);
         FLAGS.put(str("spookd_story_playback_options"), SettingsStatus.storyPlayback);
@@ -633,9 +642,10 @@ public class SettingsStatus {
 
         FLAGS.put(str("spookd_disable_double_tap_to_like"),SettingsStatus.disableDoubleTapLike);
         FLAGS.put(str("spookd_hide_group_creation_button_on_sharesheet"),SettingsStatus.hideGroupCreationOnSharesheet);
-        FLAGS.put(str("spookd_hide_reels_follow_button"),SettingsStatus.hideReelsFollowButton);
+        FLAGS.put(str("spookd_hide_follow_button"), SettingsStatus.hideFollowButton);
         FLAGS.put(str("spookd_limit_following_feed"),SettingsStatus.limitFollowingFeed);
         FLAGS.put(str("spookd_hide_feed_posts"),SettingsStatus.hideFeedPosts);
+        FLAGS.put(str("spookd_disable_feed_auto_refresh"), SettingsStatus.disableFeedAutoRefresh);
         FLAGS.put(str("spookd_hide_notes_tray"),SettingsStatus.hideNotesTray);
         FLAGS.put(str("spookd_hide_stories_tray"),SettingsStatus.hideStoriesTray);
         FLAGS.put(str("spookd_hide_hidden_requests"),SettingsStatus.hideHiddenRequests);

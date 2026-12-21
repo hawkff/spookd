@@ -28,7 +28,7 @@ import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.entity.Entity;
 import app.morphe.extension.instagram.entity.MediaData;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.patches.feed.MoreOptionsOnPostPatch;
 import app.morphe.extension.instagram.settings.ActivityHook;
@@ -103,19 +103,19 @@ public class FeedButton {
     }
 
     public static MediaOption$Option downloadOverflowButton(){
-        return FeedButton.initOverflowButton("SPOOKD_DOWNLOAD", 500, UI.DRAWABLE_DOWNLOAD_ICON);
+        return FeedButton.initOverflowButton("SPOOKD_DOWNLOAD", 500, InstagramUi.DRAWABLE_DOWNLOAD_ICON);
     }
 
     public static MediaOption$Option morePostOptionOverflowButton(){
-        return FeedButton.initOverflowButton("SPOOKD_MORE_POST_OPTION", 501, UI.DRAWABLE_BLUB_ICON);
+        return FeedButton.initOverflowButton("SPOOKD_MORE_POST_OPTION", 501, InstagramUi.DRAWABLE_BULB_ICON);
     }
 
     public static MediaOption$Option debugOverflowButton(){
-        return FeedButton.initOverflowButton("SPOOKD_DEBUG", 502, UI.DRAWABLE_DEBUG_ICON);
+        return FeedButton.initOverflowButton("SPOOKD_DEBUG", 502, InstagramUi.DRAWABLE_DEBUG_ICON);
     }
 
     public static MediaOption$Option externalDownloaderOverflowButton(){
-        return FeedButton.initOverflowButton("SPOOKD_EXTERNAL_DOWNLOADER", 503, UI.DRAWABLE_DOWNLOAD_ICON);
+        return FeedButton.initOverflowButton("SPOOKD_EXTERNAL_DOWNLOADER", 503, InstagramUi.DRAWABLE_DOWNLOAD_ICON);
     }
 
 

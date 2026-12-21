@@ -188,7 +188,7 @@ public final class SafeStartup {
                         .putBoolean(DISABLE_ALL_KEY, true).putBoolean(SAFE_MODE_KEY, false).apply())
                 .setNegativeButton(str("spookd_reset_pref"),
                         (dialog, which) -> SettingsLock.confirmReset(activity,
-                                () -> InstaUtils.showResetSettingsDialog(activity)))
+                                () -> SettingsReset.showConfirmationDialog(activity)))
                 .setNeutralButton(str("spookd_safe_mode_turn_on"), (dialog, which) ->
                         runSave(() -> {
                             boolean saved = startup.edit()

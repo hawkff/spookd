@@ -44,7 +44,7 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
@@ -174,7 +174,7 @@ public final class PhotoEditor extends Dialog {
 
     private PhotoEditor(Activity activity, File file, GalleryItem item, String subFolder, String fileName,
                         Runnable saved) {
-        super(activity, UI.isDarkMode() ? android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen
+        super(activity, InstagramUi.isDarkMode() ? android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen
                 : android.R.style.Theme_DeviceDefault_Light_NoActionBar_Fullscreen);
         this.activity = activity;
         this.file = file;
@@ -186,7 +186,7 @@ public final class PhotoEditor extends Dialog {
         density = context.getResources().getDisplayMetrics().density;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setNavigationBarColor(backgroundColor);
-        if (!UI.isDarkMode()) {
+        if (!InstagramUi.isDarkMode()) {
             View decor = getWindow().getDecorView();
             decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }

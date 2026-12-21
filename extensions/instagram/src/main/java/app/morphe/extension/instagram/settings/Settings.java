@@ -20,6 +20,14 @@ public class Settings {
     public static final BooleanSetting SPOOKD_DEBUG = new BooleanSetting("piko_debug", false, REQUIRED);
     public static final BooleanSetting MATERIAL_YOU_THEME = new BooleanSetting("material_you_theme", false, NOT_REQUIRED);
     public static final BooleanSetting AMOLED_THEME = new BooleanSetting("amoled_theme", false, NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_SEED_COLOR =
+            new StringSetting("material_you_seed_color", "", NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_LIGHT_COLOR =
+            new StringSetting("material_you_seed_color_light", "common", NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_DARK_COLOR =
+            new StringSetting("material_you_seed_color_dark", "common", NOT_REQUIRED);
+    public static final BooleanSetting MATERIAL_YOU_WHITE_BACKGROUND =
+            new BooleanSetting("material_you_white_background", false, NOT_REQUIRED);
     public static final StringSetting INSTAGRAM_THEME_MODE =
             new StringSetting("instagram_theme_mode", "-1", NOT_REQUIRED);
     public static final BooleanSetting INSTAGRAM_THEME_MODE_SYNCHRONIZED =
@@ -39,6 +47,7 @@ public class Settings {
     public static final BooleanSetting DIRECTLY_OPEN_METACONFIG = new BooleanSetting("directly_open_metaconfig",true, NOT_REQUIRED);
     public static final BooleanSetting LIMIT_FOLLOWING_FEED = new BooleanSetting("limit_following_feed", false, REQUIRED);
     public static final BooleanSetting HIDE_FEED_POSTS = new BooleanSetting("hide_feed_posts", false, REQUIRED);
+    public static final BooleanSetting DISABLE_FEED_AUTO_REFRESH = new BooleanSetting("disable_feed_auto_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting TURN_ON_ALL_GHOST_MODES = new BooleanSetting("turn_on_all_ghost_modes", false, NOT_REQUIRED);
     public static final BooleanSetting VIEW_STORIES_ANONYMOUSLY = new BooleanSetting("view_stories_anonymously", false, NOT_REQUIRED);
     public static final StringSetting STORY_GHOST_MODE = new StringSetting("story_ghost_mode", "everyone", NOT_REQUIRED);
@@ -110,7 +119,6 @@ public class Settings {
     public static final BooleanSetting DISABLE_STORY_SWIPE_UP_REPLY = new BooleanSetting("disable_story_swipe_up_reply", false, NOT_REQUIRED);
     public static final BooleanSetting LOOP_STORY = new BooleanSetting("loop_story", false, NOT_REQUIRED);
     public static final BooleanSetting MUTE_STORIES = new BooleanSetting("mute_stories", false, NOT_REQUIRED);
-    public static final BooleanSetting HIDE_STORY_FOLLOW_BUTTON = new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_STORY_MIDCARDS = new BooleanSetting("hide_story_midcards", false, REQUIRED);
     public static final BooleanSetting STORY_POLL_VOTE_COUNTS = new BooleanSetting("story_poll_vote_counts", false, NOT_REQUIRED);
     public static final StringSetting CUSTOMISE_STORY_TIMESTAMP = new StringSetting("customise_story_timestamp", "default", REQUIRED);
@@ -126,6 +134,21 @@ public class Settings {
     public static final BooleanSetting EPHEMERAL_MEDIA_CAPTION = new BooleanSetting("ephemeral_media_caption", false, NOT_REQUIRED);
     public static final BooleanSetting STOP_VISUAL_MESSAGE_AUTO_ADVANCE = new BooleanSetting("stop_visual_message_auto_advance", false, NOT_REQUIRED);
     public static final BooleanSetting MARK_VISUAL_MESSAGES_SEEN_MANUALLY = new BooleanSetting("mark_visual_messages_seen_manually", false, NOT_REQUIRED);
+
+    // Older backups store these switches separately. Focus Lock still uses the Reels key.
+    public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON =
+            new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
+    private static final BooleanSetting LEGACY_HIDE_STORY_FOLLOW_BUTTON =
+            new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
+
+    public static final ButtonLocationSetting HIDE_FOLLOW_BUTTON_SURFACES =
+            new ButtonLocationSetting(
+                    "hide_follow_button_surfaces",
+                    NOT_REQUIRED,
+                    HIDE_REELS_FOLLOW_BUTTON,
+                    LEGACY_HIDE_STORY_FOLLOW_BUTTON
+            );
+
     public static final ButtonLocationSetting HIDE_LIKE_BUTTON_SURFACES =
             new ButtonLocationSetting("hide_like_button_surfaces", "hide_likes", REQUIRED, true);
     public static final ButtonLocationSetting HIDE_SHARE_BUTTON_SURFACES =
@@ -144,7 +167,7 @@ public class Settings {
     // "background", "inbox" or "manual"; read each time the hidden chats are opened.
     public static final StringSetting HIDDEN_CHATS_HIDE_AGAIN = new StringSetting("hidden_chats_hide_again", "background", NOT_REQUIRED);
     public static final BooleanSetting PIN_RECIPIENTS = new BooleanSetting("pin_recipients", false, NOT_REQUIRED);
-    public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON = new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
+    public static final BooleanSetting OPEN_REELS_ON_FOLLOWING = new BooleanSetting("open_reels_on_following", false, REQUIRED);
     public static final BooleanSetting HIDE_REELS_COMMENT_BAR = new BooleanSetting("hide_reels_comment_bar", false, NOT_REQUIRED);
     public static final BooleanSetting IMPROVE_IMAGE_VIEWING = new BooleanSetting("improve_image_viewing", false, REQUIRED);
     public static final BooleanSetting RESUME_REELS_AFTER_SCROLLING = new BooleanSetting("resume_reels_after_scrolling", false, NOT_REQUIRED);
@@ -165,6 +188,7 @@ public class Settings {
     public static final BooleanSetting COMMENT_SAVE_MEDIA_BUTTON = new BooleanSetting("comment_save_media_button", true, NOT_REQUIRED);
     // Profile names are set up when Instagram builds the header.
     public static final BooleanSetting COPY_TEXT_ON_LONG_PRESS = new BooleanSetting("copy_text_on_long_press", false, REQUIRED);
+    public static final BooleanSetting COMMENT_COPY_MEDIA_BUTTON = new BooleanSetting("comment_copy_media_button", true, NOT_REQUIRED);
     public static final BooleanSetting HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET = new BooleanSetting("hide_group_creation_button_on_sharesheet", true, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_REELS_SCROLLING = new BooleanSetting("disable_reels_scrolling", false, REQUIRED);
     public static final BooleanSetting DISABLE_SWIPE_TO_CREATE = new BooleanSetting("disable_swipe_to_create", false, NOT_REQUIRED);
@@ -249,6 +273,7 @@ public class Settings {
     public static final StringSetting TAB_SHORTCUT_PROFILE = new StringSetting("tab_shortcut_profile", "default", NOT_REQUIRED);
     public static final StringSetting TAB_SHORTCUT_NOTIFICATIONS = new StringSetting("tab_shortcut_notifications", "default", NOT_REQUIRED);
     public static final StringSetting TAB_SHORTCUT_CREATE = new StringSetting("tab_shortcut_create", "default", NOT_REQUIRED);
+    public static final StringSetting TAB_SHORTCUT_SAVED = new StringSetting("tab_shortcut_saved", "default", NOT_REQUIRED);
     public static final BooleanSetting HIDE_HOME_CREATE_BUTTON = new BooleanSetting("hide_home_create_button", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_HOME_NOTIFICATIONS_BUTTON = new BooleanSetting("hide_home_notifications_button", false, NOT_REQUIRED);
 
@@ -314,6 +339,12 @@ public class Settings {
             TAB_SHORTCUT_PROFILE.key,
             TAB_SHORTCUT_NOTIFICATIONS.key,
             TAB_SHORTCUT_CREATE.key,
+            TAB_SHORTCUT_SAVED.key,
+            COMMENT_COPY_MEDIA_BUTTON.key,
+            HIDE_FOLLOW_BUTTON_SURFACES.key,
+            DISABLE_FEED_AUTO_REFRESH.key,
+            OPEN_REELS_ON_FOLLOWING.key,
+            MATERIAL_YOU_SEED_COLOR.key,
             KEEP_OTHER_AUDIO.key,
             SHOW_NEW_LABELS.key,
             PROFILE_ANALYZER_AUTO_REFRESH_DAYS.key,
