@@ -2146,6 +2146,8 @@ public class ScreenBuilder {
         for (NavigationBarPatch.Tab tab : NavigationBarPatch.Tab.values()) {
             boolean home = tab == NavigationBarPatch.Tab.HOME;
             if (!(home ? SettingsStatus.homeLongPressSettings : SettingsStatus.tabShortcuts)) continue;
+            // Saved exists only as the navigation bar's own shortcut.
+            if (tab == NavigationBarPatch.Tab.SAVED && !SettingsStatus.hideNavigationButtons) continue;
             StringSetting setting = TabShortcuts.setting(tab);
             ListPref shortcut = new ListPref(context) {
                 @Override
