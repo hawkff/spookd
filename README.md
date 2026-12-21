@@ -72,6 +72,7 @@ tab.
 - Name files with a template: username, post date, download date and more.
 - See, cancel and retry downloads in the download history, skip media you
   already downloaded, and copy the links of the media you pick.
+- Copy the image or GIF of a comment.
 - Save the stories of people you pick as you watch them.
 
 ### Confirmations
@@ -84,7 +85,10 @@ to refresh.
 ### Feed, Reels and stories
 
 - Hide ads, suggested content, Meta AI, Meta promotions, counts, the like,
-  share, save and repost buttons, the stories tray and the notes tray.
+  share, save, repost and follow buttons, the stories tray and the notes
+  tray.
+- Stop the home feed from refreshing on its own, and open Reels on
+  Following.
 - Pick a default playback speed, and use a speed and seek panel in Reels and
   stories.
 - Start Reels muted, stop them looping, pause them by holding, or stop the
@@ -104,10 +108,10 @@ to refresh.
 ### Interface and tools
 
 - Pick the tabs in the navigation bar, their order, the tab Instagram opens
-  on, and what holding each tab does.
+  on, and what holding each tab does. Add a Saved shortcut to the bar.
 - Floating tab bar with an optional glass look.
-- App icon, custom font and emoji font, AMOLED and Material You themes, and
-  the Classic Explore grid.
+- App icon, custom font and emoji font, AMOLED and Material You themes with
+  your own Material You color, and the Classic Explore grid.
 - Per-account settings, settings backup and restore, and Focus Lock, which
   blocks Reels and Explore for a time you set.
 - Clone installs the patched app next to the official one.
@@ -118,7 +122,8 @@ The full list with descriptions is in Morphe Manager when you pick patches.
 
 ### Morphe Manager
 
-Add spookd as a patch source in [Morphe](https://morphe.software):
+spookd needs Morphe 2.12.0 or newer. Add spookd as a patch source in
+[Morphe](https://morphe.software):
 
 <a href="https://morphe.software/add-source?github=hawkff/spookd">
   <img src="docs/images/add-to-morphe.svg" alt="Add to Morphe" height="48">

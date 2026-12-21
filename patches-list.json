@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "patches": [
     {
       "name": "Activity notifications",
@@ -899,6 +899,35 @@
       "options": []
     },
     {
+      "name": "Copy media comment",
+      "description": "Adds a button to copy images and GIFs from comments on posts and reels.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Copy story link",
       "description": "Adds an option to copy a story's link from the story menu, also on Close Friends stories. On a highlight it copies the highlight link.",
       "default": true,
@@ -1103,7 +1132,7 @@
     },
     {
       "name": "Customize navigation bar",
-      "description": "Choose which tabs appear in the bottom navigation bar and reorder them",
+      "description": "Choose and reorder bottom navigation tabs and the Saved shortcut",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -1451,6 +1480,35 @@
     },
     {
       "name": "Disable explore",
+      "description": null,
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable feed auto-refresh",
       "description": null,
       "default": true,
       "category": null,
@@ -2233,35 +2291,6 @@
       "options": []
     },
     {
-      "name": "Hide Reels follow button",
-      "description": "Removes the follow button from Reels.",
-      "default": true,
-      "category": null,
-      "compatiblePackages": [
-        {
-          "packageName": "com.instagram.android",
-          "name": "Instagram",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FC483C",
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "458.0.0.58.163",
-              "versionCodes": {
-                "ARM64_V8A": 386421780
-              },
-              "isExperimental": false,
-              "minSdk": 28,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Hide Reels tab header",
       "description": "Adds an option to hide the header at the top of the Reels tab.",
       "default": true,
@@ -2467,6 +2496,35 @@
     {
       "name": "Hide feed posts",
       "description": "Hides posts from the home feed",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide follow button",
+      "description": "Hides the follow button on feed posts, reels and stories.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2815,35 +2873,6 @@
     {
       "name": "Hide stories tray",
       "description": "Hides stories tray from main feed.",
-      "default": true,
-      "category": null,
-      "compatiblePackages": [
-        {
-          "packageName": "com.instagram.android",
-          "name": "Instagram",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FC483C",
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "458.0.0.58.163",
-              "versionCodes": {
-                "ARM64_V8A": 386421780
-              },
-              "isExperimental": false,
-              "minSdk": 28,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Hide story follow button",
-      "description": "Hides the follow button at the top of stories.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -3366,6 +3395,35 @@
     {
       "name": "More options on profile",
       "description": "Adds a new button to handle user related data like copy handle, download profile picture etc",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Open Reels on Following",
+      "description": null,
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -4380,7 +4438,7 @@
     },
     {
       "name": "Theme",
-      "description": "Adds Material You and AMOLED controls to spookd settings on Android 12 and later. On Android 9–11, it applies a fixed Material You-style theme or an optional AMOLED theme.",
+      "description": "On Android 12 and later, use spookd settings to customize Material You colors and toggle AMOLED",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -4408,8 +4466,8 @@
       "options": [
         {
           "key": "amoled",
-          "title": "Pure-black AMOLED theme for Android 9–11",
-          "description": "Use a fixed pure-black AMOLED theme instead of the fixed Material You-style theme on Android 9–11. On Android 12 and later, use the AMOLED control in spookd settings.",
+          "title": "AMOLED (Android 9–11)",
+          "description": "Use a pure black background instead of the fixed Material You theme",
           "required": false,
           "type": "boolean (Kotlin reflection is not available)",
           "default": false,

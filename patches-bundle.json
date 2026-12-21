@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-15T16:40:00",
-  "description": "Patches Instagram 458.0.0.58.163 (arm64-v8a), build 386421780.\n\nFor Instagram 456.0.0.53.78, use\n[v0.1.2](https://github.com/hawkff/spookd/releases/tag/v0.1.2).\n\n## What's Changed\n\n- All 155 default patches now target Instagram 458.\n- Updated how the patches read media, profiles and direct messages.\n- Adapted Reels playback controls, tab shortcuts and action confirmations\n  to Instagram 458.",
-  "download_url": "https://github.com/hawkff/spookd/releases/download/v0.1.3/patches-0.1.3.mpp",
-  "signature_download_url": "https://github.com/hawkff/spookd/releases/download/v0.1.3/patches-0.1.3.mpp.asc",
-  "version": "0.1.3"
+  "created_at": "2026-12-21T20:08:09",
+  "description": "Patches Instagram 458.0.0.58.163 (arm64-v8a), build 386421780. Needs Morphe\n2.12.0 or newer.\n\nFor Instagram 456.0.0.53.78, use\n[v0.1.2](https://github.com/hawkff/spookd/releases/tag/v0.1.2).\n\n## What's Changed\n\n- Hide follow button replaces Hide Reels follow button and Hide story follow\n  button. Pick feed posts, Reels, stories or any mix. Your old switches still\n  apply until you save a choice.\n- New patches: Copy media comment, Disable feed auto-refresh and Open Reels on\n  Following.\n- Add a Saved shortcut to the navigation bar, with its own hold action.\n- Pick your own Material You color. Buttons and the splash screen follow your\n  theme.\n- Carousel photos download at a higher resolution, and downloads pick the best\n  photo and video quality.\n- Hide suggested accounts also hides them between stories.\n- Custom app icons keep their edge colors in launcher animations.\n- Ghost mode switches show as on while Turn on all ghost modes is on.\n- Built with Morphe Patcher 2.9.1. Update Morphe to 2.12.0 or newer before you\n  patch.",
+  "download_url": "https://github.com/hawkff/spookd/releases/download/v0.1.4/patches-0.1.4.mpp",
+  "signature_download_url": "https://github.com/hawkff/spookd/releases/download/v0.1.4/patches-0.1.4.mpp.asc",
+  "version": "0.1.4"
 }
