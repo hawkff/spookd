@@ -28,7 +28,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.dm.vault.PlainMedia;
 import app.morphe.extension.instagram.patches.dm.vault.VaultViewer;
@@ -117,7 +117,7 @@ public final class DownloadHistoryActivity {
             toolbar.setBaselineAligned(false);
             toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
             ImageView back = new ImageView(activity);
-            UI.setThemedIcon(back, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
             back.setOnClickListener(v -> activity.finish());
             back.setContentDescription(str("spookd_back"));
             TextView title = new TextView(activity);

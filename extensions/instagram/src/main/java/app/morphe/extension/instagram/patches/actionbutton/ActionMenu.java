@@ -33,7 +33,7 @@ import android.widget.TextView;
 import java.util.List;
 import java.util.function.Consumer;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Action;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Shown;
 import app.morphe.extension.instagram.patches.dm.vault.VaultViewer;
@@ -178,7 +178,7 @@ public final class ActionMenu {
 
         LinearLayout row = row();
         boolean rtl = context.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-        ImageView chevron = icon(rtl ? UI.DRAWABLE_CHEVRON_RIGHT_RTL : UI.DRAWABLE_CHEVRON_RIGHT, CHEVRON_DP);
+        ImageView chevron = icon(rtl ? InstagramUi.DRAWABLE_CHEVRON_RIGHT_RTL : InstagramUi.DRAWABLE_CHEVRON_RIGHT, CHEVRON_DP);
         // A section that runs its action directly has nothing to expand.
         chevron.setVisibility(single ? View.INVISIBLE : View.VISIBLE);
         row.addView(chevron);
@@ -274,7 +274,7 @@ public final class ActionMenu {
 
     private ImageView icon(String name, int sizeDp) {
         ImageView view = new ImageView(context);
-        UI.setThemedIcon(view, name);
+        InstagramUi.setThemedIcon(view, name);
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         view.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));

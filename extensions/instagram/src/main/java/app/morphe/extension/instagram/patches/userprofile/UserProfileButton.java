@@ -13,12 +13,13 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.TabShortcuts;
 import app.morphe.extension.instagram.patches.userprofile.ProfileMoreOption;
+import app.morphe.extension.instagram.settings.SettingsEntryPoints;
 
 public class UserProfileButton {
     private static boolean isSettingsInActionBar;
@@ -65,7 +66,7 @@ public class UserProfileButton {
                     && Pref.isMoreOptionsOnProfilePatched();
 
             if (showSettings){
-                UI.spookdSettingsButton(viewGroup, showProfileOptions ? 0 : Dim.dp8);
+                SettingsEntryPoints.addSettingsButton(viewGroup, showProfileOptions ? 0 : Dim.dp8);
             }
             if(showProfileOptions){
                 ProfileMoreOption.addProfileMoreOptionsButton(viewGroup, profileInfo);

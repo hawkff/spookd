@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.constants.PostType;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.download.gallery.DownloadHistory;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryActions;
@@ -981,7 +981,7 @@ public class DownloadUtils {
 
     /** Uses the row context: the application context cannot resolve activity scoped theme attributes. */
     private static void applyFeedDownloadIcon(ImageView button, Context context) {
-        int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, UI.DRAWABLE_DOWNLOAD_ICON);
+        int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, InstagramUi.DRAWABLE_DOWNLOAD_ICON);
         if (drawableId == 0) return;
         button.setImageDrawable(context.getDrawable(drawableId));
         applyFeedIconTint(button, context);
@@ -1027,7 +1027,7 @@ public class DownloadUtils {
             // A reused button may still show the action button.
             if (!str("spookd_download_current_media").contentEquals(button.getContentDescription())) {
                 int drawableId = ResourceUtils.getIdentifier(button.getContext(), ResourceType.DRAWABLE,
-                        UI.DRAWABLE_DOWNLOAD_ICON);
+                        InstagramUi.DRAWABLE_DOWNLOAD_ICON);
                 if (drawableId != 0) button.setImageDrawable(button.getContext().getDrawable(drawableId).mutate());
                 button.setContentDescription(str("spookd_download_current_media"));
             }
@@ -1064,7 +1064,7 @@ public class DownloadUtils {
             model = row.getChildCount() == 0 ? null : row.getChildAt(0);
         }
         if (model == null) return null;
-        int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, UI.DRAWABLE_DOWNLOAD_ICON);
+        int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, InstagramUi.DRAWABLE_DOWNLOAD_ICON);
         if (drawableId == 0) return null;
 
         ImageView button = new ImageView(context);

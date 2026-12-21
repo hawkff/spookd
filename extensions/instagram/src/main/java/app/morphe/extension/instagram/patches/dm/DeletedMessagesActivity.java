@@ -66,7 +66,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.db.SpookdMessageDb;
 import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.patches.dm.vault.MediaVault;
@@ -303,7 +303,7 @@ public final class DeletedMessagesActivity {
             toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
 
             ImageView back = new ImageView(activity);
-            UI.setThemedIcon(back, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
             back.setOnClickListener(v -> handleBack());
             backAction = back;
 
@@ -351,7 +351,7 @@ public final class DeletedMessagesActivity {
             cancelSelectionAction = cancelSelection;
 
             ImageView more = new ImageView(activity);
-            UI.setThemedIcon(more, "instagram_more_vertical_outline_24");
+            InstagramUi.setThemedIcon(more, "instagram_more_vertical_outline_24");
             more.setScaleType(ImageView.ScaleType.CENTER);
             more.setContentDescription(str("spookd_more_options"));
             more.setOnClickListener(v -> showMoreOptions());
@@ -378,7 +378,7 @@ public final class DeletedMessagesActivity {
             adapter = new MessageAdapter();
             messageList.setAdapter(adapter);
             messageList.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            messageList.setDivider(new ColorDrawable(UI.getThemedColour("igds_color_separator")));
+            messageList.setDivider(new ColorDrawable(InstagramUi.getThemedColor("igds_color_separator")));
             messageList.setDividerHeight(1);
             messageList.setChoiceMode(ListView.CHOICE_MODE_NONE);
             messageList.setOnItemClickListener((parent, view, position, id) -> {
@@ -428,7 +428,7 @@ public final class DeletedMessagesActivity {
             deleteAction.setText(str("spookd_delete"));
             SpookdType.apply(deleteAction, SpookdType.LABEL);
             deleteAction.setAllCaps(false);
-            deleteAction.setTextColor(UI.getThemedColour("igds_color_error_or_destructive"));
+            deleteAction.setTextColor(InstagramUi.getThemedColor("igds_color_error_or_destructive"));
             deleteAction.setBackgroundTintList(null);
             GradientDrawable deleteBackground = new GradientDrawable();
             deleteBackground.setColor(InstagramPreferenceStyle.pressedBackgroundColor());

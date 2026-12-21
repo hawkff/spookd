@@ -14,7 +14,7 @@ import android.view.View;
 import java.lang.reflect.Method;
 
 import app.morphe.extension.crimera.ObjectBrowser;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.patches.PlaybackSpeed;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
@@ -44,19 +44,19 @@ public class AddReelButton {
     public static void includeCustomReelOverflowButtons(Context context, Object helperObject,
                                                         Object mediaObject, int currentMediaIndex) {
         if (Pref.spookdDebug()) {
-            addReelButton(context, helperObject, UI.DRAWABLE_DEBUG_ICON, str("spookd_debug"),
+            addReelButton(context, helperObject, InstagramUi.DRAWABLE_DEBUG_ICON, str("spookd_debug"),
                     view -> ObjectBrowser.browseObject(context, new MediaData(mediaObject)));
         }
         if (Pref.enableDownload()) {
-            addReelButton(context, helperObject, UI.DRAWABLE_DOWNLOAD_ICON, str("spookd_download_options"),
+            addReelButton(context, helperObject, InstagramUi.DRAWABLE_DOWNLOAD_ICON, str("spookd_download_options"),
                     view -> DownloadUtils.showDownloadOptions(context, null, mediaObject, currentMediaIndex));
         }
         if (Pref.downloadWithExternalDownloader()) {
-            addReelButton(context, helperObject, UI.DRAWABLE_DOWNLOAD_ICON, str("spookd_download_with_external_downloader"),
+            addReelButton(context, helperObject, InstagramUi.DRAWABLE_DOWNLOAD_ICON, str("spookd_download_with_external_downloader"),
                     view -> DownloadUtils.externalDownloader(mediaObject, currentMediaIndex));
         }
         if (Pref.moreOptionsOnPost()) {
-            addReelButton(context, helperObject, UI.DRAWABLE_BLUB_ICON, str("spookd_more_options"),
+            addReelButton(context, helperObject, InstagramUi.DRAWABLE_BULB_ICON, str("spookd_more_options"),
                     view -> MoreOptionsOnPostPatch.postMoreOptions(context, null, mediaObject, currentMediaIndex));
         }
         if (SettingsStatus.defaultPlaybackSpeed && !SafeStartup.featuresOff()) {

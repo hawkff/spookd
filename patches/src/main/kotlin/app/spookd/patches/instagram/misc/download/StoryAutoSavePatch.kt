@@ -6,10 +6,10 @@
 
 package app.spookd.patches.instagram.misc.download
 
-import app.spookd.patches.instagram.links.privacy.StorySeenUriBuilderFingerprint
-import app.spookd.patches.instagram.links.privacy.consumedStoryFingerprint
-import app.spookd.patches.instagram.links.privacy.REEL_ITEM_CLASS
-import app.spookd.patches.instagram.links.privacy.ReelTypeFingerprint
+import app.spookd.patches.instagram.misc.ghostMode.story.StorySeenUriBuilderFingerprint
+import app.spookd.patches.instagram.misc.ghostMode.story.consumedStoryFingerprint
+import app.spookd.patches.instagram.misc.ghostMode.story.REEL_ITEM_CLASS
+import app.spookd.patches.instagram.misc.ghostMode.story.ReelTypeFingerprint
 import app.spookd.patches.instagram.misc.extension.sharedExtensionPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM

@@ -12,7 +12,7 @@ import app.spookd.patches.instagram.entity.mediadata.mediaDataEntity
 import app.spookd.patches.instagram.entity.originalSoundDataIntf.originalSoundDataIntfEntity
 import app.spookd.patches.instagram.entity.trackDataIntf.trackDataIntfEntity
 import app.spookd.patches.instagram.entity.videoData.videoDataEntity
-import app.spookd.patches.instagram.misc.directMessage.saveAllMessages.saveAllMessagesPatch
+import app.spookd.patches.instagram.misc.dm.enableSaveOptionPatch
 import app.spookd.patches.instagram.misc.hookFlags.hookFlagsPatch
 import app.spookd.patches.instagram.misc.overflowMenuButton.posts.addOverflowMenuButtonAttributes
 import app.spookd.patches.instagram.misc.overflowMenuButton.posts.debugOverflowButton.debugOverflowMenuButtonPatch
@@ -38,7 +38,7 @@ internal val downloadCachePatch = patch {
 }
 
 internal val directMessageDownloadPatch = patch {
-    dependsOn(settingsPatch, saveAllMessagesPatch, downloadCachePatch)
+    dependsOn(settingsPatch, enableSaveOptionPatch, downloadCachePatch)
 
     execute {
         val saverClass = GetDirectThreadMediaSaverModuleNameFingerprint.originalClassDef

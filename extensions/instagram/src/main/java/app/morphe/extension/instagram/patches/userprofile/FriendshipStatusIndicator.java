@@ -38,7 +38,7 @@ import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.entity.Entity;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.entity.InstagramDialogBox;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.analyzer.ProfileAnalyzer;
 
 import app.morphe.extension.shared.Logger;
@@ -104,7 +104,7 @@ public class FriendshipStatusIndicator {
             String indicatorIconDrawable
     ) {
         Context context = friendshipStatusTextView.getContext();
-        int primaryTextColor = UI.getThemedColour("igds_color_primary_text");
+        int primaryTextColor = InstagramUi.getThemedColor("igds_color_primary_text");
         int indicatorColor = indicatorColorHex == null
                 ? primaryTextColor
                 : Color.parseColor(indicatorColorHex);
@@ -261,7 +261,7 @@ public class FriendshipStatusIndicator {
                     indicatorColorHex = useStatusColor ? "#3CC176" : null;
                 } else {
                     indicatorText = str("spookd_fbi_doesnt_follows_you");
-                    indicatorIconDrawable = UI.DRAWABLE_USER_UNFOLLOW_ICON;
+                    indicatorIconDrawable = InstagramUi.DRAWABLE_USER_UNFOLLOW_ICON;
                     indicatorColorHex = useStatusColor ? "#EB4941" : null;
                 }
 

@@ -23,7 +23,7 @@ import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
@@ -47,7 +47,7 @@ public final class GlassTabBarPreview extends FrameLayout {
     private static final String[] TAB_ICONS = {"instagram_home_pano_filled_24", "instagram_reels_pano_outline_24",
             "instagram_direct_pano_outline_24", "instagram_search_pano_outline_24", "instagram_user_pano_outline_24"};
 
-    private final boolean night = UI.isDarkMode();
+    private final boolean night = InstagramUi.isDarkMode();
     private final Rect insets;
     private final Bar bar;
     private final GlassTabBarDrawable glass;

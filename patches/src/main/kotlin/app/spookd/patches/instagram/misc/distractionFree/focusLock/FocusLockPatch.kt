@@ -6,7 +6,7 @@
 
 package app.spookd.patches.instagram.misc.distractionFree.focusLock
 
-import app.spookd.patches.instagram.links.distractionFree.disableExplorePatch
+import app.spookd.patches.instagram.misc.distractionFree.disableExplorePatch
 import app.spookd.patches.instagram.misc.navigation.navigationBarPatch
 import app.spookd.patches.instagram.misc.reels.disableReelsScrollingPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch

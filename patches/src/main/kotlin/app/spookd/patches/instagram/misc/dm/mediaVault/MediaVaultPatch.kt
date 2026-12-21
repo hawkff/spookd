@@ -9,7 +9,7 @@ package app.spookd.patches.instagram.misc.dm.mediaVault
 import app.spookd.patches.instagram.entity.directItem.DirectItemJsonParserFingerprint
 import app.spookd.patches.instagram.entity.directItem.directItemEntity
 import app.spookd.patches.instagram.entity.directItem.jsonKeyFieldFingerprint
-import app.spookd.patches.instagram.misc.dm.saveMessages.saveDeletedMessagesPatch
+import app.spookd.patches.instagram.misc.dm.saveDeletedMessages.saveDeletedMessagesPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings

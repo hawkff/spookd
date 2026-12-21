@@ -14,10 +14,10 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 
 public class SwitchPref extends SwitchPreference {
-    private final Helper helper;
+    private final PreferenceHelper helper;
     private View rowView;
     private CompoundButton switchView;
     private boolean clickInProgress;
@@ -27,20 +27,20 @@ public class SwitchPref extends SwitchPreference {
 
     public SwitchPref(Context context) {
         super(context);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 
     public SwitchPref(Context context, AttributeSet attrs) {
         super(context, attrs);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 
     public SwitchPref(Context context, AttributeSet attrs, int defStyleAttr) {
 
         super(context, attrs, defStyleAttr);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 

@@ -67,13 +67,14 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
+import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
 
 public class ScreenBuilder {
     private final Context context;
     private final PreferenceScreen screen;
-    private final Helper helper;
+    private final PreferenceHelper helper;
 
-    public ScreenBuilder(Context context, PreferenceScreen screen, Helper helper) {
+    public ScreenBuilder(Context context, PreferenceScreen screen, PreferenceHelper helper) {
         this.context = context;
         this.screen = screen;
         this.helper = helper;

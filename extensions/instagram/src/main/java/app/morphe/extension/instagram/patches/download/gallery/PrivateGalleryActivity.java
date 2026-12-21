@@ -69,7 +69,7 @@ import java.util.function.Supplier;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.dm.vault.MediaVault;
 import app.morphe.extension.instagram.patches.dm.vault.PlainMedia;
@@ -483,7 +483,7 @@ public final class PrivateGalleryActivity {
             toolbar.setBaselineAligned(false);
             toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
             ImageView back = new ImageView(activity);
-            UI.setThemedIcon(back, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
             back.setOnClickListener(v -> {
                 if (selecting) cancelSelection();
                 else activity.finish();
@@ -1458,7 +1458,7 @@ public final class PrivateGalleryActivity {
 
         private static int themed(String attr, int fallback) {
             try {
-                return UI.getThemedColour(attr);
+                return InstagramUi.getThemedColor(attr);
             } catch (Throwable t) {
                 return fallback;
             }

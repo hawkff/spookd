@@ -33,7 +33,7 @@ import app.morphe.extension.instagram.patches.dm.JumpToOldestMessage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.patches.userprofile.ProfileMoreOption;
 import app.morphe.extension.instagram.entity.UserData;
@@ -46,6 +46,7 @@ import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 
 import com.instagram.common.session.UserSession;
+import app.morphe.extension.instagram.settings.SettingsEntryPoints;
 
 public class ActionBarPatch {
 
@@ -116,10 +117,10 @@ public class ActionBarPatch {
                 currentIcons = new ArrayList<>(GHOST_MODE_ICONS);
             }
 
-            String icon = enabled ? UI.DRAWABLE_EYE_STROKE_ICON : UI.DRAWABLE_EYE_ICON;
+            String icon = enabled ? InstagramUi.DRAWABLE_EYE_STROKE_ICON : InstagramUi.DRAWABLE_EYE_ICON;
             for (ImageView imageView : currentIcons) {
                 try {
-                    UI.setThemedIcon(imageView, icon);
+                    InstagramUi.setThemedIcon(imageView, icon);
                     imageView.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
                 } catch (RuntimeException exception) {
                     Logger.printException(
@@ -135,8 +136,8 @@ public class ActionBarPatch {
         if(SettingsStatus.ghostSection()){
             boolean ghostModeToggle = Pref.getTurnOnAllGhostModes();
 
-            String iconStr = ghostModeToggle ? UI.DRAWABLE_EYE_STROKE_ICON:UI.DRAWABLE_EYE_ICON;
-            ImageView imageView = UI.addImageViewToViewGroup(viewGroup, iconStr, null);
+            String iconStr = ghostModeToggle ? InstagramUi.DRAWABLE_EYE_STROKE_ICON:InstagramUi.DRAWABLE_EYE_ICON;
+            ImageView imageView = InstagramUi.addImageViewToViewGroup(viewGroup, iconStr, null);
             if (imageView == null) {
                 return;
             }
@@ -188,7 +189,7 @@ public class ActionBarPatch {
 
     private static void addHomeButtons(ViewGroup host, Set<String> buttons) {
         if (buttons.contains(Constants.AB_GHOST_MODE_ICON)) ghostModeToggle(host);
-        if (buttons.contains(Constants.AB_SETTINGS_ICON)) UI.spookdSettingsGear(host);
+        if (buttons.contains(Constants.AB_SETTINGS_ICON)) SettingsEntryPoints.addSettingsGear(host);
     }
 
     public static void feedSwitcherActionBarButtons(View tabs, int rightButtonsId) {
@@ -251,7 +252,7 @@ public class ActionBarPatch {
             Boolean isSelfProfile = userData.getUserId().equals(userSession.getUserId());
 
             if(pref.contains(Constants.AB_SETTINGS_ICON) && isSelfProfile) {
-                UI.spookdSettingsGear(viewGroup);
+                SettingsEntryPoints.addSettingsGear(viewGroup);
             }
 
             if(pref.contains(Constants.AB_GHOST_MODE_ICON) && isSelfProfile) {
@@ -259,7 +260,7 @@ public class ActionBarPatch {
             }
 
             if(pref.contains(Constants.AB_PROFILE_INFO_ICON)) {
-                UI.addImageViewToViewGroup(viewGroup, UI.DRAWABLE_INFO_ICON, () ->
+                InstagramUi.addImageViewToViewGroup(viewGroup, InstagramUi.DRAWABLE_INFO_ICON, () ->
                         ProfileMoreOption.moreOptionsDailogueBox(activity, userData, () -> userData.refreshProfilePictureUrl(userSession)));
             }
 
@@ -279,7 +280,7 @@ public class ActionBarPatch {
             Set<String> pref = Pref.chatActionBarButtons();
 
             if(pref.contains(Constants.AB_SETTINGS_ICON)) {
-                UI.spookdSettingsGear(viewGroup);
+                SettingsEntryPoints.addSettingsGear(viewGroup);
             }
 
             if(pref.contains(Constants.AB_GHOST_MODE_ICON)) {
@@ -304,7 +305,7 @@ public class ActionBarPatch {
             Set<String> pref = Pref.inboxActionBarButtons();
 
             if(pref.contains(Constants.AB_SETTINGS_ICON)) {
-                UI.spookdSettingsGear(viewGroup);
+                SettingsEntryPoints.addSettingsGear(viewGroup);
             }
 
             if(pref.contains(Constants.AB_GHOST_MODE_ICON)) {
