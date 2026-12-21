@@ -37,7 +37,7 @@ import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val INTEGER = "Ljava/lang/Integer;"
-private const val KEEP_FEED = "pikoShouldKeepFeed"
+private const val KEEP_FEED = "spookdShouldKeepFeed"
 
 @Suppress("unused")
 val disableFeedAutoRefreshPatch = patch(

@@ -31,7 +31,7 @@ import app.morphe.extension.shared.ResourceUtils;
  */
 @SuppressWarnings("unused")
 public final class SavedShortcut {
-    private static final String TAG = "piko_saved_shortcut";
+    private static final String TAG = "spookd_saved_shortcut";
     private static final String ICON_FALLBACK = "instagram_save_pano_outline_24";
     private static final long TAP_DEBOUNCE_MS = 800;
 

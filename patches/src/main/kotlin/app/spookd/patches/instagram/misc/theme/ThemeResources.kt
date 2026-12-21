@@ -96,7 +96,6 @@ private val stockLightOverflowStampBackgrounds =
             (STOCK_LEGACY_OVERFLOW_STAMP_BACKGROUND to "#ffefefef"),
     )
 
-// Stories keep spookd's black background in light mode too, so only the primary button is remapped.
 private val materialYouLightDrawableMappings =
     mapOf(
         "clips_composer_background" to "@drawable/$STOCK_CLIPS_COMPOSER_BACKGROUND",
