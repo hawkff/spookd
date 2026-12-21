@@ -59,7 +59,7 @@ public final class DownloadRequestSourcesTest {
 
     private static DownloadRequest automatic(MediaData media) throws Exception {
         return DownloadUtils.buildMediaRequest(media, media, 0, 0, MediaType.ANY, null, "fallback.mp4", null,
-                0L, PostType.REEL, false, DownloadRequest.ConflictPolicy.RENAME);
+                0L, PostType.REEL, false, DownloadRequest.ConflictPolicy.RENAME, null);
     }
 
     @Test
