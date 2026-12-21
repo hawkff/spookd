@@ -103,18 +103,18 @@ public class NavigationBarSettingsTest {
         PreferenceScreen home = open(host, Constants.SPOOKD_FRAGMENT_SETTINGS);
         assertNotNull(home.findPreference(Constants.SPOOKD_FRAGMENT_NAV_BTNS));
         PreferenceScreen navigation = open(host, Constants.SPOOKD_FRAGMENT_NAV_BTNS);
-        assertNotNull(navigation.findPreference("piko_navigation_tabs"));
-        assertNotNull(navigation.findPreference("piko_navigation_startup_tab"));
-        assertEquals(2, navigation.getPreferenceCount());
+        // spookd's Navigation bar screen also has its own rows, so only the editor and startup rows are checked.
+        assertNotNull(navigation.findPreference("spookd_navigation_tabs"));
+        assertNotNull(navigation.findPreference("spookd_navigation_startup_tab"));
         NavigationBarAdapter adapter = new NavigationBarAdapter(host);
         assertEquals(Tab.SAVED, adapter.getItem(adapter.getCount() - 1));
         assertFalse(NavigationBarPatch.loadConfig().visible().contains(Tab.SAVED));
 
-        PreferenceScreen about = open(host, Constants.SPOOKD_FRAGMENT_ABOUT);
-        Preference status = about.findPreference("piko_category_hide_navigation_buttons");
+        PreferenceScreen patches = open(host, Constants.SPOOKD_FRAGMENT_PATCHES);
+        Preference status = patches.findPreference("spookd_category_hide_navigation_buttons");
+        // spookd lists applied patches under a section instead of a per-row summary.
         assertNotNull(status);
-        assertEquals("piko_patch_enabled", status.getSummary());
-        assertNull(about.findPreference("piko_navigation_saved_shortcut"));
+        assertNull(patches.findPreference("spookd_navigation_saved_shortcut"));
     }
 
     @Test
@@ -380,6 +380,8 @@ public class NavigationBarSettingsTest {
         SharedPref.setSetPref(Settings.ACTION_BAR_USER_PROFILE.key, Set.of());
         SharedPref.setSetPref(Settings.ACTION_BAR_CHAT.key, Set.of());
         SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key, Set.of(Constants.AB_SETTINGS_ICON));
+        // spookd caches the action bar choices; the cache listens to an earlier test's store.
+        Pref.invalidateCaches();
 
         int messages = NavigationBarPatch.loadConfig().order().indexOf(Tab.MESSAGES);
         NavigationBarAdapter editor = new NavigationBarAdapter(context);
@@ -390,6 +392,7 @@ public class NavigationBarSettingsTest {
         // Dismissing the editor without saving must leave the inbox accessible.
         assertTrue(NavigationBarPatch.loadConfig().visible().contains(Tab.MESSAGES));
         SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_SETTINGS_ICON));
+        Pref.invalidateCaches();
         NavigationBarAdapter reopened = new NavigationBarAdapter(context);
         reopened.toggle(messages);
         assertFalse(reopened.needsSettingsLockoutWarning());

@@ -17,7 +17,9 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.content.ComponentName;
 import android.content.pm.PackageManager;
+import android.preference.Preference;
 import android.preference.PreferenceActivity;
+import android.preference.PreferenceGroup;
 import android.preference.PreferenceScreen;
 
 import org.junit.After;
@@ -121,16 +123,23 @@ public class AppearanceSettingsTest {
         checkFontChoices(true, true);
     }
 
+    // spookd groups the rows of a screen under section headers.
+    private static int countKey(PreferenceGroup group, String key) {
+        int count = 0;
+        for (int i = 0; i < group.getPreferenceCount(); i++) {
+            Preference preference = group.getPreference(i);
+            if (key.equals(preference.getKey())) count++;
+            if (preference instanceof PreferenceGroup) count += countKey((PreferenceGroup) preference, key);
+        }
+        return count;
+    }
+
     private void checkFontChoices(boolean font, boolean emoji) {
         SettingsStatus.customFont = font;
         SettingsStatus.customEmojiFont = emoji;
         assertNotNull(open(Constants.SPOOKD_FRAGMENT_SETTINGS).findPreference(Constants.SPOOKD_FRAGMENT_MISC));
         PreferenceScreen appearance = open(Constants.SPOOKD_FRAGMENT_MISC);
-        int fontLinks = 0;
-        for (int i = 0; i < appearance.getPreferenceCount(); i++) {
-            if (Constants.SPOOKD_FRAGMENT_FONT.equals(appearance.getPreference(i).getKey())) fontLinks++;
-        }
-        assertEquals(1, fontLinks);
+        assertEquals(1, countKey(appearance, Constants.SPOOKD_FRAGMENT_FONT));
 
         PreferenceScreen fonts = open(Constants.SPOOKD_FRAGMENT_FONT);
         assertEquals(font, fonts.findPreference(Settings.USE_SYSTEM_FONT.key) != null);
