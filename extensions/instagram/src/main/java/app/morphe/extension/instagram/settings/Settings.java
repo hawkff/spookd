@@ -20,6 +20,14 @@ public class Settings {
     public static final BooleanSetting SPOOKD_DEBUG = new BooleanSetting("piko_debug", false, REQUIRED);
     public static final BooleanSetting MATERIAL_YOU_THEME = new BooleanSetting("material_you_theme", false, NOT_REQUIRED);
     public static final BooleanSetting AMOLED_THEME = new BooleanSetting("amoled_theme", false, NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_SEED_COLOR =
+            new StringSetting("material_you_seed_color", "", NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_LIGHT_COLOR =
+            new StringSetting("material_you_seed_color_light", "common", NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_DARK_COLOR =
+            new StringSetting("material_you_seed_color_dark", "common", NOT_REQUIRED);
+    public static final BooleanSetting MATERIAL_YOU_WHITE_BACKGROUND =
+            new BooleanSetting("material_you_white_background", false, NOT_REQUIRED);
     public static final StringSetting INSTAGRAM_THEME_MODE =
             new StringSetting("instagram_theme_mode", "-1", NOT_REQUIRED);
     public static final BooleanSetting INSTAGRAM_THEME_MODE_SYNCHRONIZED =
@@ -165,6 +173,7 @@ public class Settings {
     public static final BooleanSetting COMMENT_SAVE_MEDIA_BUTTON = new BooleanSetting("comment_save_media_button", true, NOT_REQUIRED);
     // Profile names are set up when Instagram builds the header.
     public static final BooleanSetting COPY_TEXT_ON_LONG_PRESS = new BooleanSetting("copy_text_on_long_press", false, REQUIRED);
+    public static final BooleanSetting COMMENT_COPY_MEDIA_BUTTON = new BooleanSetting("comment_copy_media_button", true, NOT_REQUIRED);
     public static final BooleanSetting HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET = new BooleanSetting("hide_group_creation_button_on_sharesheet", true, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_REELS_SCROLLING = new BooleanSetting("disable_reels_scrolling", false, REQUIRED);
     public static final BooleanSetting DISABLE_SWIPE_TO_CREATE = new BooleanSetting("disable_swipe_to_create", false, NOT_REQUIRED);
@@ -249,6 +258,7 @@ public class Settings {
     public static final StringSetting TAB_SHORTCUT_PROFILE = new StringSetting("tab_shortcut_profile", "default", NOT_REQUIRED);
     public static final StringSetting TAB_SHORTCUT_NOTIFICATIONS = new StringSetting("tab_shortcut_notifications", "default", NOT_REQUIRED);
     public static final StringSetting TAB_SHORTCUT_CREATE = new StringSetting("tab_shortcut_create", "default", NOT_REQUIRED);
+    public static final StringSetting TAB_SHORTCUT_SAVED = new StringSetting("tab_shortcut_saved", "default", NOT_REQUIRED);
     public static final BooleanSetting HIDE_HOME_CREATE_BUTTON = new BooleanSetting("hide_home_create_button", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_HOME_NOTIFICATIONS_BUTTON = new BooleanSetting("hide_home_notifications_button", false, NOT_REQUIRED);
 
@@ -314,6 +324,9 @@ public class Settings {
             TAB_SHORTCUT_PROFILE.key,
             TAB_SHORTCUT_NOTIFICATIONS.key,
             TAB_SHORTCUT_CREATE.key,
+            TAB_SHORTCUT_SAVED.key,
+            COMMENT_COPY_MEDIA_BUTTON.key,
+            MATERIAL_YOU_SEED_COLOR.key,
             KEEP_OTHER_AUDIO.key,
             SHOW_NEW_LABELS.key,
             PROFILE_ANALYZER_AUTO_REFRESH_DAYS.key,

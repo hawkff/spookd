@@ -63,6 +63,7 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.InstaUtils;
 
 /**
  * The action button: one button in the download button's place that opens a menu of every spookd action for the
@@ -536,7 +537,7 @@ public final class ActionButton {
 
     private static void copy(String text, String toastKey) {
         if (text == null || text.isEmpty()) throw new IllegalStateException("Nothing to copy");
-        Utils.setClipboard(text);
+        InstaUtils.setClipboard(text);
         Utils.showToastShort(str(toastKey));
     }
 
@@ -545,7 +546,7 @@ public final class ActionButton {
         for (int index = 0; index < size; index++) urls.add(group.itemAt(index).getMediaLink());
         String links = DownloadSelectionSheet.linkLines(urls);
         if (links.isEmpty()) throw new IllegalStateException("Missing media links");
-        Utils.setClipboard(links);
+        InstaUtils.setClipboard(links);
         Utils.showToastShort(str("spookd_copied_media_links", links.split("\n").length));
     }
 

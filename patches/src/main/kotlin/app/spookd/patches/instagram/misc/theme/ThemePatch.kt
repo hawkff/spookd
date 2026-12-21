@@ -13,16 +13,12 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.patch
 
 @Suppress("unused")
 val themePatch =
     patch(
         name = "Theme",
-        description =
-            "Adds Material You and AMOLED controls to spookd settings " +
-                "on Android 12 and later. On Android 9–11, it applies a fixed " +
-                "Material You-style theme or an optional AMOLED theme.",
+        description = "On Android 12 and later, use spookd settings to customize Material You colors and toggle AMOLED",
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -30,11 +26,8 @@ val themePatch =
         val amoled by booleanOption(
             key = "amoled",
             default = false,
-            title = "Pure-black AMOLED theme for Android 9–11",
-            description =
-                "Use a fixed pure-black AMOLED theme instead of the fixed Material " +
-                    "You-style theme on Android 9–11. On Android 12 and later, use " +
-                    "the AMOLED control in spookd settings.",
+            title = "AMOLED (Android 9–11)",
+            description = "Use a pure black background instead of the fixed Material You theme",
         )
 
         dependsOn(
@@ -49,6 +42,7 @@ val themePatch =
             preserveCreationButtonContrast()
             preserveLightClipsComposerContrast()
             forceBlackStoryBackground()
+            preserveLightPrimaryButtonStates()
             preserveLightOverflowStampBackgrounds()
             applyLegacyTheme(amoled == true)
 
@@ -56,9 +50,11 @@ val themePatch =
                 snapshot = originalApi31Base,
             )
             writeMaterialYouOverlay(night = false)
+            writeMaterialYouOverlay(night = false, whiteBackground = true)
             writeMaterialYouOverlay(night = true)
             writeAmoledOverlay(originalApi31Base)
             writeAmoledMaterialYouOverlay()
+            writeSeedOverlays()
 
             enableSettings("theme")
             installComposePrismBlackRuntime(legacyAmoled = amoled == true)

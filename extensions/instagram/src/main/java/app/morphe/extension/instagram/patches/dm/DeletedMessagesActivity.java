@@ -75,6 +75,7 @@ import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
@@ -845,7 +846,7 @@ public final class DeletedMessagesActivity {
                                 String fileName = "piko_" + messageId + guessExtension(url, type);
                                 DownloadUtils.downloadMediaUrl(activity, url, Constants.DEFAULT_DM_FOLDER, fileName);
                             } else if (which == 2) {
-                                Utils.setClipboard(MediaUrls.forViewing(url));
+                                InstaUtils.setClipboard(MediaUrls.forViewing(url));
                                 Utils.showToastShort(str("spookd_copied_media_link"));
                             } else {
                                 Uri uri = Uri.parse(url);

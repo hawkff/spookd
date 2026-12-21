@@ -631,4 +631,18 @@
     <string name="spookd_rec_flag_110097_5_name" formatted="false">"Mover o botão de figurinhas das mensagens diretas para o menu +"</string>
     <string name="spookd_rec_flag_87754_2_name" formatted="false">"Mostrar a ferramenta de desenho no menu + das mensagens diretas"</string>
     <string name="spookd_rec_flag_87754_2_desc" formatted="false">"Desative para remover a ferramenta de desenho. O botão + desaparece se o menu ficar vazio"</string>
+    <string name="spookd_material_you_seed_title">Material You cor</string>
+    <string name="spookd_material_you_seed_summary_system">Sistema</string>
+    <string name="spookd_material_you_seed_red">Vermelho</string>
+    <string name="spookd_material_you_seed_orange">Laranja</string>
+    <string name="spookd_material_you_seed_yellow">Amarelo</string>
+    <string name="spookd_material_you_seed_green">Verde</string>
+    <string name="spookd_material_you_seed_cyan">Ciano</string>
+    <string name="spookd_material_you_seed_blue">Azul</string>
+    <string name="spookd_material_you_seed_purple">Roxo</string>
+    <string name="spookd_material_you_seed_pink">Rosa</string>
+    <string name="spookd_material_you_seed_brown">Marrom</string>
+    <string name="spookd_material_you_seed_gray">Cinza</string>
+    <string name="spookd_material_you_seed_custom">Personalizado</string>
+    <string name="spookd_material_you_seed_hue">Tom</string>
 </resources>

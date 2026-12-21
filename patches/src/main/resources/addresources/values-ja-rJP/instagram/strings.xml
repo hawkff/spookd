@@ -624,4 +624,36 @@
     <string name="spookd_rec_flag_110097_5_name" formatted="false">"DMのスタンプボタンを「＋」メニューに移動"</string>
     <string name="spookd_rec_flag_87754_2_name" formatted="false">"	DMの「＋」メニューにお絵描きツールを表示"</string>
     <string name="spookd_rec_flag_87754_2_desc" formatted="false">"「無効」を選ぶと、お絵描きツールが非表示になります。ほかに項目がなければ「＋」ボタンも非表示になります"</string>
+    <string name="spookd_material_you_seed_title">Material Youカラー</string>
+    <string name="spookd_material_you_seed_summary_system">システム</string>
+    <string name="spookd_material_you_seed_red">赤</string>
+    <string name="spookd_material_you_seed_orange">オレンジ</string>
+    <string name="spookd_material_you_seed_yellow">黄色</string>
+    <string name="spookd_material_you_seed_green">緑</string>
+    <string name="spookd_material_you_seed_cyan">水色</string>
+    <string name="spookd_material_you_seed_blue">青</string>
+    <string name="spookd_material_you_seed_purple">紫</string>
+    <string name="spookd_material_you_seed_pink">ピンク</string>
+    <string name="spookd_material_you_seed_brown">茶</string>
+    <string name="spookd_material_you_seed_gray">グレー</string>
+    <string name="spookd_material_you_seed_custom">カスタム</string>
+    <string name="spookd_material_you_seed_hue">色相</string>
+    <string name="spookd_material_you_seed_sv">彩度と明度</string>
+    <string name="spookd_material_you_seed_levels">彩度%1$d%%、明るさ%2$d%%</string>
+    <string name="spookd_material_you_seed_common">共通の色を使用</string>
+    <string name="spookd_material_you_seed_modes">ライトモードとダークモードの色</string>
+    <string name="spookd_material_you_seed_light">ライトモード</string>
+    <string name="spookd_material_you_seed_dark">ダークモード</string>
+    <string name="spookd_material_you_seed_white">ライトモードで白色の背景を使用</string>
+    <string name="spookd_material_you_seed_reset">色をリセット</string>
+    <string name="spookd_material_you_seed_reset_confirm">保存した色を削除して両方のモードでシステムカラーを使用し、白い背景をオフにしますか？</string>
+    <string name="spookd_material_you_seed_save_failed">色を保存できませんでした。もう一度やり直してください</string>
+    <string name="spookd_copy_media_comment">メディアコメントをコピー</string>
+    <string name="spookd_copy_media_comment_desc">投稿やリールのコメントに含まれる画像やGIFをコピーするボタンを追加します</string>
+    <string name="spookd_copy_media">メディアをコピー</string>
+    <string name="spookd_media_copy_failed">メディアをコピーできませんでした</string>
+    <string name="spookd_navigation_saved_shortcut_label">保存済み</string>
+    <string name="spookd_back">戻る</string>
+    <string name="spookd_select">選択</string>
+    <string name="spookd_apply">適用</string>
 </resources>

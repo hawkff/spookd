@@ -39,7 +39,7 @@ public final class NavigationSettingsAccessPolicy {
     ) {
         if (requestedVisible == null || actionBarsWithSettings == null) return false;
 
-        Set<Tab> visible = requestedVisible.isEmpty()
+        Set<Tab> visible = NavigationBarPatch.needsHomeFallback(requestedVisible)
                 ? Collections.singleton(Tab.HOME)
                 : requestedVisible;
         // The profile button is shown only while no action bar has the gear, and with Home long-press only while Home is hidden.

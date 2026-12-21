@@ -98,7 +98,7 @@ final class MediaInfo {
                 .setPositiveButton(str("spookd_ok"), null);
         if (!TextUtils.isEmpty(link)) {
             builder.setNeutralButton(str("spookd_gallery_copy_link"), (d, which) -> {
-                Utils.setClipboard(link);
+                InstaUtils.setClipboard(link);
                 Utils.showToastShort(str("spookd_copied"));
             });
         }

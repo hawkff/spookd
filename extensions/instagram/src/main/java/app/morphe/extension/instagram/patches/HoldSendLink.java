@@ -13,6 +13,7 @@ import android.view.View;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.InstaUtils;
 
 /** Long-pressing Send on a feed post copies the post link; a tap still opens the share sheet. */
 @SuppressWarnings("unused")
@@ -37,7 +38,7 @@ public final class HoldSendLink {
             if (media == null) return false;
             Object viewState = viewStateOf(postState);
             int index = viewState == null ? 0 : currentIndexOf(viewState);
-            Utils.setClipboard(Links.processSharedUrl(Links.generatePostLink(media, index)));
+            InstaUtils.setClipboard(Links.processSharedUrl(Links.generatePostLink(media, index)));
             Utils.showToastShort(str("spookd_post_link_copied"));
             return true;
         } catch (Throwable t) {

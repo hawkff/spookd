@@ -1227,6 +1227,13 @@ public class ScreenBuilder {
                             Settings.MATERIAL_YOU_THEME
                     )
             );
+            addPreference(
+                    helper.availableWhen(
+                            new SeedColorPreference(context, str("spookd_material_you_seed_title")),
+                            str("spookd_material_you_title"),
+                            MaterialYouTheme::isMaterialYouEnabled
+                    )
+            );
         }
         if (SettingsStatus.changeAppIcon && AppIcons.isSupported(context)) {
             addPreference(new AppIconPreference(context));
@@ -1486,6 +1493,24 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.copyMediaCommentButton) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_copy_media_comment"),
+                            str("spookd_copy_media_comment_desc"),
+                            Settings.COMMENT_COPY_MEDIA_BUTTON
+                    )
+            );
+        }
+        if (SettingsStatus.saveMediaCommentButton) {
+            addPreference(
+                    helper.switchPreference(
+                            str("spookd_save_media_comment"),
+                            str("spookd_save_media_comment_desc"),
+                            Settings.COMMENT_SAVE_MEDIA_BUTTON
+                    )
+            );
+        }
         if (SettingsStatus.copyTextOnLongPress) {
             addPreference(helper.switchPreference(
                     str("spookd_copy_text_on_long_press"),
@@ -1717,15 +1742,6 @@ public class ScreenBuilder {
                             ),
                             str("spookd_enable_download"),
                             () -> SharedPref.getBooleanPref(Settings.ENABLE_DOWNLOAD)
-                    )
-            );
-        }
-        if (SettingsStatus.saveMediaCommentButton) {
-            addPreference(
-                    helper.switchPreference(
-                            str("spookd_save_media_comment"),
-                            str("spookd_save_media_comment_desc"),
-                            Settings.COMMENT_SAVE_MEDIA_BUTTON
                     )
             );
         }

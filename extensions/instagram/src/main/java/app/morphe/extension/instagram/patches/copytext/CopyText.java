@@ -260,7 +260,7 @@ public final class CopyText {
 
     /** A toast that fails to show does not undo the copy, so the release is still consumed. */
     private static void copy(String text) {
-        Utils.setClipboard(text);
+        InstaUtils.setClipboard(text);
         try {
             Utils.showToastShort(str("spookd_copied"));
         } catch (Throwable t) {

@@ -24,6 +24,7 @@ import app.morphe.extension.crimera.PikoUtils;
 import com.instagram.igds.components.peoplecell.IgdsPeopleCell;
 import com.instagram.common.session.UserSession;
 import com.instagram.common.typedurl.ImageUrl;
+import app.morphe.extension.instagram.utils.InstaUtils;
 
 public class ViewStoryMentionsPatch {
 
@@ -81,7 +82,7 @@ public class ViewStoryMentionsPatch {
     /** Holding a row of the mentions dialog, on the main thread. */
     private static boolean copyUsername(String username) {
         try {
-            Utils.setClipboard("@" + username);
+            InstaUtils.setClipboard("@" + username);
             Utils.showToastShort(str("spookd_username_copied", username));
             return true;
         } catch (Exception ex) {

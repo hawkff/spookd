@@ -43,6 +43,7 @@ import app.morphe.extension.instagram.entity.ImageData;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -239,7 +240,7 @@ final class DownloadSelectionSheet {
             try {
                 String url = item.getMediaLink();
                 if (url == null || url.isEmpty()) throw new IllegalStateException("Missing media link");
-                Utils.setClipboard(MediaUrls.forViewing(url));
+                InstaUtils.setClipboard(MediaUrls.forViewing(url));
                 Utils.showToastShort(str("spookd_copied_media_link"));
             } catch (Exception e) {
                 Logger.printException(() -> "Could not copy selected media link", e);
@@ -263,7 +264,7 @@ final class DownloadSelectionSheet {
             for (int index : selectedIndexes()) urls.add(media.itemAt(index).getMediaLink());
             String links = linkLines(urls);
             if (links.isEmpty()) throw new IllegalStateException("Missing media links");
-            Utils.setClipboard(links);
+            InstaUtils.setClipboard(links);
             Utils.showToastShort(str("spookd_copied_media_links", links.split("\n").length));
         } catch (Exception e) {
             Logger.printException(() -> "Could not copy the selected media links", e);

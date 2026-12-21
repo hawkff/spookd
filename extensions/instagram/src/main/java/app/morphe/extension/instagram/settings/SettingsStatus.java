@@ -8,6 +8,7 @@ package app.morphe.extension.instagram.settings;
 
 import android.os.Build;
 
+import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
@@ -423,6 +424,15 @@ public class SettingsStatus {
     }
     public static boolean copyTextOnLongPress = false;
     public static void copyTextOnLongPress() { copyTextOnLongPress = true; }
+    public static boolean copyMediaCommentButton = false;
+    public static void copyMediaCommentButton() {
+        copyMediaCommentButton = true;
+        CopyMediaImage.cleanupOnStartup();
+    }
+    public static boolean saveMediaCommentButton = false;
+    public static void saveMediaCommentButton() {
+        saveMediaCommentButton = true;
+    }
     public static boolean removeEmptyBottomSpace = false;
     public static void removeEmptyBottomSpace() {
         removeEmptyBottomSpace = true;
@@ -444,7 +454,7 @@ public class SettingsStatus {
     }
     public static boolean postsAndLinksSection() {
         return linksSection() || moreOptionsOnPost || improveImageViewing || feedLongPressPreview || copyCommentButton
-                || copyTextOnLongPress || confirmationsSection() || refreshControls;
+                || copyMediaCommentButton || saveMediaCommentButton || copyTextOnLongPress || confirmationsSection() || refreshControls;
     }
 
     //Font section.
@@ -457,10 +467,6 @@ public class SettingsStatus {
     //Download section.
     public static boolean downloadMedia = false;
     public static void downloadMedia() {downloadMedia = true;}
-     public static boolean saveMediaCommentButton = false;
-    public static void saveMediaCommentButton() {
-        saveMediaCommentButton = true;
-    }
     public static boolean feedDownloadButton = false;
     public static void feedDownloadButton() {feedDownloadButton = true;}
     public static boolean reelDownloadButton = false;
@@ -551,6 +557,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_disable_video_autoplay"),SettingsStatus.disableVideoAutoplay);
         FLAGS.put(str("spookd_remove_empty_bottom_space"),SettingsStatus.removeEmptyBottomSpace);
         FLAGS.put(str("spookd_save_media_comment"),SettingsStatus.saveMediaCommentButton);
+        FLAGS.put(str("spookd_copy_media_comment"), SettingsStatus.copyMediaCommentButton);
         FLAGS.put(str("spookd_copy_comment"),SettingsStatus.copyCommentButton);
         FLAGS.put(str("spookd_copy_text_on_long_press"), SettingsStatus.copyTextOnLongPress);
         FLAGS.put(str("spookd_hide_reshare_button"),SettingsStatus.hideReshareButton);

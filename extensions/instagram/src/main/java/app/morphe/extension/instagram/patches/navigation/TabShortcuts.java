@@ -82,6 +82,8 @@ public final class TabShortcuts {
                 return Settings.TAB_SHORTCUT_PROFILE;
             case NOTIFICATIONS:
                 return Settings.TAB_SHORTCUT_NOTIFICATIONS;
+            case SAVED:
+                return Settings.TAB_SHORTCUT_SAVED;
             default:
                 return Settings.TAB_SHORTCUT_CREATE;
         }
@@ -159,6 +161,11 @@ public final class TabShortcuts {
     /** Main thread. Whether holding Home is a way into settings. */
     public static boolean homeOpensSettings() {
         return SettingsStatus.homeLongPressSettings && opensSettings(homeChoice());
+    }
+
+    /** Main thread. The hold action of the Saved shortcut, which Instagram's tab builder never sees. */
+    static boolean onSavedHold(View view) {
+        return SettingsStatus.tabShortcuts && onHold(view, null, () -> choice(Settings.TAB_SHORTCUT_SAVED));
     }
 
     private static StringSetting settingOf(Object tab) {
