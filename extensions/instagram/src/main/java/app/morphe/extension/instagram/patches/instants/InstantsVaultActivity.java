@@ -50,6 +50,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -80,6 +81,8 @@ import app.morphe.extension.shared.ui.SelectionCheck;
 public final class InstantsVaultActivity {
 
     private static final Map<Activity, Controller> controllers = new WeakHashMap<>();
+    // Serial, so a delete queued by a screen that was closed runs before a reopened screen loads.
+    private static final Executor storeJobs = Executors.newSingleThreadExecutor();
 
     private InstantsVaultActivity() {}
 
@@ -198,11 +201,12 @@ public final class InstantsVaultActivity {
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
             root.addView(toolbar.delete);
 
-            Utils.runOnBackgroundThread(() -> {
+            storeJobs.execute(() -> {
                 List<String[]> loaded;
                 try {
                     SpookdInstantsDb db = SpookdInstantsDb.getInstance(activity);
                     loaded = db.getAll();
+                    pruneThumbCache(loaded);
                 } catch (Exception e) {
                     PikoUtils.logger(e);
                     return;
@@ -210,7 +214,6 @@ public final class InstantsVaultActivity {
                 ui.post(() -> {
                     if (activity.isFinishing() || activity.isDestroyed()) return;
                     items = loaded;
-                    pruneThumbCache();
                     if (!items.isEmpty()) {
                         searchBar = buildSearchField();
                         root.addView(searchBar, root.indexOfChild(content));
@@ -401,11 +404,12 @@ public final class InstantsVaultActivity {
             ui.removeCallbacks(sweep);
         }
 
-        private void pruneThumbCache() {
+        /** Background thread: deletes the thumbnails of Instants that are gone. */
+        private void pruneThumbCache(List<String[]> rows) {
             File dir = new File(activity.getCacheDir(), "instants_thumbs");
             if (!dir.isDirectory()) return;
             Set<String> activeIds = new HashSet<>();
-            for (String[] r : items) activeIds.add(r[0]);
+            for (String[] r : rows) activeIds.add(r[0]);
             File[] files = dir.listFiles();
             if (files == null) return;
             for (File f : files) {
@@ -421,14 +425,17 @@ public final class InstantsVaultActivity {
             return new File(new File(activity.getCacheDir(), "instants_thumbs"), mediaId + ".jpg");
         }
 
-        private void drop(String mediaId) {
-            selectedIds.remove(mediaId);
-            SpookdInstantsDb.getInstance(activity).delete(mediaId);
-            File f = cacheFile(mediaId);
-            if (f != null) f.delete();
-            for (int i = items.size() - 1; i >= 0; i--) {
-                if (mediaId.equals(items.get(i)[0])) items.remove(i);
-            }
+        /** Takes the Instants off the screen now and deletes them on a background thread. */
+        private void drop(Set<String> mediaIds) {
+            items.removeIf(row -> mediaIds.contains(row[0]));
+            storeJobs.execute(() -> {
+                SpookdInstantsDb db = SpookdInstantsDb.getInstance(activity);
+                for (String mediaId : mediaIds) {
+                    db.delete(mediaId);
+                    File f = cacheFile(mediaId);
+                    if (f != null) f.delete();
+                }
+            });
         }
 
         private TextView centeredMessage(CharSequence text) {
@@ -607,12 +614,12 @@ public final class InstantsVaultActivity {
 
         @Override
         public void confirmDeleteSelected() {
-            List<String> ids = new ArrayList<>(selectedIds);
+            Set<String> ids = new HashSet<>(selectedIds);
             if (ids.isEmpty()) return;
             String prompt = String.format(Locale.getDefault(),
                     str("spookd_instants_delete_selected_confirm"), ids.size());
             SelectionToolbar.confirmDelete(activity, prompt, () -> {
-                for (String id : ids) drop(id);
+                drop(ids);
                 selectionMode = false;
                 selectedIds.clear();
                 rebuildContent();
