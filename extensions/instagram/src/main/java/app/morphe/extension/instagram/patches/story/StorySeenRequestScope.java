@@ -18,7 +18,7 @@ import java.util.function.Predicate;
 public final class StorySeenRequestScope {
     static final long PERMIT_TTL_MILLIS = 30_000L;
     private static final int MAX_PENDING_PERMITS = 32;
-    private static final RequestRegistry REGISTRY = new RequestRegistry(
+    static final RequestRegistry REGISTRY = new RequestRegistry(
             () -> System.nanoTime() / 1_000_000L,
             PERMIT_TTL_MILLIS,
             MAX_PENDING_PERMITS,
@@ -29,18 +29,6 @@ public final class StorySeenRequestScope {
     );
 
     private StorySeenRequestScope() {
-    }
-
-    public static boolean register(Object request, StorySeenKey storyKey, Listener listener) {
-        return REGISTRY.register(request, storyKey, listener);
-    }
-
-    public static void unregister(Object request) {
-        REGISTRY.unregister(request);
-    }
-
-    static void observe(Object request, Set<StorySeenKey> storyKeys) {
-        REGISTRY.observe(request, storyKeys);
     }
 
     public static void onStorySeenRequest(boolean blocked) {
@@ -59,24 +47,8 @@ public final class StorySeenRequestScope {
         REGISTRY.complete(request, StorySeenBridge::requestSucceeded);
     }
 
-    public static boolean isPending(StorySeenKey storyKey) {
-        return REGISTRY.isPending(storyKey);
-    }
-
     public static boolean isActive() {
         return REGISTRY.isActive();
-    }
-
-    static boolean hasCapacity() {
-        return REGISTRY.hasCapacity();
-    }
-
-    static boolean holds(Listener listener) {
-        return REGISTRY.holds(listener);
-    }
-
-    static void expire() {
-        REGISTRY.expire();
     }
 
     public interface Listener {

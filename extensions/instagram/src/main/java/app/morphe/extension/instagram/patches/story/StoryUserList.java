@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.entity.MediaData;
@@ -97,6 +98,15 @@ public final class StoryUserList {
         if (media == null || !(session instanceof UserSession)) return null;
         UserData owner = new MediaData(media, (UserSession) session).getUserData();
         return owner == null ? null : userId(owner.getUserId());
+    }
+
+    /** The {user id, username} of a story media's owner; null when unknown or the viewer, who is never listed. */
+    static String[] listableOwner(UserSession session, Object media) throws Exception {
+        UserData owner = new MediaData(media, session).getUserData();
+        String userId = owner.getUserId();
+        String username = owner.getUsername();
+        if (userId == null || username == null || userId.equals(session.getUserId())) return null;
+        return new String[]{userId, username};
     }
 
     /** Called just before Instagram's session manager returns the session it made current. */
@@ -192,6 +202,32 @@ public final class StoryUserList {
      * user id of a newly listed person. {@code reopen} runs when the dialog closes.
      */
     public void addByLink(Context context, Consumer<String> onAdded, Runnable reopen) {
+        String copied = CopiedLink.copiedUrl(context);
+        AlertDialog dialog = personDialog(context, "spookd_add_by_link", "spookd_add_by_link_hint",
+                profileUsername(copied) != null ? copied : null, text -> {
+                    String username = profileUsername(text);
+                    String userId = username == null ? null : cachedUserId(username);
+                    if (userId == null) {
+                        Utils.showToastShort(str(username == null
+                                ? "spookd_add_by_link_invalid" : "spookd_add_by_link_not_loaded"));
+                        return false;
+                    }
+                    boolean added = add(userId, username);
+                    if (added && onAdded != null) onAdded.accept(userId);
+                    Utils.showToastShort(str(added ? "spookd_add_by_link_added" : "spookd_add_by_link_already_added",
+                            username));
+                    return true;
+                });
+        dialog.setOnDismissListener(d -> reopen.run());
+        dialog.show();
+    }
+
+    /**
+     * A dialog with one text field, not shown yet. Add passes the text to {@code add}, and the dialog stays open
+     * while that returns false.
+     */
+    public static AlertDialog personDialog(Context context, String titleKey, String hintKey, String text,
+                                           Predicate<CharSequence> add) {
         Context dialogContext = InstagramPreferenceStyle.dialogContext(context);
         int padding = InstagramPreferenceStyle.dp(context, 20);
         FrameLayout form = new FrameLayout(dialogContext);
@@ -199,34 +235,25 @@ public final class StoryUserList {
         EditText input = new EditText(dialogContext);
         input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint(str("spookd_add_by_link_hint"));
-        String copied = CopiedLink.copiedUrl(context);
-        if (profileUsername(copied) != null) input.setText(copied);
+        input.setHint(str(hintKey));
+        if (text != null) input.setText(text);
         form.addView(input);
 
         AlertDialog dialog = new AlertDialog.Builder(dialogContext)
-                .setTitle(str("spookd_add_by_link"))
+                .setTitle(str(titleKey))
                 .setView(form)
                 .setNegativeButton(str("spookd_cancel"), null)
                 .setPositiveButton(str("spookd_add_by_link_add"), null)
-                .setOnDismissListener(d -> reopen.run())
                 .create();
         // Set after show so an entry that cannot be added keeps the dialog open.
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            String username = profileUsername(input.getText());
-            String userId = username == null ? null : cachedUserId(username);
-            if (userId == null) {
-                Utils.showToastShort(str(username == null
-                        ? "spookd_add_by_link_invalid" : "spookd_add_by_link_not_loaded"));
-                return;
+            try {
+                if (add.test(input.getText())) dialog.dismiss();
+            } catch (Throwable t) {
+                Logger.printException(() -> "Adding a person failed", t);
             }
-            boolean added = add(userId, username);
-            if (added && onAdded != null) onAdded.accept(userId);
-            Utils.showToastShort(str(added ? "spookd_add_by_link_added" : "spookd_add_by_link_already_added",
-                    username));
-            dialog.dismiss();
         }));
-        dialog.show();
+        return dialog;
     }
 
     /** The lowercased username of an Instagram profile link or @username; null for anything else. */

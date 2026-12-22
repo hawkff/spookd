@@ -104,28 +104,19 @@ final class StorySeenButtonView {
         return null;
     }
 
+    /** True when the story can still be marked. */
     static boolean showState(ImageView button, StorySeenBridge.SeenState seenState) {
-        Presentation presentation = presentationFor(seenState);
-        button.setEnabled(presentation.enabled);
-        button.setAlpha(presentation.alpha);
-        button.setContentDescription(str(presentation.contentDescriptionName));
+        boolean marked = seenState == StorySeenBridge.SeenState.MARKED;
+        boolean pending = seenState == StorySeenBridge.SeenState.PENDING;
+        button.setEnabled(!marked && !pending);
+        button.setAlpha(marked ? 0.50f : 1.0f);
+        button.setContentDescription(str(marked ? "spookd_story_seen_sent"
+                : pending ? "spookd_story_seen_pending" : "spookd_mark_story_seen"));
         if (button.getDrawable() == null) {
             InstagramUi.setThemedIcon(button, InstagramUi.DRAWABLE_EYE_ICON);
         }
         button.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_ATOP);
-        return presentation.enabled;
-    }
-
-    private static Presentation presentationFor(StorySeenBridge.SeenState seenState) {
-        switch (seenState) {
-            case MARKED:
-                return new Presentation(false, 0.50f, "spookd_story_seen_sent");
-            case PENDING:
-                return new Presentation(false, 1.0f, "spookd_story_seen_pending");
-            case UNMARKED:
-            default:
-                return new Presentation(true, 1.0f, "spookd_mark_story_seen");
-        }
+        return !marked && !pending;
     }
 
     private static ImageView createButton(ViewGroup parent, View anchor) {
@@ -181,18 +172,6 @@ final class StorySeenButtonView {
                 return new ViewGroup.MarginLayoutParams((ViewGroup.MarginLayoutParams) source);
             }
             return new ViewGroup.LayoutParams(source);
-        }
-    }
-
-    private static final class Presentation {
-        private final boolean enabled;
-        private final float alpha;
-        private final String contentDescriptionName;
-
-        private Presentation(boolean enabled, float alpha, String contentDescriptionName) {
-            this.enabled = enabled;
-            this.alpha = alpha;
-            this.contentDescriptionName = contentDescriptionName;
         }
     }
 
