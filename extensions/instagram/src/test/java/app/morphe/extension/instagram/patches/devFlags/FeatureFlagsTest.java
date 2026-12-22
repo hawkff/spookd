@@ -655,7 +655,7 @@ public class FeatureFlagsTest {
         SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
         for (String type : new String[]{"double", "string"}) {
             String code = type.equals("double") ? "64571::4" : "90917::0";
-            Flag flag = new Flag(new JSONObject().put("type", type).put("code", code).put("name", type));
+            Flag flag = new Flag(new JSONObject().put("type", type).put("code", code).put("name", type), null);
             EditTextPreference preference = (EditTextPreference) RecommendedFlagPreference.create(host, flag, false);
             screen.addPreference(preference);
             String[] inputs = type.equals("double") ? new String[]{"0.0001"} : new String[]{"default", "42", "A\nB", ""};
