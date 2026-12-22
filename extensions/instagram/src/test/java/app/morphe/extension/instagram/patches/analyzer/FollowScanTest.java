@@ -72,7 +72,6 @@ public final class FollowScanTest {
 
     @After
     public void tearDown() {
-        SpookdFollowDb.beforeCommitDecision = null;
         db.close();
     }
 
@@ -175,12 +174,11 @@ public final class FollowScanTest {
         assertNull(scan.start(ACCOUNT, 12_000, 1_000, first));
         assertTrue(script.entered.await(10, TimeUnit.SECONDS));
         assertEquals(FollowScan.Refusal.ALREADY_RUNNING, scan.start("2002", 1, 1, null));
-        scan.stop();
+        script.add(page(null, "2"));
         gate.countDown();
         assertTrue(first.done.await(10, TimeUnit.SECONDS));
         awaitIdle();
-        assertEquals(State.STOPPED, first.end);
-        assertEquals(0, count("SELECT COUNT(*) FROM follow_scans"));
+        assertEquals(State.FINISHED, first.end);
         assertEquals(0, scan.nextAllowedStart("2002"));
 
         clock[0] = NOW + 59 * 60_000L;
@@ -227,19 +225,19 @@ public final class FollowScanTest {
     }
 
     @Test
-    public void stopWakesAPausedScan() throws Exception {
+    public void scanStartedInTheBackgroundWaitsBeforeItsFirstRequest() throws Exception {
+        script.add(page(null, "1"), page(null, "2"));
         foreground.onPaused();
         Recorder recorder = new Recorder();
         recorder.resumeOnPause = false;
 
         assertNull(scan.start(ACCOUNT, 1, 1, recorder));
         assertTrue(recorder.paused.await(10, TimeUnit.SECONDS));
-        scan.stop();
+        assertTrue(script.requests.isEmpty());
+        foreground.onResumed();
 
         assertTrue(recorder.done.await(10, TimeUnit.SECONDS));
-        assertEquals(State.STOPPED, recorder.end);
-        assertTrue(script.requests.isEmpty());
-        assertEquals(0, count("SELECT COUNT(*) FROM follow_scans"));
+        assertEquals(State.FINISHED, recorder.end);
     }
 
     @Test
@@ -259,50 +257,9 @@ public final class FollowScanTest {
     }
 
     @Test
-    public void stopDuringCommitRollsBackAndReportsStopped() throws Exception {
-        script.add(page(null, "1"), page(null, "2"));
-        CountDownLatch inCommit = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        SpookdFollowDb.beforeCommitDecision = () -> {
-            inCommit.countDown();
-            // Waits through the stop's interrupt, as a database write would.
-            while (true) {
-                try {
-                    release.await(10, TimeUnit.SECONDS);
-                    return;
-                } catch (InterruptedException ignored) {
-                }
-            }
-        };
-        Recorder recorder = new Recorder();
-
-        assertNull(scan.start(ACCOUNT, 1, 1, recorder));
-        assertTrue(inCommit.await(10, TimeUnit.SECONDS));
-        scan.stop();
-        release.countDown();
-
-        assertTrue(recorder.done.await(10, TimeUnit.SECONDS));
-        assertEquals(State.STOPPED, recorder.end);
-        assertEquals(0, count("SELECT COUNT(*) FROM follow_scans"));
-        assertEquals(0, count("SELECT COUNT(*) FROM follow_scan_members"));
-        assertEquals(0, count("SELECT COUNT(*) FROM follow_users"));
-        assertEquals(0, count("SELECT COUNT(*) FROM follow_changes"));
-    }
-
-    @Test
-    public void stopStillWakesAPausedScanAfterAFetchError() throws Exception {
+    public void fetchErrorFailsTheScan() throws Exception {
         script.failNext = new AssertionError("fetch");
         assertEquals(State.FAILED, run(1, 1).end);
-
-        foreground.onPaused();
-        Recorder recorder = new Recorder();
-        recorder.resumeOnPause = false;
-        assertNull(scan.start("2002", 1, 1, recorder));
-        assertTrue(recorder.paused.await(10, TimeUnit.SECONDS));
-        scan.stop();
-
-        assertTrue(recorder.done.await(10, TimeUnit.SECONDS));
-        assertEquals(State.STOPPED, recorder.end);
     }
 
     @Test
@@ -408,7 +365,7 @@ public final class FollowScanTest {
                 paused.countDown();
                 if (resumeOnPause) foreground.onResumed();
             }
-            if (state == State.FINISHED || state == State.FAILED || state == State.STOPPED) {
+            if (state == State.FINISHED || state == State.FAILED) {
                 end = state;
                 done.countDown();
             }

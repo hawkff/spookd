@@ -83,7 +83,7 @@ public final class SpookdFollowDbResultsTest {
 
     private void commit(String account, long at, List<FollowUser> followers,
                         List<FollowUser> following) {
-        db.commitScan(account, at, followers, following, () -> true);
+        db.commitScan(account, at, followers, following);
     }
 
     private static FollowUser user(String id, String username) {

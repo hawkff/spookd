@@ -5,7 +5,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
-import android.os.Bundle;
 import android.preference.Preference;
 import android.text.format.DateUtils;
 import android.view.View;
@@ -14,8 +13,9 @@ import java.lang.ref.WeakReference;
 
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.preference.widgets.ListPref;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Utils;
 
 /**
@@ -66,18 +66,12 @@ public final class AutoRefresh {
         try {
             Context app = context == null ? null : context.getApplicationContext();
             if (!(app instanceof Application)) return;
-            ((Application) app).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            ((Application) app).registerActivityLifecycleCallbacks(new ActivityCallbacks() {
                 @Override public void onActivityResumed(Activity activity) { onResumed(activity); }
                 @Override public void onActivityPaused(Activity activity) { onPaused(); }
-                @Override public void onActivityCreated(Activity a, Bundle b) { }
-                @Override public void onActivityStarted(Activity a) { }
-                @Override public void onActivityStopped(Activity a) { }
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
-                @Override public void onActivityDestroyed(Activity a) { }
             });
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "AutoRefresh: install failed: " + error);
+            SafeHook.logFailureType("AutoRefresh: install failed", e);
         }
     }
 
@@ -123,8 +117,7 @@ public final class AutoRefresh {
             }
             readAndStart(activity.getApplicationContext(), accountId, scheduled);
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "AutoRefresh: check failed: " + error);
+            SafeHook.logFailureType("AutoRefresh: check failed", e);
         }
     }
 
@@ -138,8 +131,7 @@ public final class AutoRefresh {
                 long finishedAt = last == null ? 0 : last.finishedAt;
                 Utils.runOnMainThread(() -> startIfStillDue(accountId, finishedAt, dataGeneration, foreground));
             } catch (Exception e) {
-                String error = e.getClass().getSimpleName();
-                Logger.printException(() -> "AutoRefresh: last scan read failed: " + error);
+                SafeHook.logFailureType("AutoRefresh: last scan read failed", e);
             }
         });
     }
@@ -241,8 +233,7 @@ public final class AutoRefresh {
                         notifyChanged();
                     });
                 } catch (Exception e) {
-                    String error = e.getClass().getSimpleName();
-                    Logger.printException(() -> "AutoRefresh: row read failed: " + error);
+                    SafeHook.logFailureType("AutoRefresh: row read failed", e);
                 }
             });
         }

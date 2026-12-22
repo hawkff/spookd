@@ -1,7 +1,6 @@
 package app.morphe.extension.instagram.patches.analyzer;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -159,30 +158,9 @@ public final class SpookdFollowDbTest {
         assertEquals(Arrays.asList("3", "5"), ids(db.notFollowingBack(B)));
     }
 
-    @Test
-    public void deleteAllRemovesTheFile() {
-        twoScans(A);
-        db.close();
-
-        assertTrue(SpookdFollowDb.deleteAll(context));
-        assertFalse(context.getDatabasePath(SpookdFollowDb.DB_NAME).exists());
-    }
-
-    @Test
-    public void refusedCommitRollsBackEverything() {
-        commit(A, 1000, users("1"), users("2"));
-
-        assertEquals(-1, db.commitScan(A, 2000, users("3"), users("4"), () -> false));
-
-        assertEquals(1, count("SELECT COUNT(*) FROM follow_scans"));
-        assertEquals(2, count("SELECT COUNT(*) FROM follow_scan_members"));
-        assertEquals(2, count("SELECT COUNT(*) FROM follow_users"));
-        assertTrue(db.history(A).isEmpty());
-    }
-
-    private long commit(String account, long at, List<FollowUser> followers,
+    private void commit(String account, long at, List<FollowUser> followers,
                         List<FollowUser> following) {
-        return db.commitScan(account, at, followers, following, () -> true);
+        db.commitScan(account, at, followers, following);
     }
 
     private void twoScans(String account) {
