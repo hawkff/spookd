@@ -52,6 +52,7 @@ import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.Dim;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 
 /** Hides the inbox and chats behind a cover until the device's biometric or screen lock confirms it is you. */
 public final class InboxLock {

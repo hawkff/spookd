@@ -41,7 +41,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
-import app.morphe.extension.instagram.patches.dm.ActivityCallbacks;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.shared.Logger;

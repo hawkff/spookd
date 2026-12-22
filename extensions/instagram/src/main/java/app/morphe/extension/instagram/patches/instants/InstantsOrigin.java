@@ -8,7 +8,7 @@ package app.morphe.extension.instagram.patches.instants;
 
 import android.app.Activity;
 
-import app.morphe.extension.instagram.patches.dm.ActivityCallbacks;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.shared.Utils;
 
 /**

@@ -41,6 +41,7 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import com.instagram.common.session.UserSession;
 import com.instagram.model.direct.DirectThreadKey;
 

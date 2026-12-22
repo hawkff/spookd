@@ -4,7 +4,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.app.Application;
-import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -19,6 +18,7 @@ import app.morphe.extension.instagram.settings.preference.widgets.InstagramPrefe
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 
 /** A screen of saved media built in code inside the app's modal activity, behind the screen lock. Main thread. */
 abstract class GalleryScreen {
@@ -126,11 +126,7 @@ abstract class GalleryScreen {
     /** Leaving the app or the screen ends it, so nothing shown outlives a stop; a rotation keeps it. */
     final void watchLifecycle() {
         Application app = activity.getApplication();
-        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityCreated(Activity a, Bundle b) {}
-            @Override public void onActivityStarted(Activity a) {}
-            @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-
+        app.registerActivityLifecycleCallbacks(new ActivityCallbacks() {
             @Override
             public void onActivityResumed(Activity a) {
                 if (a == activity) onResumed();

@@ -10,7 +10,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -57,6 +56,7 @@ import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.instagram.settings.preference.widgets.SwitchPref;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 
 public final class SettingsActivity {
 
@@ -84,9 +84,7 @@ public final class SettingsActivity {
         controller.setup(savedInstanceState);
 
         if (activity != null && activity.getApplication() != null) {
-            activity.getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-                @Override public void onActivityCreated(Activity a, Bundle b) {}
-                @Override public void onActivityStarted(Activity a) {}
+            activity.getApplication().registerActivityLifecycleCallbacks(new ActivityCallbacks() {
                 @Override
                 public void onActivityResumed(Activity a) {
                     if (a == activity) {
@@ -99,7 +97,6 @@ public final class SettingsActivity {
                         controller.onPause();
                     }
                 }
-                @Override public void onActivityStopped(Activity a) {}
                 @Override
                 public void onActivitySaveInstanceState(Activity a, Bundle b) {
                     if (a == activity) {

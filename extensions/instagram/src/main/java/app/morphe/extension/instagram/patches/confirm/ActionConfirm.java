@@ -33,7 +33,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import app.morphe.extension.instagram.patches.HomeLongPress;
-import app.morphe.extension.instagram.patches.dm.ActivityCallbacks;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.patches.dm.voice.VoiceUpload;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;

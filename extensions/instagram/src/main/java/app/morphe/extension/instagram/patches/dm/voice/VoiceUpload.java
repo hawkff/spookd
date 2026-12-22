@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.UUID;
 
 import app.morphe.extension.instagram.patches.confirm.ActionConfirm;
-import app.morphe.extension.instagram.patches.dm.ActivityCallbacks;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;

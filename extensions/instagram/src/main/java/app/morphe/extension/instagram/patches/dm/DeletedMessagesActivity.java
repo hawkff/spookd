@@ -74,6 +74,7 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.shared.ui.SelectionCheck;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 
 public final class DeletedMessagesActivity {
 

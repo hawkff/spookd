@@ -55,7 +55,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.instagram.patches.dm.ActivityCallbacks;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.patches.dm.AvatarLoader;
 import app.morphe.extension.instagram.patches.dm.SelectionToolbar;
 import app.morphe.extension.instagram.ui.InstagramUi;

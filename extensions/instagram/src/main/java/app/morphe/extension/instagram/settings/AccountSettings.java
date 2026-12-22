@@ -13,7 +13,6 @@ import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 
 import com.instagram.common.session.UserSession;
 
@@ -36,6 +35,7 @@ import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 
 /**
  * Keeps settings per account: the live file holds the current account's values, and each other
@@ -375,17 +375,11 @@ public final class AccountSettings {
 
     private static void registerRestartNotice(Context context) {
         if (callbacksRegistered || !(context instanceof Application)) return;
-        ((Application) context).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityCreated(Activity activity, Bundle savedInstanceState) {}
-            @Override public void onActivityStarted(Activity activity) {}
+        ((Application) context).registerActivityLifecycleCallbacks(new ActivityCallbacks() {
             @Override
             public void onActivityResumed(Activity activity) {
                 if (restartPending) showRestartNotice(activity);
             }
-            @Override public void onActivityPaused(Activity activity) {}
-            @Override public void onActivityStopped(Activity activity) {}
-            @Override public void onActivitySaveInstanceState(Activity activity, Bundle outState) {}
-            @Override public void onActivityDestroyed(Activity activity) {}
         });
         callbacksRegistered = true;
     }
