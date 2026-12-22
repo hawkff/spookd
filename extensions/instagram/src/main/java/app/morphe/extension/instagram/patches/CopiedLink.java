@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import app.morphe.extension.instagram.settings.SafeStartup;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 
 /** Opens a copied Instagram link or @username inside this app from a Search tab long-press. */
 @SuppressWarnings("unused")
@@ -53,7 +53,7 @@ public final class CopiedLink {
             ClipboardManager clipboard = context.getSystemService(ClipboardManager.class);
             return fromClip(clipboard == null ? null : clipboard.getPrimaryClip());
         } catch (Throwable t) {
-            logFailure("Reading the copied link failed", t);
+            SafeHook.logFailure("Reading the copied link failed", t);
             return null;
         }
     }
@@ -66,16 +66,8 @@ public final class CopiedLink {
             context.startActivity(intent);
             return true;
         } catch (Throwable t) {
-            logFailure("Opening the copied link failed", t);
+            SafeHook.logFailure("Opening the copied link failed", t);
             return false;
-        }
-    }
-
-    private static void logFailure(String message, Throwable t) {
-        try {
-            Logger.printException(() -> message, t);
-        } catch (Throwable ignored) {
-            // Logging must never throw into Instagram's long-click handling.
         }
     }
 

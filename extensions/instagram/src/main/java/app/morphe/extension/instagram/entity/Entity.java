@@ -58,7 +58,7 @@ public class Entity {
         return resolveField(cls, fieldName).get(clsObj);
     }
 
-    private static Field resolveField(Class<?> cls, String fieldName) throws NoSuchFieldException {
+    static Field resolveField(Class<?> cls, String fieldName) throws NoSuchFieldException {
         ConcurrentHashMap<String, Field> classCache = FIELD_CACHE.computeIfAbsent(cls, c -> new ConcurrentHashMap<>());
         Field cached = classCache.get(fieldName);
         if (cached != null) return cached;
@@ -83,19 +83,10 @@ public class Entity {
     }
 
     public Object getMethod(Object clsObj, String methodName, Class<?>[] paramTypes, Object... params) throws Exception {
-        Class<?> clazz;
-        Object receiver;
-        if (clsObj instanceof Class<?>) {
-            // clsObj is already the class to call a static method on - there's no instance to invoke on.
-            clazz = (Class<?>) clsObj;
-            receiver = null;
-        } else {
-            clazz = clsObj.getClass();
-            receiver = clsObj;
-        }
-
+        // A class instead of an object calls a static method, which ignores its receiver.
+        Class<?> clazz = clsObj instanceof Class<?> ? (Class<?>) clsObj : clsObj.getClass();
         Method method = resolveMethod(clazz, methodName, paramTypes);
-        return method.invoke(receiver, params);
+        return method.invoke(clsObj, params);
     }
 
     private static Method resolveMethod(Class<?> cls, String methodName, Class<?>[] paramTypes) throws NoSuchMethodException {
@@ -121,13 +112,7 @@ public class Entity {
     }
 
     public Object getMethod(Object clsObj, String methodName, Object... params) throws Exception {
-        Class<?> clazz;
-        if (clsObj instanceof Class<?>) {
-            clazz = (Class<?>) clsObj;
-        } else {
-            clazz = clsObj.getClass();
-        }
-
+        Class<?> clazz = clsObj instanceof Class<?> ? (Class<?>) clsObj : clsObj.getClass();
         if (params == null || params.length == 0) {
             return resolveMethod(clazz, methodName, NO_PARAM_TYPES).invoke(clsObj);
         } else {

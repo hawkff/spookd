@@ -9,7 +9,7 @@ package app.morphe.extension.instagram.patches.pip;
 import android.os.Build;
 
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 
 /** Turns on Instagram's own picture-in-picture for full-screen Reels and feed videos. */
 public final class VideoPip {
@@ -28,12 +28,8 @@ public final class VideoPip {
      * decides whether to show Instagram's own PiP row, which is left to Instagram.
      */
     public static boolean forceOn(boolean fromMenu) {
-        try {
-            return forced(fromMenu, switchOn(), Build.VERSION.SDK_INT);
-        } catch (Throwable t) {
-            Logger.printException(() -> "Failed to read the picture-in-picture switch", t);
-            return false;
-        }
+        return SafeHook.decide("Failed to read the picture-in-picture switch", false,
+                () -> forced(fromMenu, switchOn(), Build.VERSION.SDK_INT));
     }
 
     static boolean forced(boolean fromMenu, boolean on, int sdk) {

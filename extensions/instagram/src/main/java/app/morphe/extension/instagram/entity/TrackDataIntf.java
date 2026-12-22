@@ -37,8 +37,7 @@ public class TrackDataIntf extends Entity implements AudioMediaInterface {
     }
 
     private Object getValue(String key) throws Exception {
-        Map mappings = getMappings();
-        return mappings.getOrDefault(key, null);
+        return getMappings().get(key);
     }
 
     @Override

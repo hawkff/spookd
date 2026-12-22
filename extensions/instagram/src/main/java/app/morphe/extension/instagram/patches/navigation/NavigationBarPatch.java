@@ -17,6 +17,7 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Utils;
 
@@ -309,7 +310,7 @@ public final class NavigationBarPatch {
             List<Object> currentTabs,
             List<Object> allCandidates
     ) {
-        List<Object> fallback = mutableCopy(currentTabs);
+        List<Object> fallback = currentTabs == null ? new ArrayList<>() : new ArrayList<>(currentTabs);
         try {
             List<Candidate> current = classify(currentTabs);
             if (current.size() > MAX_NATIVE_TABS) {
@@ -384,8 +385,7 @@ public final class NavigationBarPatch {
             Config config = applyFocusLock(SafeStartup.featuresOff() ? defaultConfig() : loadConfig());
             if (config.startup() instanceof HomeFeed) return;
             List<Candidate> candidates = classify(allCandidates);
-            Tab[] choices = startupChoices(config);
-            for (Tab tab : choices) {
+            for (Tab tab : startupChoices(config)) {
                 Candidate candidate = find(candidates, tab, new IdentityHashMap<>());
                 if (candidate != null && candidate.value instanceof Enum<?>) {
                     intent.putExtra(STARTUP_TAB_EXTRA, ((Enum<?>) candidate.value).name());
@@ -399,7 +399,7 @@ public final class NavigationBarPatch {
 
     public static void registerStartupFeed() {
         Application app = (Application) Utils.getContext().getApplicationContext();
-        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+        app.registerActivityLifecycleCallbacks(new ActivityCallbacks() {
             @Override public void onActivityCreated(Activity activity, Bundle state) {
                 if (!"com.instagram.mainactivity.InstagramMainActivity".equals(activity.getClass().getName())) return;
                 Intent intent = activity.getIntent();
@@ -412,13 +412,6 @@ public final class NavigationBarPatch {
                     }
                 }
             }
-
-            @Override public void onActivityStarted(Activity activity) {}
-            @Override public void onActivityResumed(Activity activity) {}
-            @Override public void onActivityPaused(Activity activity) {}
-            @Override public void onActivityStopped(Activity activity) {}
-            @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
-            @Override public void onActivityDestroyed(Activity activity) {}
         });
     }
 
@@ -516,14 +509,14 @@ public final class NavigationBarPatch {
         return value.toString();
     }
 
-    private static Tab[] startupChoices(Config config) {
+    private static List<Tab> startupChoices(Config config) {
         List<Tab> choices = new ArrayList<>();
         choices.add(config.startup().navigationTab());
         if (config.visible().contains(Tab.HOME) && !choices.contains(Tab.HOME)) choices.add(Tab.HOME);
         for (Tab tab : config.order()) {
             if (tab.canStart() && config.visible().contains(tab) && !choices.contains(tab)) choices.add(tab);
         }
-        return choices.toArray(new Tab[0]);
+        return choices;
     }
 
     private static List<Candidate> classify(List<Object> tabs) {
@@ -568,10 +561,6 @@ public final class NavigationBarPatch {
             }
         }
         notificationsVisibility = NotificationsVisibility.HIDDEN;
-    }
-
-    private static List<Object> mutableCopy(List<Object> tabs) {
-        return tabs == null ? new ArrayList<>() : new ArrayList<>(tabs);
     }
 
     private static final class Candidate {

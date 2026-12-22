@@ -7,6 +7,7 @@
 package app.morphe.extension.instagram.patches.navigation;
 
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 
 /**
@@ -23,12 +24,8 @@ public final class RefreshControl {
      * {@code reason} says what asked for the scroll.
      */
     public static boolean allowHomeScrollRefresh(boolean refresh, Object reason) {
-        try {
-            return refresh && !(isHomeTabTap(reason) && Pref.disableHomeTabRefresh());
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowHomeScrollRefresh failure", t);
-            return refresh;
-        }
+        return SafeHook.decide("allowHomeScrollRefresh failure", refresh,
+                () -> refresh && !(isHomeTabTap(reason) && Pref.disableHomeTabRefresh()));
     }
 
     /**
@@ -54,21 +51,13 @@ public final class RefreshControl {
 
     /** From the alarm, on the main thread, that reloads Home while the app is in the background. */
     public static boolean allowHomeBackgroundRefresh() {
-        try {
-            return !Pref.disableHomeBackgroundRefresh();
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowHomeBackgroundRefresh failure", t);
-            return true;
-        }
+        return SafeHook.decide("allowHomeBackgroundRefresh failure", true,
+                () -> !Pref.disableHomeBackgroundRefresh());
     }
 
     /** From the Reels tab tap, on the main thread; false still scrolls to the first Reel, without reloading. */
     public static boolean allowReelsTabRefresh(boolean refresh) {
-        try {
-            return refresh && !Pref.disableReelsTabRefresh();
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowReelsTabRefresh failure", t);
-            return refresh;
-        }
+        return SafeHook.decide("allowReelsTabRefresh failure", refresh,
+                () -> refresh && !Pref.disableReelsTabRefresh());
     }
 }

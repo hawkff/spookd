@@ -21,12 +21,11 @@ import app.morphe.extension.instagram.theme.MaterialYouState.Seeds;
 import app.morphe.extension.shared.Logger;
 
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -443,13 +442,11 @@ final class MaterialYouThemeAPI31 {
             return false;
         }
 
-        byte[] actual = new byte[expected.length];
-        try (DataInputStream input = new DataInputStream(new FileInputStream(file))) {
-            input.readFully(actual);
+        try {
+            return Arrays.equals(expected, Files.readAllBytes(file.toPath()));
         } catch (IOException exception) {
             return false;
         }
-        return Arrays.equals(expected, actual);
     }
 
     private static void rollbackResources(

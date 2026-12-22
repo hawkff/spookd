@@ -8,7 +8,6 @@ package app.morphe.extension.instagram.theme;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -20,10 +19,12 @@ import android.widget.RadioGroup;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.StringSetting;
 import app.morphe.extension.instagram.theme.MaterialYouState.Seeds;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
@@ -61,39 +62,15 @@ public final class MaterialYouTheme {
     private static int lastSplashThemeId = Integer.MIN_VALUE;
 
     private static final Application.ActivityLifecycleCallbacks ACTIVITY_CALLBACKS =
-            new Application.ActivityLifecycleCallbacks() {
+            new ActivityCallbacks() {
         @Override
         public void onActivityPreCreated(Activity activity, Bundle savedInstanceState) {
             applyToActivity(activity);
         }
 
         @Override
-        public void onActivityCreated(Activity activity, Bundle savedInstanceState) {
-        }
-
-        @Override
-        public void onActivityStarted(Activity activity) {
-        }
-
-        @Override
         public void onActivityResumed(Activity activity) {
-            boolean stale = ACTIVITY_GENERATIONS.claimStale(activity);
-            if (stale) {
-                activity.recreate();
-                return;
-            }
-        }
-
-        @Override
-        public void onActivityPaused(Activity activity) {
-        }
-
-        @Override
-        public void onActivityStopped(Activity activity) {
-        }
-
-        @Override
-        public void onActivitySaveInstanceState(Activity activity, Bundle outState) {
+            if (ACTIVITY_GENERATIONS.claimStale(activity)) activity.recreate();
         }
 
         @Override
@@ -154,29 +131,12 @@ public final class MaterialYouTheme {
                 instagramDark
         );
         boolean resourcesChanged = previousEffectiveMode != requestedEffectiveMode;
-        if (!MaterialYouThemeAPI31.setResourcesMode(
-                activity,
-                requestedEffectiveMode,
-                instagramDark
-        )) {
+        boolean applied = MaterialYouThemeAPI31.setResourcesMode(activity, requestedEffectiveMode, instagramDark);
+        if (!applied || (requestedMode != persistedMode && !persistMode(requestedMode))) {
             if (resourcesChanged) {
-                MaterialYouThemeAPI31.setResourcesMode(
-                        activity,
-                        previousEffectiveMode,
-                        instagramDark
-                );
+                MaterialYouThemeAPI31.setResourcesMode(activity, previousEffectiveMode, instagramDark);
             }
-            return;
-        }
-        if (requestedMode != persistedMode && !persistMode(requestedMode)) {
-            if (resourcesChanged) {
-                MaterialYouThemeAPI31.setResourcesMode(
-                        activity,
-                        previousEffectiveMode,
-                        instagramDark
-                );
-            }
-            persistMode(persistedMode);
+            if (applied) persistMode(persistedMode);
             return;
         }
         applyComposePrismMode(activity, requestedEffectiveMode, instagramDark);
@@ -266,7 +226,8 @@ public final class MaterialYouTheme {
         try {
             Context context = splashView.getContext();
             boolean instagramDark = resolveSplashDark(context);
-            ThemeMode effectiveMode = resolveSplashMode(instagramDark);
+            ThemeMode effectiveMode = MaterialYouState.modeForEffectiveTheme(
+                    availableRequestedModeOrFallback(currentMode(), instagramDark), instagramDark);
             // The system draws the starting window without the seeded colors; recoloring it on exit would flash.
             if (MaterialYouState.hasMaterialYou(effectiveMode) && !MaterialYouState.hasAmoled(effectiveMode)
                     && MaterialYouState.parseSeedColor((instagramDark ? ColorTarget.DARK : ColorTarget.LIGHT)
@@ -281,16 +242,8 @@ public final class MaterialYouTheme {
         }
     }
 
-    private static ThemeMode resolveSplashMode(boolean instagramDark) {
-        ThemeMode requestedMode = availableRequestedModeOrFallback(
-                currentMode(),
-                instagramDark
-        );
-        return MaterialYouState.modeForEffectiveTheme(requestedMode, instagramDark);
-    }
-
     private static boolean resolveSplashDark(Context context) {
-        Activity activity = getActivity(context);
+        Activity activity = HomeLongPress.findActivity(context);
         if (activity != null) {
             return resolveInstagramDark(activity);
         }
@@ -302,6 +255,16 @@ public final class MaterialYouTheme {
         );
     }
 
+    private static Integer secondaryBackground(Context context) {
+        int id = ResourceUtils.getIdentifier(context, ResourceType.COLOR, "igds_secondary_background");
+        if (id == 0) return null;
+        try {
+            return context.getColor(id);
+        } catch (Resources.NotFoundException ignored) {
+            return null;
+        }
+    }
+
     private static int resolveSplashBackgroundColor(
             Context context,
             ThemeMode effectiveMode,
@@ -311,17 +274,8 @@ public final class MaterialYouTheme {
             return 0xff000000;
         }
         if (MaterialYouState.hasMaterialYou(effectiveMode)) {
-            int backgroundResourceId = ResourceUtils.getIdentifier(
-                    context,
-                    ResourceType.COLOR,
-                    "igds_secondary_background"
-            );
-            if (backgroundResourceId != 0) {
-                try {
-                    return context.getColor(backgroundResourceId);
-                } catch (Resources.NotFoundException ignored) {
-                }
-            }
+            Integer background = secondaryBackground(context);
+            if (background != null) return background;
             if (!instagramDark && whiteBackground(context)) {
                 return 0xffffffff;
             }
@@ -345,12 +299,8 @@ public final class MaterialYouTheme {
     }
 
     public static int resolveSystemUiModeCache(int cachedNightMask) {
-        int liveSystemNightMask = getSystemUiMode();
         return MaterialYouState.resolveCachedSystemNightMask(
-                Build.VERSION.SDK_INT,
-                cachedNightMask,
-                liveSystemNightMask
-        );
+                Build.VERSION.SDK_INT, cachedNightMask, getSystemUiMode());
     }
 
     public static boolean isMaterialYouAvailable() {
@@ -362,10 +312,8 @@ public final class MaterialYouTheme {
     }
 
     public static boolean canEnableAmoled(Context context) {
-        Activity activity = getActivity(context);
-        boolean available = isAmoledAvailable();
-        boolean instagramDark = resolveInstagramDark(activity);
-        return available && instagramDark;
+        boolean instagramDark = resolveInstagramDark(HomeLongPress.findActivity(context));
+        return isAmoledAvailable() && instagramDark;
     }
 
     public static boolean isMaterialYouEnabled() {
@@ -416,12 +364,7 @@ public final class MaterialYouTheme {
                 || SafeStartup.featuresOff()) {
             return listener;
         }
-        return new LegacyNativeThemeController(
-                listener,
-                MaterialYouState.unpackLegacyRadioId(packedIds, 0),
-                MaterialYouState.unpackLegacyRadioId(packedIds, 1),
-                MaterialYouState.unpackLegacyRadioId(packedIds, 2)
-        );
+        return new LegacyNativeThemeController(listener, packedIds);
     }
 
     public static String getLegacySelectedRadioId(String nativeId, int packedIds) {
@@ -445,12 +388,7 @@ public final class MaterialYouTheme {
             if (Build.VERSION.SDK_INT >= 31
                     && activity != null
                     && Looper.myLooper() == Looper.getMainLooper()) {
-                requestNativeThemeChange(
-                        activity,
-                        currentModeForRequest(),
-                        observedNativeMode,
-                        null
-                );
+                applyMode(activity, currentMode(), observedNativeMode, null);
             } else {
                 persistInstagramThemeMode(observedNativeMode);
             }
@@ -459,11 +397,14 @@ public final class MaterialYouTheme {
     }
 
     public static boolean requestMaterialYouChange(Context context, boolean enabled) {
-        return requestMaterialYouChange(getActivity(context), enabled);
+        return applyMode(HomeLongPress.findActivity(context),
+                MaterialYouState.modeForMaterialYouToggle(enabled, currentMode()), null, null);
     }
 
     public static boolean requestAmoledChange(Context context, boolean enabled) {
-        return requestAmoledChange(getActivity(context), enabled);
+        if (enabled && !canEnableAmoled(context)) return false;
+        return applyMode(HomeLongPress.findActivity(context),
+                MaterialYouState.modeForAmoledToggle(enabled, currentMode()), null, null);
     }
 
     /**
@@ -581,7 +522,7 @@ public final class MaterialYouTheme {
     }
 
     public static String activeSeedColor(Context context) {
-        ColorTarget target = resolveInstagramDark(getActivity(context)) ? ColorTarget.DARK : ColorTarget.LIGHT;
+        ColorTarget target = resolveInstagramDark(HomeLongPress.findActivity(context)) ? ColorTarget.DARK : ColorTarget.LIGHT;
         return target.resolve(colorPreferences(context).getAll());
     }
 
@@ -617,7 +558,7 @@ public final class MaterialYouTheme {
     }
 
     private static boolean editColors(Context context, Map<String, Object> changes) {
-        Activity activity = getActivity(context);
+        Activity activity = HomeLongPress.findActivity(context);
         if (Build.VERSION.SDK_INT < 31 || activity == null || Looper.myLooper() != Looper.getMainLooper()) {
             return false;
         }
@@ -651,73 +592,18 @@ public final class MaterialYouTheme {
         return true;
     }
 
-    private static boolean requestAmoledChange(Activity activity, boolean enabled) {
-        if (enabled && !canEnableAmoled(activity)) {
-            return false;
-        }
-        return requestNativeThemeChange(
-                activity,
-                MaterialYouState.modeForAmoledToggle(
-                        enabled,
-                        currentModeForRequest()
-                ),
-                null,
-                null
-        );
-    }
-
-    private static boolean isActivityDark(Activity activity) {
-        return activity != null && MaterialYouState.isActivityUiModeDark(
-                activity.getResources().getConfiguration().uiMode
-        );
-    }
-
     private static boolean resolveInstagramDark(Activity activity) {
-        boolean activityDark = isActivityDark(activity);
+        boolean activityDark = activity != null
+                && MaterialYouState.isActivityUiModeDark(activity.getResources().getConfiguration().uiMode);
         boolean spookdSettingsActivity = activity == null
                 || activity.getClass().getName().startsWith(SPOOKD_SETTINGS_ACTIVITY_PACKAGE);
         observedInstagramDark = MaterialYouState.updateObservedInstagramDark(
-                observedInstagramDark,
-                spookdSettingsActivity,
-                activityDark
-        );
+                observedInstagramDark, spookdSettingsActivity, activityDark);
         return MaterialYouState.resolveInstagramDark(
                 observedInstagramDark,
                 currentInstagramThemeMode(),
                 isInstagramThemeModeSynchronized(),
                 getSystemUiMode()
-        );
-    }
-
-    private static boolean requestMaterialYouChange(Activity activity, boolean enabled) {
-        return requestNativeThemeChange(
-                activity,
-                MaterialYouState.modeForMaterialYouToggle(
-                        enabled,
-                        currentModeForRequest()
-                ),
-                null,
-                null
-        );
-    }
-
-    private static boolean requestNativeThemeChange(
-            Activity activity,
-            ThemeMode mode,
-            Integer nativeMode,
-            Runnable nativeAction
-    ) {
-        if (Build.VERSION.SDK_INT < 31
-                || activity == null
-                || Looper.myLooper() != Looper.getMainLooper()) {
-            return false;
-        }
-
-        return applyMode(
-                activity,
-                mode,
-                nativeMode,
-                nativeAction
         );
     }
 
@@ -740,6 +626,10 @@ public final class MaterialYouTheme {
             Integer nativeMode,
             Runnable nativeAction
     ) {
+        if (Build.VERSION.SDK_INT < 31 || activity == null || Looper.myLooper() != Looper.getMainLooper()) {
+            return false;
+        }
+
         ThemeMode persistedPreviousMode = currentMode();
         int previousNativeMode = currentInstagramThemeMode();
         int requestedNativeMode = nativeMode == null
@@ -784,37 +674,21 @@ public final class MaterialYouTheme {
                 currentNightMask,
                 targetNightMask
         );
-        if (!MaterialYouThemeAPI31.setResourcesMode(
-                activity,
-                requestedEffectiveMode,
-                requestedInstagramDark
-        )) {
+        // Instagram saves its own choice inside nativeAction, so the stored copy follows it.
+        boolean persistNativeFirst = nativeMode != null && nativeAction == null;
+        boolean persistNativeAfter = nativeMode != null && nativeAction != null;
+        boolean applied = MaterialYouThemeAPI31.setResourcesMode(
+                activity, requestedEffectiveMode, requestedInstagramDark);
+        boolean committed = applied
+                && (previousRequestedMode == requestedMode || persistMode(requestedMode))
+                && (!persistNativeFirst || persistInstagramThemeMode(requestedNativeMode));
+        if (!committed) {
             if (overlayChanged) {
-                MaterialYouThemeAPI31.setResourcesMode(
-                        activity,
-                        previousEffectiveMode,
-                        previousInstagramDark
-                );
+                MaterialYouThemeAPI31.setResourcesMode(activity, previousEffectiveMode, previousInstagramDark);
             }
-            return false;
-        }
-        boolean requestedStateCommitted =
-                (previousRequestedMode == requestedMode || persistMode(requestedMode))
-                        && (!MaterialYouState.shouldPersistNativeThemeBeforeAction(
-                                nativeMode != null,
-                                nativeAction != null
-                        ) || persistInstagramThemeMode(requestedNativeMode));
-        if (!requestedStateCommitted) {
-            if (overlayChanged) {
-                MaterialYouThemeAPI31.setResourcesMode(
-                        activity,
-                        previousEffectiveMode,
-                        previousInstagramDark
-                );
-            }
-            persistMode(persistedPreviousMode);
-            if (nativeMode != null) {
-                persistInstagramThemeMode(previousNativeMode);
+            if (applied) {
+                persistMode(persistedPreviousMode);
+                if (nativeMode != null) persistInstagramThemeMode(previousNativeMode);
             }
             return false;
         }
@@ -825,18 +699,8 @@ public final class MaterialYouTheme {
                 spookdRecreate,
                 overlayChanged
         );
-        observedInstagramDark =
-                MaterialYouState.updateObservedInstagramDarkForNativeMode(
-                        observedInstagramDark,
-                        nativeMode,
-                        requestedInstagramDark
-                );
-        if (MaterialYouState.shouldPersistNativeThemeAfterAction(
-                nativeMode != null,
-                nativeAction != null
-        ) && !persistInstagramThemeMode(requestedNativeMode)) {
-            return false;
-        }
+        if (nativeMode != null) observedInstagramDark = requestedInstagramDark;
+        if (persistNativeAfter && !persistInstagramThemeMode(requestedNativeMode)) return false;
         // A change between fixed and system mode can leave the current colors unchanged.
         applySplashScreenTheme(activity, requestedMode, requestedInstagramDark);
         return true;
@@ -849,17 +713,8 @@ public final class MaterialYouTheme {
     ) {
         int materialYouBackgroundArgb = 0;
         if (MaterialYouState.hasMaterialYou(mode)) {
-            int backgroundResourceId = ResourceUtils.getIdentifier(
-                    context,
-                    ResourceType.COLOR,
-                    "igds_secondary_background"
-            );
-            if (backgroundResourceId != 0) {
-                try {
-                    materialYouBackgroundArgb = context.getColor(backgroundResourceId);
-                } catch (Resources.NotFoundException ignored) {
-                }
-            }
+            Integer background = secondaryBackground(context);
+            if (background != null) materialYouBackgroundArgb = background;
         }
 
         int overrideArgb = MaterialYouState.composePrismOverrideArgb(
@@ -936,24 +791,16 @@ public final class MaterialYouTheme {
 
     private static ThemeMode currentMode() {
         return MaterialYouState.resolveMode(
-                Boolean.TRUE.equals(SharedPref.getBooleanPref(Settings.MATERIAL_YOU_THEME)),
-                Boolean.TRUE.equals(SharedPref.getBooleanPref(Settings.AMOLED_THEME))
+                SharedPref.getBooleanPref(Settings.MATERIAL_YOU_THEME),
+                SharedPref.getBooleanPref(Settings.AMOLED_THEME)
         );
-    }
-
-    private static ThemeMode currentModeForRequest() {
-        return currentMode();
     }
 
     private static boolean persistMode(ThemeMode mode) {
-        boolean materialYouEnabled = MaterialYouState.hasMaterialYou(mode);
-        boolean amoledEnabled = MaterialYouState.hasAmoled(mode);
-        boolean materialYouWritten = Boolean.TRUE.equals(
-                SharedPref.setBooleanPref(Settings.MATERIAL_YOU_THEME.key, materialYouEnabled)
-        );
-        boolean amoledWritten = Boolean.TRUE.equals(
-                SharedPref.setBooleanPref(Settings.AMOLED_THEME.key, amoledEnabled)
-        );
+        boolean materialYouWritten = SharedPref.setBooleanPref(
+                Settings.MATERIAL_YOU_THEME.key, MaterialYouState.hasMaterialYou(mode));
+        boolean amoledWritten = SharedPref.setBooleanPref(
+                Settings.AMOLED_THEME.key, MaterialYouState.hasAmoled(mode));
         return materialYouWritten && amoledWritten;
     }
 
@@ -968,44 +815,13 @@ public final class MaterialYouTheme {
     }
 
     private static boolean isInstagramThemeModeSynchronized() {
-        return Boolean.TRUE.equals(
-                SharedPref.getBooleanPref(Settings.INSTAGRAM_THEME_MODE_SYNCHRONIZED)
-        );
+        return SharedPref.getBooleanPref(Settings.INSTAGRAM_THEME_MODE_SYNCHRONIZED);
     }
 
     private static boolean persistInstagramThemeMode(int nativeMode) {
-        int sanitizedMode = MaterialYouState.sanitizeNativeThemeMode(nativeMode);
-        boolean modeWritten = Boolean.TRUE.equals(
-                SharedPref.setStringPref(
-                        Settings.INSTAGRAM_THEME_MODE.key,
-                        Integer.toString(sanitizedMode)
-                )
-        );
-        if (!modeWritten) {
-            return false;
-        }
-        return Boolean.TRUE.equals(
-                SharedPref.setBooleanPref(
-                        Settings.INSTAGRAM_THEME_MODE_SYNCHRONIZED.key,
-                        true
-                )
-        );
-    }
-
-    private static Activity getActivity(Context context) {
-        Context current = context;
-        while (current instanceof ContextWrapper) {
-            if (current instanceof Activity) {
-                return (Activity) current;
-            }
-
-            Context baseContext = ((ContextWrapper) current).getBaseContext();
-            if (baseContext == current) {
-                return null;
-            }
-            current = baseContext;
-        }
-        return current instanceof Activity ? (Activity) current : null;
+        String mode = Integer.toString(MaterialYouState.sanitizeNativeThemeMode(nativeMode));
+        return SharedPref.setStringPref(Settings.INSTAGRAM_THEME_MODE.key, mode)
+                && SharedPref.setBooleanPref(Settings.INSTAGRAM_THEME_MODE_SYNCHRONIZED.key, true);
     }
 
     private static synchronized void registerActivityCallbacks(Context context) {
@@ -1067,13 +883,7 @@ public final class MaterialYouTheme {
 
         @Override
         public Unit invoke(Integer nativeMode) {
-            ThemeMode currentMode = currentModeForRequest();
-            requestNativeThemeChange(
-                    Utils.getActivity(),
-                    MaterialYouState.modeForNativeThemeSelection(currentMode),
-                    nativeMode,
-                    () -> delegate.invoke(nativeMode)
-            );
+            applyMode(Utils.getActivity(), currentMode(), nativeMode, () -> delegate.invoke(nativeMode));
             return Unit.INSTANCE;
         }
     }
@@ -1081,41 +891,22 @@ public final class MaterialYouTheme {
     private static final class LegacyNativeThemeController
             implements RadioGroup.OnCheckedChangeListener {
         private final RadioGroup.OnCheckedChangeListener delegate;
-        private final int lightId;
-        private final int darkId;
-        private final int systemId;
+        private final int packedIds;
 
-        private LegacyNativeThemeController(
-                RadioGroup.OnCheckedChangeListener delegate,
-                int lightId,
-                int darkId,
-                int systemId
-        ) {
+        private LegacyNativeThemeController(RadioGroup.OnCheckedChangeListener delegate, int packedIds) {
             this.delegate = delegate;
-            this.lightId = lightId;
-            this.darkId = darkId;
-            this.systemId = systemId;
+            this.packedIds = packedIds;
         }
 
         @Override
         public void onCheckedChanged(RadioGroup group, int checkedId) {
-            ThemeMode currentMode = currentModeForRequest();
-            Integer nativeMode = MaterialYouState.nativeModeForLegacySelection(
-                    checkedId,
-                    lightId,
-                    darkId,
-                    systemId
-            );
+            Integer nativeMode = MaterialYouState.nativeModeForLegacySelection(checkedId, packedIds);
             if (nativeMode == null) {
                 delegate.onCheckedChanged(group, checkedId);
                 return;
             }
-            requestNativeThemeChange(
-                    getActivity(group.getContext()),
-                    MaterialYouState.modeForNativeThemeSelection(currentMode),
-                    nativeMode,
-                    () -> delegate.onCheckedChanged(group, checkedId)
-            );
+            applyMode(HomeLongPress.findActivity(group.getContext()), currentMode(), nativeMode,
+                    () -> delegate.onCheckedChanged(group, checkedId));
         }
     }
 

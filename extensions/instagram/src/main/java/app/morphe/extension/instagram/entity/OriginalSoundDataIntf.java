@@ -9,6 +9,7 @@ package app.morphe.extension.instagram.entity;
 
 
 public class OriginalSoundDataIntf extends Entity implements AudioMediaInterface {
+    // Repeats Entity.obj because the Debug object browser lists only the fields a class declares itself.
     private final Object obj;
 
     public OriginalSoundDataIntf(Object obj) {

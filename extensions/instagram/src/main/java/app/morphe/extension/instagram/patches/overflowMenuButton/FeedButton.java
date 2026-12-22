@@ -10,6 +10,7 @@ package app.morphe.extension.instagram.patches.overflowMenuButton;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import android.content.Context;
 import java.lang.reflect.Method;
@@ -38,38 +39,12 @@ public class FeedButton {
     }
 
     public static MediaOption$Option[] addToMenuOptionArray(MediaOption$Option[] originalArray) {
-        List<MediaOption$Option> additionalButtonsList = new ArrayList<>();
-
-        if(SettingsStatus.downloadMedia){
-            additionalButtonsList.add(MediaOption$Option.SPOOKD_DOWNLOAD);
-        }
-        if(SettingsStatus.moreOptionsOnPost){
-            additionalButtonsList.add(MediaOption$Option.SPOOKD_MORE_POST_OPTION);
-        }
-        if(SettingsStatus.downloadWithExternalDownloader){
-            additionalButtonsList.add(MediaOption$Option.SPOOKD_EXTERNAL_DOWNLOADER);
-        }
-
-        int additionalButtonListSize = additionalButtonsList.size();
-
-        if(additionalButtonListSize > 0) {
-            int originalLength = originalArray.length;
-
-            // Create a new array that can hold the existing value as well as newly added buttons.
-            MediaOption$Option[] newButtonArray = new MediaOption$Option[additionalButtonListSize + originalLength];
-
-            // Copy elements from the old array to the new array.
-            System.arraycopy(originalArray, 0, newButtonArray, 0, originalLength);
-
-            for(MediaOption$Option button : additionalButtonsList){
-                newButtonArray[originalLength++] = button;
-            }
-            return newButtonArray;
-        }
-        // Returns the original array as a fallback.
-        return originalArray;
+        List<MediaOption$Option> options = new ArrayList<>(Arrays.asList(originalArray));
+        if (SettingsStatus.downloadMedia) options.add(MediaOption$Option.SPOOKD_DOWNLOAD);
+        if (SettingsStatus.moreOptionsOnPost) options.add(MediaOption$Option.SPOOKD_MORE_POST_OPTION);
+        if (SettingsStatus.downloadWithExternalDownloader) options.add(MediaOption$Option.SPOOKD_EXTERNAL_DOWNLOADER);
+        return options.toArray(new MediaOption$Option[0]);
     }
-
 
     private static Class<?> getEnumButtonClass() throws Exception {
         return Class.forName("X.6zl");
@@ -113,18 +88,14 @@ public class FeedButton {
     }
 
 
-    private static void addDownloadButton(Object buttonAdderObject, Object menuModel, ArrayList buttonlist) throws Exception {
-        String DOWNLOAD_BUTTON_TEXT = str("spookd_download_options");
-        addButton(MediaOption$Option.SPOOKD_DOWNLOAD, DOWNLOAD_BUTTON_TEXT, buttonAdderObject, menuModel, buttonlist);
-    }
-
     public static void addFeedOverflowButton(Object buttonAdderObject, Object menuModel, ArrayList buttonlist){
         try {
             if(Pref.spookdDebug()){
                 addButton(MediaOption$Option.SPOOKD_DEBUG, str("spookd_debug"), buttonAdderObject, menuModel, buttonlist);
             }
             if(Pref.enableDownload()) {
-                addDownloadButton(buttonAdderObject, menuModel, buttonlist);
+                addButton(MediaOption$Option.SPOOKD_DOWNLOAD, str("spookd_download_options"),
+                        buttonAdderObject, menuModel, buttonlist);
             }
             if(Pref.downloadWithExternalDownloader()) {
                 addButton(MediaOption$Option.SPOOKD_EXTERNAL_DOWNLOADER, str("spookd_download_with_external_downloader"), buttonAdderObject, menuModel, buttonlist);

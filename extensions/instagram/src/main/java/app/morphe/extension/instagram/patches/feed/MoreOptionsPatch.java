@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.Logger;
@@ -45,12 +46,12 @@ public class MoreOptionsPatch {
         showOptions(context, userSession, mediaObject, 0, true, onDismiss);
     }
 
-    private static MediaData addMediaOptions(ArrayList<String> options, MediaData post, int index) {
+    private static MediaData addMediaOptions(List<String> options, MediaData post, int index) {
         try {
             MediaData current = post.getMediaAt(index);
             boolean video = current.isVideo();
-            options.add(str("spookd_copy_media_link"));
-            options.add(str(video ? "spookd_open_video_externally" : "spookd_open_image_externally"));
+            options.add("spookd_copy_media_link");
+            options.add(video ? "spookd_open_video_externally" : "spookd_open_image_externally");
             return current;
         } catch (Exception | LinkageError e) {
             // The caption and author can still be copied when the current item is unavailable.
@@ -84,70 +85,62 @@ public class MoreOptionsPatch {
             MediaData mediaData = new MediaData(mediaObject, userSession);
             InstagramDialogBox dialog = new InstagramDialogBox(context);
 
-            ArrayList<String> options = new ArrayList<>();
-
+            List<String> options = new ArrayList<>();
             String postTime = postTime(mediaData);
-            String postTimeOption = postTime == null ? null : str("spookd_posted_at", postTime);
-            if (postTimeOption != null) options.add(postTimeOption);
-            if (!story) {
-                options.add(str("spookd_copy_post_description"));
-            }
-            options.add(str("spookd_copy_post_owner_username"));
-            options.add(str("spookd_copy_post_owner_fullname"));
+            if (postTime != null) options.add("spookd_posted_at");
+            if (!story) options.add("spookd_copy_post_description");
+            options.add("spookd_copy_post_owner_username");
+            options.add("spookd_copy_post_owner_fullname");
             MediaData currentMedia = addMediaOptions(options, mediaData, currentMediaIndex);
-            if (!story && Pref.enableDownload()) {
-                options.add(str("spookd_download_options"));
+            if (!story && Pref.enableDownload()) options.add("spookd_download_options");
+            CharSequence[] items = new CharSequence[options.size()];
+            for (int i = 0; i < items.length; i++) {
+                String option = options.get(i);
+                items[i] = option.equals("spookd_posted_at") ? str(option, postTime) : str(option);
             }
-            CharSequence[] items = options.toArray(new CharSequence[0]);
             boolean[] downloadHandlesDismissal = {false};
 
-            dialog.addDialogMenuItems(items, new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface d, int which) {
-                    try {
-                        String selectedOption = options.get(which);
-                        String stringToCopy = null;
-
-                        if (selectedOption.equals(postTimeOption)) {
+            dialog.addDialogMenuItems(items, (d, which) -> {
+                try {
+                    String stringToCopy = null;
+                    UserData owner;
+                    switch (options.get(which)) {
+                        case "spookd_posted_at":
                             stringToCopy = postTime;
-
-                        } else if (selectedOption.equals(str("spookd_copy_post_description"))) {
+                            break;
+                        case "spookd_copy_post_description":
                             stringToCopy = mediaData.getDescriptionText();
-
-                        } else if (selectedOption.equals(str("spookd_copy_post_owner_username"))) {
-                            UserData userData = mediaData.getUserData();
-                            stringToCopy = userData == null ? null : userData.getUsername();
-
-                        } else if (selectedOption.equals(str("spookd_copy_post_owner_fullname"))) {
-                            UserData userData = mediaData.getUserData();
-                            stringToCopy = userData == null ? null : userData.getFullName();
-
-                        } else if (selectedOption.equals(str("spookd_copy_media_link"))) {
+                            break;
+                        case "spookd_copy_post_owner_username":
+                            owner = mediaData.getUserData();
+                            stringToCopy = owner == null ? null : owner.getUsername();
+                            break;
+                        case "spookd_copy_post_owner_fullname":
+                            owner = mediaData.getUserData();
+                            stringToCopy = owner == null ? null : owner.getFullName();
+                            break;
+                        case "spookd_copy_media_link":
                             handleMediaOption(context, currentMedia, true);
                             return;
-
-                        } else if (selectedOption.equals(str("spookd_open_video_externally"))
-                                || selectedOption.equals(str("spookd_open_image_externally"))) {
+                        case "spookd_open_video_externally":
+                        case "spookd_open_image_externally":
                             handleMediaOption(context, currentMedia, false);
                             return;
-
-                        } else if (!story && Pref.enableDownload()
-                                && selectedOption.equals(str("spookd_download_options"))) {
+                        case "spookd_download_options":
                             DownloadUtils.showDownloadOptions(
                                     context, userSession, mediaObject, currentMediaIndex, onDismiss);
                             downloadHandlesDismissal[0] = true;
                             return;
-                        }
-                        if (stringToCopy != null && !stringToCopy.isEmpty()) {
-                            InstaUtils.setClipboard(stringToCopy);
-                            Utils.showToastShort(str("spookd_copied"));
-                        } else if (story) {
-                            Utils.showToastShort(str("spookd_comment_copied_failed"));
-                        }
-                    } catch (Exception e) {
-                        Logger.printException(() -> "Could not handle more options selection", e);
-                        Utils.showToastShort(str("spookd_post_option_failed"));
                     }
+                    if (stringToCopy != null && !stringToCopy.isEmpty()) {
+                        InstaUtils.setClipboard(stringToCopy);
+                        Utils.showToastShort(str("spookd_copied"));
+                    } else if (story) {
+                        Utils.showToastShort(str("spookd_comment_copied_failed"));
+                    }
+                } catch (Exception e) {
+                    Logger.printException(() -> "Could not handle more options selection", e);
+                    Utils.showToastShort(str("spookd_post_option_failed"));
                 }
             });
 

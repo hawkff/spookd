@@ -8,11 +8,8 @@ package app.morphe.extension.instagram.patches;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
-import android.app.Dialog;
 import android.content.Context;
-import android.content.DialogInterface;
 
-import java.util.ArrayList;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.entity.InstagramDialogBox;
@@ -39,28 +36,18 @@ public class WelcomeMessage {
         boolean homeLongPress = TabShortcuts.homeOpensSettings();
         InstagramDialogBox dialog = new InstagramDialogBox(context);
 
-        ArrayList<String> options = new ArrayList<>();
-        options.add(str("spookd_goto_spookd_settings"));
-        CharSequence[] items = options.toArray(new CharSequence[0]);
-
-        dialog.addDialogMenuItems(items, new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface d, int which) {
-                try {
-                    String selectedOption = options.get(which);
-
-                    if (selectedOption.equals(str("spookd_goto_spookd_settings"))) {
-                        if (homeLongPress) {
-                            Pref.setFirstTimeSpookd(false);
-                            FragmentHook.startSettings();
-                        } else {
-                            PikoUtils.openUrl("instagram://profile", true);
-                        }
-                    }
-                } catch (Exception e) {
-                    Logger.printException(() -> "Error at showWelcomeDialog", e);
-                    Utils.showToastShort(String.valueOf(e));
+        CharSequence[] items = {str("spookd_goto_spookd_settings")};
+        dialog.addDialogMenuItems(items, (d, which) -> {
+            try {
+                if (homeLongPress) {
+                    Pref.setFirstTimeSpookd(false);
+                    FragmentHook.startSettings();
+                } else {
+                    PikoUtils.openUrl("instagram://profile", true);
                 }
+            } catch (Exception e) {
+                Logger.printException(() -> "Error at showWelcomeDialog", e);
+                Utils.showToastShort(String.valueOf(e));
             }
         });
 
@@ -69,7 +56,6 @@ public class WelcomeMessage {
         dialog.setCancelable(false);
         dialog.setCanceledOnTouchOutside(false);
 
-        Dialog dlg = dialog.getDialog();
-        dlg.show();
+        dialog.getDialog().show();
     }
 }

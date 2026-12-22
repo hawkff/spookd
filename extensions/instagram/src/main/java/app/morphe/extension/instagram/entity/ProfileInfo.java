@@ -11,11 +11,8 @@ package app.morphe.extension.instagram.entity;
 import com.instagram.common.session.UserSession;
 
 public class ProfileInfo extends Entity {
-    protected final Object obj;
-
     public ProfileInfo(Object obj) {
         super(obj);
-        this.obj = obj;
     }
 
     private Entity getProfileRelatedDetails() throws Exception {

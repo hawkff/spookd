@@ -15,7 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.BooleanSupplier;
 
 /** Follower and following snapshots per account, and the history of changes between them. */
 public final class SpookdFollowDb extends SQLiteOpenHelper {
@@ -38,8 +37,6 @@ public final class SpookdFollowDb extends SQLiteOpenHelper {
     public static final String PICTURE = "picture";
 
     private static SpookdFollowDb instance;
-    /** Test seam run inside the commit transaction just before the commit decision; null in the app. */
-    static volatile Runnable beforeCommitDecision;
 
     /** One row of the history, newest first. */
     public static final class Change {
@@ -144,15 +141,6 @@ public final class SpookdFollowDb extends SQLiteOpenHelper {
         return instance;
     }
 
-    /** Deletes the data of every account. Stop a running scan first, or its commit fails. */
-    public static synchronized boolean deleteAll(Context context) {
-        if (instance != null) {
-            instance.close();
-            instance = null;
-        }
-        return context.deleteDatabase(DB_NAME);
-    }
-
     SpookdFollowDb(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
     }
@@ -205,10 +193,9 @@ public final class SpookdFollowDb extends SQLiteOpenHelper {
     /**
      * Stores a finished scan, the changes since the previous scan of this account and the latest
      * identities, then prunes to the newest {@link #KEPT_SCANS} scans, all in one transaction.
-     * Returns the scan id, or -1 when {@code mayCommit} said no and everything was rolled back.
      */
-    public long commitScan(String accountId, long finishedAt, Collection<FollowUser> followers,
-                           Collection<FollowUser> following, BooleanSupplier mayCommit) {
+    public void commitScan(String accountId, long finishedAt, Collection<FollowUser> followers,
+                           Collection<FollowUser> following) {
         Map<String, FollowUser> followerById = byId(followers);
         Map<String, FollowUser> followingById = byId(following);
         SQLiteDatabase db = getWritableDatabase();
@@ -266,11 +253,7 @@ public final class SpookdFollowDb extends SQLiteOpenHelper {
             }
 
             prune(db, accountId);
-            Runnable hook = beforeCommitDecision;
-            if (hook != null) hook.run();
-            if (!mayCommit.getAsBoolean()) return -1;
             db.setTransactionSuccessful();
-            return scanId;
         } finally {
             db.endTransaction();
         }

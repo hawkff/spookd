@@ -12,6 +12,7 @@ import java.util.HashMap;
 import app.morphe.extension.crimera.PikoUtils;
 
 public class UserFriendshipStatus extends Entity {
+    // Repeats Entity.obj because the Debug object browser lists only the fields a class declares itself.
     private final Object obj;
     private static Class<?> helperClass;
     private static Class<?> friendshipStatusClass;
@@ -33,10 +34,5 @@ public class UserFriendshipStatus extends Entity {
             PikoUtils.logger(e);
         }
         return new HashMap();
-    }
-
-    private Boolean getValue(String key) throws Exception {
-        Map<String, Boolean> mappings = getMappings();
-        return mappings.getOrDefault(key,false);
     }
 }

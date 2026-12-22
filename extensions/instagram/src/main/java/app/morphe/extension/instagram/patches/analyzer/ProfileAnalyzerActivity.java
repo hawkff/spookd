@@ -4,13 +4,11 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Application;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
-import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
@@ -36,8 +34,9 @@ import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.Dim;
 
@@ -72,13 +71,9 @@ public final class ProfileAnalyzerActivity {
         Controller controller = new Controller(activity);
         controller.setup();
         if (activity.getApplication() == null) return;
-        activity.getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-            @Override public void onActivityCreated(Activity a, Bundle b) {}
-            @Override public void onActivityStarted(Activity a) {}
+        activity.getApplication().registerActivityLifecycleCallbacks(new ActivityCallbacks() {
             @Override public void onActivityResumed(Activity a) { if (a == activity) controller.onResumed(); }
             @Override public void onActivityPaused(Activity a) { if (a == activity) controller.onPaused(); }
-            @Override public void onActivityStopped(Activity a) {}
-            @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
             @Override
             public void onActivityDestroyed(Activity a) {
                 if (a == activity) {
@@ -426,8 +421,7 @@ public final class ProfileAnalyzerActivity {
                     loaded = new Loaded(account, scan, found, latestUsernames(history),
                             !history.isEmpty(), !visits.isEmpty());
                 } catch (Exception e) {
-                    String error = e.getClass().getSimpleName();
-                    Logger.printException(() -> "ProfileAnalyzerActivity: load failed: " + error);
+                    SafeHook.logFailureType("ProfileAnalyzerActivity: load failed", e);
                 }
                 Loaded result = loaded;
                 Utils.runOnMainThread(() -> {

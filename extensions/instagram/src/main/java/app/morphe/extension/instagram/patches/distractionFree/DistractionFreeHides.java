@@ -15,6 +15,7 @@ import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
@@ -31,22 +32,12 @@ public final class DistractionFreeHides {
     }
 
     public static boolean hideRecentSearches() {
-        try {
-            return Pref.hideRecentSearches();
-        } catch (Throwable t) {
-            Logger.printException(() -> "hideRecentSearches failure", t);
-            return false;
-        }
+        return SafeHook.decide("hideRecentSearches failure", false, () -> Pref.hideRecentSearches());
     }
 
     /** Called when a profile builds its Muse banner; true skips the banner. */
     public static boolean hideMuseBanner() {
-        try {
-            return Pref.hideMuse();
-        } catch (Throwable t) {
-            Logger.printException(() -> "hideMuseBanner failure", t);
-            return false;
-        }
+        return SafeHook.decide("hideMuseBanner failure", false, () -> Pref.hideMuse());
     }
 
     /** Takes whether the share sheet action being built is Muse's; false leaves Muse out. */
@@ -56,12 +47,7 @@ public final class DistractionFreeHides {
 
     /** Takes Instagram's own "hide the comment bar" switch for the Reels viewer. */
     public static boolean hideReelsCommentBar(boolean hidden) {
-        try {
-            return hidden || Pref.hideReelsCommentBar();
-        } catch (Throwable t) {
-            Logger.printException(() -> "hideReelsCommentBar failure", t);
-            return hidden;
-        }
+        return SafeHook.decide("hideReelsCommentBar failure", hidden, () -> hidden || Pref.hideReelsCommentBar());
     }
 
     /** Whether the Reels comment bar's direct show call takes its hide branch instead. */
@@ -80,12 +66,7 @@ public final class DistractionFreeHides {
 
     /** Takes whether the inbox shows its Instants stack. */
     public static boolean showInboxInstants(boolean show) {
-        try {
-            return show && !Pref.hideInboxInstants();
-        } catch (Throwable t) {
-            Logger.printException(() -> "showInboxInstants failure", t);
-            return show;
-        }
+        return SafeHook.decide("showInboxInstants failure", show, () -> show && !Pref.hideInboxInstants());
     }
 
     /** Called when a Reels header is bound to the viewer it belongs to. */
