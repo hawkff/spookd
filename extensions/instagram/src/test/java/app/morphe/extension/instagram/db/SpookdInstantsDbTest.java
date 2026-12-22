@@ -7,8 +7,6 @@
 package app.morphe.extension.instagram.db;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.After;
 import org.junit.Before;
@@ -57,29 +55,8 @@ public class SpookdInstantsDbTest {
 
         db.insertOrIgnore("second", "author", "42", image, null, false, null, null);
         db.delete("first");
-        assertFalse(db.has("first"));
-        assertTrue(db.has("second"));
-    }
-
-    @Test
-    public void purgeUsesPlaybackExpiry() {
-        String future = Long.toHexString(System.currentTimeMillis() / 1000 + 86_400);
-        String image = "https://example.invalid/thumbnail.jpg";
-        String video = "https://example.invalid/video.mp4";
-        db.insertOrIgnore("valid-video", "author", "42", image + "?oe=1",
-                video + "?oe=" + future, true, null, null);
-        db.insertOrIgnore("expired-video", "author", "42", image + "?oe=" + future,
-                video + "?oe=1", true, null, null);
-        db.insertOrIgnore("expired-image-fallback", "author", "42", image + "?oe=1",
-                "", true, null, null);
-        db.insertOrIgnore("unknown-expiry", "author", "42", image, null, false, null, null);
-        assertEquals(4, db.getAll().size());
-
-        assertEquals(2, db.purgeExpired());
-        assertTrue(db.has("valid-video"));
-        assertTrue(db.has("unknown-expiry"));
-        assertFalse(db.has("expired-video"));
-        assertFalse(db.has("expired-image-fallback"));
-        assertEquals(0, db.purgeExpired());
+        List<String[]> left = db.getAll();
+        assertEquals(1, left.size());
+        assertEquals("second", left.get(0)[0]);
     }
 }

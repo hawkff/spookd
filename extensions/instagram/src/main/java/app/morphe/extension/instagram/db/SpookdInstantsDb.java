@@ -121,17 +121,6 @@ public class SpookdInstantsDb extends SQLiteOpenHelper {
         }
     }
 
-    public boolean has(String mediaId) {
-        if (mediaId == null || mediaId.isEmpty()) return false;
-        try (Cursor c = getReadableDatabase().query(
-                TABLE, new String[]{COL_ID}, COL_ID + "=?", new String[]{mediaId},
-                null, null, null, "1")) {
-            return c.moveToFirst();
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
     /**
      * Newest first. Each row:
      * {media_id, username, image_url, video_url, is_video, ts, userid, expires_at,
@@ -156,19 +145,6 @@ public class SpookdInstantsDb extends SQLiteOpenHelper {
             Logger.printException(() -> "SpookdInstantsDb.getAll failed", t);
         }
         return out;
-    }
-
-    /** Drops rows whose CDN link has already died. Returns how many went. */
-    public int purgeExpired() {
-        try {
-            return getWritableDatabase().delete(
-                    TABLE,
-                    COL_EXPIRES_AT + " > 0 AND " + COL_EXPIRES_AT + " <= ?",
-                    new String[]{String.valueOf(System.currentTimeMillis())});
-        } catch (Throwable t) {
-            Logger.printException(() -> "SpookdInstantsDb.purgeExpired failed", t);
-            return 0;
-        }
     }
 
     public void delete(String mediaId) {
