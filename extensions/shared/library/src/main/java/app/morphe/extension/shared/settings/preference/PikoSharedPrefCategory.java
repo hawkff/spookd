@@ -86,33 +86,6 @@ public class PikoSharedPrefCategory {
     public void saveSet(@NonNull String key, Set<String> value) {
         preferences.edit().putStringSet(key, value).apply();
     }
-    /**
-     * @param value a NULL parameter removes the value from the preferences
-     */
-    public void saveEnumAsString(@NonNull String key, @Nullable Enum<?> value) {
-        saveObjectAsString(key, value);
-    }
-
-    /**
-     * @param value a NULL parameter removes the value from the preferences
-     */
-    public void saveIntegerString(@NonNull String key, @Nullable Integer value) {
-        saveObjectAsString(key, value);
-    }
-
-    /**
-     * @param value a NULL parameter removes the value from the preferences
-     */
-    public void saveLongString(@NonNull String key, @Nullable Long value) {
-        saveObjectAsString(key, value);
-    }
-
-    /**
-     * @param value a NULL parameter removes the value from the preferences
-     */
-    public void saveFloatString(@NonNull String key, @Nullable Float value) {
-        saveObjectAsString(key, value);
-    }
 
     /**
      * @param value a NULL parameter removes the value from the preferences
@@ -133,28 +106,6 @@ public class PikoSharedPrefCategory {
         }
     }
 
-    @NonNull
-    public <T extends Enum<?>> T getEnum(@NonNull String key, @NonNull T _default) {
-        Objects.requireNonNull(_default);
-        try {
-            String enumName = preferences.getString(key, null);
-            if (enumName != null) {
-                try {
-                    // noinspection unchecked
-                    return (T) Enum.valueOf(_default.getClass(), enumName);
-                } catch (IllegalArgumentException ex) {
-                    // Info level to allow removing enum values in the future without showing any user errors.
-                    Logger.printInfo(() -> "Using default, and ignoring unknown enum value: "  + enumName);
-                    removeKey(key);
-                }
-            }
-        } catch (ClassCastException ex) {
-            // Value stored is a completely different type (should never happen).
-            removeConflictingPreferenceKeyValue(key);
-        }
-        return _default;
-    }
-
     public boolean getBoolean(@NonNull String key, boolean _default) {
         try {
             return preferences.getBoolean(key, _default);
@@ -163,59 +114,6 @@ public class PikoSharedPrefCategory {
             removeConflictingPreferenceKeyValue(key);
             return _default;
         }
-    }
-
-    @NonNull
-    public Integer getIntegerString(@NonNull String key, @NonNull Integer _default) {
-        try {
-            String value = preferences.getString(key, null);
-            if (value != null) {
-                return Integer.valueOf(value);
-            }
-        } catch (ClassCastException | NumberFormatException ex) {
-            try {
-                // Old data previously stored as primitive.
-                return preferences.getInt(key, _default);
-            } catch (ClassCastException ex2) {
-                // Value stored is a completely different type (should never happen).
-                removeConflictingPreferenceKeyValue(key);
-            }
-        }
-        return _default;
-    }
-
-    @NonNull
-    public Long getLongString(@NonNull String key, @NonNull Long _default) {
-        try {
-            String value = preferences.getString(key, null);
-            if (value != null) {
-                return Long.valueOf(value);
-            }
-        } catch (ClassCastException | NumberFormatException ex) {
-            try {
-                return preferences.getLong(key, _default);
-            } catch (ClassCastException ex2) {
-                removeConflictingPreferenceKeyValue(key);
-            }
-        }
-        return _default;
-    }
-
-    @NonNull
-    public Float getFloatString(@NonNull String key, @NonNull Float _default) {
-        try {
-            String value = preferences.getString(key, null);
-            if (value != null) {
-                return Float.valueOf(value);
-            }
-        } catch (ClassCastException | NumberFormatException ex) {
-            try {
-                return preferences.getFloat(key, _default);
-            } catch (ClassCastException ex2) {
-                removeConflictingPreferenceKeyValue(key);
-            }
-        }
-        return _default;
     }
 
     @NonNull

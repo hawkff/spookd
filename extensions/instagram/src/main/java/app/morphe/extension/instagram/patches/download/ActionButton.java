@@ -38,7 +38,6 @@ import app.morphe.extension.crimera.legacydownloader.MediaType;
 import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.entity.AudioMediaInterface;
 import app.morphe.extension.instagram.entity.MediaData;
-import app.morphe.extension.instagram.entity.MediaInterface;
 import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.PlaybackSpeed;

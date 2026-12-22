@@ -65,7 +65,6 @@ public final class InstagramPreferenceStyle {
     // Looked up once; the app has a single class loader.
     private static volatile Constructor<? extends CompoundButton> igdsSwitchConstructor;
 
-    public static final int TRAILING_NONE = 0;
     public static final int TRAILING_SWITCH = 1;
     public static final int TRAILING_CHEVRON = 2;
     private static final int TRAILING_CHECK = 3;

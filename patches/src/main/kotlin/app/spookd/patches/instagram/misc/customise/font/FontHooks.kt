@@ -6,14 +6,12 @@
 
 package app.spookd.patches.instagram.misc.customise.font
 
-import app.crimera.patches.common.declaredParameterRegister
 import app.spookd.patches.instagram.utils.Constants.CUSTOM_FONT_DESCRIPTOR
 import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
-import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.util.addMethod

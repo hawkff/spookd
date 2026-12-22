@@ -11,9 +11,9 @@ android {
 
 val mappings = rootProject.file("docs/mappings")
 val catalog = mappings.resolve("recommended_flags.json")
-// Keep the shared v3 file frozen for existing clients. Versioned catalogs start at 456.
+// One mapping file per supported Instagram version.
 val versionMappings = fileTree(mappings) { include("*.json") }.filter {
-    it.nameWithoutExtension.matches(Regex("""\d+(\.\d+){4}""")) && it.name.substringBefore('.').toInt() >= 456
+    it.nameWithoutExtension.matches(Regex("""\d+(\.\d+){4}"""))
 }
 
 val generateRecommendedFlags = tasks.register("generateRecommendedFlags") {

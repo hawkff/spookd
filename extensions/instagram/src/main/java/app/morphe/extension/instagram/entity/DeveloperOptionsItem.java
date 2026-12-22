@@ -96,40 +96,20 @@ public class DeveloperOptionsItem {
         return mobileConfigSpecifier;
     }
 
-    public void setMobileConfigSpecifier(long mobileConfigSpecifier) {
-        this.mobileConfigSpecifier = mobileConfigSpecifier;
-    }
-
     public String getUniversalName() {
         return universalName;
-    }
-
-    public void setUniversalName(String universalName) {
-        this.universalName = universalName;
     }
 
     public String getParamName() {
         return paramName;
     }
 
-    public void setParamName(String paramName) {
-        this.paramName = paramName;
-    }
-
     public String getUniversalId() {
         return universalId;
     }
 
-    public void setUniversalId(String universalId) {
-        this.universalId = universalId;
-    }
-
     public String getParamId() {
         return paramId;
-    }
-
-    public void setParamId(String paramId) {
-        this.paramId = paramId;
     }
 
     public String getConfigId(){

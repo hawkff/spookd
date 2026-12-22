@@ -92,11 +92,6 @@ public class UserData extends Entity {
                 new Class<?>[]{String.class}, url).getObject();
     }
 
-    /** The public permalink of this profile: what "share" and "copy link" both hand out. */
-    public String getProfileLink() throws Exception {
-        return "https://www.instagram.com/" + getUsername() + "/";
-    }
-
     public String getUserId() throws Exception {
         return (String) modelValue("id");
     }

@@ -13,7 +13,6 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;

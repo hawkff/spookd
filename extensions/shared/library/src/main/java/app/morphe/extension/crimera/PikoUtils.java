@@ -9,17 +9,12 @@ package app.morphe.extension.crimera;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.Resources;
 import android.net.Uri;
 import android.os.Environment;
 import android.util.Log;
-import android.util.TypedValue;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.FileReader;
-import java.io.IOException;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.Logger;
@@ -60,15 +55,6 @@ public class PikoUtils {
         launchIntent(intent);
     }
 
-    public static void shareText(String txt) {
-        final String appPackageName = ctx.getPackageName();
-        Intent sendIntent = new Intent();
-        sendIntent.setAction(Intent.ACTION_SEND);
-        sendIntent.putExtra(Intent.EXTRA_TEXT, txt);
-        sendIntent.setType("text/plain");
-        launchIntent(sendIntent);
-    }
-
     public static void openUrl(String url, boolean currentPackageName) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         if(currentPackageName){
@@ -76,12 +62,6 @@ public class PikoUtils {
         }
         launchIntent(intent);
 
-    }
-
-    public static void openDefaultLinks() {
-        Intent intent = new Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS);
-        intent.setData(Uri.parse("package:" + ctx.getPackageName()));
-        launchIntent(intent);
     }
 
     public static boolean pikoWriteFile(String fileName,String data,boolean append){
@@ -112,36 +92,6 @@ public class PikoUtils {
         return false;
     }
 
-    public static String readFile(File fileName) {
-        try {
-            if (!fileName.exists())
-                return null;
-
-            StringBuilder content = new StringBuilder();
-            BufferedReader reader = null;
-            try {
-                reader = new BufferedReader(new FileReader(fileName));
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    content.append(line);
-                }
-            } catch (IOException e) {
-                e.printStackTrace();
-            } finally {
-                if (reader != null) {
-                    try {
-                        reader.close();
-                    } catch (IOException ignored) {
-                    }
-                }
-            }
-            return content.toString();
-        } catch (Exception e) {
-            logger(e.toString());
-        }
-        return null;
-    }
-
     public static void toast(String msg) {
         app.morphe.extension.shared.Utils.showToastShort(msg);
     }
@@ -157,18 +107,5 @@ public class PikoUtils {
                         + "." + element.getMethodName());
             }
         }
-    }
-
-    /**
-     * Converts sp value to actual device pixels.
-     *
-     * @return The device pixel value.
-     */
-    public static int spToPixels(float sp) {
-        return  (int) TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_SP,
-                sp,
-                Resources.getSystem().getDisplayMetrics()
-        );
     }
 }

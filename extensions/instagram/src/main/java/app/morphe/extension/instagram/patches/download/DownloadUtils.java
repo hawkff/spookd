@@ -74,7 +74,6 @@ import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.instagram.patches.Links;
-import app.morphe.extension.crimera.ObjectBrowser;
 import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 import app.morphe.extension.instagram.patches.story.StoryButton;
 import app.morphe.extension.crimera.legacydownloader.DownloadMetadata;

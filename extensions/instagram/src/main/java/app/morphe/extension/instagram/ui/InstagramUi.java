@@ -35,7 +35,6 @@ public final class InstagramUi {
     public static final String DRAWABLE_ADS_ICON = "instagram_ads_outline_24";
     public static final String DRAWABLE_GHOST_ICON = "spookd_ghost_icon";
     public static final String DRAWABLE_NAVIGATION_ICON = "spookd_navigation_bar_icon";
-    public static final String DRAWABLE_HISTORY_ICON = "instagram_history_outline_24";
     public static final String DRAWABLE_STORY_ICON = "instagram_story_outline_24";
     public static final String DRAWABLE_APPEARANCE_ICON = "instagram_palette_outline_24";
     public static final String DRAWABLE_TARGET_ICON = "instagram_target_outline_24";

@@ -270,46 +270,6 @@ public class ObjectBrowser {
         searchableRows.add(new SearchableRow(infoContainer, "class info package superclass interface extends implements"));
     }
 
-    private static Class<?> getClassFromName(String name) {
-        try {
-            // Try common packages
-            String[] commonPackages = {
-                "java.lang.",
-                "java.util.",
-                "android.content.",
-                "android.view.",
-                "android.widget.",
-                "com.twitter."
-            };
-            
-            // Try as-is first (fully qualified)
-            try {
-                return Class.forName(name);
-            } catch (ClassNotFoundException ignored) {}
-            
-            // Try with common packages
-            for (String pkg : commonPackages) {
-                try {
-                    return Class.forName(pkg + name);
-                } catch (ClassNotFoundException ignored) {}
-            }
-            
-            // Try primitive types
-            switch (name) {
-                case "int": return int.class;
-                case "long": return long.class;
-                case "boolean": return boolean.class;
-                case "byte": return byte.class;
-                case "short": return short.class;
-                case "char": return char.class;
-                case "float": return float.class;
-                case "double": return double.class;
-                case "void": return void.class;
-            }
-        } catch (Exception ignored) {}
-        return null;
-    }
-
     private static View createFieldRow(Context context, Field field, Object obj, String parentPath) {
         TextView textView = new TextView(context);
         textView.setLayoutParams(new LinearLayout.LayoutParams(

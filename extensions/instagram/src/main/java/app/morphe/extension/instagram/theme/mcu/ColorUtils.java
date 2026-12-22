@@ -63,11 +63,6 @@ public class ColorUtils {
     return argbFromRgb(r, g, b);
   }
 
-  /** Returns the alpha component of a color in ARGB format. */
-  public static int alphaFromArgb(int argb) {
-    return (argb >> 24) & 255;
-  }
-
   /** Returns the red component of a color in ARGB format. */
   public static int redFromArgb(int argb) {
     return (argb >> 16) & 255;
@@ -81,11 +76,6 @@ public class ColorUtils {
   /** Returns the blue component of a color in ARGB format. */
   public static int blueFromArgb(int argb) {
     return argb & 255;
-  }
-
-  /** Returns whether a color in ARGB format is opaque. */
-  public static boolean isOpaque(int argb) {
-    return alphaFromArgb(argb) >= 255;
   }
 
   /** Converts a color from ARGB to XYZ. */
@@ -106,48 +96,6 @@ public class ColorUtils {
     double g = linearized(greenFromArgb(argb));
     double b = linearized(blueFromArgb(argb));
     return MathUtils.matrixMultiply(new double[] {r, g, b}, SRGB_TO_XYZ);
-  }
-
-  /** Converts a color represented in Lab color space into an ARGB integer. */
-  public static int argbFromLab(double l, double a, double b) {
-    double[] whitePoint = WHITE_POINT_D65;
-    double fy = (l + 16.0) / 116.0;
-    double fx = a / 500.0 + fy;
-    double fz = fy - b / 200.0;
-    double xNormalized = labInvf(fx);
-    double yNormalized = labInvf(fy);
-    double zNormalized = labInvf(fz);
-    double x = xNormalized * whitePoint[0];
-    double y = yNormalized * whitePoint[1];
-    double z = zNormalized * whitePoint[2];
-    return argbFromXyz(x, y, z);
-  }
-
-  /**
-   * Converts a color from ARGB representation to L*a*b* representation.
-   *
-   * @param argb the ARGB representation of a color
-   * @return a Lab object representing the color
-   */
-  public static double[] labFromArgb(int argb) {
-    double linearR = linearized(redFromArgb(argb));
-    double linearG = linearized(greenFromArgb(argb));
-    double linearB = linearized(blueFromArgb(argb));
-    double[][] matrix = SRGB_TO_XYZ;
-    double x = matrix[0][0] * linearR + matrix[0][1] * linearG + matrix[0][2] * linearB;
-    double y = matrix[1][0] * linearR + matrix[1][1] * linearG + matrix[1][2] * linearB;
-    double z = matrix[2][0] * linearR + matrix[2][1] * linearG + matrix[2][2] * linearB;
-    double[] whitePoint = WHITE_POINT_D65;
-    double xNormalized = x / whitePoint[0];
-    double yNormalized = y / whitePoint[1];
-    double zNormalized = z / whitePoint[2];
-    double fx = labF(xNormalized);
-    double fy = labF(yNormalized);
-    double fz = labF(zNormalized);
-    double l = 116.0 * fy - 16;
-    double a = 500.0 * (fx - fy);
-    double b = 200.0 * (fy - fz);
-    return new double[] {l, a, b};
   }
 
   /**
@@ -186,21 +134,6 @@ public class ColorUtils {
    */
   public static double yFromLstar(double lstar) {
     return 100.0 * labInvf((lstar + 16.0) / 116.0);
-  }
-
-  /**
-   * Converts a Y value to an L* value.
-   *
-   * <p>L* in L*a*b* and Y in XYZ measure the same quantity, luminance.
-   *
-   * <p>L* measures perceptual luminance, a linear scale. Y in XYZ measures relative luminance, a
-   * logarithmic scale.
-   *
-   * @param y Y in XYZ
-   * @return L* in L*a*b*
-   */
-  public static double lstarFromY(double y) {
-    return labF(y / 100.0) * 116.0 - 16.0;
   }
 
   /**

@@ -32,8 +32,6 @@
     <string name="spookd_disable_typing_status">Desativar o status de digitação</string>
     <string name="spookd_disable_screenshot_detection">Desativar a detecção de captura de tela</string>
     <string name="spookd_view_dm_anonymously">Visualizar mensagens no direct anonimamente</string>
-    <string name="spookd_mark_as_read_after_reply">Marcar como lida após responder</string>
-    <string name="spookd_mark_as_read_after_reply_desc">Marca uma conversa como lida depois que você envia uma resposta, mesmo ao ver mensagens diretas de forma anônima ou ao usar todos os modos fantasma</string>
     <string name="spookd_view_dm_anonymously_desc">Quando ativada, essa opção impede que outras pessoas vejam quando você leu as mensagens delas. Quando essa configuração e a opção \"Ativar todos os modos fantasmas\" estão desativadas, a configuração \"Mostrar confirmações de leitura\" do Instagram é utilizada</string>
     <string name="spookd_turn_on_all_ghost_modes">Ativar todos os recursos do modo fantasma</string>
     <string name="spookd_ghost_modes_on">Modo Fantasma: ATIVADO</string>
@@ -110,7 +108,6 @@
     <string name="spookd_disable_double_tap_like_message">Desativar curtida por toque duplo em mensagens</string>
     <string name="spookd_disable_double_tap_to_like">Desativar curtida por toque duplo</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">Diversos</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">AMOLED</string>
     <string name="spookd_follow_back_indicator">Ativar indicador de status de amizade</string>
@@ -191,8 +188,6 @@
     <string name="spookd_disable_story_flipping_desc">Desativa ir para o próximo stories automaticamente.</string>
     <string name="spookd_loop_story">Stories em loop</string>
     <string name="spookd_loop_story_desc">Repetir o stories em loop</string>
-    <string name="spookd_hide_story_follow_button">Ocultar botão de seguir nos stories</string>
-    <string name="spookd_hide_story_follow_button_desc">Oculta o botão de seguir no topo dos stories de contas que você não segue</string>
     <!-- Download Media Section -->
     <string name="spookd_category_download_media">Download</string>
     <string name="spookd_category_downloads">Downloads</string>
@@ -223,7 +218,6 @@
     <string name="spookd_download_conflict_policy">Quando a mídia já existe</string>
     <string name="spookd_download_conflict_policy_desc">Aplica-se a arquivos com o mesmo nome na pasta de downloads selecionada</string>
     <string name="spookd_download_conflict_rename">Salvar com um novo nome</string>
-    <string name="spookd_download_conflict_skip">Ignorar mídia já baixada</string>
     <string name="spookd_download_conflict_overwrite">Sobrescrever o arquivo existente</string>
     <string name="spookd_download_media_exists">A mídia já existe</string>
     <string name="spookd_download_media_in_progress">A mídia já está baixando</string>
@@ -294,11 +288,6 @@
     <string name="spookd_reset_pref_confirm">Redefinir configurações do spookd?</string>
     <string name="spookd_reset_pref_success">Configurações do spookd redefinidas</string>
     <string name="spookd_reset_pref_failed">Falha ao redefinir as configurações do spookd</string>
-    <string name="spookd_app_version">Versão do app: %s</string>
-    <string name="spookd_patch_version">Versão do patch: %s</string>
-    <string name="spookd_patch_info_title">Informações dos patches apllicado</string>
-    <string name="spookd_patch_enabled">Ativado</string>
-    <string name="spookd_patch_disabled">Desativado</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">Exportado com sucesso</string>
     <string name="spookd_export_fail">Exportação falhou</string>
@@ -352,9 +341,6 @@
     <string name="spookd_action_bar_button_settings_icon">Ícone de configurações</string>
     <string name="spookd_action_bar_button_ghost_mode_icon">Ícone do modo fantasma</string>
     <string name="spookd_action_bar_button_jump_oldest_icon">Ir para o ícone da mensagem mais antiga</string>
-    <string name="spookd_jump_oldest_started">Para voltar à mensagem mais antiga, toque novamente para cancelar</string>
-    <string name="spookd_jump_oldest_cancelled">Cancelado</string>
-    <string name="spookd_jump_oldest_stopped">A espera por mensagens antigas foi interrompida. Toque novamente para tentar de novo.</string>
     <string name="spookd_action_bar_button_profile_info_icon">Ícone de informações do perfil</string>
     <string name="spookd_action_bar_button_create_icon">Ícone de Criar</string>
     <string name="spookd_action_bar_button_notifications_icon">Ícone de notificação</string>

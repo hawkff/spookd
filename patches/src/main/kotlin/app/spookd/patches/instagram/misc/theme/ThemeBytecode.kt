@@ -6,7 +6,6 @@
 
 package app.spookd.patches.instagram.misc.theme
 
-import app.crimera.patches.common.parameterRegisterStart
 import app.spookd.patches.instagram.misc.extension.hooks.instagramInitHook
 import app.spookd.patches.instagram.misc.settings.IgFragmentActivityOnCreate
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction

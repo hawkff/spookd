@@ -9,7 +9,6 @@ package app.morphe.extension.instagram.entity;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Parameter;
 import java.lang.reflect.Constructor;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -45,10 +44,6 @@ public class Entity {
             MODEL_READERS.putIfAbsent(type, reader);
         }
         return reader.invoke(obj, key.hashCode());
-    }
-
-    public Class<?> getObjClass() throws ClassNotFoundException {
-        return this.obj.getClass();
     }
 
     public Entity construct(String className, Class<?>[] paramTypes, Object... params) throws Exception {

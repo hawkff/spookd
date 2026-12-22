@@ -115,8 +115,6 @@
     <string name="spookd_disable_typing_status">Disable typing status</string>
     <string name="spookd_disable_screenshot_detection">Disable screenshot detection</string>
     <string name="spookd_view_dm_anonymously">View direct messages anonymously</string>
-    <string name="spookd_mark_as_read_after_reply">Mark as read after reply</string>
-    <string name="spookd_mark_as_read_after_reply_desc">Mark a chat as read after you reply or react, even when viewing DMs anonymously</string>
     <string name="spookd_keep_seen_locally">Keep seen locally</string>
     <string name="spookd_keep_seen_locally_desc">While viewing direct messages anonymously, chats you open still show as read on this device, without telling the other person</string>
     <string name="spookd_mark_seen_on">Mark chats seen on</string>
@@ -270,7 +268,6 @@
     <string name="spookd_hide_inbox_instants_desc">Removes the Instants stack from the inbox. Instants themselves keep working</string>
 
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">Misc</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">AMOLED</string>
     <string name="spookd_amoled_desc">Uses a pure black background in dark mode</string>
@@ -356,7 +353,6 @@
     <string name="spookd_profile_reels_sort_remove">Remove most viewed</string>
     <string name="spookd_reorder_highlights">Reorder highlights</string>
     <string name="spookd_reorder_highlights_desc">Adds Instagram\'s own Reorder entry when you hold one of your highlights on your profile. Pick it, then drag highlights in the tray; each move is saved by Instagram.</string>
-    <string name="spookd_category_confirmations">Confirmations</string>
     <string name="spookd_confirm_like">Confirm likes</string>
     <string name="spookd_confirm_like_desc">Asks before you like a post or Reel with the heart button. Unliking is not asked.</string>
     <string name="spookd_confirm_follow">Confirm follows</string>
@@ -754,7 +750,6 @@
     <string name="spookd_download_conflict_policy">When media already exists</string>
     <string name="spookd_download_conflict_policy_desc">Applies to files with the same name in the selected download folder</string>
     <string name="spookd_download_conflict_rename">Save with a new name</string>
-    <string name="spookd_download_conflict_skip">Skip already-downloaded media</string>
     <string name="spookd_download_conflict_overwrite">Overwrite the existing file</string>
     <string name="spookd_download_conflict_skip_same_name">Skip if the file name is taken</string>
     <string name="spookd_download_conflict_skip_downloaded">Skip if already downloaded</string>
@@ -796,7 +791,6 @@
     <string name="spookd_downloading_media">Downloading: </string>
     <string name="spookd_downloaded_media">Downloaded: </string>
     <string name="spookd_download_failed_media">Download failed</string>
-    <string name="spookd_download_nothing">Nothing to download</string>
     <string name="spookd_download_message_unsupported">This message can\'t be downloaded</string>
     <string name="spookd_download_set_path">Choose download folder</string>
     <string name="spookd_download_set_path_success">Download directory updated!</string>
@@ -1041,11 +1035,6 @@
     <string name="spookd_reset_pref_confirm">Reset spookd settings?</string>
     <string name="spookd_reset_pref_success">spookd settings reset</string>
     <string name="spookd_reset_pref_failed">Failed to reset spookd settings</string>
-    <string name="spookd_app_version">App version: %s</string>
-    <string name="spookd_patch_version">Patch version: %s</string>
-    <string name="spookd_patch_info_title">Patch information</string>
-    <string name="spookd_patch_enabled">Enabled</string>
-    <string name="spookd_patch_disabled">Disabled</string>
     <string name="spookd_app_version_title">App version</string>
     <string name="spookd_patch_version_title">Patch version</string>
     <string name="spookd_patches_title">Patches</string>
@@ -1153,9 +1142,6 @@
     <string name="spookd_action_bar_button_settings_icon">Settings icon</string>
     <string name="spookd_action_bar_button_ghost_mode_icon">Ghost mode icon</string>
     <string name="spookd_action_bar_button_jump_oldest_icon">Jump to oldest message icon</string>
-    <string name="spookd_jump_oldest_started">Jumping to the oldest message, tap again to cancel</string>
-    <string name="spookd_jump_oldest_cancelled">Cancelled</string>
-    <string name="spookd_jump_oldest_stopped">Stopped waiting for older messages. Tap again to retry.</string>
     <string name="spookd_action_bar_button_profile_info_icon">Profile info icon</string>
     <string name="spookd_action_bar_button_create_icon">Create icon</string>
     <string name="spookd_action_bar_button_notifications_icon">Notifications icon</string>

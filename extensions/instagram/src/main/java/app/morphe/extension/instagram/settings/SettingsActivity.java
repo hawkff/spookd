@@ -21,7 +21,6 @@ import android.preference.Preference;
 import android.preference.PreferenceFragment;
 import android.preference.PreferenceManager;
 import android.preference.PreferenceScreen;
-import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -651,10 +650,6 @@ public final class SettingsActivity {
         public void onDestroy() {
             RecommendedFlags.removeChangeListener(recommendedFlagsChanged);
             unregisterSearchBackCallback();
-        }
-
-        public LinearLayout getCustomContainer() {
-            return customContainer;
         }
     }
 

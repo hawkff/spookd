@@ -18,11 +18,9 @@ import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import android.content.Context;
 import android.net.Uri;
 
 import app.morphe.extension.shared.Logger;
-import app.morphe.extension.shared.Utils;
 import app.morphe.extension.crimera.legacydownloader.MediaType;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest.DashIndex;
 import app.morphe.extension.instagram.constants.PostType;

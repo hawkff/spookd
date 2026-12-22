@@ -22,7 +22,6 @@ import android.webkit.URLUtil;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.FolderPickerFragment;
-import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.analyzer.ProfileAnalyzerActivity;

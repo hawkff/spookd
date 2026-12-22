@@ -39,12 +39,4 @@ public class UserFriendshipStatus extends Entity {
         Map<String, Boolean> mappings = getMappings();
         return mappings.getOrDefault(key,false);
     }
-
-    public Boolean getFollowBackStatus() throws Exception {
-        return getValue("followed_by");
-    }
-
-    public Boolean getFollowingStatus() throws Exception {
-        return getValue("following");
-    }
 }

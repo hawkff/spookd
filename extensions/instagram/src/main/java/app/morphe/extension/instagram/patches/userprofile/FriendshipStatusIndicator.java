@@ -9,17 +9,13 @@ package app.morphe.extension.instagram.patches.userprofile;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
-import java.util.List;
-import java.util.ArrayList;
 import java.util.Map;
-import java.util.Arrays;
 import java.util.WeakHashMap;
 import android.text.TextUtils;
 import android.widget.TextView;
 import android.view.View;
 import android.content.Context;
 import android.app.Dialog;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -45,7 +41,6 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.ui.Dim;
 
-import com.instagram.common.session.UserSession;
 
 public class FriendshipStatusIndicator {
 

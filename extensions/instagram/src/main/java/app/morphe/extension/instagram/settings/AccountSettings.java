@@ -17,7 +17,6 @@ import android.os.Bundle;
 
 import com.instagram.common.session.UserSession;
 
-import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;

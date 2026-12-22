@@ -11,9 +11,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
-import android.os.Environment;
-import android.util.Log;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;

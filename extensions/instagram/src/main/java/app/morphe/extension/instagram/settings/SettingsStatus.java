@@ -10,7 +10,6 @@ import android.os.Build;
 
 import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
-import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
 
 import app.morphe.extension.instagram.patches.location.FakePlaces;
