@@ -29,7 +29,6 @@ import com.instagram.api.schemas.MusicInfo;
 import com.instagram.common.session.UserSession;
 
 public class MediaData extends Entity {
-    private final Object obj;
     /** Picture sizes within this fraction of each other differ only by rounding. */
     public static final double ROUNDING_TOLERANCE = 0.02;
     private static final Pattern FRAME_RATE = Pattern.compile("frameRate=\"(\\d+)(?:/(\\d+))?\"");
@@ -37,13 +36,11 @@ public class MediaData extends Entity {
 
     public MediaData(Object obj) {
         super(obj);
-        this.obj = obj;
         this.userSession = null;
     }
 
     public MediaData(Object obj, UserSession userSession) {
         super(obj);
-        this.obj = obj;
         this.userSession = userSession;
     }
 
@@ -112,13 +109,8 @@ public class MediaData extends Entity {
     public List<MediaData> getCarouselMediaData() throws Exception {
         List<MediaData> carouselMediaData = new ArrayList<>();
         List<Object> mediaList = this.getMediaList();
-        if (mediaList.isEmpty()){
-            carouselMediaData.add(new MediaData(this.obj, this.userSession));
-        } else {
-            mediaList.forEach(item->{
-                carouselMediaData.add(new MediaData(item, this.userSession));
-            });
-        }
+        if (mediaList.isEmpty()) mediaList = Arrays.asList(this.obj);
+        for (Object item : mediaList) carouselMediaData.add(new MediaData(item, this.userSession));
         return carouselMediaData;
     }
 
@@ -139,23 +131,9 @@ public class MediaData extends Entity {
     }
 
     private String getMediaExtension(MediaType mediaType) throws Exception {
-        String imageExtension = ".jpg";
-        String videoExtension = ".mp4";
-        String audioExtension = ".m4a";
-
-        if (mediaType.equals(MediaType.ANY)) {
-            if (this.isVideo()) {
-                return videoExtension;
-            }
-            return imageExtension;
-        }
-
-        if (mediaType.equals(MediaType.IMAGE)) return imageExtension;
-        if (mediaType.equals(MediaType.VIDEO)) return videoExtension;
-        if (mediaType.equals(MediaType.AUDIO)) return audioExtension;
-
-        // Default fallback just in case.
-        return imageExtension;
+        if (mediaType == MediaType.ANY) return this.isVideo() ? ".mp4" : ".jpg";
+        if (mediaType == MediaType.VIDEO) return ".mp4";
+        return mediaType == MediaType.AUDIO ? ".m4a" : ".jpg";
     }
 
     public String getDownloadFilename(MediaType mediaType) throws Exception {
@@ -171,11 +149,6 @@ public class MediaData extends Entity {
         return mediaPkId + "_" +variantTag + extension;
     }
 
-    public UserData getUserDataWithoutUserSession() throws Exception {
-        Object userData = modelValue("user");
-        return new UserData(userData);
-    }
-
     public UserData getUserDataWithUserSession() throws Exception {
         Class<?> helperClass = this.getHelperClass();
         Object result = super.getMethod(helperClass, "methodname", this.userSession, this.obj);
@@ -183,11 +156,8 @@ public class MediaData extends Entity {
     }
 
     public UserData getUserData() throws Exception {
-        UserSession userSession = this.userSession;
-        if(userSession!=null){
-            return this.getUserDataWithUserSession();
-        }
-        return this.getUserDataWithoutUserSession();
+        return this.userSession != null
+                ? this.getUserDataWithUserSession() : new UserData(modelValue("user"));
     }
 
     public HashSet<UserData> getMentionSet() throws Exception {
@@ -206,10 +176,7 @@ public class MediaData extends Entity {
 
     public List<Object> getMediaList() throws Exception {
         List mediaList = (List) modelValue("carousel_media");
-        if (mediaList != null) {
-            return mediaList;
-        }
-        return Arrays.asList(this.obj);
+        return mediaList != null ? mediaList : Arrays.asList(this.obj);
     }
 
     public int getCarouselSize() throws Exception {
@@ -427,10 +394,7 @@ public class MediaData extends Entity {
     private OriginalSoundDataIntf getOriginalSoundDataIntf() throws Exception {
         Class<?> helperClass = this.getHelperClass();
         Object result = super.getMethod(helperClass, "A06", this.obj);
-        if (result != null) {
-            return new OriginalSoundDataIntf(result);
-        }
-        return null;
+        return result == null ? null : new OriginalSoundDataIntf(result);
     }
 
     private TrackDataIntf getTrackDataIntf() throws Exception {
@@ -443,10 +407,7 @@ public class MediaData extends Entity {
             if (metadata == null) return null;
             result = super.getMethod(metadata, "musicInfo");
         }
-        if (result != null) {
-            return new TrackDataIntf((MusicInfo) result);
-        }
-        return null;
+        return result == null ? null : new TrackDataIntf((MusicInfo) result);
     }
 
     /** Original sound first, then the music track; one source failing to read does not hide the other. */

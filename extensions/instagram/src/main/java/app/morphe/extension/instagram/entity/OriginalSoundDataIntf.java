@@ -9,11 +9,8 @@ package app.morphe.extension.instagram.entity;
 
 
 public class OriginalSoundDataIntf extends Entity implements AudioMediaInterface {
-    private final Object obj;
-
     public OriginalSoundDataIntf(Object obj) {
         super(obj);
-        this.obj = obj;
     }
 
     public UserData getUserData() throws Exception {

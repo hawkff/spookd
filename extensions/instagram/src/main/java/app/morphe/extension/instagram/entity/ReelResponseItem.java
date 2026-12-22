@@ -9,13 +9,8 @@ package app.morphe.extension.instagram.entity;
 
 
 public class ReelResponseItem extends Entity {
-    private final Object obj;
-
     public ReelResponseItem(Object obj) {
-
         super(obj);
-        this.obj = obj;
-
     }
 
     public String getReelType() throws Exception {
@@ -25,15 +20,10 @@ public class ReelResponseItem extends Entity {
 
     public UserData getUserData() throws Exception {
         Object userDataObject = super.getMethod("methodName");
-        if(userDataObject!=null){
-            return new UserData(userDataObject);
-        }
-        return null;
+        return userDataObject == null ? null : new UserData(userDataObject);
     }
 
     public int getMediaCount() throws Exception {
         return (Integer) super.getMethod("methodName");
     }
-
-
 }

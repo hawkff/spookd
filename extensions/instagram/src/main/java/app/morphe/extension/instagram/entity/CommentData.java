@@ -9,11 +9,8 @@ package app.morphe.extension.instagram.entity;
 
 
 public class CommentData extends Entity implements GifMediaInterface {
-    private final Object obj;
-
     public CommentData(Object obj) {
         super(obj);
-        this.obj = obj;
     }
 
     public boolean hasText() throws Exception {
@@ -27,10 +24,7 @@ public class CommentData extends Entity implements GifMediaInterface {
 
     public UserData getCommentUserData() throws Exception {
         Object userObj = super.getField("fieldName");
-        if(userObj!=null){
-            return new UserData(userObj);
-        }
-        return null;
+        return userObj == null ? null : new UserData(userObj);
     }
 
     public boolean hasMedia() throws Exception {

@@ -36,20 +36,12 @@ public class UserData extends Entity {
 
     public String getProfilePictureUrl() throws Exception {
         Object profilePicObject = modelValue("hd_profile_pic_url_info");
-        if(profilePicObject!=null){
-            Entity profilePicEntity = new Entity(profilePicObject);
-            return (String) profilePicEntity.getMethod("getUrl");
-        }
-        return "";
+        return profilePicObject == null ? "" : (String) new Entity(profilePicObject).getMethod("getUrl");
     }
 
     public String refreshProfilePictureUrl(UserSession session) throws Exception {
-        String userId = getUserId();
-        if (session == null || userId == null || userId.isEmpty()) return null;
-        Object result = fetchProfileUser(session, userId);
-        if (result == null) return null;
-        UserData refreshed = new UserData(result);
-        return userId.equals(refreshed.getUserId()) ? refreshed.getProfilePictureUrl() : null;
+        UserData refreshed = fetchProfile(session, getUserId());
+        return refreshed == null ? null : refreshed.getProfilePictureUrl();
     }
 
     /** The user Instagram's profile request returns for this id, or null; call off the main thread. */

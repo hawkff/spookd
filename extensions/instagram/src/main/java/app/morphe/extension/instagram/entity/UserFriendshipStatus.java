@@ -12,13 +12,11 @@ import java.util.HashMap;
 import app.morphe.extension.crimera.PikoUtils;
 
 public class UserFriendshipStatus extends Entity {
-    private final Object obj;
     private static Class<?> helperClass;
     private static Class<?> friendshipStatusClass;
 
     public UserFriendshipStatus(Object obj) {
         super(obj);
-        this.obj = obj;
     }
 
     public Map<String, Boolean> getMappings(){
@@ -33,10 +31,5 @@ public class UserFriendshipStatus extends Entity {
             PikoUtils.logger(e);
         }
         return new HashMap();
-    }
-
-    private Boolean getValue(String key) throws Exception {
-        Map<String, Boolean> mappings = getMappings();
-        return mappings.getOrDefault(key,false);
     }
 }
