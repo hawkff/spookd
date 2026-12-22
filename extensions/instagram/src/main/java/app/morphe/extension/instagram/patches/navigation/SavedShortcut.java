@@ -197,12 +197,17 @@ public final class SavedShortcut {
         ColorStateList themedTint = primaryIconTint(activity);
         ViewTreeObserver.OnPreDrawListener tintSync = new ViewTreeObserver.OnPreDrawListener() {
             private ImageView source;
+            private int searchedTabs = -1;
 
             @Override
             public boolean onPreDraw() {
                 try {
-                    if (source == null || !source.isAttachedToWindow()) {
-                        source = view.getParent() instanceof ViewGroup ? tintSourceOf((ViewGroup) view.getParent()) : null;
+                    ViewGroup bar = view.getParent() instanceof ViewGroup ? (ViewGroup) view.getParent() : null;
+                    int tabs = bar == null ? 0 : bar.getChildCount();
+                    // This runs on every frame, so a bar without a tab icon is searched again only when its tabs change.
+                    if (source == null ? tabs != searchedTabs : !source.isAttachedToWindow()) {
+                        source = bar == null ? null : tintSourceOf(bar);
+                        searchedTabs = tabs;
                     }
                     ColorStateList tint = source == null ? null : source.getImageTintList();
                     PorterDuff.Mode mode = tint == null ? PorterDuff.Mode.SRC_IN : source.getImageTintMode();

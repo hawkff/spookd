@@ -25,6 +25,8 @@ final class HomeActionBarLayout {
     private static final String TRAILING_ACTION_CONTAINER_ID =
             "action_bar_buttons_container_right";
     private static final Map<ViewGroup, Monitor> MONITORS = new WeakHashMap<>();
+    // Resolved once; the layout listener needs it on every global layout.
+    private static int trailingContainerId;
 
     private HomeActionBarLayout() {
     }
@@ -117,11 +119,10 @@ final class HomeActionBarLayout {
                     restore();
                     return;
                 }
-                int id = ResourceUtils.getIdentifier(
-                        ResourceType.ID,
-                        TRAILING_ACTION_CONTAINER_ID
-                );
-                View view = id == 0 ? null : bar.findViewById(id);
+                if (trailingContainerId == 0) {
+                    trailingContainerId = ResourceUtils.getIdentifier(ResourceType.ID, TRAILING_ACTION_CONTAINER_ID);
+                }
+                View view = trailingContainerId == 0 ? null : bar.findViewById(trailingContainerId);
                 if (!(view instanceof ViewGroup)) {
                     restore();
                     return;
