@@ -10,7 +10,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.preference.Preference;
-import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -42,19 +41,6 @@ public class ButtonPref extends Preference {
         this.context = context;
         init();
     }
-
-    public ButtonPref(Context context, AttributeSet attrs) {
-        super(context, attrs);
-        this.context = context;
-        init();
-    }
-
-    public ButtonPref(Context context, AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
-        this.context = context;
-        init();
-    }
-
 
     private void confirmFontDeletion(Runnable deleteFont) {
         new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(context))
@@ -112,8 +98,7 @@ public class ButtonPref extends Preference {
                         DownloadMapping.downloadMapping();
 
                     } else if (key.equals("spookd_view_saved_instants")) {
-                        ActivityHook.launchActivity(context,
-                                app.morphe.extension.instagram.patches.instants.InstantsVaultActivity.class);
+                        ActivityHook.startInstantsVaultActivity(context);
 
                     } else if (key.equals("spookd_private_gallery")) {
                         ActivityHook.startPrivateGalleryActivity(context);
@@ -201,55 +186,24 @@ public class ButtonPref extends Preference {
         if (key == null) {
             return null;
         }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_ADS)) {
-            return InstagramUi.DRAWABLE_ADS_ICON;
+        switch (key) {
+            case Constants.SPOOKD_FRAGMENT_ADS: return InstagramUi.DRAWABLE_ADS_ICON;
+            case Constants.SPOOKD_FRAGMENT_GHOST: return InstagramUi.DRAWABLE_GHOST_ICON;
+            case Constants.SPOOKD_FRAGMENT_STORY: return InstagramUi.DRAWABLE_STORY_ICON;
+            case Constants.SPOOKD_FRAGMENT_LINKS: return InstagramUi.DRAWABLE_LINK_ICON;
+            case Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE: return InstagramUi.DRAWABLE_TARGET_ICON;
+            case Constants.SPOOKD_FRAGMENT_MISC: return InstagramUi.DRAWABLE_APPEARANCE_ICON;
+            case Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA: return InstagramUi.DRAWABLE_DOWNLOAD_ICON;
+            case Constants.SPOOKD_FRAGMENT_NAV_BTNS: return InstagramUi.DRAWABLE_NAVIGATION_ICON;
+            case Constants.SPOOKD_FRAGMENT_DEV_OPTIONS: return InstagramUi.DRAWABLE_GEAR_ICON;
+            case Constants.SPOOKD_FRAGMENT_ABOUT: return InstagramUi.DRAWABLE_DEBUG_ICON;
+            case Constants.SPOOKD_FRAGMENT_ACTION_BAR: return InstagramUi.DRAWABLE_COLLECTIONS_ICON;
+            case Constants.SPOOKD_FRAGMENT_DM: return InstagramUi.DRAWABLE_SHARE_TO_DIRECT;
+            case Constants.SPOOKD_FRAGMENT_FILTER_CONTENT: return InstagramUi.DRAWABLE_FILTER_ICON;
+            case Constants.SPOOKD_FRAGMENT_INSTANTS: return InstagramUi.DRAWABLE_INSTANTS_ICON;
+            case Constants.SPOOKD_FRAGMENT_PROFILE: return InstagramUi.DRAWABLE_PROFILE_ICON;
+            case Constants.SPOOKD_FRAGMENT_PLAYBACK: return InstagramUi.DRAWABLE_REELS_ICON;
+            default: return null;
         }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_GHOST)) {
-            return InstagramUi.DRAWABLE_GHOST_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_STORY)) {
-            return InstagramUi.DRAWABLE_STORY_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_LINKS)) {
-            return InstagramUi.DRAWABLE_LINK_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE)) {
-            return InstagramUi.DRAWABLE_TARGET_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_MISC)) {
-            return InstagramUi.DRAWABLE_APPEARANCE_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA)) {
-            return InstagramUi.DRAWABLE_DOWNLOAD_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_NAV_BTNS)) {
-            return InstagramUi.DRAWABLE_NAVIGATION_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_DEV_OPTIONS)) {
-            return InstagramUi.DRAWABLE_GEAR_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_ABOUT)) {
-            return InstagramUi.DRAWABLE_DEBUG_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_ACTION_BAR)) {
-            return InstagramUi.DRAWABLE_COLLECTIONS_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_DM)) {
-            return InstagramUi.DRAWABLE_SHARE_TO_DIRECT;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_FILTER_CONTENT)) {
-            return InstagramUi.DRAWABLE_FILTER_ICON;
-        }
-        if(key.equals(Constants.SPOOKD_FRAGMENT_INSTANTS)){
-            return InstagramUi.DRAWABLE_INSTANTS_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_PROFILE)) {
-            return InstagramUi.DRAWABLE_PROFILE_ICON;
-        }
-        if (key.equals(Constants.SPOOKD_FRAGMENT_PLAYBACK)) {
-            return InstagramUi.DRAWABLE_REELS_ICON;
-        }
-        return null;
     }
-
 }

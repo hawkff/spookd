@@ -9,7 +9,6 @@ package app.morphe.extension.instagram.settings.preference.widgets;
 import android.content.Context;
 import android.preference.MultiSelectListPreference;
 import android.preference.Preference;
-import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -33,45 +32,26 @@ import java.util.Set;
 
 
 public class MultiSelectListPref extends MultiSelectListPreference {
-    private static PreferenceHelper helper;
+    private final PreferenceHelper helper;
     private ActionBarButton[] nativeButtons;
 
     public MultiSelectListPref(Context context) {
         super(InstagramPreferenceStyle.dialogContext(context));
         helper = new PreferenceHelper(context);
-        init();
+        setOnPreferenceChangeListener(this::onSelectionChanged);
     }
     
-    public MultiSelectListPref(Context context, AttributeSet attrs) {
-        super(context, attrs);
-        helper = new PreferenceHelper(context);
-        init();
-    }
-
-    public MultiSelectListPref(Context context, AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
-        helper = new PreferenceHelper(context);
-        init();
-    }
-
-    private void init() {
-        setOnPreferenceChangeListener(new OnPreferenceChangeListener() {
-            @Override
-            public boolean onPreferenceChange(Preference preference, Object newValue) {
-                ActionBar changed = actionBarForKey(preference.getKey());
-                HashSet<String> proposed = changed == null ? null : copyStringSet(newValue);
-                if (changed != null && needsSettingsLockoutWarning(changed, proposed)) {
-                    NavigationSettingsAccessWarning.show(getContext(), () -> {
-                        if (proposed == null) return false;
-                        if (!helper.setValue(preference, proposed)) return false;
-                        setValues(proposed);
-                        return true;
-                    });
-                    return false;
-                }
-                return helper.setValue(preference, newValue);
-            }
+    private boolean onSelectionChanged(Preference preference, Object newValue) {
+        ActionBar changed = actionBarForKey(preference.getKey());
+        if (changed == null) return helper.setValue(preference, newValue);
+        HashSet<String> proposed = copyStringSet(newValue);
+        if (!needsSettingsLockoutWarning(changed, proposed)) return helper.setValue(preference, newValue);
+        NavigationSettingsAccessWarning.show(getContext(), () -> {
+            if (proposed == null || !helper.setValue(preference, proposed)) return false;
+            setValues(proposed);
+            return true;
         });
+        return false;
     }
 
     private static boolean needsSettingsLockoutWarning(

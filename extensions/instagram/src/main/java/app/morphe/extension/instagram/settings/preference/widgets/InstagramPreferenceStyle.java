@@ -245,6 +245,12 @@ public final class InstagramPreferenceStyle {
             row.setIcon(iconResName);
         }
 
+        TextView title = createRowText(context, TAG_TITLE, SpookdType.BODY, row.primaryColor);
+        title.setIncludeFontPadding(true);
+        title.setSingleLine(false);
+        TextView summary = createRowText(context, TAG_SUMMARY, SpookdType.SECONDARY, row.secondaryColor);
+        summary.setPadding(0, dp(context, SpookdType.SPACE_XS), 0, 0);
+
         if (trailingType == TRAILING_SWITCH) {
             LinearLayout titleRow = new LinearLayout(context);
             titleRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -255,13 +261,6 @@ public final class InstagramPreferenceStyle {
             ));
             row.setHighlightView(titleRow);
 
-            TextView title = new TextView(context);
-            title.setTag(TAG_TITLE);
-            SpookdType.apply(title, SpookdType.BODY);
-            title.setTextColor(row.primaryColor);
-            title.setIncludeFontPadding(true);
-            title.setSingleLine(false);
-            alignTextToLocaleStart(title);
             LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
                     0,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -277,12 +276,6 @@ public final class InstagramPreferenceStyle {
             switchView.setTag(TAG_SWITCH);
             titleRow.addView(switchView, new LinearLayout.LayoutParams(dp(context, 52), dp(context, 32)));
 
-            TextView summary = new TextView(context);
-            summary.setTag(TAG_SUMMARY);
-            SpookdType.apply(summary, SpookdType.SECONDARY);
-            summary.setTextColor(row.secondaryColor);
-            alignTextToLocaleStart(summary);
-            summary.setPadding(0, dp(context, SpookdType.SPACE_XS), 0, 0);
             row.addView(summary, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -304,24 +297,11 @@ public final class InstagramPreferenceStyle {
         textParams.setMarginEnd(dp(context, SpookdType.SPACE_M));
         row.addView(textColumn, textParams);
 
-        TextView title = new TextView(context);
-        title.setTag(TAG_TITLE);
-        SpookdType.apply(title, SpookdType.BODY);
-        title.setTextColor(row.primaryColor);
-        title.setIncludeFontPadding(true);
-        title.setSingleLine(false);
-        alignTextToLocaleStart(title);
         textColumn.addView(title, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
 
-        TextView summary = new TextView(context);
-        summary.setTag(TAG_SUMMARY);
-        SpookdType.apply(summary, SpookdType.SECONDARY);
-        summary.setTextColor(row.secondaryColor);
-        alignTextToLocaleStart(summary);
-        summary.setPadding(0, dp(context, SpookdType.SPACE_XS), 0, 0);
         textColumn.addView(summary, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -342,6 +322,15 @@ public final class InstagramPreferenceStyle {
         }
 
         return row;
+    }
+
+    private static TextView createRowText(Context context, String tag, int style, int color) {
+        TextView text = new TextView(context);
+        text.setTag(tag);
+        SpookdType.apply(text, style);
+        text.setTextColor(color);
+        alignTextToLocaleStart(text);
+        return text;
     }
 
     public static View createSearchResultView(Context context) {
@@ -376,12 +365,9 @@ public final class InstagramPreferenceStyle {
             iconParams.setMarginEnd(dp(context, SpookdType.SPACE_XS));
             categoryRow.addView(categoryIcon, iconParams);
 
-            TextView category = new TextView(context);
-            category.setTag(TAG_RESULT_CATEGORY);
-            SpookdType.apply(category, SpookdType.SECONDARY);
-            category.setTextColor(secondaryTextColor());
+            TextView category = createRowText(context, TAG_RESULT_CATEGORY, SpookdType.SECONDARY,
+                    secondaryTextColor());
             category.setIncludeFontPadding(true);
-            alignTextToLocaleStart(category);
             category.setMaxLines(1);
             category.setEllipsize(TextUtils.TruncateAt.END);
             categoryRow.addView(category, new LinearLayout.LayoutParams(
@@ -682,14 +668,12 @@ public final class InstagramPreferenceStyle {
 
     public static boolean useMaterialSwitchStyle(View view, boolean original) {
         Context context = view.getContext();
+        // An Activity is a ContextWrapper itself, so the loop sees every one in the chain.
         while (context instanceof ContextWrapper) {
             if (context instanceof Activity && ActivityHook.isSpookd((Activity) context)) {
                 return true;
             }
             context = ((ContextWrapper) context).getBaseContext();
-        }
-        if (context instanceof Activity && ActivityHook.isSpookd((Activity) context)) {
-            return true;
         }
         return original;
     }
@@ -746,10 +730,6 @@ public final class InstagramPreferenceStyle {
 
 
         PreferenceRow(Context context, int trailingType) {
-            this(context, trailingType, null);
-        }
-
-        PreferenceRow(Context context, int trailingType, String iconResName) {
             super(context);
             this.trailingType = trailingType;
             setOrientation(LinearLayout.HORIZONTAL);

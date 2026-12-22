@@ -8,8 +8,8 @@ package app.spookd.patches.instagram.utils
 
 import app.spookd.patches.instagram.misc.settings.HookFlagsLoadFingerprint
 import app.spookd.patches.instagram.misc.settings.SettingsStatusLoadFingerprint
+import app.spookd.patches.instagram.utils.Constants.ACTIVITY_SETTINGS_STATUS_CLASS
 import app.spookd.patches.instagram.utils.Constants.LOAD_FLAGS_DESCRIPTOR
-import app.spookd.patches.instagram.utils.Constants.SSTS_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionFilter
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -32,16 +32,23 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
-fun enableSettings(functionName: String) {
-    // The injected call is a string, so the compiler cannot catch a renamed extension method.
-    SettingsStatusLoadFingerprint.classDef.methods.singleOrNull {
-        it.name == functionName && it.parameterTypes.isEmpty() && it.returnType == "V" &&
+fun enableSettings(fieldName: String) {
+    // The injected write is a string, so the compiler cannot catch a renamed extension field.
+    SettingsStatusLoadFingerprint.classDef.fields.singleOrNull {
+        it.name == fieldName && it.type == "Z" &&
             AccessFlags.PUBLIC.isSet(it.accessFlags) && AccessFlags.STATIC.isSet(it.accessFlags)
-    } ?: throw PatchException("Expected public static void SettingsStatus.$functionName()")
+    } ?: throw PatchException("Expected public static boolean SettingsStatus.$fieldName")
 
-    SettingsStatusLoadFingerprint.method.addInstruction(
+    val load = SettingsStatusLoadFingerprint.method
+    if (load.implementation!!.registerCount == 0) throw PatchException("SettingsStatus.load() has no register")
+
+    // load() has no parameters, so nothing is in v0 yet at its start.
+    load.addInstructions(
         0,
-        SSTS_DESCRIPTOR.format(functionName),
+        """
+            const/4 v0, 0x1
+            sput-boolean v0, $ACTIVITY_SETTINGS_STATUS_CLASS->$fieldName:Z
+        """,
     )
 }
 

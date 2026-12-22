@@ -8,7 +8,6 @@ package app.morphe.extension.instagram.settings.preference.widgets;
 
 import android.content.Context;
 import android.preference.PreferenceCategory;
-import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -19,14 +18,6 @@ public class CategoryPref extends PreferenceCategory {
 
     public CategoryPref(Context context) {
         super(context);
-    }
-
-    public CategoryPref(Context context, AttributeSet attrs) {
-        super(context, attrs);
-    }
-
-    public CategoryPref(Context context, AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
     }
 
     public void setFirstCategory(boolean firstCategory) {

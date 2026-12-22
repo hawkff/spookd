@@ -135,13 +135,8 @@ public final class SettingsSearchController {
                 notifyListener();
             }
         });
-        searchInput.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override
-            public void onFocusChange(View view, boolean hasFocus) {
-                if (hasFocus && !searchMode) {
-                    enterSearchMode();
-                }
-            }
+        searchInput.setOnFocusChangeListener((view, hasFocus) -> {
+            if (hasFocus) enterSearchMode();
         });
         View.OnClickListener focusSearch = view -> {
             if (!searchMode) {
@@ -153,23 +148,13 @@ public final class SettingsSearchController {
         };
         searchIcon.setOnClickListener(focusSearch);
         searchContainer.setOnClickListener(focusSearch);
-        searchInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-            @Override
-            public boolean onEditorAction(TextView view, int actionId, android.view.KeyEvent event) {
-                if (actionId != EditorInfo.IME_ACTION_SEARCH) {
-                    return false;
-                }
-                hideKeyboard();
-                searchInput.clearFocus();
-                return true;
-            }
+        searchInput.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
+            hideKeyboard();
+            searchInput.clearFocus();
+            return true;
         });
-        clearButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                searchInput.setText("");
-            }
-        });
+        clearButton.setOnClickListener(view -> searchInput.setText(""));
 
         updateQuery("");
     }
@@ -249,9 +234,7 @@ public final class SettingsSearchController {
         rebuildState();
         notifyListener();
         searchContainer.setVisibility(View.VISIBLE);
-        if (listener != null) {
-            listener.onSearchChromeChanged(true);
-        }
+        listener.onSearchChromeChanged(true);
         searchInput.requestFocus();
         searchInput.setSelection(searchInput.length());
         showKeyboard();
@@ -274,9 +257,7 @@ public final class SettingsSearchController {
         rebuildState();
         notifyListener();
         searchContainer.setVisibility(View.GONE);
-        if (listener != null) {
-            listener.onSearchChromeChanged(false);
-        }
+        listener.onSearchChromeChanged(false);
     }
 
     public void restore(String query, boolean searchMode) {
@@ -292,9 +273,7 @@ public final class SettingsSearchController {
         this.searchMode = searchMode;
         updateQuery(restoredQuery);
         searchContainer.setVisibility(searchMode ? View.VISIBLE : View.GONE);
-        if (listener != null) {
-            listener.onSearchChromeChanged(searchMode);
-        }
+        listener.onSearchChromeChanged(searchMode);
         notifyListener();
         if (searchMode) {
             searchInput.requestFocus();
@@ -329,9 +308,7 @@ public final class SettingsSearchController {
     }
 
     private void notifyListener() {
-        if (listener != null) {
-            listener.onSearchStateChanged(state);
-        }
+        listener.onSearchStateChanged(state);
     }
 
     private FrameLayout.LayoutParams layoutParams() {
@@ -349,13 +326,10 @@ public final class SettingsSearchController {
     }
 
     private void showKeyboard() {
-        searchInput.post(new Runnable() {
-            @Override
-            public void run() {
-                InputMethodManager inputMethodManager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (inputMethodManager != null) {
-                    inputMethodManager.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
-                }
+        searchInput.post(() -> {
+            InputMethodManager inputMethodManager = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (inputMethodManager != null) {
+                inputMethodManager.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
             }
         });
     }

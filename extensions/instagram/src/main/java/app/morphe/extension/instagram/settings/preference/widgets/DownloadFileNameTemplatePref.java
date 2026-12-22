@@ -255,30 +255,22 @@ public final class DownloadFileNameTemplatePref extends EditTextPref {
                 roundedBackground(
                         context,
                         InstagramPreferenceStyle.pressedBackgroundColor(),
-                        outlineColor,
-                        8
+                        outlineColor
                 )
         );
         background.addState(
                 new int[]{},
-                roundedBackground(context, Color.TRANSPARENT, outlineColor, 8)
+                roundedBackground(context, Color.TRANSPARENT, outlineColor)
         );
         return background;
     }
 
-    private GradientDrawable roundedBackground(
-            Context context,
-            int fillColor,
-            int outlineColor,
-            float radiusDp
-    ) {
+    private GradientDrawable roundedBackground(Context context, int fillColor, int outlineColor) {
         GradientDrawable background = new GradientDrawable();
         background.setShape(GradientDrawable.RECTANGLE);
         background.setColor(fillColor);
-        if (outlineColor != Color.TRANSPARENT) {
-            background.setStroke(InstagramPreferenceStyle.dp(context, 1), outlineColor);
-        }
-        background.setCornerRadius(InstagramPreferenceStyle.dp(context, radiusDp));
+        background.setStroke(InstagramPreferenceStyle.dp(context, 1), outlineColor);
+        background.setCornerRadius(InstagramPreferenceStyle.dp(context, 8));
         return background;
     }
 

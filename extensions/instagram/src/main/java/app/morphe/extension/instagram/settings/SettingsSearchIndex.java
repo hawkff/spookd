@@ -36,7 +36,7 @@ public final class SettingsSearchIndex {
         for (Flag flag : flags) {
             results.add(new IndexedResult(new Result(flag.getName(), flag.getDesc(),
                     str(flag.getCategory().titleKey()), RecommendedFlagsScreen.fragmentName(flag.getCategory()),
-                    flag.getCode().key, null), results.size()));
+                    flag.getCode().key, null)));
         }
         return new SettingsSearchIndex(results);
     }
@@ -50,21 +50,20 @@ public final class SettingsSearchIndex {
             return new SettingsSearchIndex(collectedResults);
         }
 
-        collectCategories(root, factory, collectedResults, 0);
+        collectCategories(root, factory, collectedResults);
         return new SettingsSearchIndex(collectedResults);
     }
 
     /** Indexes the screens behind the category rows of {@code group}, also inside its headed sections. */
-    private static int collectCategories(
+    private static void collectCategories(
             PreferenceGroup group,
             ScreenFactory factory,
-            List<IndexedResult> results,
-            int order
+            List<IndexedResult> results
     ) {
         for (int index = 0; index < group.getPreferenceCount(); index++) {
             Preference preference = group.getPreference(index);
             if (preference instanceof PreferenceGroup) {
-                order = collectCategories((PreferenceGroup) preference, factory, results, order);
+                collectCategories((PreferenceGroup) preference, factory, results);
                 continue;
             }
             if (!(preference instanceof ButtonPref)) {
@@ -88,22 +87,12 @@ public final class SettingsSearchIndex {
 
             PreferenceScreen screen = factory.build(fragmentName);
             if (screen != null) {
-                order = collectPreferences(
-                        screen,
-                        category,
-                        factory,
-                        results,
-                        order
-                );
+                collectPreferences(screen, category, factory, results);
             }
         }
-        return order;
     }
 
     public List<Result> search(String query) {
-        if (SettingsSearchMatcher.isSearchQueryEmpty(query)) {
-            return Collections.emptyList();
-        }
         if (!SettingsSearchMatcher.isSearchQueryReady(query)) {
             return Collections.emptyList();
         }
@@ -117,16 +106,8 @@ public final class SettingsSearchIndex {
             }
         }
 
-        Collections.sort(matches, new Comparator<RankedResult>() {
-            @Override
-            public int compare(RankedResult left, RankedResult right) {
-                int rankComparison = Integer.compare(left.rank, right.rank);
-                if (rankComparison != 0) {
-                    return rankComparison;
-                }
-                return Integer.compare(left.indexedResult.order, right.indexedResult.order);
-            }
-        });
+        // Stable, so results of one rank keep the order of the screens.
+        matches.sort(Comparator.comparingInt(match -> match.rank));
 
         List<Result> matchedResults = new ArrayList<>(matches.size());
         for (RankedResult match : matches) {
@@ -139,23 +120,16 @@ public final class SettingsSearchIndex {
         this.results = Collections.unmodifiableList(new ArrayList<>(results));
     }
 
-    private static int collectPreferences(
+    private static void collectPreferences(
             PreferenceGroup group,
             Result category,
             ScreenFactory factory,
-            List<IndexedResult> results,
-            int order
+            List<IndexedResult> results
     ) {
         for (int index = 0; index < group.getPreferenceCount(); index++) {
             Preference preference = group.getPreference(index);
             if (preference instanceof PreferenceGroup) {
-                order = collectPreferences(
-                        (PreferenceGroup) preference,
-                        category,
-                        factory,
-                        results,
-                        order
-                );
+                collectPreferences((PreferenceGroup) preference, category, factory, results);
                 continue;
             }
 
@@ -181,13 +155,7 @@ public final class SettingsSearchIndex {
                                     ? category.categoryIconResourceName
                                     : nestedIcon
                     );
-                    order = collectPreferences(
-                            nestedScreen,
-                            nestedCategory,
-                            factory,
-                            results,
-                            order
-                    );
+                    collectPreferences(nestedScreen, nestedCategory, factory, results);
                 }
                 continue;
             }
@@ -200,11 +168,9 @@ public final class SettingsSearchIndex {
                             category.fragmentName,
                             preferenceKey,
                             category.categoryIconResourceName
-                    ),
-                    order++
+                    )
             ));
         }
-        return order;
     }
 
     private static boolean isFragmentKey(String key) {
@@ -252,13 +218,11 @@ public final class SettingsSearchIndex {
     private static final class IndexedResult {
         final Result result;
         final SettingsSearchMatcher.SearchDocument searchDocument;
-        final int order;
 
-        IndexedResult(Result result, int order) {
+        IndexedResult(Result result) {
             this.result = result;
             this.searchDocument = new SettingsSearchMatcher.SearchDocument(
                     result.title, result.summary, result.parentTitle);
-            this.order = order;
         }
     }
 
