@@ -316,6 +316,11 @@ public final class MaterialYouTheme {
         return isAmoledAvailable() && instagramDark;
     }
 
+    public static boolean isMaterialYouEnabled() {
+        return isMaterialYouAvailable()
+                && MaterialYouState.hasMaterialYou(currentMode());
+    }
+
     public static boolean isAmoledEnabled() {
         return isAmoledAvailable()
                 && MaterialYouState.hasAmoled(currentMode());
