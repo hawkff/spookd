@@ -18,15 +18,13 @@ import android.net.Uri;
 import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.patches.dm.ChatMenuEntry;
 import app.morphe.extension.instagram.patches.dm.HiddenChatsPref;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.story.StoryUserList;
@@ -54,12 +52,10 @@ public final class ActivityAlerts {
     // Pressing these in the chat menu does nothing in Instagram, and no other entry borrows them.
     static final String[] MENU_BUTTONS = {"LAUNCH_INTEROP_UPGRADE_FLOW", "MUTE_NOTIFICATIONS"};
     static final Tracker TRACKER = new Tracker();
-    // The button added to the menu opened last; menus open and are pressed on the main thread.
-    private static String menuButton;
-    private static String menuEntry;
+    private static final ChatMenuEntry menuEntry = new ChatMenuEntry();
+    // The list entry and title of the chat whose menu opened last.
+    private static String menuPerson;
     private static String menuTitle;
-    private static boolean menuButtonAdds;
-    private static boolean labelPending;
 
     private ActivityAlerts() { }
 
@@ -242,10 +238,9 @@ public final class ActivityAlerts {
     }
 
     /** Called on the main thread when a chat's menu opens, with the title it shows; adds the entry for one-to-one chats. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings("rawtypes")
     public static List menuOpening(List buttons, Object threadKey, String title) {
-        menuButton = null;
-        labelPending = false;
+        menuEntry.reset();
         try {
             if (!anyAlertOn() || buttons == null || buttons.isEmpty() || !(threadKey instanceof DirectThreadKey)) {
                 return buttons;
@@ -255,19 +250,10 @@ public final class ActivityAlerts {
             String user = otherUser(key.A02, account);
             if (account == null || user == null || key.A00 == null) return buttons;
 
-            Set<String> present = new HashSet<>();
-            for (Object button : buttons) present.add(String.valueOf(button));
-            String candidate = freeButton(present);
-            if (candidate == null) return buttons;
-            Class<? extends Enum> type = ((Enum) buttons.get(0)).getDeclaringClass();
-            List extended = new ArrayList(buttons);
-            extended.add(Enum.valueOf(type, candidate));
-            menuButton = candidate;
-            menuEntry = entry(user, key.A00);
+            menuPerson = entry(user, key.A00);
             menuTitle = title == null || title.isEmpty() ? user : title;
-            menuButtonAdds = !StoryUserList.ACTIVITY_ALERTS.all(account).containsKey(menuEntry);
-            labelPending = true;
-            return extended;
+            boolean adds = !StoryUserList.ACTIVITY_ALERTS.all(account).containsKey(menuPerson);
+            return menuEntry.addTo(buttons, adds, MENU_BUTTONS);
         } catch (Throwable t) {
             Logger.printException(() -> "ActivityAlerts.menuOpening failed", t);
         }
@@ -277,33 +263,22 @@ public final class ActivityAlerts {
     /** Called on the main thread with the labels Instagram made for the menu's buttons; names the added one. */
     @SuppressWarnings("rawtypes")
     public static String[] menuLabels(List buttons, String[] labels) {
-        try {
-            if (!labelPending || menuButton == null || buttons == null || labels == null) return labels;
-            labelPending = false;
-            for (int i = 0; i < buttons.size() && i < labels.length; i++) {
-                if (menuButton.equals(String.valueOf(buttons.get(i)))) {
-                    labels[i] = str(menuButtonAdds ? "spookd_activity_alert_add" : "spookd_activity_alert_remove");
-                }
-            }
-        } catch (Throwable t) {
-            Logger.printException(() -> "ActivityAlerts.menuLabels failed", t);
-        }
-        return labels;
+        return menuEntry.label(buttons, labels, "spookd_activity_alert_add", "spookd_activity_alert_remove");
     }
 
     /** Called on the main thread when a chat menu button is pressed; true when it was the added one, so nothing else handles it. */
     public static boolean onMenuButton(Object session, Object button) {
         try {
-            if (menuButton == null || !menuButton.equals(String.valueOf(button))) return false;
+            if (!menuEntry.owns(button)) return false;
             String account = session instanceof UserSession ? nonEmpty(((UserSession) session).getUserId()) : null;
-            if (account == null || menuEntry == null) return false;
-            menuButton = null;
-            if (menuButtonAdds) {
-                StoryUserList.ACTIVITY_ALERTS.add(account, menuEntry, menuTitle);
+            if (account == null || menuPerson == null) return false;
+            menuEntry.reset();
+            if (menuEntry.adds()) {
+                StoryUserList.ACTIVITY_ALERTS.add(account, menuPerson, menuTitle);
             } else {
-                StoryUserList.ACTIVITY_ALERTS.remove(account, menuEntry);
+                StoryUserList.ACTIVITY_ALERTS.remove(account, menuPerson);
             }
-            PikoUtils.toast(str(menuButtonAdds ? "spookd_activity_alert_added" : "spookd_activity_alert_removed"));
+            PikoUtils.toast(str(menuEntry.adds() ? "spookd_activity_alert_added" : "spookd_activity_alert_removed"));
             return true;
         } catch (Throwable t) {
             Logger.printException(() -> "ActivityAlerts.onMenuButton failed", t);
@@ -373,14 +348,6 @@ public final class ActivityAlerts {
 
     static String chatOf(String entry) {
         return entry.substring(entry.indexOf(':') + 1);
-    }
-
-    /** The first button the menu does not list yet, or null when all are taken. */
-    static String freeButton(Set<String> present) {
-        for (String candidate : MENU_BUTTONS) {
-            if (!present.contains(candidate)) return candidate;
-        }
-        return null;
     }
 
     /** The one person in a chat besides the account, or null for a group or an unknown account. */

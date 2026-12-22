@@ -22,7 +22,6 @@ import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ui.Dim;
-import com.instagram.common.session.UserSession;
 
 /**
  * Every seen receipt of the DM photo and video viewer passes through here on its way to Instagram's request queue.
@@ -47,7 +46,7 @@ public final class VisualMessageSeen {
         producerItemId = null;
         if (!EphemeralMediaPatch.isMakeEphemeralMediaPermanent()) return;
         try {
-            producerAccount = accountOf(sessionNative(viewer));
+            producerAccount = HiddenChats.accountId(sessionNative(viewer));
             producerItemId = model == null ? null : (String) modelIdNative(model);
             currentViewer = new WeakReference<>(viewer);
             updateButton(viewer);
@@ -86,10 +85,6 @@ public final class VisualMessageSeen {
         return model == null ? null : (String) modelIdNative(model);
     }
 
-    private static String accountOf(Object session) {
-        return session instanceof UserSession ? ((UserSession) session).getUserId() : null;
-    }
-
     private static void updateButton(Object viewer) {
         if (viewer == null) return;
         Object composer = composerNative(viewer);
@@ -97,7 +92,7 @@ public final class VisualMessageSeen {
         LinearLayout row = (LinearLayout) composer;
         View button = row.findViewWithTag(BUTTON_TAG);
         boolean show = HELD.usable(Pref.markVisualMessagesSeenManually(),
-                HeldReceipts.key(accountOf(sessionNative(viewer)), selectedItemId(viewer)));
+                HeldReceipts.key(HiddenChats.accountId(sessionNative(viewer)), selectedItemId(viewer)));
         if (button == null) {
             if (!show) return;
             button = createButton(row);
@@ -126,7 +121,7 @@ public final class VisualMessageSeen {
         Object viewer = currentViewer.get();
         if (viewer == null) return;
         try {
-            String account = accountOf(sessionNative(viewer));
+            String account = HiddenChats.accountId(sessionNative(viewer));
             String itemId = selectedItemId(viewer);
             String key = HeldReceipts.key(account, itemId);
             boolean sent = HELD.usable(Pref.markVisualMessagesSeenManually(), key) && HELD.send(key, held -> {

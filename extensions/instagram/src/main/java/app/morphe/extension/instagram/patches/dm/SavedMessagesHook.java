@@ -6,6 +6,10 @@
 
 package app.morphe.extension.instagram.patches.dm;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 
@@ -154,10 +158,8 @@ public class SavedMessagesHook {
 
     private static void enqueueReceivedItem(final Object item, final UserSession userSession,
                                             final Object delta, final boolean restPath) {
-        boolean enabled = Pref.saveDeletedMessages();
-        if (item == null || !enabled) return;
-        boolean acceptedClass = item.getClass().getName().startsWith("X.");
-        if (!acceptedClass) return;
+        if (item == null || !Pref.saveDeletedMessages()) return;
+        if (!item.getClass().getName().startsWith("X.")) return;
         // Only the item's own session names its account: a REST response may belong to an account
         // that was switched away from while it loaded, so the current session is never used for it.
         String sessionUserId = null;
@@ -395,18 +397,14 @@ public class SavedMessagesHook {
             Context context = PikoUtils.getContext();
             if (context == null) return;
 
-            android.app.NotificationManager manager =
-                    (android.app.NotificationManager) context.getSystemService(
-                            Context.NOTIFICATION_SERVICE);
+            NotificationManager manager =
+                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager == null) return;
 
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                android.app.NotificationChannel channel = new android.app.NotificationChannel(
-                        NOTIFICATION_CHANNEL_ID, str("spookd_deleted_messages_channel"),
-                        android.app.NotificationManager.IMPORTANCE_DEFAULT);
-                channel.setDescription(str("spookd_deleted_messages_channel_desc"));
-                manager.createNotificationChannel(channel);
-            }
+            NotificationChannel channel = new NotificationChannel(NOTIFICATION_CHANNEL_ID,
+                    str("spookd_deleted_messages_channel"), NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription(str("spookd_deleted_messages_channel_desc"));
+            manager.createNotificationChannel(channel);
 
             String who = !isBlank(sender) ? sender : str("spookd_someone");
             String body = !isBlank(content)
@@ -415,20 +413,13 @@ public class SavedMessagesHook {
 
             Intent intent = ActivityHook.createDeletedMessagesIntent(context);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            int pendingIntentFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT
-                    | (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
-                    ? android.app.PendingIntent.FLAG_IMMUTABLE : 0);
-            android.app.PendingIntent pendingIntent = android.app.PendingIntent.getActivity(
-                    context, 0, intent, pendingIntentFlags);
+            PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
             int icon = context.getApplicationInfo().icon;
-            android.app.Notification.Builder builder =
-                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
-                            ? new android.app.Notification.Builder(context, NOTIFICATION_CHANNEL_ID)
-                            : new android.app.Notification.Builder(context);
-            android.app.Notification notification = builder
+            Notification notification = new Notification.Builder(context, NOTIFICATION_CHANNEL_ID)
                     .setSmallIcon(icon != 0 ? icon : android.R.drawable.ic_dialog_info)
-                    .setCategory(android.app.Notification.CATEGORY_MESSAGE)
+                    .setCategory(Notification.CATEGORY_MESSAGE)
                     .setContentTitle(String.format(str("spookd_deleted_a_message"), who))
                     .setContentText(body)
                     .setAutoCancel(true)
@@ -444,28 +435,38 @@ public class SavedMessagesHook {
 
     private static String describeMediaType(String type, String url) {
         if (type == null) return str("spookd_media_deleted_generic");
-        if (("media".equals(type) || "raven_media".equals(type) || "visual_media".equals(type))
-                && MediaUrls.isVideo(url)) {
-            type = "video";
-        }
-        String label;
-        switch (type) {
-            case "media":
-            case "image":           label = str("spookd_media_photo"); break;
-            case "raven_media":     label = str("spookd_media_disappearing_photo"); break;
-            case "video":           label = str("spookd_media_video"); break;
-            case "voice_media":
-            case "audio":           label = str("spookd_media_voice"); break;
-            case "animated_media":  label = str("spookd_media_gif"); break;
-            case "reel_share":      label = str("spookd_media_reel"); break;
-            case "story_share":     label = str("spookd_media_story"); break;
-            case "media_share":     label = str("spookd_media_post"); break;
-            case "like":            label = str("spookd_media_like"); break;
-            case "link":            label = str("spookd_media_link"); break;
-            case "action_log":      label = str("spookd_media_activity"); break;
-            default:                 label = type; break;
+        String label = mediaName(type, url);
+        if (label == null) {
+            switch (type) {
+                case "raven_media": label = str("spookd_media_disappearing_photo"); break;
+                case "like":        label = str("spookd_media_like"); break;
+                case "link":        label = str("spookd_media_link"); break;
+                case "action_log":  label = str("spookd_media_activity"); break;
+                default:            label = type; break;
+            }
         }
         return String.format(str("spookd_media_deleted"), label);
+    }
+
+    /** What the deleted log and its notice both call a message of this type, or null when they have no shared name. */
+    static String mediaName(String type, String url) {
+        // Instagram uses these item types for both photos and videos, including saved rows.
+        if (("media".equals(type) || "raven_media".equals(type) || "visual_media".equals(type))
+                && MediaUrls.isVideo(url)) {
+            return str("spookd_media_video");
+        }
+        switch (type) {
+            case "media":
+            case "image":          return str("spookd_media_photo");
+            case "video":          return str("spookd_media_video");
+            case "voice_media":
+            case "audio":          return str("spookd_media_voice");
+            case "animated_media": return str("spookd_media_gif");
+            case "reel_share":     return str("spookd_media_reel");
+            case "story_share":    return str("spookd_media_story");
+            case "media_share":    return str("spookd_media_post");
+            default:               return null;
+        }
     }
 
     /** Deletes stored media, rows and their cached text on the worker and waits; never call from the main thread. */

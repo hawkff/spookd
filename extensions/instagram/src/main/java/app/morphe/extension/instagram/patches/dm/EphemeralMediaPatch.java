@@ -31,9 +31,7 @@ public class EphemeralMediaPatch {
     public static boolean shouldSuppressEphemeralMediaReceipt(UserSession session, Object item) {
         if (!MAKE_EPHEMERAL_MEDIA_PERMANENT) return false;
         try {
-            String key = localReadKey(session.getUserId(), item);
-            SharedPreferences preferences = localReadPreferences();
-            if (key != null && preferences != null) preferences.edit().putBoolean(key, true).apply();
+            markViewed(session.getUserId(), itemId(item));
         } catch (Exception ignored) { }
         // With the eye button the receipt is built and kept back right before it is queued (VisualMessageSeen).
         return !manualSeen();
@@ -41,9 +39,9 @@ public class EphemeralMediaPatch {
 
     /** Marks an item of an account viewed locally, as a kept-back receipt does. */
     static void markViewed(String viewerId, String itemId) {
-        if (viewerId == null || viewerId.isEmpty() || itemId == null || itemId.isEmpty()) return;
+        String key = HeldReceipts.key(viewerId, itemId);
         SharedPreferences preferences = localReadPreferences();
-        if (preferences != null) preferences.edit().putBoolean(viewerId + ":" + itemId, true).apply();
+        if (key != null && preferences != null) preferences.edit().putBoolean(key, true).apply();
     }
 
     private static boolean manualSeen() {
@@ -58,7 +56,7 @@ public class EphemeralMediaPatch {
     public static boolean wasEphemeralMediaViewed(Object item, Object viewer) {
         if (!MAKE_EPHEMERAL_MEDIA_PERMANENT) return false;
         try {
-            String key = localReadKey(new UserData(viewer).getUserId(), item);
+            String key = HeldReceipts.key(new UserData(viewer).getUserId(), itemId(item));
             SharedPreferences preferences = localReadPreferences();
             return key != null && preferences != null && preferences.getBoolean(key, false);
         } catch (Exception ignored) {
@@ -66,10 +64,8 @@ public class EphemeralMediaPatch {
         }
     }
 
-    private static String localReadKey(String viewerId, Object item) {
-        if (viewerId == null || viewerId.isEmpty() || item == null) return null;
-        String itemId = new DirectItem(item).getItemId();
-        return itemId == null || itemId.isEmpty() ? null : viewerId + ":" + itemId;
+    private static String itemId(Object item) {
+        return item == null ? null : new DirectItem(item).getItemId();
     }
 
     private static SharedPreferences localReadPreferences() {
