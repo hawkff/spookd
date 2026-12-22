@@ -23,8 +23,6 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
-private const val STRING = "Ljava/lang/String;"
-
 // The send button and IME both use this dispatcher's boolean result. The edit branch
 // calls Function1; the send branch reads the text before trimming and invoking Function2.
 private object ChatComposerSendFingerprint : Fingerprint(

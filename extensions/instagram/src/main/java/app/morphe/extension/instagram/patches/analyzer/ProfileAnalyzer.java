@@ -24,6 +24,7 @@ import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -106,8 +107,7 @@ public final class ProfileAnalyzer {
             recordCounts(accountId, followers, following);
             AutoRefresh.onOwnCounts(accountId);
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "ProfileAnalyzer: profile header failed: " + error);
+            SafeHook.logFailureType("ProfileAnalyzer: profile header failed", e);
         }
     }
 
@@ -209,8 +209,7 @@ public final class ProfileAnalyzer {
             }
             refreshRow();
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "ProfileAnalyzer: start failed: " + error);
+            SafeHook.logFailureType("ProfileAnalyzer: start failed", e);
         }
     }
 
@@ -235,8 +234,7 @@ public final class ProfileAnalyzer {
                 Logger.printInfo(() -> "ProfileAnalyzer: automatic scan refused: " + refusal);
             }
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "ProfileAnalyzer: automatic start failed: " + error);
+            SafeHook.logFailureType("ProfileAnalyzer: automatic start failed", e);
         }
     }
 
@@ -312,8 +310,7 @@ public final class ProfileAnalyzer {
             }
             return str(key);
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "ProfileAnalyzer: row failed: " + error);
+            SafeHook.logFailureType("ProfileAnalyzer: row failed", e);
             return "";
         }
     }
@@ -392,8 +389,7 @@ public final class ProfileAnalyzer {
                     .build();
             manager.notify(NOTIFICATION_ID, notification);
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "ProfileAnalyzer: notification failed: " + error);
+            SafeHook.logFailureType("ProfileAnalyzer: notification failed", e);
         }
     }
 

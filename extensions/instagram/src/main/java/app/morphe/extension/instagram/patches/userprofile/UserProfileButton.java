@@ -13,32 +13,20 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.instagram.ui.InstagramUi;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.TabShortcuts;
-import app.morphe.extension.instagram.patches.userprofile.ProfileMoreOption;
 import app.morphe.extension.instagram.settings.SettingsEntryPoints;
 
 public class UserProfileButton {
-    private static boolean isSettingsInActionBar;
-    private static Set userProfileABPref;
-
-    static {
-        userProfileABPref = Pref.userProfileActionBarButtons();
-        if(userProfileABPref.contains(Constants.AB_SETTINGS_ICON)){
-            isSettingsInActionBar = true;
-        } else if(Pref.mainFeedActionBarButtons().contains(Constants.AB_SETTINGS_ICON)){
-            isSettingsInActionBar = true;
-        } else if(Pref.chatActionBarButtons().contains(Constants.AB_SETTINGS_ICON)){
-            isSettingsInActionBar = true;
-        } else if(Pref.inboxActionBarButtons().contains(Constants.AB_SETTINGS_ICON)){
-            isSettingsInActionBar = true;
-        } else{
-            isSettingsInActionBar = false;
-        }
-    }
+    private static final Set<String> userProfileABPref = Pref.userProfileActionBarButtons();
+    private static final boolean isSettingsInActionBar =
+            userProfileABPref.contains(Constants.AB_SETTINGS_ICON)
+                    || Pref.mainFeedActionBarButtons().contains(Constants.AB_SETTINGS_ICON)
+                    || Pref.chatActionBarButtons().contains(Constants.AB_SETTINGS_ICON)
+                    || Pref.inboxActionBarButtons().contains(Constants.AB_SETTINGS_ICON);
 
     // Read on every profile build: the tab layout can change without a process restart.
     private static boolean isHomeTabVisible() {
@@ -46,10 +34,7 @@ public class UserProfileButton {
             return !SettingsStatus.hideNavigationButtons
                     || NavigationBarPatch.loadConfig().visible().contains(NavigationBarPatch.Tab.HOME);
         } catch (Throwable e) {
-            try {
-                Logger.printException(() -> "Failed to read navigation tabs: ", e);
-            } catch (Throwable ignored) {
-            }
+            SafeHook.logFailure("Failed to read navigation tabs: ", e);
             // Keep the profile button when the layout cannot be read.
             return false;
         }

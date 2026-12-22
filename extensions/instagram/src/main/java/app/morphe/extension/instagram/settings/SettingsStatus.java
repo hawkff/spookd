@@ -10,310 +10,136 @@ import android.os.Build;
 
 import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
-import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
 
 import app.morphe.extension.instagram.patches.location.FakePlaces;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 public class SettingsStatus {
-    public static TreeMap<String,Boolean> FLAGS = new TreeMap();
+    public static TreeMap<String, Boolean> FLAGS = new TreeMap<>();
 
     public static boolean theme = false;
-    public static void theme() { theme = true; }
     public static boolean addSettings = false;
-    public static void addSettings() { addSettings = true; }
     public static boolean homeLongPressSettings = false;
-    public static void homeLongPressSettings() { homeLongPressSettings = true; }
 
     //Ads section.
     public static boolean disableAds = false;
-    public static void disableAds() {
-        disableAds = true;
-    }
 
     public static boolean hideSuggestedContent = false;
-    public static void hideSuggestedContent() {
-        hideSuggestedContent = true;
-    }
     public static boolean hideMetaAi = false;
-    public static void hideMetaAi() { hideMetaAi = true; }
     public static boolean adsSection() {
         return (disableAds || hideSuggestedContent || hideMetaAi);
     }
 
     //Filter content
     public static boolean storyFilters = false;
-    public static void storyFilters(){storyFilters = true;}
     public static boolean filterContentSection(){return storyFilters; }
 
     //Ghost section.
     public static boolean viewStoriesAnonymously = false;
-    public static void viewStoriesAnonymously() {
-        viewStoriesAnonymously = true;
-    }
     public static boolean markStorySeenOnInteraction = false;
-    public static void markStorySeenOnInteraction() {
-        markStorySeenOnInteraction = true;
-    }
     public static boolean markEarlierStoriesSeen = false;
-    public static void markEarlierStoriesSeen() { markEarlierStoriesSeen = true; }
     public static boolean advanceStory = false;
-    public static void advanceStory() { advanceStory = true; }
     public static boolean pauseReelsWatchHistory = false;
-    public static void pauseReelsWatchHistory() {
-        pauseReelsWatchHistory = true;
-    }
     public static boolean viewLiveAnonymously = false;
-    public static void viewLiveAnonymously() {
-        viewLiveAnonymously = true;
-    }
     public static boolean disableScreenshotDetection = false;
-    public static void disableScreenshotDetection() {
-        disableScreenshotDetection = true;
-    }
     public static boolean disableTypingStatus = false;
-    public static void disableTypingStatus() {
-        disableTypingStatus = true;
-    }
     public static boolean viewDmAnonymously = false;
-    public static void viewDmAnonymously() {
-        viewDmAnonymously = true;
-    }
     public static boolean markAsReadAfterReply = false;
-    public static void markAsReadAfterReply() {
-        markAsReadAfterReply = true;
-    }
     public static boolean dmGhostChats = false;
-    public static void dmGhostChats() { dmGhostChats = true; }
     public static boolean keepSeenLocally = false;
-    public static void keepSeenLocally() { keepSeenLocally = true; }
     public static boolean saveDeletedMessages = false;
-    public static void saveDeletedMessages() {
-        saveDeletedMessages = true;
-    }
     public static boolean dmMediaVault = false;
-    public static void dmMediaVault() { dmMediaVault = true; }
     public static boolean fakeLocation = false;
-    public static void fakeLocation() {
-        fakeLocation = true;
-        FakePlaces.preload();
-    }
     public static boolean ghostSection() {
         return (viewStoriesAnonymously || pauseReelsWatchHistory || viewLiveAnonymously || disableScreenshotDetection || disableTypingStatus || viewDmAnonymously || markAsReadAfterReply || keepSeenLocally || fakeLocation);
     }
 
     //DM section
     public static boolean disableDisappearingMessagesGesture = false;
-    public static void disableDisappearingMessagesGesture() { disableDisappearingMessagesGesture = true; }
     public static boolean unlimitedReplaysOnEphemeralMedia = false;
-    public static void unlimitedReplaysOnEphemeralMedia() {unlimitedReplaysOnEphemeralMedia = true;}
     public static boolean markVisualMessagesSeen = false;
-    public static void markVisualMessagesSeen() { markVisualMessagesSeen = true; }
     public static boolean markChatAsRead = false;
-    public static void markChatAsRead() { markChatAsRead = true; }
     public static boolean inboxLock = false;
-    public static void inboxLock() { inboxLock = true; }
     public static boolean hiddenChats = false;
-    public static void hiddenChats() { hiddenChats = true; }
     public static boolean hiddenChatsShare = false;
-    public static void hiddenChatsShare() { hiddenChatsShare = true; }
     public static boolean pinRecipients = false;
-    public static void pinRecipients() { pinRecipients = true; }
     public static boolean sendKeyboardGifs = false;
-    public static void sendKeyboardGifs() { sendKeyboardGifs = true; }
     public static boolean sendAudioAsVoice = false;
-    public static void sendAudioAsVoice() { sendAudioAsVoice = true; }
     public static boolean stopVisualMessageAutoAdvance = false;
-    public static void stopVisualMessageAutoAdvance() { stopVisualMessageAutoAdvance = true; }
     public static boolean exactLastActive = false;
-    public static void exactLastActive() { exactLastActive = true; }
     public static boolean activityAlerts = false;
-    public static void activityAlerts() { activityAlerts = true; }
     public static boolean dmSection(){ return markChatAsRead || unlimitedReplaysOnEphemeralMedia || saveDeletedMessages || dmMediaVault || inboxLock || hiddenChats || pinRecipients || disableDisappearingMessagesGesture || sendKeyboardGifs || sendAudioAsVoice || stopVisualMessageAutoAdvance || exactLastActive || activityAlerts ;}
 
     //Story section
     public static boolean customiseStoryTimestamp = false;
-    public static void customiseStoryTimestamp() {
-        customiseStoryTimestamp = true;
-    }
     public static boolean viewStoryMentions = false;
-    public static void viewStoryMentions() {
-        viewStoryMentions = true;
-    }
     public static boolean disableStoryFlipping = false;
-    public static void disableStoryFlipping() {
-        disableStoryFlipping = true;
-    }
     public static boolean disableStorySwipeUpReply = false;
-    public static void disableStorySwipeUpReply() {
-        disableStorySwipeUpReply = true;
-    }
     public static boolean loopStory = false;
-    public static void loopStory() {
-        loopStory = true;
-    }
     public static boolean customiseStoryRingSize = false;
-    public static void customiseStoryRingSize() { customiseStoryRingSize = true; }
     public static boolean storyAutoSave = false;
-    public static void storyAutoSave() { storyAutoSave = true; }
     public static boolean storyPlayback = false;
-    public static void storyPlayback() { storyPlayback = true; }
     public static boolean storyMute = false;
-    public static void storyMute() { storyMute = true; }
     public static boolean searchStoryViewers = false;
-    public static void searchStoryViewers() { searchStoryViewers = true; }
     public static boolean copyStoryLink = false;
-    public static void copyStoryLink() { copyStoryLink = true; }
     public static boolean storyStickerVideos = false;
-    public static void storyStickerVideos() { storyStickerVideos = true; }
     public static boolean hideStoryMidcards = false;
-    public static void hideStoryMidcards() { hideStoryMidcards = true; }
     public static boolean storyPollVoteCounts = false;
-    public static void storyPollVoteCounts() { storyPollVoteCounts = true; }
     public static boolean storySection() {
         return (storyFilters || customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || storyAutoSave || storyPlayback || storyMute || searchStoryViewers || copyStoryLink || storyStickerVideos || hideStoryMidcards || storyPollVoteCounts);
     }
 
     //Links section.
     public static boolean openLinksExternally = false;
-    public static void openLinksExternally() {
-        openLinksExternally = true;
-    }
     public static boolean sanitizeShareLinks = false;
-    public static void sanitizeShareLinks() {sanitizeShareLinks = true;}
     public static boolean customSharingDomain = false;
-    public static void customSharingDomain() {customSharingDomain = true;}
     public static boolean detectLinksInText = false;
-    public static void detectLinksInText() { detectLinksInText = true; }
     public static boolean holdSendCopyLink = false;
-    public static void holdSendCopyLink() { holdSendCopyLink = true; }
     public static boolean linksSection() {
         return (openLinksExternally || sanitizeShareLinks || customSharingDomain || detectLinksInText || holdSendCopyLink);
     }
 
     //Distraction-Free section.
     public static boolean disableStories = false;
-    public static void disableStories() {
-        disableStories = true;
-    }
     public static boolean disableHighlights = false;
-    public static void disableHighlights() {
-        disableHighlights = true;
-    }
     public static boolean disableExplore = false;
-    public static void disableExplore() {
-        disableExplore = true;
-    }
     public static boolean disableComments = false;
-    public static void disableComments() {
-        disableComments = true;
-    }
     public static boolean hideStoriesTray = false;
-    public static void hideStoriesTray() {
-        hideStoriesTray = true;
-    }
     public static boolean hideHiddenRequests = false;
-    public static void hideHiddenRequests() {
-        hideHiddenRequests = true;
-    }
     public static boolean hideNotesTray = false;
-    public static void hideNotesTray() {
-        hideNotesTray = true;
-    }
     public static boolean limitFollowingFeed = false;
-    public static void limitFollowingFeed() {
-        limitFollowingFeed = true;
-    }
     public static boolean hideFeedPosts = false;
-    public static void hideFeedPosts() {
-        hideFeedPosts = true;
-    }
     public static boolean disableFeedAutoRefresh = false;
-    public static void disableFeedAutoRefresh() {
-        disableFeedAutoRefresh = true;
-    }
     public static boolean hideGroupCreationOnSharesheet = false;
-    public static void hideGroupCreationOnSharesheet() {
-        hideGroupCreationOnSharesheet = true;
-    }
     public static boolean disableReelsScrolling = false;
-    public static void disableReelsScrolling() {
-        disableReelsScrolling = true;
-    }
     public static boolean disableSwipeToCreate = false;
-    public static void disableSwipeToCreate() {
-        disableSwipeToCreate = true;
-    }
     public static boolean focusLock = false;
-    public static void focusLock() {
-        focusLock = true;
-    }
     public static boolean disableVideoAutoplay = false;
-    public static void disableVideoAutoplay() { disableVideoAutoplay = true;
-    }
     public static boolean disableDoubleTapLike = false;
-    public static void disableDoubleTapLike() {
-        disableDoubleTapLike = true;
-    }
     public static boolean hideFollowButton = false;
-    public static void hideFollowButton() {
-        hideFollowButton = true;
-    }
     public static boolean disableDiscoverPeople = false;
-    public static void disableDiscoverPeople() {
-        disableDiscoverPeople = true;
-    }
     public static boolean hideLikes = false;
-    public static void hideLikes() {
-        hideLikes = true;
-    }
     public static boolean hideShareButton = false;
-    public static void hideShareButton() {
-        hideShareButton = true;
-    }
     public static boolean hideSaveButtons = false;
-    public static void hideSaveButtons() {
-        hideSaveButtons = true;
-    }
     public static boolean hideReshareButton = false;
-    public static void hideReshareButton() {
-        hideReshareButton = true;
-    }
     public static boolean hideCommentEmojiBar = false;
-    public static void hideCommentEmojiBar() { hideCommentEmojiBar = true; }
     public static boolean hideCommentGiftsButton = false;
-    public static void hideCommentGiftsButton() { hideCommentGiftsButton = true; }
     public static boolean hideReelsVisualSearch = false;
-    public static void hideReelsVisualSearch() { hideReelsVisualSearch = true; }
     public static boolean hideProfileNotesBubble = false;
-    public static void hideProfileNotesBubble() { hideProfileNotesBubble = true; }
     public static boolean hideThreadsButton = false;
-    public static void hideThreadsButton() { hideThreadsButton = true; }
     public static boolean hideFriendsMap = false;
-    public static void hideFriendsMap() { hideFriendsMap = true; }
     public static boolean hideRecentSearches = false;
-    public static void hideRecentSearches() { hideRecentSearches = true; }
     public static boolean squareExploreGrid = false;
-    public static void squareExploreGrid() { squareExploreGrid = true; }
     public static boolean hideReelsCommentBar = false;
-    public static void hideReelsCommentBar() { hideReelsCommentBar = true; }
     public static boolean hideChatBlendButton = false;
-    public static void hideChatBlendButton() { hideChatBlendButton = true; }
     public static boolean hideInboxInstants = false;
-    public static void hideInboxInstants() { hideInboxInstants = true; }
     public static boolean hideReelsTabHeader = false;
-    public static void hideReelsTabHeader() { hideReelsTabHeader = true; }
     public static boolean restoreAccountSearch = false;
-    public static void restoreAccountSearch() { restoreAccountSearch = true; }
     public static boolean hideMuse = false;
-    public static void hideMuse() { hideMuse = true; }
     public static boolean hideMetaPromotions = false;
-    public static void hideMetaPromotions() { hideMetaPromotions = true; }
     public static boolean hideAudioUnavailableToast = false;
-    public static void hideAudioUnavailableToast() { hideAudioUnavailableToast = true; }
     public static boolean hideCounts = false;
-    public static void hideCounts() { hideCounts = true; }
     public static boolean distractionFreeSection() {
         return (hideFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableFeedAutoRefresh || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
                 || hideCommentEmojiBar || hideCommentGiftsButton || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
@@ -322,129 +148,66 @@ public class SettingsStatus {
     }
 
     public static boolean changeLikeAnimation = false;
-    public static void changeLikeAnimation() { changeLikeAnimation = true; }
     public static boolean changeAppIcon = false;
-    public static void changeAppIcon() { changeAppIcon = true; }
     public static boolean followBackIndicator = false;
-    public static void followBackIndicator() { followBackIndicator = true; }
     public static boolean followListNonFollowerBadge = false;
-    public static void followListNonFollowerBadge() { followListNonFollowerBadge = true; }
     public static boolean exactProfileCounts = false;
-    public static void exactProfileCounts() { exactProfileCounts = true; }
     public static boolean profileAnalyzer = false;
-    public static void profileAnalyzer() { profileAnalyzer = true; }
     public static boolean squareProfileGrid = false;
-    public static void squareProfileGrid() { squareProfileGrid = true; }
     public static boolean profileSavedTab = false;
-    public static void profileSavedTab() { profileSavedTab = true; }
     public static boolean hideProfileGridReels = false;
-    public static void hideProfileGridReels() { hideProfileGridReels = true; }
     public static boolean profileReelsSort = false;
-    public static void profileReelsSort() { profileReelsSort = true; }
     public static boolean reorderHighlights = false;
-    public static void reorderHighlights() { reorderHighlights = true; }
     public static boolean confirmFollow = false;
-    public static void confirmFollow() { confirmFollow = true; }
     public static boolean confirmFeedLike = false;
-    public static void confirmFeedLike() { confirmFeedLike = true; }
     public static boolean confirmReelLike = false;
-    public static void confirmReelLike() { confirmReelLike = true; }
     public static boolean confirmReelRepost = false;
-    public static void confirmReelRepost() { confirmReelRepost = true; }
     public static boolean confirmComment = false;
-    public static void confirmComment() { confirmComment = true; }
     public static boolean confirmCommentSheet = false;
-    public static void confirmCommentSheet() { confirmCommentSheet = true; }
     public static boolean confirmUnfollow = false;
-    public static void confirmUnfollow() { confirmUnfollow = true; }
     public static boolean confirmFeedRepost = false;
-    public static void confirmFeedRepost() { confirmFeedRepost = true; }
     public static boolean confirmStoryLike = false;
-    public static void confirmStoryLike() { confirmStoryLike = true; }
     public static boolean confirmStoryReaction = false;
-    public static void confirmStoryReaction() { confirmStoryReaction = true; }
     public static boolean confirmCall = false;
-    public static void confirmCall() { confirmCall = true; }
     public static boolean confirmFollowRequest = false;
-    public static void confirmFollowRequest() { confirmFollowRequest = true; }
     public static boolean confirmRefresh = false;
-    public static void confirmRefresh() { confirmRefresh = true; }
     public static boolean confirmCommentLike = false;
-    public static void confirmCommentLike() { confirmCommentLike = true; }
     public static boolean confirmDisappearingMessages = false;
-    public static void confirmDisappearingMessages() { confirmDisappearingMessages = true; }
     public static boolean confirmDmReactions = false;
-    public static void confirmDmReactions() { confirmDmReactions = true; }
     public static boolean confirmVoiceMessages = false;
-    public static void confirmVoiceMessages() { confirmVoiceMessages = true; }
     public static boolean confirmGroupChats = false;
-    public static void confirmGroupChats() { confirmGroupChats = true; }
     public static boolean confirmChatMessages = false;
-    public static void confirmChatMessages() { confirmChatMessages = true; }
     public static boolean confirmDmActionsSection() {
         return confirmDisappearingMessages || confirmDmReactions || confirmVoiceMessages || confirmGroupChats
                 || confirmChatMessages;
     }
     public static boolean confirmDoubleTapLike = false;
-    public static void confirmDoubleTapLike() { confirmDoubleTapLike = true; }
     public static boolean refreshControls = false;
-    public static void refreshControls() { refreshControls = true; }
     public static boolean confirmationsSection() {
         return confirmFollow || confirmFeedLike || confirmReelLike || confirmReelRepost || confirmComment || confirmCommentSheet
                 || confirmUnfollow || confirmFeedRepost || confirmStoryLike || confirmStoryReaction || confirmCall || confirmFollowRequest
                 || confirmRefresh || confirmCommentLike || confirmDmActionsSection() || confirmDoubleTapLike;
     }
     public static boolean resumeReelsAfterScrolling = false;
-    public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
     public static boolean openReelsOnFollowing = false;
-    public static void openReelsOnFollowing() { openReelsOnFollowing = true; }
     public static boolean playbackSpeedControls = false;
-    public static void playbackSpeedControls() { playbackSpeedControls = true; }
     public static boolean defaultPlaybackSpeed = false;
-    public static void defaultPlaybackSpeed() { defaultPlaybackSpeed = true; }
     public static boolean reelsPlayerOptions = false;
-    public static void reelsPlayerOptions() { reelsPlayerOptions = true; }
     public static boolean reelsAutoScroll = false;
-    public static void reelsAutoScroll() { reelsAutoScroll = true; }
     public static boolean reelsHoldToPause = false;
-    public static void reelsHoldToPause() { reelsHoldToPause = true; }
     public static boolean pipForVideos = false;
-    public static void pipForVideos() { pipForVideos = true; }
     public static boolean keepOtherAudio = false;
-    public static void keepOtherAudio() { keepOtherAudio = true; }
     public static boolean feedLongPressPreview = false;
-    public static void feedLongPressPreview() { feedLongPressPreview = true; }
     public static boolean addByLink = false;
-    public static void addByLink() { addByLink = true; }
     public static boolean improveImageViewing = false;
-    public static void improveImageViewing() {
-        improveImageViewing = true;
-    }
     public static boolean copyCommentButton = false;
-    public static void copyCommentButton() {
-        copyCommentButton = true;
-    }
     public static boolean copyTextOnLongPress = false;
-    public static void copyTextOnLongPress() { copyTextOnLongPress = true; }
     public static boolean copyMediaCommentButton = false;
-    public static void copyMediaCommentButton() {
-        copyMediaCommentButton = true;
-        CopyMediaImage.cleanupOnStartup();
-    }
     public static boolean saveMediaCommentButton = false;
-    public static void saveMediaCommentButton() {
-        saveMediaCommentButton = true;
-    }
     public static boolean removeEmptyBottomSpace = false;
-    public static void removeEmptyBottomSpace() {
-        removeEmptyBottomSpace = true;
-    }
     public static boolean moreOptionsOnPost = false;
-    public static void moreOptionsOnPost() { moreOptionsOnPost = true; }
     public static boolean moreOptionsOnProfile = false;
-    public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean disableAppHaptics = false;
-    public static void disableAppHaptics() { disableAppHaptics = true; }
     public static boolean profileSection() {
         return followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid
                 || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights;
@@ -461,47 +224,28 @@ public class SettingsStatus {
 
     //Font section.
     public static boolean customFont = false;
-    public static void customFont() { customFont = true; }
     public static boolean customEmojiFont = false;
-    public static void customEmojiFont() { customEmojiFont = true; }
     public static boolean fontSection(){ return customFont || customEmojiFont; }
 
     //Download section.
     public static boolean downloadMedia = false;
-    public static void downloadMedia() {downloadMedia = true;}
     public static boolean feedDownloadButton = false;
-    public static void feedDownloadButton() {feedDownloadButton = true;}
     public static boolean reelDownloadButton = false;
-    public static void reelDownloadButton() {reelDownloadButton = true;}
     public static boolean storyDownloadButton = false;
-    public static void storyDownloadButton() {storyDownloadButton = true;}
     public static boolean audioPageDownloadButton = false;
-    public static void audioPageDownloadButton() {audioPageDownloadButton = true;}
     public static boolean galleryPicker = false;
-    public static void galleryPicker() { galleryPicker = true; }
     public static boolean storyStickerGallery = false;
-    public static void storyStickerGallery() { storyStickerGallery = true; }
     public static boolean downloadVoiceMessage = false;
-    public static void downloadVoiceMessage() { downloadVoiceMessage = true; }
     public static boolean downloadWithExternalDownloader = false;
-    public static void downloadWithExternalDownloader() { downloadWithExternalDownloader = true; }
     public static boolean downloadSection(){return (SettingsStatus.downloadMedia || saveMediaCommentButton || downloadVoiceMessage || SettingsStatus.downloadWithExternalDownloader || instantsDownload);}
 
     //Instants Section
     public static boolean instantsDownload = false;
-    public static void instantsDownload() {
-        instantsDownload = true;
-    }
     public static boolean instantsSeen = false;
-    public static void instantsSeen() { instantsSeen = true; }
     public static boolean disableInstantsCreation = false;
-    public static void disableInstantsCreation() { disableInstantsCreation = true; }
     public static boolean confirmInstantVideo = false;
-    public static void confirmInstantVideo() { confirmInstantVideo = true; }
     public static boolean confirmInstantReaction = false;
-    public static void confirmInstantReaction() { confirmInstantReaction = true; }
     public static boolean instantsUpload = false;
-    public static void instantsUpload() { instantsUpload = true; }
     public static boolean instantsSection() {
         return instantsDownload || instantsSeen || disableInstantsCreation || confirmInstantVideo || confirmInstantReaction
                 || instantsUpload;
@@ -509,33 +253,36 @@ public class SettingsStatus {
 
     //Navigation Section
     public static boolean hideNavigationButtons = false;
-    public static void hideNavigationButtons() {
-        // Registering the callback during navigation patch initialization avoids an extra Instagram startup hook.
-        if (!hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
-        hideNavigationButtons = true;
-    }
 
     public static boolean floatingTabBar = false;
-    public static void floatingTabBar() { floatingTabBar = true; }
     public static boolean swipeBetweenTabs = false;
-    public static void swipeBetweenTabs() { swipeBetweenTabs = true; }
     public static boolean tabShortcuts = false;
-    public static void tabShortcuts() { tabShortcuts = true; }
 
     // Developer section.
     public static boolean enableDeveloperOptions = false;
-    public static void enableDeveloperOptions() {
-        enableDeveloperOptions = true;
-    }
     public static boolean recommendedFlags = false;
-    public static void recommendedFlags() {recommendedFlags = true;}
     public static boolean developerOptionsSection() {
         return (enableDeveloperOptions || recommendedFlags);
     }
 
+    /**
+     * Called once, in InstagramAppShell.onCreate. Each applied patch sets its field above at the start of this
+     * method, through its first register, so this body has to stay here rather than behind a call.
+     */
+    public static void load() {
+        if (fakeLocation) FakePlaces.preload();
+        if (copyMediaCommentButton) CopyMediaImage.cleanupOnStartup();
+        // Registering the callback here avoids an extra Instagram startup hook.
+        if (hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
+    }
 
+    /** Each patch's title and whether it was applied. Built on first use, because every title is a resource lookup. */
+    public static TreeMap<String, Boolean> patchStatus() {
+        if (FLAGS.isEmpty()) loadPatchStatus();
+        return FLAGS;
+    }
 
-        public static void loadStatusMap(){
+    private static void loadPatchStatus() {
         FLAGS.put(str("spookd_patch_theme"), SettingsStatus.theme);
         FLAGS.put(str("spookd_patch_settings"), SettingsStatus.addSettings);
         FLAGS.put(str("spookd_patch_home_long_press_settings"), SettingsStatus.homeLongPressSettings);
@@ -704,10 +451,5 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_category_rec_flags"),SettingsStatus.recommendedFlags);
         FLAGS.put(str("spookd_custom_font"),SettingsStatus.customFont);
         FLAGS.put(str("spookd_emoji_font"),SettingsStatus.customEmojiFont);
-
-    }
-
-    public static void load() {
-        loadStatusMap();
     }
 }

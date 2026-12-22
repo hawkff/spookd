@@ -152,9 +152,7 @@ one.
 
 ## Patches
 
-<!-- PATCHES_START -->
-The patch list is generated with each release.
-<!-- PATCHES_END -->
+[patches-list.json](patches-list.json) has the patches of the latest release.
 
 ## Building
 

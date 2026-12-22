@@ -62,13 +62,6 @@ final class MaterialYouState {
             ThemeMode mode,
             int materialYouBackgroundArgb
     ) {
-        return composeSurfaceOverrideArgb(mode, materialYouBackgroundArgb);
-    }
-
-    static int composeSurfaceOverrideArgb(
-            ThemeMode mode,
-            int materialYouBackgroundArgb
-    ) {
         if (hasAmoled(mode)) {
             return 0xff000000;
         }
@@ -142,21 +135,7 @@ final class MaterialYouState {
             boolean spookdSettingsActivity,
             boolean activityDark
     ) {
-        if (spookdSettingsActivity) {
-            return observedInstagramDark;
-        }
-        return activityDark;
-    }
-
-    static Boolean updateObservedInstagramDarkForNativeMode(
-            Boolean observedInstagramDark,
-            Integer nativeMode,
-            boolean requestedInstagramDark
-    ) {
-        if (nativeMode == null) {
-            return observedInstagramDark;
-        }
-        return requestedInstagramDark;
+        return spookdSettingsActivity ? observedInstagramDark : (Boolean) activityDark;
     }
 
     static boolean resolveInstagramDark(
@@ -166,15 +145,11 @@ final class MaterialYouState {
             int systemNightMask
     ) {
         int sanitizedNativeMode = sanitizeNativeThemeMode(nativeMode);
-        if (sanitizedNativeMode == 1 || sanitizedNativeMode == 2) {
-            return isEffectiveDark(sanitizedNativeMode, systemNightMask);
+        // Until Instagram's choice is synchronized, -1 is only the default, so what Instagram shows wins over it.
+        if (sanitizedNativeMode == -1 && !nativeModeSynchronized && observedInstagramDark != null) {
+            return observedInstagramDark;
         }
-        if (nativeModeSynchronized) {
-            return isEffectiveDark(sanitizedNativeMode, systemNightMask);
-        }
-        return observedInstagramDark != null
-                ? observedInstagramDark
-                : isEffectiveDark(sanitizedNativeMode, systemNightMask);
+        return isEffectiveDark(sanitizedNativeMode, systemNightMask);
     }
 
     static int sanitizeNativeThemeMode(int nativeMode) {
@@ -189,20 +164,6 @@ final class MaterialYouState {
             boolean nativeModeSynchronized
     ) {
         return currentNativeMode != observedNativeMode || !nativeModeSynchronized;
-    }
-
-    static boolean shouldPersistNativeThemeBeforeAction(
-            boolean hasNativeMode,
-            boolean hasNativeAction
-    ) {
-        return hasNativeMode && !hasNativeAction;
-    }
-
-    static boolean shouldPersistNativeThemeAfterAction(
-            boolean hasNativeMode,
-            boolean hasNativeAction
-    ) {
-        return hasNativeMode && hasNativeAction;
     }
 
     static int resolveSystemNightMask(int systemNightMode, int resourceNightMask) {
@@ -247,52 +208,21 @@ final class MaterialYouState {
         return overlayChanged && !nativeConfigurationWillChange;
     }
 
-    static Integer nativeModeForLegacySelection(
-            int checkedId,
-            int lightId,
-            int darkId,
-            int systemId
-    ) {
-        if (checkedId == lightId) {
-            return 1;
-        }
-        if (checkedId == darkId) {
-            return 2;
-        }
-        if (checkedId == systemId) {
-            return -1;
-        }
+    /** The theme mode of a legacy radio button; {@code packedIds} holds the light, dark and system ids, a byte each. */
+    static Integer nativeModeForLegacySelection(int checkedId, int packedIds) {
+        if (checkedId == (packedIds & 0xff)) return 1;
+        if (checkedId == (packedIds >>> 8 & 0xff)) return 2;
+        if (checkedId == (packedIds >>> 16 & 0xff)) return -1;
         return null;
     }
 
-    static Integer nativeModeForLegacySelectionId(
-            String selectedId,
-            int packedIds
-    ) {
-        if (selectedId == null) {
-            return null;
-        }
-
-        final int parsedId;
+    static Integer nativeModeForLegacySelectionId(String selectedId, int packedIds) {
+        if (selectedId == null) return null;
         try {
-            parsedId = Integer.parseInt(selectedId);
+            return nativeModeForLegacySelection(Integer.parseInt(selectedId), packedIds);
         } catch (NumberFormatException ignored) {
             return null;
         }
-
-        return nativeModeForLegacySelection(
-                parsedId,
-                unpackLegacyRadioId(packedIds, 0),
-                unpackLegacyRadioId(packedIds, 1),
-                unpackLegacyRadioId(packedIds, 2)
-        );
-    }
-
-    static int unpackLegacyRadioId(int packedIds, int byteIndex) {
-        if (byteIndex < 0 || byteIndex > 2) {
-            throw new IllegalArgumentException("Legacy theme radio byte index must be 0..2");
-        }
-        return (packedIds >>> (byteIndex * 8)) & 0xff;
     }
 
     static ThemeMode modeForAmoledToggle(boolean enabled, ThemeMode currentMode) {
@@ -303,10 +233,6 @@ final class MaterialYouState {
         return effectiveDark
                 ? currentMode
                 : modeForAmoledToggle(false, currentMode);
-    }
-
-    static ThemeMode modeForNativeThemeSelection(ThemeMode currentMode) {
-        return currentMode;
     }
 
     /**

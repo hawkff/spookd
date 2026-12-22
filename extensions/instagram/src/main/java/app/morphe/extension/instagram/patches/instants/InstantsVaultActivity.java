@@ -10,15 +10,11 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.content.res.ColorStateList;
-import android.content.res.TypedArray;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -28,7 +24,6 @@ import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.URLUtil;
@@ -40,20 +35,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.os.Build;
-import android.window.OnBackInvokedDispatcher;
-import androidx.annotation.RequiresApi;
 
-import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.time.ZoneId;
 import java.util.Date;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -63,10 +50,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import app.morphe.extension.crimera.PikoUtils;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
+import app.morphe.extension.instagram.patches.dm.AvatarLoader;
+import app.morphe.extension.instagram.patches.dm.SelectionToolbar;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramSearchStyle;
@@ -87,11 +78,11 @@ import app.morphe.extension.shared.ui.SelectionCheck;
  * download / open / copy (reusing spookd's download pipeline); long-press to select items. Plain
  * programmatic UI so it has no layout-resource dependency, mirroring DeletedMessagesActivity.
  */
-import android.app.Application;
-
 public final class InstantsVaultActivity {
 
     private static final Map<Activity, Controller> controllers = new WeakHashMap<>();
+    // Serial, so a delete queued by a screen that was closed runs before a reopened screen loads.
+    private static final Executor storeJobs = Executors.newSingleThreadExecutor();
 
     private InstantsVaultActivity() {}
 
@@ -100,13 +91,7 @@ public final class InstantsVaultActivity {
         controllers.put(activity, controller);
         controller.setup();
         if (activity != null && activity.getApplication() != null) {
-            activity.getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-                @Override public void onActivityCreated(Activity a, Bundle b) {}
-                @Override public void onActivityStarted(Activity a) {}
-                @Override public void onActivityResumed(Activity a) {}
-                @Override public void onActivityPaused(Activity a) {}
-                @Override public void onActivityStopped(Activity a) {}
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+            activity.getApplication().registerActivityLifecycleCallbacks(new ActivityCallbacks() {
                 @Override
                 public void onActivityDestroyed(Activity a) {
                     if (a == activity) {
@@ -126,7 +111,7 @@ public final class InstantsVaultActivity {
         return true;
     }
 
-    private static final class Controller {
+    private static final class Controller implements SelectionToolbar.Screen {
         private static final int COLUMNS = 3;
 
         private final Activity activity;
@@ -136,20 +121,13 @@ public final class InstantsVaultActivity {
         private FrameLayout content;
         private EditText searchField;
         private View searchBar;
-        private View backAction;
-        private TextView toolbarTitle;
-        private View selectAllAction;
-        private SelectionCheck selectAllCheck;
-        private View cancelSelectionAction;
-        private Button deleteAction;
+        private SelectionToolbar toolbar;
         private boolean selectionMode;
-        private boolean selectionToolbarVisible;
         private final Set<String> selectedIds = new HashSet<>();
         private float density;
         private int tileSize;
         private ThumbLoader thumbs;
         private final Handler ui = new Handler(Looper.getMainLooper());
-        private final Runnable rebuild = this::rebuildContent;
         private final View.OnLayoutChangeListener contentLayoutListener =
                 (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
                         updateTileSize(right - left);
@@ -196,7 +174,9 @@ public final class InstantsVaultActivity {
             root.setOrientation(LinearLayout.VERTICAL);
             root.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
             InstagramPreferenceStyle.applySystemBarStyle(activity);
-            root.addView(buildToolbar());
+            toolbar = new SelectionToolbar(activity, str("spookd_view_saved_instants"), 16, this);
+            toolbar.allCheck.setImageTintList(ColorStateList.valueOf(InstagramPreferenceStyle.primaryTextColor()));
+            root.addView(toolbar.view);
             Button retained = new Button(activity);
             retained.setText(str("spookd_instants_retained_files"));
             retained.setAllCaps(false);
@@ -219,14 +199,14 @@ public final class InstantsVaultActivity {
             content.addOnLayoutChangeListener(contentLayoutListener);
             root.addView(content, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-            root.addView(buildDeleteAction());
-            updateSelectionUi();
+            root.addView(toolbar.delete);
 
-            Utils.runOnBackgroundThread(() -> {
+            storeJobs.execute(() -> {
                 List<String[]> loaded;
                 try {
                     SpookdInstantsDb db = SpookdInstantsDb.getInstance(activity);
                     loaded = db.getAll();
+                    pruneThumbCache(loaded);
                 } catch (Exception e) {
                     PikoUtils.logger(e);
                     return;
@@ -234,7 +214,6 @@ public final class InstantsVaultActivity {
                 ui.post(() -> {
                     if (activity.isFinishing() || activity.isDestroyed()) return;
                     items = loaded;
-                    pruneThumbCache();
                     if (!items.isEmpty()) {
                         searchBar = buildSearchField();
                         root.addView(searchBar, root.indexOfChild(content));
@@ -249,27 +228,7 @@ public final class InstantsVaultActivity {
                 return insets;
             });
 
-            boolean backRegistered = false;
-            if (activity instanceof androidx.activity.ComponentActivity) {
-                try {
-                    ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback(
-                            (androidx.lifecycle.LifecycleOwner) activity,
-                            new androidx.activity.OnBackPressedCallback(true) {
-                                @Override
-                                public void handleOnBackPressed() {
-                                    handleBack();
-                                }
-                            }
-                    );
-                    backRegistered = true;
-                } catch (Throwable ignored) {
-                }
-            }
-
-            if (!backRegistered && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Api33BackHelper.register(activity, this::handleBack);
-            }
-
+            toolbar.registerBack();
             activity.setContentView(root);
         }
 
@@ -303,8 +262,8 @@ public final class InstantsVaultActivity {
             search.setSingleLine(true);
             search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
             search.setHint(str("spookd_search_username"));
-            search.setHintTextColor(themed("igds_color_secondary_text", 0xFFB0B0B0));
-            search.setTextColor(themed("igds_color_primary_text", 0xFFFFFFFF));
+            search.setHintTextColor(InstagramUi.getThemedColor("igds_color_secondary_text"));
+            search.setTextColor(InstagramUi.getThemedColor("igds_color_primary_text"));
             SpookdType.apply(search, SpookdType.BODY);
             search.setBackgroundColor(Color.TRANSPARENT);
             search.setPaddingRelative(0, dp(10), dp(14), dp(10));
@@ -415,9 +374,8 @@ public final class InstantsVaultActivity {
                 if (wanted && !tile.loaded) {
                     tile.loaded = true;
                     tile.unavailable.setVisibility(View.GONE);
-                    thumbs.load(tile.thumbUrl, tile.row[0], tile.image, dead -> {
-                        tile.unavailable.setVisibility(View.VISIBLE);
-                    });
+                    thumbs.load(tile.thumbUrl, tile.row[0], tile.image,
+                            () -> tile.unavailable.setVisibility(View.VISIBLE));
                 } else if (!wanted && tile.loaded) {
                     tile.loaded = false;
                     tile.image.setImageBitmap(null);
@@ -446,11 +404,12 @@ public final class InstantsVaultActivity {
             ui.removeCallbacks(sweep);
         }
 
-        private void pruneThumbCache() {
+        /** Background thread: deletes the thumbnails of Instants that are gone. */
+        private void pruneThumbCache(List<String[]> rows) {
             File dir = new File(activity.getCacheDir(), "instants_thumbs");
             if (!dir.isDirectory()) return;
             Set<String> activeIds = new HashSet<>();
-            for (String[] r : items) activeIds.add(r[0]);
+            for (String[] r : rows) activeIds.add(r[0]);
             File[] files = dir.listFiles();
             if (files == null) return;
             for (File f : files) {
@@ -466,20 +425,23 @@ public final class InstantsVaultActivity {
             return new File(new File(activity.getCacheDir(), "instants_thumbs"), mediaId + ".jpg");
         }
 
-        private void drop(String mediaId) {
-            selectedIds.remove(mediaId);
-            SpookdInstantsDb.getInstance(activity).delete(mediaId);
-            File f = cacheFile(mediaId);
-            if (f != null) f.delete();
-            for (int i = items.size() - 1; i >= 0; i--) {
-                if (mediaId.equals(items.get(i)[0])) items.remove(i);
-            }
+        /** Takes the Instants off the screen now and deletes them on a background thread. */
+        private void drop(Set<String> mediaIds) {
+            items.removeIf(row -> mediaIds.contains(row[0]));
+            storeJobs.execute(() -> {
+                SpookdInstantsDb db = SpookdInstantsDb.getInstance(activity);
+                for (String mediaId : mediaIds) {
+                    db.delete(mediaId);
+                    File f = cacheFile(mediaId);
+                    if (f != null) f.delete();
+                }
+            });
         }
 
         private TextView centeredMessage(CharSequence text) {
             TextView tv = new TextView(activity);
             tv.setText(text);
-            tv.setTextColor(themed("igds_color_secondary_text", 0xFFB0B0B0));
+            tv.setTextColor(InstagramUi.getThemedColor("igds_color_secondary_text"));
             SpookdType.apply(tv, SpookdType.BODY);
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(dp(24), dp(24), dp(24), dp(24));
@@ -539,7 +501,7 @@ public final class InstantsVaultActivity {
         private TextView buildHeader(String username) {
             TextView h = new TextView(activity);
             h.setText(username);
-            h.setTextColor(themed("igds_color_secondary_text", 0xFFB0B0B0));
+            h.setTextColor(InstagramUi.getThemedColor("igds_color_secondary_text"));
             SpookdType.apply(h, SpookdType.SECTION);
             h.setPadding(dp(SpookdType.SPACE_M), dp(SpookdType.SPACE_L),
                     dp(SpookdType.SPACE_M), dp(SpookdType.SPACE_S));
@@ -551,7 +513,7 @@ public final class InstantsVaultActivity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(tileSize, tileSize);
             lp.rightMargin = gap;
             tile.setLayoutParams(lp);
-            tile.setBackgroundColor(themed("igds_color_secondary_background", 0xFF262626));
+            tile.setBackgroundColor(InstagramUi.getThemedColor("igds_color_secondary_background"));
 
             ImageView image = new ImageView(activity);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -584,8 +546,7 @@ public final class InstantsVaultActivity {
                 tile.addView(badge, blp);
             }
 
-            SelectionCheck check = new SelectionCheck(
-                    InstagramPreferenceStyle.dialogContext(activity), selectionControlDrawable());
+            SelectionCheck check = SelectionToolbar.newCheck(activity);
             check.setScaleType(ImageView.ScaleType.FIT_CENTER);
             check.setImageTintList(ColorStateList.valueOf(Color.WHITE));
             FrameLayout.LayoutParams checkParams = new FrameLayout.LayoutParams(dp(32), dp(32));
@@ -593,7 +554,7 @@ public final class InstantsVaultActivity {
             checkParams.setMargins(dp(4), dp(4), dp(4), dp(4));
             tile.addView(check, checkParams);
             tiles.add(new Tile(tile, image, unavailable, row, thumbUrl, check));
-            bindSelectionAccessibility(tile, check);
+            toolbar.bindAccessibility(tile, check);
             tile.setOnClickListener(v -> {
                 if (selectionMode) {
                     if (!selectedIds.remove(row[0])) selectedIds.add(row[0]);
@@ -617,94 +578,20 @@ public final class InstantsVaultActivity {
             return tile;
         }
 
-        private LinearLayout buildToolbar() {
-            LinearLayout bar = new LinearLayout(activity);
-            bar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-
-            ImageView back = new ImageView(activity);
-            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
-            back.setOnClickListener(v -> handleBack());
-            backAction = back;
-
-            TextView title = new TextView(activity);
-            toolbarTitle = title;
-            title.setText(str("spookd_view_saved_instants"));
-            title.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            InstagramPreferenceStyle.applyToolbarLayout(activity, bar, back, title);
-            bar.addView(back);
-            LinearLayout selectAll = new LinearLayout(activity);
-            selectAll.setOrientation(LinearLayout.VERTICAL);
-            selectAll.setGravity(Gravity.CENTER);
-            selectAll.setContentDescription(str("spookd_all"));
-            selectAllCheck = new SelectionCheck(
-                    InstagramPreferenceStyle.dialogContext(activity), selectionControlDrawable());
-            selectAllCheck.setImageTintList(ColorStateList.valueOf(InstagramPreferenceStyle.primaryTextColor()));
-            selectAll.addView(selectAllCheck, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            TextView allLabel = new TextView(activity);
-            allLabel.setText(str("spookd_all"));
-            allLabel.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            SpookdType.apply(allLabel, SpookdType.CAPTION);
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = -dp(10);
-            selectAll.addView(allLabel, labelParams);
-            selectAll.setOnClickListener(v -> toggleAll());
-            bindSelectionAccessibility(selectAll, selectAllCheck);
-            selectAllAction = selectAll;
-            bar.addView(selectAll);
-            bar.addView(title);
-            TextView cancel = new TextView(activity);
-            cancel.setText(str("spookd_cancel"));
-            cancel.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            SpookdType.apply(cancel, SpookdType.BODY);
-            cancel.setGravity(Gravity.CENTER);
-            cancel.setMinWidth(dp(48));
-            cancel.setPadding(dp(8), 0, dp(8), 0);
-            cancel.setOnClickListener(v -> cancelSelection());
-            cancelSelectionAction = cancel;
-            bar.addView(cancel, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)));
-            bar.setBaselineAligned(false);
-            return bar;
+        @Override
+        public boolean isSelecting() {
+            return selectionMode;
         }
 
-        private View buildDeleteAction() {
-            deleteAction = new Button(activity);
-            deleteAction.setText(str("spookd_delete"));
-            SpookdType.apply(deleteAction, SpookdType.LABEL);
-            deleteAction.setAllCaps(false);
-            deleteAction.setTextColor(themed("igds_color_error_or_destructive", 0xFFFF5C5C));
-            deleteAction.setBackgroundTintList(null);
-            GradientDrawable background = new GradientDrawable();
-            background.setColor(InstagramPreferenceStyle.pressedBackgroundColor());
-            background.setCornerRadius(dp(24));
-            deleteAction.setBackground(new RippleDrawable(ColorStateList.valueOf(
-                    InstagramPreferenceStyle.secondaryTextColor() & 0x00ffffff | 0x24000000),
-                    background, null));
-            deleteAction.setStateListAnimator(null);
-            deleteAction.setElevation(0);
-            deleteAction.setMinHeight(dp(48));
-            deleteAction.setMinimumHeight(dp(48));
-            deleteAction.setOnClickListener(v -> confirmDeleteSelected());
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            params.setMargins(dp(16), dp(8), dp(16), dp(12));
-            deleteAction.setLayoutParams(params);
-            return deleteAction;
-        }
-
-        private void handleBack() {
-            if (selectionMode) cancelSelection();
-            else activity.finish();
-        }
-
-        private void cancelSelection() {
+        @Override
+        public void cancelSelection() {
             selectionMode = false;
             selectedIds.clear();
             updateSelectionUi();
         }
 
-        private void toggleAll() {
+        @Override
+        public void toggleAll() {
             List<String[]> visible = visibleItems();
             boolean allSelected = !visible.isEmpty() && selectedIds.size() == visible.size();
             selectedIds.clear();
@@ -715,39 +602,8 @@ public final class InstantsVaultActivity {
         }
 
         private void updateSelectionUi() {
-            if (selectionToolbarVisible != selectionMode) {
-                LinearLayout toolbar = (LinearLayout) toolbarTitle.getParent();
-                if (selectionMode) {
-                    toolbar.setGravity(Gravity.TOP);
-                    // Keeps the 48dp actions centered where the normal toolbar centers its row.
-                    toolbar.setPadding(dp(16), dp(4), dp(16), 0);
-                    toolbar.setMinimumHeight(dp(SpookdType.TOOLBAR_HEIGHT));
-                    toolbar.getLayoutParams().height = LinearLayout.LayoutParams.WRAP_CONTENT;
-                    toolbar.requestLayout();
-                    LinearLayout.LayoutParams titleParams =
-                            (LinearLayout.LayoutParams) toolbarTitle.getLayoutParams();
-                    titleParams.height = dp(48);
-                    titleParams.gravity = Gravity.TOP;
-                    titleParams.leftMargin = dp(10);
-                    toolbarTitle.setGravity(Gravity.CENTER_VERTICAL);
-                    toolbarTitle.setLayoutParams(titleParams);
-                } else {
-                    toolbar.setMinimumHeight(0);
-                    InstagramPreferenceStyle.applyToolbarLayout(
-                            activity, toolbar, (ImageView) backAction, toolbarTitle);
-                }
-                selectionToolbarVisible = selectionMode;
-            }
-            toolbarTitle.setText(selectionMode
-                    ? String.format(Locale.getDefault(), str("spookd_selected_count"), selectedIds.size())
-                    : str("spookd_view_saved_instants"));
-            backAction.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
-            selectAllAction.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
-            selectAllCheck.setChecked(!tiles.isEmpty() && selectedIds.size() == tiles.size());
-            cancelSelectionAction.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
-            deleteAction.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
-            deleteAction.setEnabled(!selectedIds.isEmpty());
-            deleteAction.setAlpha(selectedIds.isEmpty() ? 0.5f : 1f);
+            toolbar.update(String.format(Locale.getDefault(), str("spookd_selected_count"), selectedIds.size()),
+                    !tiles.isEmpty() && selectedIds.size() == tiles.size(), !selectedIds.isEmpty());
             for (Tile tile : tiles) {
                 boolean checked = selectedIds.contains(tile.row[0]);
                 tile.check.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
@@ -756,38 +612,18 @@ public final class InstantsVaultActivity {
             }
         }
 
-        private Drawable selectionControlDrawable() {
-            TypedArray attributes = InstagramPreferenceStyle.dialogContext(activity)
-                    .obtainStyledAttributes(new int[]{android.R.attr.listChoiceIndicatorMultiple});
-            try {
-                return attributes.getDrawable(0);
-            } finally {
-                attributes.recycle();
-            }
-        }
-
-        private void bindSelectionAccessibility(View view, SelectionCheck check) {
-            view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-                @Override
-                public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                    super.onInitializeAccessibilityNodeInfo(host, info);
-                    if (selectionMode) info.setClassName("android.widget.CheckBox");
-                    info.setCheckable(selectionMode);
-                    info.setChecked(selectionMode && check.isChecked());
-                }
-            });
-        }
-
-        private void confirmDeleteSelected() {
-            List<String> ids = new ArrayList<>(selectedIds);
+        @Override
+        public void confirmDeleteSelected() {
+            Set<String> ids = new HashSet<>(selectedIds);
             if (ids.isEmpty()) return;
-            confirm(String.format(Locale.getDefault(), str("spookd_instants_delete_selected_confirm"), ids.size()),
-                    str("spookd_delete"), () -> {
-                        for (String id : ids) drop(id);
-                        selectionMode = false;
-                        selectedIds.clear();
-                        rebuildContent();
-                    });
+            String prompt = String.format(Locale.getDefault(),
+                    str("spookd_instants_delete_selected_confirm"), ids.size());
+            SelectionToolbar.confirmDelete(activity, prompt, () -> {
+                drop(ids);
+                selectionMode = false;
+                selectedIds.clear();
+                rebuildContent();
+            });
         }
 
         /** When this instant was captured, or null if the row predates the timestamp column. */
@@ -866,28 +702,8 @@ public final class InstantsVaultActivity {
             DownloadUtils.downloadMediaUrl(activity, url, DownloadUtils.getSubfolderName(row[1]), fileName, row[1]);
         }
 
-        private void confirm(CharSequence message, String positiveText, Runnable onConfirm) {
-            new android.app.AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
-                    .setMessage(message)
-                    .setPositiveButton(positiveText, (d, w) -> onConfirm.run())
-                    .setNegativeButton(str("spookd_cancel"), null)
-                    .show();
-        }
-
         private int dp(int v) {
             return (int) (v * density);
-        }
-
-        private static int themed(String attr, int fallback) {
-            try {
-                return InstagramUi.getThemedColor(attr);
-            } catch (Throwable t) {
-                return fallback;
-            }
-        }
-
-        private interface OnLoadFailed {
-            void onFailed(boolean dead);
         }
 
         private final class ThumbLoader {
@@ -909,7 +725,7 @@ public final class InstantsVaultActivity {
                 return url == null ? null : cache.get(url);
             }
 
-            void load(String url, String mediaId, ImageView view, OnLoadFailed onFailed) {
+            void load(String url, String mediaId, ImageView view, Runnable onFailed) {
                 view.setImageBitmap(null);
                 view.setTag(url);
 
@@ -928,13 +744,12 @@ public final class InstantsVaultActivity {
                         return;
                     }
                     if (url == null || !url.startsWith("http")) {
-                        main.post(() -> onFailed.onFailed(true));
+                        main.post(onFailed);
                         return;
                     }
-                    boolean[] dead = new boolean[1];
-                    Bitmap bmp = fetch(url, dead, mediaId);
+                    Bitmap bmp = fetch(url, mediaId);
                     if (bmp == null) {
-                        main.post(() -> onFailed.onFailed(dead[0]));
+                        main.post(onFailed);
                         return;
                     }
                     cache.put(url, bmp);
@@ -974,41 +789,20 @@ public final class InstantsVaultActivity {
                 }
             }
 
-            private Bitmap fetch(String url, boolean[] dead, String mediaId) {
-                HttpURLConnection conn = null;
+            private Bitmap fetch(String url, String mediaId) {
                 try {
-                    conn = (HttpURLConnection) new URL(url).openConnection();
-                    conn.setConnectTimeout(10000);
-                    conn.setReadTimeout(15000);
-                    conn.setInstanceFollowRedirects(true);
-
-                    int code = conn.getResponseCode();
-                    if (code != HttpURLConnection.HTTP_OK) {
-                        dead[0] = code == HttpURLConnection.HTTP_FORBIDDEN
-                                || code == HttpURLConnection.HTTP_NOT_FOUND
-                                || code == HttpURLConnection.HTTP_GONE;
-                        return null;
-                    }
-                    try (InputStream in = new BufferedInputStream(conn.getInputStream())) {
-                        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                        byte[] buf = new byte[8192];
-                        int n;
-                        while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
-                        byte[] data = bos.toByteArray();
-
-                        BitmapFactory.Options o = new BitmapFactory.Options();
-                        o.inJustDecodeBounds = true;
-                        BitmapFactory.decodeByteArray(data, 0, data.length, o);
-                        o.inSampleSize = sampleSize(o.outWidth, o.outHeight, tileSize);
-                        o.inJustDecodeBounds = false;
-                        Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, o);
-                        if (bmp != null) writeCached(mediaId, bmp);
-                        return bmp;
-                    }
+                    byte[] data = AvatarLoader.download(url, Integer.MAX_VALUE);
+                    if (data == null) return null;
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inJustDecodeBounds = true;
+                    BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                    o.inSampleSize = sampleSize(o.outWidth, o.outHeight, tileSize);
+                    o.inJustDecodeBounds = false;
+                    Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+                    if (bmp != null) writeCached(mediaId, bmp);
+                    return bmp;
                 } catch (Throwable t) {
                     return null;
-                } finally {
-                    if (conn != null) conn.disconnect();
                 }
             }
 
@@ -1017,19 +811,6 @@ public final class InstantsVaultActivity {
                 if (reqPx <= 0) return 1;
                 while (w / sample > reqPx || h / sample > reqPx) sample *= 2;
                 return sample;
-            }
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private static class Api33BackHelper {
-        static void register(Activity activity, Runnable onBack) {
-            try {
-                activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                        OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                        onBack::run
-                );
-            } catch (Throwable ignored) {
             }
         }
     }

@@ -9,22 +9,16 @@ package app.spookd.patches.instagram.misc.confirm
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
-private const val STRING = "Ljava/lang/String;"
 private const val MESSAGE_TYPE = "LX/06nQ;"
-private const val VIEW = "Landroid/view/View;"
 private const val FRAGMENT = "Landroidx/fragment/app/Fragment;"
 private const val THREAD_KEY = "Lcom/instagram/model/direct/DirectThreadKey;"
 private const val BINDING = "spookdDmReactionBinding"
@@ -61,15 +55,13 @@ val confirmDmReactionPatch =
         execute {
             val method = DmReactionFingerprint.method
             val owner = method.definingClass
-            val handler = mutableClassDefBy(owner)
-            if (handler.methods.any { it.name == BINDING }) throw PatchException("Chat reaction binding already defined")
-            val binding = ImmutableMethod(
-                owner, BINDING, listOf(ImmutableMethodParameter(STRING, emptySet(), null)), "[Ljava/lang/Object;",
-                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, null, null, MutableMethodImplementation(7),
-            ).toMutable()
-            binding.addInstructions(
-                0,
-                """
+            if (classDefBy(owner).methods.any { it.name == BINDING }) {
+                throw PatchException("Chat reaction binding already defined")
+            }
+            addMethod(
+                owner, BINDING, listOf(STRING), "[Ljava/lang/Object;", registers = 7,
+                flags = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                instructions = """
                 iget-object v3, p0, $owner->A01:LX/08Uk;
                 invoke-virtual {v3}, $FRAGMENT->isResumed()Z
                 move-result v4
@@ -114,7 +106,7 @@ val confirmDmReactionPatch =
                 :stale
                 const/4 v0, 0x0
                 return-object v0
-                """.trimIndent(),
+                """,
             )
             val added = method.addConfirmGate(
                 5,
@@ -130,7 +122,6 @@ val confirmDmReactionPatch =
                 """,
             )
             if (!added) throw PatchException("Chat reaction send has too few registers")
-            handler.methods.add(binding)
             enableSettings("confirmDmReactions")
         }
     }

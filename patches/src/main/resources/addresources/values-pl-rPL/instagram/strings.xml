@@ -32,8 +32,6 @@
     <string name="spookd_disable_typing_status">Wyłącz status pisania</string>
     <string name="spookd_disable_screenshot_detection">Wyłącz wykrywanie zrzutów ekranu</string>
     <string name="spookd_view_dm_anonymously">Czytaj wiadomości anonimowo</string>
-    <string name="spookd_mark_as_read_after_reply">Oznaczaj jako przeczytane po odpowiedzi</string>
-    <string name="spookd_mark_as_read_after_reply_desc">Oznacza czat jako przeczytany po wysłaniu odpowiedzi, nawet podczas anonimowego przeglądania wiadomości prywatnych lub korzystania ze wszystkich trybów ducha</string>
     <string name="spookd_view_dm_anonymously_desc">Gdy ta opcja jest włączona, inni nie widzą, kiedy odczytasz ich wiadomości. Jeśli zarówno to ustawienie, jak i \"Włącz wszystkie tryby ducha\" są wyłączone, zastosowane zostanie ustawienie Instagrama \"Pokaż potwierdzenia odczytu\"</string>
     <string name="spookd_turn_on_all_ghost_modes">Włącz wszystkie tryby ducha</string>
     <string name="spookd_ghost_modes_on">Tryb ducha: WŁĄCZONY</string>
@@ -110,7 +108,6 @@
     <string name="spookd_disable_double_tap_like_message">Wyłącz polubienie wiadomości podwójnym dotknięciem</string>
     <string name="spookd_disable_double_tap_to_like">Wyłącz polubienie podwójnym dotknięciem</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">Różne</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">AMOLED</string>
     <string name="spookd_follow_back_indicator">Włącz wskaźnik statusu relacji</string>
@@ -191,8 +188,6 @@
     <string name="spookd_disable_story_flipping_desc">Blokuje automatyczne przejście do następnej relacji po zakończeniu obecnej</string>
     <string name="spookd_loop_story">Zapętl relację</string>
     <string name="spookd_loop_story_desc">Odtwarzaj ponownie bieżącą relację po jej zakończeniu</string>
-    <string name="spookd_hide_story_follow_button">Ukryj przycisk Obserwuj w relacjach</string>
-    <string name="spookd_hide_story_follow_button_desc">Ukrywa przycisk \"Obserwuj\" na górze relacji z kont, których nie obserwujesz</string>
     <!-- Download Media Section -->
     <string name="spookd_category_download_media">Pobieranie multimediów</string>
     <string name="spookd_category_downloads">Pobrane</string>
@@ -223,7 +218,6 @@
     <string name="spookd_download_conflict_policy">Gdy multimedia już istnieją</string>
     <string name="spookd_download_conflict_policy_desc">Dotyczy plików o tej samej nazwie w wybranym folderze pobierania</string>
     <string name="spookd_download_conflict_rename">Zapisz pod nową nazwą</string>
-    <string name="spookd_download_conflict_skip">Pomiń już pobrane multimedia</string>
     <string name="spookd_download_conflict_overwrite">Nadpisz istniejący plik</string>
     <string name="spookd_download_media_exists">Multimedia już istnieją</string>
     <string name="spookd_download_media_in_progress">Multimedia są już pobierane</string>
@@ -294,11 +288,6 @@
     <string name="spookd_reset_pref_confirm">Zresetować ustawienia spookd?</string>
     <string name="spookd_reset_pref_success">Zresetowano ustawienia spookd</string>
     <string name="spookd_reset_pref_failed">Nie udało się zresetować ustawień spookd</string>
-    <string name="spookd_app_version">Wersja aplikacji: %s</string>
-    <string name="spookd_patch_version">Wersja modyfikacji: %s</string>
-    <string name="spookd_patch_info_title">Informacje o modyfikacjach</string>
-    <string name="spookd_patch_enabled">Włączone</string>
-    <string name="spookd_patch_disabled">Wyłączone</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">Wyeksportowano pomyślnie</string>
     <string name="spookd_export_fail">Błąd eksportu</string>
@@ -352,9 +341,6 @@
     <string name="spookd_action_bar_button_settings_icon">Ikona ustawień</string>
     <string name="spookd_action_bar_button_ghost_mode_icon">Ikona trybu ducha</string>
     <string name="spookd_action_bar_button_jump_oldest_icon">Ikona przejścia do najstarszej wiadomości</string>
-    <string name="spookd_jump_oldest_started">Przechodzenie do najstarszej wiadomości. Dotknij ponownie, aby anulować</string>
-    <string name="spookd_jump_oldest_cancelled">Anulowano</string>
-    <string name="spookd_jump_oldest_stopped">Przerwano oczekiwanie na starsze wiadomości. Dotknij ponownie, aby ponowić.</string>
     <string name="spookd_action_bar_button_profile_info_icon">Ikona informacji o profilu</string>
     <string name="spookd_action_bar_button_create_icon">Ikona tworzenia</string>
     <string name="spookd_action_bar_button_notifications_icon">Ikona powiadomień</string>

@@ -8,16 +8,13 @@ package app.spookd.patches.instagram.misc.download
 
 import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME as MEDIA
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
+import app.spookd.patches.instagram.utils.replaceBody
 import app.crimera.utils.changeString
 import app.crimera.utils.classNameToExtension
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.classDefByOrNull
-import app.morphe.patcher.patch.mutableClassDefBy
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import java.util.logging.Logger
 
 private const val ACTION_BUTTON_DESCRIPTOR = "$DOWNLOAD_DESCRIPTOR/ActionButton;"
@@ -93,15 +90,5 @@ internal fun hookDirectViewerActionButton() {
 }
 
 // Each path returns its own register so the verifier never merges unrelated types at a return.
-private fun replaceActionButtonBody(name: String, body: String) {
-    val original = Fingerprint(definingClass = ACTION_BUTTON_DESCRIPTOR, name = name).method
-    val replacement = ImmutableMethod(
-        original.definingClass, original.name, original.parameters, original.returnType,
-        original.accessFlags, original.annotations, original.hiddenApiRestrictions,
-        MutableMethodImplementation(2),
-    ).toMutable().apply { addInstructions(0, body.trimIndent()) }
-    mutableClassDefBy(original.definingClass).methods.apply {
-        remove(original)
-        add(replacement)
-    }
-}
+private fun replaceActionButtonBody(name: String, body: String) =
+    Fingerprint(definingClass = ACTION_BUTTON_DESCRIPTOR, name = name).method.replaceBody(registers = 2, body)

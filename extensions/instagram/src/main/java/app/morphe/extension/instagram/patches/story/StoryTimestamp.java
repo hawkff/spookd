@@ -28,57 +28,40 @@ public class StoryTimestamp {
     }
 
     public static String customiseStoryTimestamp(long postedTS) {
-        String formatedTS = null;
-
         try {
-            if (!CUSTOMISE_STORY_TIMESTAMP.equals("detailed")
-                    && !CUSTOMISE_STORY_TIMESTAMP.equals("posttime")
-                    && !CUSTOMISE_STORY_TIMESTAMP.equals("timeleft")) {
-                return null;
-            }
-
             Context context = Utils.getContext();
             if (context == null) return null;
             Locale locale = context.getResources().getConfiguration().getLocales().get(0);
-            postedTS = postedTS * 1000;
-
-            if (CUSTOMISE_STORY_TIMESTAMP.equals("detailed")
-                    || CUSTOMISE_STORY_TIMESTAMP.equals("posttime")) {
-                String skeleton = DateFormat.is24HourFormat(context) ? "Hms" : "hms";
-                if (CUSTOMISE_STORY_TIMESTAMP.equals("detailed")) {
-                    skeleton = "EEEEMMMMd" + skeleton;
-                }
-                Date date = new Date(postedTS);
-                SimpleDateFormat format = new SimpleDateFormat(
-                        DateFormat.getBestDateTimePattern(locale, skeleton), locale);
-                formatedTS = format.format(date);
-
-            } else if (CUSTOMISE_STORY_TIMESTAMP.equals("timeleft")) {
-                long now = System.currentTimeMillis();
-                long expireTS = postedTS + 86400000L; // +24 hours
-                long diff = expireTS - now;
-                MeasureFormat format = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT);
-
-                if (diff <= 0) {
-                    formatedTS = format.formatMeasures(new Measure(0, MeasureUnit.SECOND));
-                } else {
-                    long totalSeconds = diff / 1000;
-
-                    long hours = totalSeconds / 3600;
-                    long minutes = (totalSeconds % 3600) / 60;
-                    long seconds = totalSeconds % 60;
-
-                    formatedTS = format.formatMeasures(
-                            new Measure(hours, MeasureUnit.HOUR),
-                            new Measure(minutes, MeasureUnit.MINUTE),
-                            new Measure(seconds, MeasureUnit.SECOND));
-                }
+            long postedMillis = postedTS * 1000;
+            switch (CUSTOMISE_STORY_TIMESTAMP) {
+                case "detailed":
+                    return postedAt(context, locale, "EEEEMMMMd", postedMillis);
+                case "posttime":
+                    return postedAt(context, locale, "", postedMillis);
+                case "timeleft":
+                    return timeLeft(locale, postedMillis + 86400000L - System.currentTimeMillis()); // +24 hours
+                default:
+                    return null;
             }
-
         } catch (Exception e) {
             Logger.printException(() -> "customiseStoryTimestamp failure", e);
+            return null;
         }
+    }
 
-        return formatedTS;
+    private static String postedAt(Context context, Locale locale, String dateSkeleton, long millis) {
+        String skeleton = dateSkeleton + (DateFormat.is24HourFormat(context) ? "Hms" : "hms");
+        return new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+                .format(new Date(millis));
+    }
+
+    private static String timeLeft(Locale locale, long millis) {
+        MeasureFormat format = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT);
+        if (millis <= 0) return format.formatMeasures(new Measure(0, MeasureUnit.SECOND));
+        long seconds = millis / 1000;
+        return format.formatMeasures(
+                new Measure(seconds / 3600, MeasureUnit.HOUR),
+                new Measure(seconds % 3600 / 60, MeasureUnit.MINUTE),
+                new Measure(seconds % 60, MeasureUnit.SECOND));
     }
 }

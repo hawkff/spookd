@@ -54,7 +54,6 @@
     <string name="spookd_disable_double_tap_like_message">停用訊息雙擊讚好</string>
     <string name="spookd_disable_double_tap_to_like">停用雙擊讚好</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">其他</string>
     <string name="spookd_follow_back_indicator">啟用好友關係狀態指示器</string>
     <string name="spookd_follow_back_indicator_desc">在個人檔案頁面中新增「已追蹤你」狀態標籤，並在點擊時顯示詳細的好友關係狀態</string>
     <string name="spookd_fbi_follows_you">已追蹤你</string>
@@ -123,11 +122,6 @@
     <string name="spookd_category_hide_navigation_buttons">隱藏導覽按鈕</string>
     <!-- Information Section -->
     <string name="spookd_category_about">關於</string>
-    <string name="spookd_app_version">應用程式版本：%s</string>
-    <string name="spookd_patch_version">補丁版本：%s</string>
-    <string name="spookd_patch_info_title">補丁資訊</string>
-    <string name="spookd_patch_enabled">已啟用</string>
-    <string name="spookd_patch_disabled">已停用</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">匯出成功</string>
     <string name="spookd_export_fail">匯出失敗</string>

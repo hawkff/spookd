@@ -38,7 +38,6 @@ import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.ui.InstagramUi;
-import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.patches.userprofile.ProfileMoreOption;
 import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.constants.Constants;
@@ -126,7 +125,7 @@ public class ActionBarPatch {
                 currentIcons = new ArrayList<>(GHOST_MODE_ICONS);
             }
 
-            String icon = enabled ? InstagramUi.DRAWABLE_EYE_STROKE_ICON : InstagramUi.DRAWABLE_EYE_ICON;
+            String icon = ghostModeIcon(enabled);
             for (ImageView imageView : currentIcons) {
                 try {
                     InstagramUi.setThemedIcon(imageView, icon);
@@ -141,42 +140,34 @@ public class ActionBarPatch {
         });
     }
 
+    private static String ghostModeIcon(boolean enabled) {
+        return enabled ? InstagramUi.DRAWABLE_EYE_STROKE_ICON : InstagramUi.DRAWABLE_EYE_ICON;
+    }
+
     private static ImageView ghostModeToggle(ViewGroup viewGroup) {
-        if (SettingsStatus.ghostSection()) {
-            boolean ghostModeToggle = Pref.getTurnOnAllGhostModes();
-
-            String iconStr = ghostModeToggle ? InstagramUi.DRAWABLE_EYE_STROKE_ICON:InstagramUi.DRAWABLE_EYE_ICON;
-            ImageView imageView = InstagramUi.addImageViewToViewGroup(viewGroup, iconStr, null);
-            if (imageView == null) {
-                return null;
-            }
-            imageView.setContentDescription(str("spookd_turn_on_all_ghost_modes"));
-            imageView.setAccessibilityDelegate(GHOST_MODE_SWITCH);
-            synchronized (GHOST_MODE_ICONS) {
-                GHOST_MODE_ICONS.add(imageView);
-            }
-            registerGhostModeListener();
-            imageView.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    try {
-                        boolean ghostModeToggle= !Pref.getTurnOnAllGhostModes();
-                        if (!Pref.setTurnOnAllGhostModes(ghostModeToggle)) {
-                            throw new IllegalStateException("Failed saving ghost mode preference");
-                        }
-                        if (!ghostModeListenerRegistered) {
-                            updateGhostModeIcons(ghostModeToggle);
-                        }
-
-                        Utils.showToastShort(str(ghostModeToggle ? "spookd_ghost_modes_on" : "spookd_ghost_modes_default"));
-                    } catch (Exception ex) {
-                        Logger.printException(() -> "ghost icon click failed: ", ex);
-                    }
-                }
-            });
-            return imageView;
+        if (!SettingsStatus.ghostSection()) return null;
+        ImageView imageView = InstagramUi.addImageViewToViewGroup(
+                viewGroup, ghostModeIcon(Pref.getTurnOnAllGhostModes()), null);
+        if (imageView == null) return null;
+        imageView.setContentDescription(str("spookd_turn_on_all_ghost_modes"));
+        imageView.setAccessibilityDelegate(GHOST_MODE_SWITCH);
+        synchronized (GHOST_MODE_ICONS) {
+            GHOST_MODE_ICONS.add(imageView);
         }
-        return null;
+        registerGhostModeListener();
+        imageView.setOnClickListener(v -> {
+            try {
+                boolean enabled = !Pref.getTurnOnAllGhostModes();
+                if (!Pref.setTurnOnAllGhostModes(enabled)) {
+                    throw new IllegalStateException("Failed saving ghost mode preference");
+                }
+                if (!ghostModeListenerRegistered) updateGhostModeIcons(enabled);
+                Utils.showToastShort(str(enabled ? "spookd_ghost_modes_on" : "spookd_ghost_modes_default"));
+            } catch (Exception ex) {
+                Logger.printException(() -> "ghost icon click failed: ", ex);
+            }
+        });
+        return imageView;
     }
 
     public static void mainFeedActionBarButton(ViewGroup viewGroup) {

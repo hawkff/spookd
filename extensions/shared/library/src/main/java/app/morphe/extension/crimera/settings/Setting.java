@@ -19,14 +19,6 @@ public abstract class Setting<T> {
      */
     public final T defaultValue;
 
-
-    // Must be volatile, as some settings are read/write from different threads.
-    // Of note, the object value is persistently stored using SharedPreferences (which is thread safe).
-    /**
-     * The value of the setting.
-     */
-    protected volatile T value;
-
     /**
      * A setting backed by a shared preference.
      *
@@ -35,7 +27,7 @@ public abstract class Setting<T> {
      */
     public Setting(String key, T defaultValue) {
         this.key = Objects.requireNonNull(key);
-        this.value = this.defaultValue = Objects.requireNonNull(defaultValue);
+        this.defaultValue = Objects.requireNonNull(defaultValue);
     }
 
 }

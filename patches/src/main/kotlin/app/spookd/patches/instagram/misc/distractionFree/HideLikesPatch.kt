@@ -13,6 +13,7 @@ import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.spookd.patches.instagram.utils.storyBindingFingerprint
 import app.spookd.patches.instagram.utils.storyComponentType
 import app.morphe.patcher.Fingerprint
@@ -28,7 +29,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
@@ -66,8 +66,8 @@ private fun hideReelLikes() {
         returnType = "L",
         filters = listOf(fieldAccess(type = "Lcom/instagram/clips/intf/ClipsViewerSource;", opcode = Opcode.IGET_OBJECT)),
     ).method
-    count.returnHiddenLikeState(HIDE_REEL_LIKES)
-    button.returnHiddenLikeState(HIDE_REEL_LIKES)
+    count.returnZeroIf(HIDE_REEL_LIKES, "t0", "original")
+    button.returnZeroIf(HIDE_REEL_LIKES, "t0", "original")
 
     // Reject the liked-by row during selection so Instagram can pick the next
     // social context or display the timestamp on its own.
@@ -110,25 +110,6 @@ private fun hideReelLikes() {
             ExternalLabel("reject", method.getInstruction(reject)),
         )
     }
-}
-
-internal fun MutableMethod.returnHiddenLikeState(preferenceCall: String) {
-    val returnOpcode = when {
-        returnType == "Z" -> "return"
-        returnType.startsWith("L") -> "return-object"
-        else -> throw PatchException("Unexpected like state type: $returnType")
-    }
-    addInstructions(
-        0,
-        """
-        $preferenceCall
-        move-result t0
-        if-eqz t0, :original
-        const/4 t0, 0x0
-        $returnOpcode t0
-        """.trimIndent(),
-        ExternalLabel("original", getInstruction(0)),
-    )
 }
 
 private fun hideStoryLikes() {

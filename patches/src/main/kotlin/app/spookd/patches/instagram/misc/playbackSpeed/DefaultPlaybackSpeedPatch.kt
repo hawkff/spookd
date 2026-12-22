@@ -8,17 +8,18 @@ package app.spookd.patches.instagram.misc.playbackSpeed
 
 import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.misc.overflowMenuButton.reels.hookReelOverflowMenuButton
-import app.spookd.patches.instagram.misc.reels.addReelMethod
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.parameterList
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -187,7 +188,7 @@ private fun hookReelMenuSpeed(itemMedia: FieldReference) {
     require(optionCast.instruction.getReference<TypeReference>()?.type == SPEED_OPTION &&
         setOf(scratch, option, helper).size == 3 && listOf(scratch, option, helper).all { it in 0..15 } &&
         sheet.method.instructions[delegate.index].location.labels.isEmpty()) { "Unexpected Reels speed sheet selection" }
-    val noteSheetPick = addReelMethod(
+    val noteSheetPick = addMethod(
         sheet.method.definingClass, "spookdNoteSheetSpeed", listOf(MEDIA_CLASS_NAME, SPEED_OPTION), "V", registers = 3,
         flags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
         instructions = """
@@ -207,13 +208,8 @@ private fun hookReelMenuSpeed(itemMedia: FieldReference) {
     """)
 }
 
-private fun MethodReference.parameters() = parameterTypes.map(CharSequence::toString)
-
 private fun replaceStub(name: String, smali: String) =
-    Fingerprint(definingClass = PLAYBACK_SPEED_CLASS, name = name).method.apply {
-        removeInstructions(0, instructions.size)
-        addInstructions(0, smali)
-    }
+    Fingerprint(definingClass = PLAYBACK_SPEED_CLASS, name = name).method.replaceBody(smali)
 
 @Suppress("unused")
 val defaultPlaybackSpeedPatch =
@@ -239,12 +235,12 @@ val defaultPlaybackSpeedPatch =
             val code = VideoPreparedFingerprint.originalMethod.implementation!!.instructions
             val fields = code.mapNotNull { it.getReference<FieldReference>() }.distinct()
             val notify = code.mapNotNull { it.getReference<MethodReference>() }.distinct().single {
-                it.name == reelsListener.name && it.parameters() == reelsListener.parameters() &&
+                it.name == reelsListener.name && it.parameterList() == reelsListener.parameterList() &&
                     it.returnType == reelsListener.returnType
             }
             val listenerField = fields.single { it.definingClass == owner && it.type == notify.definingClass }
             // The prepared callback reads the play request from the player's state to notify its listener.
-            val source = notify.parameters().first()
+            val source = notify.parameterList().first()
             val sourceField = fields.single { it.type == source }
             val stateField = fields.single { it.definingClass == owner && it.type == sourceField.definingClass }
             val contentField = classDefBy(source).fields.single {
@@ -262,12 +258,12 @@ val defaultPlaybackSpeedPatch =
                 }
             }
             require(position != duration) { "Unexpected video player getters" }
-            val seek = ownerMethods.single { it.parameters() == listOf("I", "Z", "Z") && it.returnType == "V" }
+            val seek = ownerMethods.single { it.parameterList() == listOf("I", "Z", "Z") && it.returnType == "V" }
             val reels = reelsListener.definingClass
             val itemMedia = classDefBy(ITEM).fields.single { it.type == MEDIA_CLASS_NAME }
             val reelPlayer = classDefBy(reels).fields.single { it.type == REEL_PLAYER }
             val reelItem = classDefBy(REEL_PLAYER).fields.single { it.type == ITEM }
-            val currentReelMedia = addReelMethod(
+            val currentReelMedia = addMethod(
                 owner, "spookdCurrentReelMedia", emptyList(), MEDIA_CLASS_NAME, registers = 2,
                 flags = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value,
                 instructions = """
@@ -286,7 +282,7 @@ val defaultPlaybackSpeedPatch =
                 """,
             )
 
-            val onPrepared = addReelMethod(
+            val onPrepared = addMethod(
                 owner, "spookdApplyDefaultSpeed", listOf(groot), "V", registers = 4,
                 instructions = """
                     if-eqz p1, :done
@@ -317,7 +313,7 @@ val defaultPlaybackSpeedPatch =
                     return-void
                 """,
             )
-            val onStarted = addReelMethod(
+            val onStarted = addMethod(
                 owner, "spookdTrackReelStart", emptyList(), "V", registers = 2,
                 instructions = """
                     iget-object v0, p0, $listenerField
@@ -334,7 +330,7 @@ val defaultPlaybackSpeedPatch =
                 candidate.has { it.getReference<MethodReference>()?.toString() == startCallback }
             }.also { require(it.size == 2 && it.any { method -> method.name == "Gfw" }) }) {
                 val start = Fingerprint(
-                    definingClass = owner, name = method.name, parameters = method.parameters(), returnType = method.returnType,
+                    definingClass = owner, name = method.name, parameters = method.parameterList(), returnType = method.returnType,
                     filters = listOf(
                         fieldAccess(opcode = Opcode.IGET_OBJECT, name = listenerField.name, type = listenerField.type),
                         opcode(Opcode.IF_EQZ, MatchAfterImmediately()),

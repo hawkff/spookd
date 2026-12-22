@@ -32,8 +32,6 @@
     <string name="spookd_disable_typing_status">Приховати статус набору тексту</string>
     <string name="spookd_disable_screenshot_detection">Вимкнути виявлення знімків екрана</string>
     <string name="spookd_view_dm_anonymously">Читати приватні повідомлення анонімно</string>
-    <string name="spookd_mark_as_read_after_reply">Позначати як прочитане після відповіді</string>
-    <string name="spookd_mark_as_read_after_reply_desc">Позначати чат як прочитаний після надсилання відповіді, навіть під час анонімного перегляду повідомлень Direct або використання всіх режимів невидимки (ghost modes)</string>
     <string name="spookd_view_dm_anonymously_desc">Якщо ввімкнено, інші не бачитимуть, коли ви прочитали їхні повідомлення. Якщо вимкнено і цей параметр, і «Увімкнути всі режими невидимки», використовуватиметься стандартний параметр Instagram «Показувати сповіщення про прочитання»</string>
     <string name="spookd_turn_on_all_ghost_modes">Увімкнути всі режими невидимки</string>
     <string name="spookd_ghost_modes_on">Режим невидимки: УВІМКНЕНО</string>
@@ -110,7 +108,6 @@
     <string name="spookd_disable_double_tap_like_message">Вимкнути like подвійним дотиком на повідомленнях</string>
     <string name="spookd_disable_double_tap_to_like">Вимкнути like подвійним дотиком</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">Різне</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">AMOLED</string>
     <string name="spookd_follow_back_indicator">Увімкнути індикатор взаємної підписки</string>
@@ -191,8 +188,6 @@
     <string name="spookd_disable_story_flipping_desc">Вимкнути автоматичний перехід до наступної історії</string>
     <string name="spookd_loop_story">Зациклювати історію</string>
     <string name="spookd_loop_story_desc">Повторювати поточну історію після її завершення</string>
-    <string name="spookd_hide_story_follow_button">Приховати кнопку підписки в історіях</string>
-    <string name="spookd_hide_story_follow_button_desc">Приховує кнопку підписки вгорі історій від акаунтів, на які ви не підписані</string>
     <!-- Download Media Section -->
     <string name="spookd_category_download_media">Завантаження медіа</string>
     <string name="spookd_category_downloads">Завантаження</string>
@@ -223,7 +218,6 @@
     <string name="spookd_download_conflict_policy">Коли медіа вже існує</string>
     <string name="spookd_download_conflict_policy_desc">Застосовується до файлів із такою самою назвою у вибраній папці завантажень</string>
     <string name="spookd_download_conflict_rename">Зберегти під новою назвою</string>
-    <string name="spookd_download_conflict_skip">Пропускати вже завантажене медіа</string>
     <string name="spookd_download_conflict_overwrite">Перезаписати наявний файл</string>
     <string name="spookd_download_media_exists">Медіа вже існує</string>
     <string name="spookd_download_media_in_progress">Медіа вже завантажується</string>
@@ -294,11 +288,6 @@
     <string name="spookd_reset_pref_confirm">Скинути налаштування spookd?</string>
     <string name="spookd_reset_pref_success">Налаштування spookd видалено</string>
     <string name="spookd_reset_pref_failed">Не вдалося видалити налаштування spookd</string>
-    <string name="spookd_app_version">Версія застосунку: %s</string>
-    <string name="spookd_patch_version">Версія patch: %s</string>
-    <string name="spookd_patch_info_title">Інформація про patch</string>
-    <string name="spookd_patch_enabled">Увімкнено</string>
-    <string name="spookd_patch_disabled">Вимкнено</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">Успішно експортовано</string>
     <string name="spookd_export_fail">Помилка експорту</string>
@@ -352,9 +341,6 @@
     <string name="spookd_action_bar_button_settings_icon">Піктограма налаштувань</string>
     <string name="spookd_action_bar_button_ghost_mode_icon">Піктограма режиму «невидимки»</string>
     <string name="spookd_action_bar_button_jump_oldest_icon">Значок переходу до найстарішого повідомлення</string>
-    <string name="spookd_jump_oldest_started">Перехід до найстарішого повідомлення, торкніться знову для скасування</string>
-    <string name="spookd_jump_oldest_cancelled">Скасовано</string>
-    <string name="spookd_jump_oldest_stopped">Очікування старіших повідомлень зупинено. Торкніться знову, щоб повторити спробу.</string>
     <string name="spookd_action_bar_button_profile_info_icon">Піктограма інформації профілю</string>
     <string name="spookd_action_bar_button_create_icon">Значок «Створити»</string>
     <string name="spookd_action_bar_button_notifications_icon">Значок сповіщень</string>

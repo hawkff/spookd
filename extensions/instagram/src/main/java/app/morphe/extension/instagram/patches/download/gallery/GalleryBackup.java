@@ -66,6 +66,11 @@ public final class GalleryBackup {
     private GalleryBackup() {
     }
 
+    private static void failed(String action, Exception e) {
+        Logger.printException(() -> "Gallery backup: cannot " + action, e);
+        Utils.showToastShort(str("spookd_gallery_action_failed"));
+    }
+
     /** Main thread, from the settings row: the choice, then the screen lock for the chosen action. */
     public static void chooseLocked(Activity activity) {
         try {
@@ -75,8 +80,7 @@ public final class GalleryBackup {
             }
             choose(activity, true);
         } catch (Exception e) {
-            Logger.printException(() -> "Gallery backup: cannot show the choice", e);
-            Utils.showToastShort(str("spookd_gallery_action_failed"));
+            failed("show the choice", e);
         }
     }
 
@@ -101,8 +105,7 @@ public final class GalleryBackup {
                             if (!activity.isFinishing() && !activity.isDestroyed()) pick(activity, which);
                         });
                     } catch (Exception e) {
-                        Logger.printException(() -> "Gallery backup: cannot ask for the screen lock", e);
-                        Utils.showToastShort(str("spookd_gallery_action_failed"));
+                        failed("ask for the screen lock", e);
                     }
                 })
                 .setNegativeButton(str("spookd_cancel"), null)
@@ -134,8 +137,7 @@ public final class GalleryBackup {
             picker.setArguments(args);
             fragments.beginTransaction().add(picker, TAG).commitAllowingStateLoss();
         } catch (Exception e) {
-            Logger.printException(() -> "Gallery backup: cannot open the file picker", e);
-            Utils.showToastShort(str("spookd_gallery_action_failed"));
+            failed("open the file picker", e);
         }
     }
 

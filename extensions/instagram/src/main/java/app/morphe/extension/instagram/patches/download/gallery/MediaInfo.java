@@ -144,10 +144,7 @@ final class MediaInfo {
             out.durationMs = duration == null ? null : Long.parseLong(duration);
         } catch (RuntimeException ignored) {
         } finally {
-            try {
-                retriever.release();
-            } catch (Exception ignored) {
-            }
+            Gallery.release(retriever);
         }
         MediaExtractor extractor = new MediaExtractor();
         try {

@@ -8,6 +8,7 @@ package app.spookd.patches.instagram.misc.theme
 
 import com.reandroid.apk.xmlencoder.XMLTableBlockEncoder
 import com.reandroid.arsc.base.Block
+import org.w3c.dom.Document
 import org.w3c.dom.Element
 import java.io.File
 import java.nio.file.Files
@@ -97,14 +98,15 @@ internal fun buildThemeOverlayTable(
     }
 }
 
-private fun writeTypedItemsXml(
-    output: File,
-    type: String,
-    values: Map<String, String>,
-) {
-    if (values.isEmpty()) return
+private fun writeValuesXml(output: File, colors: Map<String, String>) =
+    writeResourcesXml(output, colors) { createElement("color") }
 
-    output.parentFile.mkdirs()
+private fun writeTypedItemsXml(output: File, type: String, values: Map<String, String>) {
+    if (values.isEmpty()) return
+    writeResourcesXml(output, values) { createElement("item").apply { setAttribute("type", type) } }
+}
+
+private fun writeResourcesXml(output: File, values: Map<String, String>, createItem: Document.() -> Element) {
     val document = DocumentBuilderFactory.newInstance()
         .newDocumentBuilder()
         .newDocument()
@@ -113,41 +115,20 @@ private fun writeTypedItemsXml(
 
     values.forEach { (name, value) ->
         resources.appendChild(
-            document.createElement("item").apply {
-                setAttribute("type", type)
+            document.createItem().apply {
                 setAttribute("name", name)
                 textContent = value
             },
         )
     }
-    TransformerFactory.newInstance().newTransformer().apply {
-        setOutputProperty(OutputKeys.INDENT, "yes")
-        transform(DOMSource(document), StreamResult(output))
-    }
+    document.writeTo(output)
 }
 
-private fun writeValuesXml(
-    output: File,
-    colors: Map<String, String>,
-) {
+private fun Document.writeTo(output: File) {
     output.parentFile.mkdirs()
-    val document = DocumentBuilderFactory.newInstance()
-        .newDocumentBuilder()
-        .newDocument()
-    val resources = document.createElement("resources")
-    document.appendChild(resources)
-
-    colors.forEach { (name, value) ->
-        resources.appendChild(
-            document.createElement("color").apply {
-                setAttribute("name", name)
-                textContent = value
-            },
-        )
-    }
     TransformerFactory.newInstance().newTransformer().apply {
         setOutputProperty(OutputKeys.INDENT, "yes")
-        transform(DOMSource(document), StreamResult(output))
+        transform(DOMSource(this@writeTo), StreamResult(output))
     }
 }
 
@@ -203,11 +184,7 @@ internal class OverlayPublicResources(source: File) {
             .sortedBy { it.getAttribute("id").removePrefix("0x").toLong(16) }
             .forEach { outputRoot.appendChild(outputDocument.importNode(it, true)) }
 
-        output.parentFile.mkdirs()
-        TransformerFactory.newInstance().newTransformer().apply {
-            setOutputProperty(OutputKeys.INDENT, "yes")
-            transform(DOMSource(outputDocument), StreamResult(output))
-        }
+        outputDocument.writeTo(output)
     }
 }
 

@@ -15,8 +15,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 
-private const val STRING = "Ljava/lang/String;"
-
 // Static send of the comment sheet: it trims the text, resets the composer's counters, posts and
 // then clears the composer, so gating it at the start leaves a cancelled draft untouched.
 private object CommentSheetSendFingerprint : Fingerprint(

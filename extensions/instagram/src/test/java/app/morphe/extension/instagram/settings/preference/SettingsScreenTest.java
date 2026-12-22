@@ -33,8 +33,6 @@ import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Set;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
@@ -113,7 +111,7 @@ public class SettingsScreenTest {
 
     @Test
     public void followButtonLocationsPreserveSeparateLegacyChoicesUntilSaved() {
-        SettingsStatus.hideFollowButton();
+        SettingsStatus.hideFollowButton = true;
         Pref.invalidateCaches();
         assertTrue(Pref.showFeedFollowButton(true));
         assertTrue(Pref.showReelsFollowButton(true));
@@ -142,7 +140,7 @@ public class SettingsScreenTest {
 
     @Test
     public void followButtonHasOnePickerAndOnlyHidesSelectedLocations() {
-        SettingsStatus.hideFollowButton();
+        SettingsStatus.hideFollowButton = true;
         Pref.invalidateCaches();
         MultiSelectListPreference picker = openFollowButtonPicker();
         assertEquals(str("spookd_hide_follow_button"), picker.getTitle());
@@ -164,7 +162,7 @@ public class SettingsScreenTest {
     public void feedAutoRefreshSwitchWorksOnlyWhenPatched() {
         String key = Settings.DISABLE_FEED_AUTO_REFRESH.key;
         String title = str("spookd_disable_feed_auto_refresh");
-        SettingsStatus.disableFeedAutoRefresh();
+        SettingsStatus.disableFeedAutoRefresh = true;
         SwitchPreference toggle = (SwitchPreference) open(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE).findPreference(key);
         assertNotNull(toggle);
         assertEquals(title, toggle.getTitle());
@@ -185,7 +183,7 @@ public class SettingsScreenTest {
         String label = str("spookd_more_options");
         assertFalse(StoryButton.addButtons(new ArrayList<>()).contains(label));
 
-        SettingsStatus.moreOptionsOnPost();
+        SettingsStatus.moreOptionsOnPost = true;
         PreferenceScreen posts = open(Constants.SPOOKD_FRAGMENT_LINKS);
         Preference toggle = posts.findPreference(Settings.ENABLE_MORE_OPTIONS_ON_POST.key);
         assertNotNull(toggle);
@@ -203,7 +201,7 @@ public class SettingsScreenTest {
     @Test
     public void openReelsOnFollowingIsAPlaybackSettingThatRequiresItsPatch() {
         String key = Settings.OPEN_REELS_ON_FOLLOWING.key;
-        SettingsStatus.openReelsOnFollowing();
+        SettingsStatus.openReelsOnFollowing = true;
         assertTrue(SettingsStatus.playbackSection());
         SwitchPreference toggle = (SwitchPreference) open(Constants.SPOOKD_FRAGMENT_PLAYBACK).findPreference(key);
         assertNotNull(toggle);

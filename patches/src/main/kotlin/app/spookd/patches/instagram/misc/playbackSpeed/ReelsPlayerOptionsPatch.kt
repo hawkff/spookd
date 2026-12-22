@@ -6,11 +6,13 @@
 
 package app.spookd.patches.instagram.misc.playbackSpeed
 
-import app.spookd.patches.instagram.misc.reels.addReelMethod
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.parameterList
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -33,11 +35,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 private const val OPTIONS = "$PATCHES_DESCRIPTOR/ReelsPlayerOptions;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
-private const val USER_SESSION = "Lcom/instagram/common/session/UserSession;"
 private const val CLIPS_VIEWER_CONFIG = "Lcom/instagram/clips/intf/ClipsViewerConfig;"
 private const val CLIPS_VIEWER_SOURCE = "Lcom/instagram/clips/intf/ClipsViewerSource;"
-
-private fun MethodReference.parameters() = parameterTypes.map(CharSequence::toString)
 
 // The Reels player plays without its loop flag and records when it reaches the end.
 private fun hookReelEnd(owner: String, groot: String, reels: String, request: String) {
@@ -72,7 +71,7 @@ private fun hookReelEnd(owner: String, groot: String, reels: String, request: St
             play.method.implementation!!.instructions[setLooping.index].location.labels.isEmpty(),
     ) { "Unexpected video player play path" }
 
-    val looping = addReelMethod(
+    val looping = addMethod(
         owner, "spookdReelLooping", listOf("Z"), "Z", registers = 3,
         instructions = """
             if-eqz p1, :keep
@@ -87,7 +86,7 @@ private fun hookReelEnd(owner: String, groot: String, reels: String, request: St
             return p1
         """,
     )
-    val ended = addReelMethod(
+    val ended = addMethod(
         owner, "spookdReelEnded", listOf(groot), "V", registers = 3,
         instructions = """
             iget-object v0, p0, $attachedPlayer
@@ -132,11 +131,11 @@ private fun hookStartMuted(controller: String): MethodReference {
     val sessionAudio = sessionAudioCode.mapNotNull { it.getReference<FieldReference>() }.distinct()
         .single { it.type == "Ljava/lang/Boolean;" }
     val sessionAudioOf = sessionAudioCode.mapNotNull { it.getReference<MethodReference>() }.distinct()
-        .single { it.returnType == sessionAudio.definingClass && it.parameters() == listOf(USER_SESSION) }
+        .single { it.returnType == sessionAudio.definingClass && it.parameterList() == listOf(USER_SESSION_CLASS) }
     val session = code.mapNotNull { it.getReference<FieldReference>() }.distinct()
-        .single { it.definingClass == controller && it.type == USER_SESSION }
+        .single { it.definingClass == controller && it.type == USER_SESSION_CLASS }
 
-    val muted = addReelMethod(
+    val muted = addMethod(
         controller, "spookdStartReelMuted", listOf("Z"), "Z", registers = 3,
         instructions = """
             if-eqz p1, :keep
@@ -171,7 +170,7 @@ private fun hookExpandedFeedMuted(
     }
     val config = instanceField(controller, CLIPS_VIEWER_CONFIG)
     val source = instanceField(CLIPS_VIEWER_CONFIG, CLIPS_VIEWER_SOURCE)
-    val mute = addReelMethod(
+    val mute = addMethod(
         controller, "spookdMuteExpandedFeedVideo", emptyList(), "V", registers = 3,
         instructions = """
             iget-object v0, p0, $config
@@ -208,7 +207,7 @@ private fun guardAutomaticSoundOn(store: String): MethodReference {
         filters = listOf(methodCall(smali = setter.toString())),
     ).matchAll(1..1).single()
     val automaticReelsSound = Fingerprint(
-        returnType = "Z", parameters = listOf(USER_SESSION, "Ljava/lang/Boolean;", "Ljava/lang/Boolean;", "I", "Z", "Z", "Z"),
+        returnType = "Z", parameters = listOf(USER_SESSION_CLASS, "Ljava/lang/Boolean;", "Ljava/lang/Boolean;", "I", "Z", "Z", "Z"),
         filters = listOf(methodCall(smali = setter.toString())),
     ).matchAll(1..1).single()
     for (write in listOf(foreground, timer, automaticReelsSound)) {
@@ -239,10 +238,10 @@ private fun guardAutomaticSoundOn(store: String): MethodReference {
 // Rewind only the request still installed for the tapped item, not the next player's current slot.
 private fun hookReelTap(pause: Method, audio: MethodReference, request: String) {
     val controller = pause.definingClass
-    val mute = classDefBy(controller).methods.single { it.parameters() == listOf("I", "Z") && it.returnType == "V" }
-    val resume = classDefBy(controller).methods.single { it.parameters() == listOf(STRING, "J", "Z", "Z", "Z") && it.returnType == "V" }
-    val seek = classDefBy(controller).methods.single { it.parameters() == listOf("I", "Z", "Z") && it.returnType == "Z" }
-    val activeRequest = classDefBy(controller).methods.single { it.parameters().isEmpty() && it.returnType == request }
+    val mute = classDefBy(controller).methods.single { it.parameterList() == listOf("I", "Z") && it.returnType == "V" }
+    val resume = classDefBy(controller).methods.single { it.parameterList() == listOf(STRING, "J", "Z", "Z", "Z") && it.returnType == "V" }
+    val seek = classDefBy(controller).methods.single { it.parameterList() == listOf("I", "Z", "Z") && it.returnType == "Z" }
+    val activeRequest = classDefBy(controller).methods.single { it.parameterList().isEmpty() && it.returnType == request }
     val tap = Fingerprint(
         name = "invoke", parameters = List(6) { OBJECT }, returnType = OBJECT,
         filters = listOf(string("single_tap"), methodCall(smali = mute.toString())),
@@ -296,7 +295,7 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
             code[actualPause].registersUsed == listOf(tapItem, navigator) &&
             code[previewPause].registersUsed == listOf(tapItem, navigator) &&
             pauseGate == code[audioRead - 3].getReference<MethodReference>() &&
-            pauseGate.parameters() == listOf(item, code[actualAction + 2].getReference<FieldReference>()!!.definingClass,
+            pauseGate.parameterList() == listOf(item, code[actualAction + 2].getReference<FieldReference>()!!.definingClass,
                 controllerField.definingClass, "Z") &&
             code[actualPause + 3].opcode == Opcode.INVOKE_STATIC && code[actualGate].opcode == Opcode.IF_EQZ &&
             code[actualPause + 4].opcode == Opcode.MOVE_RESULT && code[actualPause + 4].registersUsed.single() == scratch &&
@@ -318,7 +317,7 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
     val viewer = resumeCode.mapNotNull { it.getReference<MethodReference>() }.distinct().single {
         it.definingClass == controller && it.returnType == currentItem.definingClass && it.parameterTypes.isEmpty()
     }
-    val endedForTap = addReelMethod(controller, "spookdEndedRequestForTap", listOf(item), request, registers = 3, instructions = """
+    val endedForTap = addMethod(controller, "spookdEndedRequestForTap", listOf(item), request, registers = 3, instructions = """
         invoke-static {}, $OPTIONS->hasEndedReel()Z
         move-result v0
         if-eqz v0, :none
@@ -337,7 +336,7 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
         return-object v0
     """)
     val publicHelper = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value
-    val usePause = addReelMethod(controller, "spookdUsePauseForTap", listOf(item), "Z", registers = 3, flags = publicHelper, instructions = """
+    val usePause = addMethod(controller, "spookdUsePauseForTap", listOf(item), "Z", registers = 3, flags = publicHelper, instructions = """
         invoke-static {}, $OPTIONS->tapPausesReel()Z
         move-result v0
         if-nez v0, :done
@@ -349,7 +348,7 @@ private fun hookReelTap(pause: Method, audio: MethodReference, request: String) 
         return v0
     """)
     // A failed native seek falls through without consuming the request; never restore a stale marker.
-    val restart = addReelMethod(controller, "spookdRestartEndedReel", listOf(item), "Z", registers = 9, flags = publicHelper, instructions = """
+    val restart = addMethod(controller, "spookdRestartEndedReel", listOf(item), "Z", registers = 9, flags = publicHelper, instructions = """
         invoke-direct {p0, p1}, $endedForTap
         move-result-object p1
         invoke-static {p1}, $OPTIONS->isEndedReel($OBJECT)Z

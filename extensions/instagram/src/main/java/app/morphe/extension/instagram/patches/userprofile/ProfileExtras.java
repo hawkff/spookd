@@ -18,6 +18,7 @@ import java.util.WeakHashMap;
 
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -104,32 +105,19 @@ public final class ProfileExtras {
      * (rewrites the profile's post count to the filtered grid size).
      */
     public static boolean offWhileGridReelsHidden(boolean enabled) {
-        try {
-            return enabled && !Pref.hideProfileGridReels();
-        } catch (Throwable t) {
-            Logger.printException(() -> "offWhileGridReelsHidden failure", t);
-            return enabled;
-        }
+        return SafeHook.decide("offWhileGridReelsHidden failure", enabled,
+                () -> enabled && !Pref.hideProfileGridReels());
     }
 
     /** Takes Instagram's answer to whether a profile's Reels tab offers the Most viewed sort. */
     public static boolean profileReelsMostViewed(boolean available) {
-        try {
-            return mostViewedSort(Pref.profileReelsSort(), available);
-        } catch (Throwable t) {
-            Logger.printException(() -> "profileReelsMostViewed failure", t);
-            return available;
-        }
+        return SafeHook.decide("profileReelsMostViewed failure", available,
+                () -> mostViewedSort(Pref.profileReelsSort(), available));
     }
 
     /** Takes Instagram's highlight reorder switch, read on a highlight long-press and when Reorder is picked. */
     public static boolean reorderHighlights(boolean enabled) {
-        try {
-            return enabled || Pref.reorderHighlights();
-        } catch (Throwable t) {
-            Logger.printException(() -> "reorderHighlights failure", t);
-            return enabled;
-        }
+        return SafeHook.decide("reorderHighlights failure", enabled, () -> enabled || Pref.reorderHighlights());
     }
 
     static boolean mostViewedSort(String mode, boolean available) {

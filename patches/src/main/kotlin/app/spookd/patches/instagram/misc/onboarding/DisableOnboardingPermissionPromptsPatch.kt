@@ -7,14 +7,12 @@
 package app.spookd.patches.instagram.misc.onboarding
 
 import app.spookd.patches.instagram.utils.Constants.LINKS_DESCRIPTOR
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.crimera.patches.common.parameterRegisterStart
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
@@ -39,18 +37,11 @@ internal val disableOnboardingPermissionPromptsPatch = patch {
             val method = it.method
             check(parameterRegisterStart(method) > 0) { "Bloks opener has no local register" }
 
-            method.addInstructions(
-                0,
-                """
+            method.returnVoidIf("""
                 move-object/from16 v0, p0
                 iget-object v0, v0, $appIdField
                 invoke-static {v0}, $LINKS_DESCRIPTOR->shouldBlockOnboardingScreen(Ljava/lang/String;)Z
-                move-result v0
-                if-eqz v0, :spookd_continue
-                return-void
-                """.trimIndent(),
-                ExternalLabel("spookd_continue", method.getInstruction(0)),
-            )
+            """, "v0", "spookd_continue")
         }
     }
 }

@@ -10,8 +10,11 @@ import app.spookd.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.spookd.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.changeStringAt
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val messageInfoEntity =
     patch(
@@ -20,8 +23,8 @@ val messageInfoEntity =
         dependsOn(decoderEntity)
         execute {
             val voiceMediaField = StellaDirectMessagingServiceAudioRelatedFingerprint.instructionMatches.last().fieldReference
-            GetAudioMediaExtension.changeFirstString(voiceMediaField.name)
-            GetAudioMediaExtension.changeStringAt(
+            extensionMethod("getAudioMedia").changeFirstString(voiceMediaField.name)
+            extensionMethod("getAudioMedia").changeStringAt(
                 1,
                 classDefBy(voiceMediaField.type).instanceFields.single { it.type == MEDIA_CLASS_NAME }.name,
             )

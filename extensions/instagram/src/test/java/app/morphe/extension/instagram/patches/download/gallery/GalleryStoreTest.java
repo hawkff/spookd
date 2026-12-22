@@ -79,9 +79,9 @@ public final class GalleryStoreTest {
         assertTrue(store.publishCapture(part("photo bytes"), first, "Instants", "33_101.jpg",
                 GalleryStore.Conflict.SKIP, epoch) > 0);
         restart();
-        assertTrue(store.hasCapture("33", "101", GalleryTab.INSTANTS));
-        assertFalse(store.hasCapture("44", "101", GalleryTab.INSTANTS));
-        assertFalse(store.hasCapture("33", "101", GalleryTab.POSTS));
+        assertTrue(store.hasCapture("33", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        assertFalse(store.hasCapture("44", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
+        assertFalse(store.hasCapture("33", "101", GalleryTab.POSTS, GalleryItem.PHOTO));
         assertEquals(-1, store.publishCapture(part("duplicate"), first, "Instants", "renamed.jpg",
                 GalleryStore.Conflict.SKIP, epoch));
         assertTrue(store.publishCapture(part("other account"), instant("44", "101"), "Instants", "44_101.jpg",
@@ -97,8 +97,8 @@ public final class GalleryStoreTest {
 
     @Test
     public void accountScopedInstantsShowOnlyThatAccountAndAnUnknownAccountShowsNothing() throws Exception {
-        store.publish(part("mine"), instant("33", "101"), "Instants", "33.jpg", false);
-        store.publish(part("other"), instant("44", "101"), "Instants", "44.jpg", false);
+        store.publish(part("mine"), instant("33", "101"), "Instants", "33.jpg", GalleryStore.Conflict.RENAME);
+        store.publish(part("other"), instant("44", "101"), "Instants", "44.jpg", GalleryStore.Conflict.RENAME);
         List<GalleryStore.Entry> mine = store.list("instants", null, false, null,
                 GalleryStore.SORT_NEWEST, true, "33", Collections.emptySet());
         assertEquals(1, mine.size());
@@ -185,7 +185,7 @@ public final class GalleryStoreTest {
         assertEquals(dir, part.getParentFile());
         assertTrue(part.getName().endsWith(GalleryStore.PART));
 
-        long id = store.publish(part, POST, "alice", "alice_1.JPG", false);
+        long id = store.publish(part, POST, "alice", "alice_1.JPG", GalleryStore.Conflict.RENAME);
 
         assertFalse(part.exists());
         List<GalleryStore.Entry> entries = store.list(GalleryTab.POSTS);
@@ -220,7 +220,7 @@ public final class GalleryStoreTest {
         assertTrue(new File(blocker, "child").createNewFile());
 
         try {
-            store.publish(part, POST, "alice", "a.jpg", false);
+            store.publish(part, POST, "alice", "a.jpg", GalleryStore.Conflict.RENAME);
             fail();
         } catch (IOException expected) {
         }
@@ -232,7 +232,7 @@ public final class GalleryStoreTest {
     @Test
     public void unsafeExtensionIsDropped() throws Exception {
         File part = part("abc");
-        store.publish(part, POST, "alice", "a.b/../c", false);
+        store.publish(part, POST, "alice", "a.b/../c", GalleryStore.Conflict.RENAME);
         String base = part.getName().substring(0, part.getName().length() - 5);
         assertEquals(new File(dir, base), store.list(GalleryTab.POSTS).get(0).file);
     }
@@ -324,7 +324,7 @@ public final class GalleryStoreTest {
 
         File part = part("newer");
         String base = part.getName().substring(0, part.getName().length() - 5);
-        assertEquals(id, store.publish(part, POST, "alice", "a.jpg", true));
+        assertEquals(id, store.publish(part, POST, "alice", "a.jpg", GalleryStore.Conflict.OVERWRITE));
 
         List<GalleryStore.Entry> entries = store.list(GalleryTab.POSTS);
         assertEquals(1, entries.size());
@@ -343,7 +343,7 @@ public final class GalleryStoreTest {
         GalleryItem story = new GalleryItem(GalleryTab.STORIES, GalleryItem.PHOTO, "alice", null,
                 "99", "https://www.instagram.com/stories/alice/99/", "44", null);
 
-        assertEquals(id, store.publish(part("story"), story, "alice", "a.jpg", true));
+        assertEquals(id, store.publish(part("story"), story, "alice", "a.jpg", GalleryStore.Conflict.OVERWRITE));
 
         assertTrue(store.list(GalleryTab.POSTS).isEmpty());
         List<GalleryStore.Entry> entries = store.list(GalleryTab.STORIES);
@@ -370,7 +370,7 @@ public final class GalleryStoreTest {
         String base = part.getName().substring(0, part.getName().length() - 5);
 
         try {
-            store.publish(part, POST, "alice", "a.jpg", true);
+            store.publish(part, POST, "alice", "a.jpg", GalleryStore.Conflict.OVERWRITE);
             fail();
         } catch (RuntimeException expected) {
         }
@@ -450,7 +450,7 @@ public final class GalleryStoreTest {
         assertTrue(store.writeThumb(id, old, out -> true));
         assertTrue(thumb.exists());
 
-        assertEquals(id, store.publish(part("new"), POST, "alice", "a.jpg", true));
+        assertEquals(id, store.publish(part("new"), POST, "alice", "a.jpg", GalleryStore.Conflict.OVERWRITE));
         assertFalse(thumb.exists());
         assertFalse(store.writeThumb(id, old, out -> true));
         assertFalse(thumb.exists());
@@ -569,7 +569,7 @@ public final class GalleryStoreTest {
     public void deleteOfAnOverwrittenFileKeepsTheNewItem() throws Exception {
         long id = publish("alice", "a.jpg", false);
         File seen = file(id);
-        assertEquals(id, store.publish(part("newer"), POST, "alice", "a.jpg", true));
+        assertEquals(id, store.publish(part("newer"), POST, "alice", "a.jpg", GalleryStore.Conflict.OVERWRITE));
         File current = file(id);
         File thumb = thumb(current);
         write(thumb, "t");
@@ -707,7 +707,7 @@ public final class GalleryStoreTest {
         long post = saved(GalleryTab.POSTS, GalleryItem.PHOTO, "alice", "1");
         // As a profile picture saves: Posts by fallback, with neither a link nor a media id.
         GalleryItem picture = new GalleryItem(GalleryTab.POSTS, GalleryItem.PHOTO, "bob", null, null, null, null, null);
-        long unknown = store.publish(part("2"), picture, "bob", "bob.jpg", false);
+        long unknown = store.publish(part("2"), picture, "bob", "bob.jpg", GalleryStore.Conflict.RENAME);
 
         assertEquals(Collections.singletonList(post),
                 ids(store.list("posts", null, false, null, GalleryStore.SORT_NEWEST)));
@@ -752,7 +752,7 @@ public final class GalleryStoreTest {
         long reel = savedBy("44", GalleryTab.REELS, "2");
         clock[0] += 60_000;
         GalleryItem picture = new GalleryItem(GalleryTab.POSTS, GalleryItem.PHOTO, "bob", null, null, null, "33", null);
-        long unknown = store.publish(part("3"), picture, null, "bob.jpg", false);
+        long unknown = store.publish(part("3"), picture, null, "bob.jpg", GalleryStore.Conflict.RENAME);
         long imported = savedBy(null, GalleryTab.IMPORTED, "4");
 
         Set<String> postsAndImported = new LinkedHashSet<>(Arrays.asList("posts", "imported"));
@@ -782,7 +782,7 @@ public final class GalleryStoreTest {
         clock[0] += 60_000;
         GalleryItem item = new GalleryItem(tab, GalleryItem.PHOTO, "alice", null, "m" + content,
                 "https://www.instagram.com/p/" + content + "/", accountId, null);
-        return store.publish(part(content), item, null, "f.jpg", false);
+        return store.publish(part(content), item, null, "f.jpg", GalleryStore.Conflict.RENAME);
     }
 
     /** A download with a media id one minute after the previous one, as big as {@code content}. */
@@ -790,7 +790,7 @@ public final class GalleryStoreTest {
         clock[0] += 60_000;
         GalleryItem item = new GalleryItem(tab, kind, owner, null, "m" + content, null, null, null);
         String name = GalleryItem.VIDEO.equals(kind) ? "f.mp4" : "f.jpg";
-        return store.publish(part(content), item, null, name, false);
+        return store.publish(part(content), item, null, name, GalleryStore.Conflict.RENAME);
     }
 
     private static GalleryItem story(String mediaId) {
@@ -808,7 +808,8 @@ public final class GalleryStoreTest {
     }
 
     private long publish(String subFolder, String fileName, boolean overwrite) throws IOException {
-        return store.publish(part("content"), POST, subFolder, fileName, overwrite);
+        return store.publish(part("content"), POST, subFolder, fileName,
+                overwrite ? GalleryStore.Conflict.OVERWRITE : GalleryStore.Conflict.RENAME);
     }
 
     private File file(long id) {

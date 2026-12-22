@@ -11,6 +11,7 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.addFlags
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -20,7 +21,6 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.findFreeRegister
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -63,16 +63,9 @@ val hideMusePatch =
         execute {
             MuseProfileBannerFingerprint.matchAll(1..1).single().method.apply {
                 val free = findFreeRegister(0)
-                addInstructions(
-                    0,
-                    """
-                    invoke-static {}, $DISTRACTION_FREE_HIDES->hideMuseBanner()Z
-                    move-result v$free
-                    if-eqz v$free, :spookd_muse_banner
-                    const/4 v$free, 0x0
-                    return-object v$free
-                    """.trimIndent(),
-                    ExternalLabel("spookd_muse_banner", getInstruction(0)),
+                returnZeroIf(
+                    "invoke-static {}, $DISTRACTION_FREE_HIDES->hideMuseBanner()Z",
+                    "v$free", "spookd_muse_banner",
                 )
             }
 

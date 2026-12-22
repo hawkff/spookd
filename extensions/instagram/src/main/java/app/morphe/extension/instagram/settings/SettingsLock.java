@@ -12,7 +12,6 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.os.Build;
-import android.os.Bundle;
 import android.view.WindowManager;
 
 import java.util.Collections;
@@ -24,6 +23,7 @@ import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 
 /**
  * Lock spookd settings: settings screens open once the device's biometric or screen lock confirms
@@ -85,7 +85,7 @@ public final class SettingsLock {
     }
 
     private static void register(Application app) {
-        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+        app.registerActivityLifecycleCallbacks(new ActivityCallbacks() {
             @Override public void onActivityStarted(Activity activity) { started.add(activity); }
 
             @Override
@@ -95,11 +95,8 @@ public final class SettingsLock {
                 if (started.isEmpty() && !activity.isChangingConfigurations()) lock(activity);
             }
 
-            @Override public void onActivityCreated(Activity a, Bundle b) { }
             @Override public void onActivityResumed(Activity a) { resumed.add(a); }
             @Override public void onActivityPaused(Activity a) { resumed.remove(a); }
-            @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
-            @Override public void onActivityDestroyed(Activity a) { }
         });
     }
 

@@ -11,6 +11,7 @@ import android.media.AudioManager;
 import java.lang.ref.WeakReference;
 
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -59,12 +60,8 @@ public final class KeepOtherAudio {
      * audio focus, both for its own request and for the player-managed one. False skips that request.
      */
     public static boolean allowPipFocusRequest(Object pip) {
-        try {
-            return pipAllowed(Pref.keepOtherAudio(), pip);
-        } catch (Throwable t) {
-            Logger.printException(() -> "KeepOtherAudio: reading the switch failed", t);
-            return true;
-        }
+        return SafeHook.decide("KeepOtherAudio: reading the switch failed", true,
+                () -> pipAllowed(Pref.keepOtherAudio(), pip));
     }
 
     static boolean pipAllowed(boolean switchOn, Object pip) {
@@ -93,12 +90,7 @@ public final class KeepOtherAudio {
 
     /** Called at the start of Instagram's timed automatic sound on; true skips it. */
     public static boolean skipTimedSoundOn() {
-        try {
-            return Pref.keepOtherAudio();
-        } catch (Throwable t) {
-            Logger.printException(() -> "KeepOtherAudio: reading the switch failed", t);
-            return false;
-        }
+        return SafeHook.decide("KeepOtherAudio: reading the switch failed", false, () -> Pref.keepOtherAudio());
     }
 
     /**
@@ -107,12 +99,8 @@ public final class KeepOtherAudio {
      * False skips the request; true lets Instagram take audio focus as usual.
      */
     public static boolean allowFocusRequest() {
-        try {
-            return allows(Pref.keepOtherAudio());
-        } catch (Throwable t) {
-            Logger.printException(() -> "KeepOtherAudio: reading the switch failed", t);
-            return true;
-        }
+        return SafeHook.decide("KeepOtherAudio: reading the switch failed", true,
+                () -> allows(Pref.keepOtherAudio()));
     }
 
     static void foregrounded() {

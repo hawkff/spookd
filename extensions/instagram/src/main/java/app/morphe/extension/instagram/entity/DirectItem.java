@@ -18,11 +18,8 @@ package app.morphe.extension.instagram.entity;
  * same-named fields of a different type. Reading off the (patched) base class avoids that mix-up.
  */
 public class DirectItem extends Entity {
-    private final Object obj;
-
     public DirectItem(Object obj) {
         super(obj);
-        this.obj = obj;
     }
 
     // getBaseClassName()/mediaClassName() are patch-time constants, the same for every instance,
@@ -33,12 +30,12 @@ public class DirectItem extends Entity {
             new java.util.concurrent.ConcurrentHashMap<>();
 
     private static Class<?> resolveClass(String className) throws ClassNotFoundException {
-        Class<?> cached = CLASS_CACHE.get(className);
-        if (cached != null) return cached;
-
-        Class<?> resolved = Class.forName(className);
-        CLASS_CACHE.putIfAbsent(className, resolved);
-        return CLASS_CACHE.get(className);
+        Class<?> resolved = CLASS_CACHE.get(className);
+        if (resolved == null) {
+            resolved = Class.forName(className);
+            CLASS_CACHE.put(className, resolved);
+        }
+        return resolved;
     }
 
     /** Binary name of the base class that declares the scalar fields. */
@@ -56,31 +53,37 @@ public class DirectItem extends Entity {
         return super.getField(this.baseClass(), this.obj, fieldName);
     }
 
-    public String getItemId() {
+    private String baseString(String fieldName) {
         try {
-            Object v = this.readBaseField("itemIdField");
+            Object v = this.readBaseField(fieldName);
             return v instanceof String ? (String) v : null;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private boolean baseFlag(String fieldName) {
+        try {
+            return Boolean.TRUE.equals(this.readBaseField(fieldName));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void writeField(Class<?> type, String fieldName, Object value) throws Exception {
+        resolveField(type, fieldName).set(this.obj, value);
+    }
+
+    public String getItemId() {
+        return this.baseString("itemIdField");
     }
 
     public String getClientContext() {
-        try {
-            Object v = this.readBaseField("clientContextField");
-            return v instanceof String ? (String) v : null;
-        } catch (Exception e) {
-            return null;
-        }
+        return this.baseString("clientContextField");
     }
 
     public String getUserId() {
-        try {
-            Object v = this.readBaseField("fieldName");
-            return v instanceof String ? (String) v : null;
-        } catch (Exception e) {
-            return null;
-        }
+        return this.baseString("fieldName");
     }
 
     public String getText() {
@@ -100,12 +103,7 @@ public class DirectItem extends Entity {
 
     /** Raw server timestamp string (microseconds). */
     private String getTimestampRaw() {
-        try {
-            Object v = this.readBaseField("fieldName");
-            return v instanceof String ? (String) v : null;
-        } catch (Exception e) {
-            return null;
-        }
+        return this.baseString("fieldName");
     }
 
     /** Timestamp in milliseconds, or {@code now} when unavailable. */
@@ -122,30 +120,18 @@ public class DirectItem extends Entity {
 
     /** True when the sender has unsent (hidden) this message. */
     public boolean isHideInThread() {
-        try {
-            Object v = this.readBaseField("fieldName");
-            return v instanceof Boolean && (Boolean) v;
-        } catch (Exception e) {
-            return false;
-        }
+        return this.baseFlag("fieldName");
     }
 
     /** True when sent by the logged-in user. */
     public boolean isSentByViewer() {
-        try {
-            Object v = this.readBaseField("fieldName");
-            return v instanceof Boolean && (Boolean) v;
-        } catch (Exception e) {
-            return false;
-        }
+        return this.baseFlag("fieldName");
     }
 
     /** Clears/sets the hide_in_thread flag (anti-revoke). */
     public void setHideInThread(boolean hidden) {
         try {
-            java.lang.reflect.Field f = this.baseClass().getDeclaredField("fieldName");
-            f.setAccessible(true);
-            f.set(this.obj, hidden);
+            this.writeField(this.baseClass(), "fieldName", hidden);
         } catch (Exception ignored) {
         }
     }
@@ -153,15 +139,11 @@ public class DirectItem extends Entity {
     /** Restores the text on both the base and MQTT subclass fields (anti-revoke). */
     public void setText(String text) {
         try {
-            java.lang.reflect.Field f = this.baseClass().getDeclaredField("baseTextField");
-            f.setAccessible(true);
-            f.set(this.obj, text);
+            this.writeField(this.baseClass(), "baseTextField", text);
         } catch (Exception ignored) {
         }
         try {
-            java.lang.reflect.Field f = this.obj.getClass().getDeclaredField("subTextField");
-            f.setAccessible(true);
-            f.set(this.obj, text);
+            this.writeField(this.obj.getClass(), "subTextField", text);
         } catch (Exception ignored) {
         }
     }
@@ -256,14 +238,17 @@ public class DirectItem extends Entity {
         }
     }
 
-    /** Link from a Media nested one level inside an obfuscated reshare/voice wrapper. */
+    /** The Media nested one level inside an obfuscated reshare/voice wrapper, or null. */
+    private MediaData wrappedMedia(String wrapperField, String innerMediaField) throws Exception {
+        Object wrapper = super.getField(this.mediaClass(), this.obj, wrapperField);
+        Object media = wrapper == null ? null : super.getField(wrapper, innerMediaField);
+        return media == null ? null : new MediaData(media);
+    }
+
     private String wrappedMediaUrl(String wrapperField, String innerMediaField) {
         try {
-            Object wrapper = super.getField(this.mediaClass(), this.obj, wrapperField);
-            if (wrapper == null) return null;
-            Object media = super.getField(wrapper.getClass(), wrapper, innerMediaField);
-            if (media == null) return null;
-            return new MediaData(media).getMediaLink();
+            MediaData media = this.wrappedMedia(wrapperField, innerMediaField);
+            return media == null ? null : media.getMediaLink();
         } catch (Exception e) {
             return null;
         }
@@ -272,11 +257,8 @@ public class DirectItem extends Entity {
     /** Audio URL for a voice note (Media.getMessageAudioUrl; no image/video candidate). */
     private String wrappedAudioUrl(String wrapperField, String innerMediaField) {
         try {
-            Object wrapper = super.getField(this.mediaClass(), this.obj, wrapperField);
-            if (wrapper == null) return null;
-            Object media = super.getField(wrapper.getClass(), wrapper, innerMediaField);
-            if (media == null) return null;
-            return new MediaData(media).getMessageAudioUrl();
+            MediaData media = this.wrappedMedia(wrapperField, innerMediaField);
+            return media == null ? null : media.getMessageAudioUrl();
         } catch (Exception e) {
             return null;
         }
@@ -309,7 +291,7 @@ public class DirectItem extends Entity {
             if (!(list instanceof java.util.List)) return null;
             for (Object element : (java.util.List<?>) list) {
                 if (element == null) continue;
-                Object v = super.getField(element.getClass(), element, this.fieldXmaLink());
+                Object v = super.getField(element, this.fieldXmaLink());
                 if (!(v instanceof String)) continue;
                 String s = (String) v;
                 // only actual post/reel links; other xma types (e.g. xma_link) point elsewhere

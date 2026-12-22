@@ -10,7 +10,6 @@ package app.morphe.extension.crimera.sharedPreference;
 import android.content.SharedPreferences;
 
 import java.util.Set;
-import java.util.HashSet;
 
 import app.morphe.extension.crimera.settings.BooleanSetting;
 import app.morphe.extension.crimera.settings.StringSetting;

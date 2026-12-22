@@ -18,10 +18,8 @@ import android.widget.TextView;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -183,9 +181,9 @@ public final class EphemeralMediaCaption {
             Object current = queue.poll();
             int depth = depths.poll();
             if (depth >= SEARCH_DEPTH) continue;
-            for (Field field : fieldsOf(current.getClass())) {
+            for (Field field : ObjectFields.of(current.getClass())) {
                 Object value = field.get(current);
-                if (value == null || seen.containsKey(value) || isFramework(value.getClass())) continue;
+                if (value == null || seen.containsKey(value) || ObjectFields.isFramework(value.getClass())) continue;
                 if (value.getClass().getName().equals(IMAGE_URL_CLASS)) {
                     Long expireAt = expireAtIn(value);
                     if (expireAt != null) return expireAt;
@@ -209,22 +207,5 @@ public final class EphemeralMediaCaption {
             if (micros % MICROS == 0 && !EphemeralModesPref.get(micros / MICROS).isEmpty()) return micros / MICROS;
         }
         return null;
-    }
-
-    private static List<Field> fieldsOf(Class<?> type) {
-        List<Field> fields = new ArrayList<>();
-        for (Class<?> c = type; c != null && !isFramework(c); c = c.getSuperclass()) {
-            for (Field field : c.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
-                field.setAccessible(true);
-                fields.add(field);
-            }
-        }
-        return fields;
-    }
-
-    private static boolean isFramework(Class<?> type) {
-        String name = type.getName();
-        return name.startsWith("java.") || name.startsWith("android.") || name.startsWith("kotlin.") || name.startsWith("androidx.");
     }
 }

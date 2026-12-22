@@ -18,36 +18,6 @@ import com.android.tools.smali.dexlib2.Opcode
 
 const val EXTENSION_CLASS_NAME = "${PATCHES_DESCRIPTOR}/dm/MarkChatAsRead;"
 
-internal object GetThreadSeenDummyParameterClassNameExtensionFingerprint : Fingerprint(
-    name = "getThreadSeenDummyParameterClassName",
-    definingClass = EXTENSION_CLASS_NAME,
-)
-
-internal object GetThreadSeenFunctionClassNameExtensionFingerprint : Fingerprint(
-    name = "getThreadSeenFunctionClassName",
-    definingClass = EXTENSION_CLASS_NAME,
-)
-
-internal object GetThreadSeenFunctionMethodNameExtensionFingerprint : Fingerprint(
-    name = "getThreadSeenFunctionMethodName",
-    definingClass = EXTENSION_CLASS_NAME,
-)
-
-internal object GetMessageCursorFieldNameExtensionFingerprint : Fingerprint(
-    name = "getMessageCursorFieldName",
-    definingClass = EXTENSION_CLASS_NAME,
-)
-
-internal object GetThreadInfoFieldNameExtensionFingerprint : Fingerprint(
-    name = "getThreadInfoFieldName",
-    definingClass = EXTENSION_CLASS_NAME,
-)
-
-internal object GetButtonEnumClassNameExtensionFingerprint : Fingerprint(
-    name = "getButtonEnumClassName",
-    definingClass = EXTENSION_CLASS_NAME,
-)
-
 internal object DmInfoJsonParserFingerprint : Fingerprint(
     name = "unsafeParseFromJson",
     returnType = "Ljava/lang/Object;",

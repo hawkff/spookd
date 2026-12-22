@@ -78,7 +78,6 @@
     <string name="spookd_disable_double_tap_like_message">Disabilita il doppio tocco per mettere like sui messaggi</string>
     <string name="spookd_disable_double_tap_to_like">Disabilita il doppio tocco per mettere like</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">Varie</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">AMOLED</string>
     <string name="spookd_follow_back_indicator">Abilita indicatore di stato amicizia</string>
@@ -208,11 +207,6 @@
     <string name="spookd_reset_pref_confirm">Ripristinare impostazioni spookd?</string>
     <string name="spookd_reset_pref_success">Ripristino impostazioni spookd</string>
     <string name="spookd_reset_pref_failed">Impossibile ripristinare le impostazioni spookd</string>
-    <string name="spookd_app_version">Versione dell\'app: %s</string>
-    <string name="spookd_patch_version">Versione patch: %s</string>
-    <string name="spookd_patch_info_title">Informazioni patch</string>
-    <string name="spookd_patch_enabled">Abilitato</string>
-    <string name="spookd_patch_disabled">Disabilitato</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">Esportato correttamente</string>
     <string name="spookd_export_fail">Esportazione fallita</string>

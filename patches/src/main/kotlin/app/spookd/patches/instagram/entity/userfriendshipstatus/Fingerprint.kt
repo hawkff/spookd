@@ -10,12 +10,6 @@ import app.spookd.patches.instagram.utils.Constants.ENTITY_CLASS
 import app.morphe.patcher.Fingerprint
 
 internal const val EXTENSION_CLASS = "$ENTITY_CLASS/UserFriendshipStatus;"
-
-internal object GetMappingsFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS,
-    name = "getMappings",
-)
-
 internal const val FRIENDSHIP_STATUS_CLASS = "Lcom/instagram/api/schemas/RelationshipInfoDict;"
 
 internal object FriendshipStatusMapperFingerprint : Fingerprint(

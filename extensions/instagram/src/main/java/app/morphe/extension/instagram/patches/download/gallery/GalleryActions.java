@@ -49,24 +49,21 @@ public final class GalleryActions {
     private GalleryActions() {
     }
 
-    /**
-     * The item's plaintext, read on the caller's background thread; DM vault items decrypt as they
-     * stream. Closing the stream closes the media.
-     */
+    /** A download's file, or with {@code vault} stored DM media, decrypted as it is read; null when that is gone. */
+    static ViewerMedia media(boolean vault, long id, File file) throws IOException {
+        if (!vault) return new PlainMedia(file);
+        MediaVault.Stored stored = MediaVault.get().open(id);
+        return stored == null ? null : stored.file;
+    }
+
+    /** The item's plaintext, read on the caller's background thread. Closing the stream closes the media. */
     static InputStream open(boolean vault, long id, File file) throws IOException {
-        ViewerMedia media;
-        if (vault) {
-            MediaVault.Stored stored = MediaVault.get().open(id);
-            if (stored == null) throw new IOException("DM media " + id + " is no longer stored");
-            media = stored.file;
-        } else {
-            media = new PlainMedia(file);
-        }
-        ViewerMedia opened = media;
-        return new FilterInputStream(opened.openStream()) {
+        ViewerMedia media = media(vault, id, file);
+        if (media == null) throw new IOException("DM media " + id + " is no longer stored");
+        return new FilterInputStream(media.openStream()) {
             @Override
             public void close() throws IOException {
-                opened.close();
+                media.close();
             }
         };
     }
@@ -122,14 +119,6 @@ public final class GalleryActions {
                 entry.delete();
             }
         }
-    }
-
-    /**
-     * Copies the item to {@code dir}, the share folder {@link #clearShared} returned, and returns its
-     * URI through the app's own file provider. Runs on the caller's background thread.
-     */
-    static Uri shareCopy(Context context, File dir, String name, boolean vault, long id, File file) throws Exception {
-        return copy(context, dir, "", name, vault, id, file);
     }
 
     /**
@@ -192,12 +181,12 @@ public final class GalleryActions {
         return size >= 0 && used + size <= PICK_BUDGET_BYTES;
     }
 
-    /** {@link #shareCopy} for Instagram's picker: the copy outlives the next clear for {@link #PICK_KEEP_MS}. */
-    static Uri pickCopy(Context context, File dir, String name, boolean vault, long id, File file) throws Exception {
-        return copy(context, dir, PICK_PREFIX, name, vault, id, file);
-    }
-
-    private static Uri copy(Context context, File dir, String prefix, String name, boolean vault, long id, File file)
+    /**
+     * Copies the item to {@code dir}, the share folder {@link #clearShared} returned, and returns its URI through
+     * the app's own file provider. With {@link #PICK_PREFIX}, for Instagram's picker, the copy outlives the next
+     * clear for {@link #PICK_KEEP_MS}. Runs on the caller's background thread.
+     */
+    static Uri copy(Context context, File dir, String prefix, String name, boolean vault, long id, File file)
             throws Exception {
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create " + dir);
         // A fresh random folder per share: a URI granted earlier never points at a later item.

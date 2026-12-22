@@ -14,7 +14,6 @@ import android.graphics.drawable.Drawable;
 import android.media.MediaDataSource;
 import android.media.MediaPlayer;
 import android.os.Build;
-import android.os.Bundle;
 import android.util.DisplayMetrics;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -42,6 +41,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.shared.Logger;
@@ -199,7 +199,7 @@ public final class VaultViewer extends Dialog {
     }
 
     /** Runs {@code onDestroyed} when {@code host} is destroyed. */
-    public static final class DestroyListener implements Application.ActivityLifecycleCallbacks {
+    public static final class DestroyListener extends ActivityCallbacks {
         private final Activity host;
         private final Runnable onDestroyed;
 
@@ -212,38 +212,11 @@ public final class VaultViewer extends Dialog {
         public void onActivityDestroyed(Activity activity) {
             if (activity == host) onDestroyed.run();
         }
-
-        @Override
-        public void onActivityCreated(Activity activity, Bundle state) {}
-
-        @Override
-        public void onActivityStarted(Activity activity) {}
-
-        @Override
-        public void onActivityResumed(Activity activity) {}
-
-        @Override
-        public void onActivityPaused(Activity activity) {}
-
-        @Override
-        public void onActivityStopped(Activity activity) {}
-
-        @Override
-        public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
     }
 
     /**
-     * {@link #showFor(Activity, Callable)} with one text button over the media: a tap runs
-     * {@code action}, then the button reads {@code label} again. Main thread; never throws.
-     */
-    public static void showFor(Activity activity, Callable<Opened> source, Supplier<CharSequence> label,
-                               Runnable action) {
-        showFor(activity, source, Collections.singletonList(label), Collections.singletonList(action));
-    }
-
-    /**
-     * {@link #showFor(Activity, Callable, Supplier, Runnable)} with a row of buttons, one per label and
-     * action at the same index. Main thread; never throws.
+     * {@link #showFor(Activity, Callable)} with a row of text buttons over the media, one per label and action
+     * at the same index: a tap runs the action, then the button reads its label again. Main thread; never throws.
      */
     public static void showFor(Activity activity, Callable<Opened> source, List<Supplier<CharSequence>> labels,
                                List<Runnable> actions) {

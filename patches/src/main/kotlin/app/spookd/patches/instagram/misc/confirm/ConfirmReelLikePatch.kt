@@ -8,23 +8,19 @@ package app.spookd.patches.instagram.misc.confirm
 
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
-private const val STRING = "Ljava/lang/String;"
 private const val CLIP = "LX/0050;"
 private const val STILL_UNLIKED = "spookdReelLikeStillUnliked"
 
@@ -77,8 +73,9 @@ val confirmReelLikePatch =
             val method = ReelLikeTapFingerprint.matchAll(1..1).single().method
             val owner = method.definingClass
             if (AccessFlags.STATIC.isSet(method.accessFlags)) throw PatchException("Expected an instance Reel like tap")
-            val handler = mutableClassDefBy(owner)
-            if (handler.methods.any { it.name == STILL_UNLIKED }) throw PatchException("Duplicate Reel like state accessor")
+            if (classDefBy(owner).methods.any { it.name == STILL_UNLIKED }) {
+                throw PatchException("Duplicate Reel like state accessor")
+            }
             val mount = ReelLikeMountFingerprint.matchAll(1..1).single().method
             val unmount = ReelLikeUnmountFingerprint.matchAll(1..1).single().method
             val effect = ReelLikeDelegateEffectFingerprint.matchAll(1..1).single().method
@@ -93,11 +90,9 @@ val confirmReelLikePatch =
             } ?: throw PatchException("Expected one Reel heart delegate replacement")
             val delegate = code[store] as TwoRegisterInstruction
             // Read the same clip key and session repository as the native heart handler.
-            val stillUnliked = ImmutableMethod(
-                owner, STILL_UNLIKED, listOf(ImmutableMethodParameter(CLIP, emptySet(), null)), "Z",
-                AccessFlags.PUBLIC.value, null, null, MutableMethodImplementation(4),
-            ).toMutable().apply {
-                addInstructions(0, """
+            addMethod(
+                owner, STILL_UNLIKED, listOf(CLIP), "Z", registers = 4, flags = AccessFlags.PUBLIC.value,
+                instructions = """
                     sget-object v0, LX/02y9;->A00:LX/02yN;
                     invoke-virtual {p1, v0}, $CLIP->A0Y(LX/0Njf;)Ljava/lang/Object;
                     move-result-object v0
@@ -113,8 +108,8 @@ val confirmReelLikePatch =
                     :stale
                     const/4 v0, 0x0
                     return v0
-                """.trimIndent())
-            }
+                """,
+            )
             val added = method.addConfirmGate(
                 5,
                 """
@@ -129,7 +124,6 @@ val confirmReelLikePatch =
                 """,
             )
             if (!added) throw PatchException("Reel like tap has too few registers")
-            handler.methods.add(stillUnliked)
             mount.addInstructions(0, "invoke-static/range {p2 .. p2}, $ACTION_CONFIRM->onReelLikeBindingChanged(Ljava/lang/Object;)V")
             unmount.addInstructions(0, "invoke-static/range {p0 .. p0}, $ACTION_CONFIRM->onReelLikeBindingChanged(Ljava/lang/Object;)V")
             effect.addInstructions(store, "invoke-static {v${delegate.registerB}, v${delegate.registerA}}, " +

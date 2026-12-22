@@ -11,7 +11,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.app.Activity;
 import android.app.Application;
 import android.graphics.Rect;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -28,8 +27,6 @@ import java.lang.reflect.Modifier;
 import java.lang.ref.WeakReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +41,7 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import com.instagram.common.session.UserSession;
 import com.instagram.model.direct.DirectThreadKey;
 
@@ -63,7 +61,7 @@ public final class HiddenChats {
     private static final long TAP_MAX_PRESS_MS = 400;
     private static final String MESSAGES_TAB_ID = "direct_tab";
     private static final String THREAD_MARKER = "thread_id:";
-    // The chat menu can only list buttons Instagram already has, so Hide and Unhide use one of these the chat lacks.
+    // The buttons Hide and Unhide borrow in the chat menu.
     private static final String[] HIDE_BUTTONS = {"HIDE_FROM_PRIMARY", "HIDE_FROM_MESSAGES"};
     private static final String[] UNHIDE_BUTTONS = {"SHOW_IN_PRIMARY", "SHOW_IN_MESSAGES"};
     // The incognito icon next to the account name tells that the hidden chats are open.
@@ -87,9 +85,7 @@ public final class HiddenChats {
     private static WeakReference<Activity> resumedActivity = new WeakReference<>(null);
     private static final Rect shownRect = new Rect();
 
-    // The button added to the menu of the chat last opened, and whether it hides the chat or shows it again.
-    private static String menuButton;
-    private static boolean menuButtonHides;
+    private static final ChatMenuEntry menuEntry = new ChatMenuEntry();
     private static boolean initialized;
     private static int startedActivities;
     private static final long BADGE_SETTLE_MS = 1500;
@@ -131,7 +127,7 @@ public final class HiddenChats {
         initialized = true;
         try {
             Application app = (Application) Utils.getContext().getApplicationContext();
-            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            app.registerActivityLifecycleCallbacks(new ActivityCallbacks() {
                 @Override public void onActivityStarted(Activity activity) { startedActivities++; }
 
                 @Override public void onActivityStopped(Activity activity) {
@@ -145,10 +141,6 @@ public final class HiddenChats {
                     watchTouches(activity);
                     watchHeader(activity);
                 }
-                @Override public void onActivityCreated(Activity a, Bundle b) { }
-                @Override public void onActivityPaused(Activity a) { }
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
-                @Override public void onActivityDestroyed(Activity a) { }
             });
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChats init failed", t);
@@ -372,7 +364,7 @@ public final class HiddenChats {
             if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
             field.setAccessible(true);
             Object owner = field.get(job);
-            if (owner == null || isFramework(owner.getClass())) continue;
+            if (owner == null || ObjectFields.isFramework(owner.getClass())) continue;
             for (Field inner : owner.getClass().getDeclaredFields()) {
                 if (Modifier.isStatic(inner.getModifiers()) || inner.getType() != Handler.class) continue;
                 inner.setAccessible(true);
@@ -387,27 +379,15 @@ public final class HiddenChats {
      * Called with the buttons of a chat's menu when it opens; returns them with the button that hides the chat added,
      * or the one that shows it while the hidden chats are open. A copy is returned because Instagram's list can be read-only.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings("rawtypes")
     public static List menuOpening(List buttons, Object menu) {
-        menuButton = null;
+        menuEntry.reset();
         try {
             if (!Pref.hiddenChats() || buttons == null || buttons.isEmpty() || menu == null) return buttons;
             UserSession session = (UserSession) fieldOfType(menu, UserSession.class);
             if (session == null) return buttons;
             boolean unhide = hiddenMode && session.getUserId().equals(modeUser);
-            Class<? extends Enum> type = (Class<? extends Enum>) buttons.get(0).getClass();
-
-            // Only a button the menu does not have is used, so nothing Instagram shows is taken over.
-            Set<String> present = new HashSet<>();
-            for (Object button : buttons) present.add(String.valueOf(button));
-            for (String candidate : unhide ? UNHIDE_BUTTONS : HIDE_BUTTONS) {
-                if (present.contains(candidate)) continue;
-                List extended = new ArrayList(buttons);
-                extended.add(Enum.valueOf(type, candidate));
-                menuButton = candidate;
-                menuButtonHides = !unhide;
-                return extended;
-            }
+            return menuEntry.addTo(buttons, !unhide, unhide ? UNHIDE_BUTTONS : HIDE_BUTTONS);
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChats.menuOpening failed", t);
         }
@@ -417,13 +397,17 @@ public final class HiddenChats {
     /** Called when a button of a chat's menu is pressed; true when it was the one added here, so nothing else handles it. */
     public static boolean onMenuButton(Object session, Object button, Object threadKey) {
         try {
-            if (menuButton == null || !menuButton.equals(String.valueOf(button))) return false;
+            if (!menuEntry.owns(button)) return false;
             if (!(session instanceof UserSession) || threadKey == null) return false;
             String userId = ((UserSession) session).getUserId();
-            if (menuButtonHides) HiddenChatsPref.add(userId, String.valueOf(threadKey));
-            else HiddenChatsPref.remove(userId, String.valueOf(threadKey));
-            if (menuButtonHides) HiddenChatsShare.rememberUser(userId, threadKey);
-            PikoUtils.toast(str(menuButtonHides ? "spookd_hidden_chats_hidden" : "spookd_hidden_chats_unhidden"));
+            boolean hides = menuEntry.adds();
+            if (hides) {
+                HiddenChatsPref.add(userId, String.valueOf(threadKey));
+                HiddenChatsShare.rememberUser(userId, threadKey);
+            } else {
+                HiddenChatsPref.remove(userId, String.valueOf(threadKey));
+            }
+            PikoUtils.toast(str(hides ? "spookd_hidden_chats_hidden" : "spookd_hidden_chats_unhidden"));
             refresh(userId);
             return true;
         } catch (Throwable t) {
@@ -539,17 +523,7 @@ public final class HiddenChats {
 
     /** Notes which account the state this thread is about to build belongs to, and returns it. */
     private static String markOwner(Object owner) {
-        String userId = null;
-        try {
-            Field[] path = ownerPaths.get(owner.getClass());
-            if (path == null) {
-                path = pathTo(owner, UserSession.class);
-                ownerPaths.put(owner.getClass(), path);
-            }
-            Object value = owner;
-            if (path != NO_PATH) for (Field field : path) value = value == null ? null : field.get(value);
-            if (value instanceof UserSession) userId = ((UserSession) value).getUserId();
-        } catch (Throwable ignored) { }
+        String userId = accountId(sessionOf(owner));
         badgeUser.set(userId);
         return userId;
     }
@@ -660,16 +634,8 @@ public final class HiddenChats {
             for (Field field : declaredFieldsOf(task.getClass())) {
                 if (field.get(task) instanceof List) listField = field;
             }
-            Field[] path = ownerPaths.get(task.getClass());
-            if (path == null) {
-                path = pathTo(task, UserSession.class);
-                // Only a found path is kept, so a miss is searched again on the next build.
-                if (path != NO_PATH) ownerPaths.put(task.getClass(), path);
-            }
-            if (listField == null || path == NO_PATH) return;
-            Object session = task;
-            for (Field field : path) session = session == null ? null : field.get(session);
-            if (!(session instanceof UserSession)) return;
+            Object session = listField == null ? null : sessionOf(task);
+            if (session == null) return;
 
             String userId = ((UserSession) session).getUserId();
             List<Object> list = (List<Object>) listField.get(task);
@@ -738,6 +704,13 @@ public final class HiddenChats {
         }
     }
 
+    /** The account id of a session, or null when it is no session or has no id. */
+    static String accountId(Object session) {
+        if (!(session instanceof UserSession)) return null;
+        String account = ((UserSession) session).getUserId();
+        return account == null || account.isEmpty() ? null : account;
+    }
+
     /** True while the hidden chats of the account are open and the app was not left since, so they are shown everywhere like in the inbox. */
     static boolean isOpenFor(String userId) {
         return userId.equals(openFor);
@@ -793,43 +766,18 @@ public final class HiddenChats {
             Object current = queue.poll();
             List<Field> path = paths.poll();
             if (path.size() >= SEARCH_DEPTH) continue;
-            for (Field field : fieldsOf(current.getClass())) {
+            for (Field field : ObjectFields.of(current.getClass())) {
                 Object value = field.get(current);
                 if (value == null || seen.containsKey(value)) continue;
                 List<Field> next = new ArrayList<>(path);
                 next.add(field);
                 if (type.isInstance(value)) return next.toArray(new Field[0]);
-                if (isFramework(value.getClass())) continue;
+                if (ObjectFields.isFramework(value.getClass())) continue;
                 seen.put(value, true);
                 queue.add(value);
                 paths.add(next);
             }
         }
         return NO_PATH;
-    }
-
-    // Field lists by class, kept for failed searches too, since a miss is searched again on the next call.
-    private static final Map<Class<?>, List<Field>> fieldLists = new ConcurrentHashMap<>();
-
-    private static List<Field> fieldsOf(Class<?> type) {
-        List<Field> cached = fieldLists.get(type);
-        if (cached != null) return cached;
-        List<Field> fields = new ArrayList<>();
-        for (Class<?> c = type; c != null && !isFramework(c); c = c.getSuperclass()) {
-            for (Field field : c.getDeclaredFields()) {
-                Class<?> fieldType = field.getType();
-                if (Modifier.isStatic(field.getModifiers()) || fieldType.isPrimitive()) continue;
-                field.setAccessible(true);
-                fields.add(field);
-            }
-        }
-        fields = Collections.unmodifiableList(fields);
-        fieldLists.put(type, fields);
-        return fields;
-    }
-
-    private static boolean isFramework(Class<?> type) {
-        String name = type.getName();
-        return name.startsWith("java.") || name.startsWith("android.") || name.startsWith("kotlin.") || name.startsWith("androidx.");
     }
 }

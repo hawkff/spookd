@@ -49,7 +49,8 @@ public final class UnfollowClick {
 
     private static boolean holdChecked(Object[] args, Object tail, int route) {
         Object[] relationship = relationship(args[1], args[3]);
-        String action = ActionConfirm.unfollowAction(enumName(relationship[0]), enumName(relationship[1]));
+        String action = ActionConfirm.unfollowAction(
+                ActionConfirm.enumName(relationship[0]), ActionConfirm.enumName(relationship[1]));
         if (action == null) return false;
         String target = target(args[3]);
         UnfollowClick click = new UnfollowClick(args, target, relationship[0], relationship[1]);
@@ -98,10 +99,12 @@ public final class UnfollowClick {
 
     public static void checkOperation(Object operation) {
         UnfollowClick click = running.get();
-        String expected = click != null && "FOLLOWSTATUSREQUESTED".equals(enumName(click.status))
+        String expected = click != null && "FOLLOWSTATUSREQUESTED".equals(ActionConfirm.enumName(click.status))
                 ? "UserActionCancelRequest" : "UserActionUnfollow";
         if (click == null || !click.finalRead || click.disposition || !click.current()
-                || !expected.equals(enumName(operation))) throw new IllegalStateException("Unfollow action changed");
+                || !expected.equals(ActionConfirm.enumName(operation))) {
+            throw new IllegalStateException("Unfollow action changed");
+        }
         click.disposition = true;
     }
 
@@ -109,6 +112,4 @@ public final class UnfollowClick {
         UnfollowClick click = running.get();
         return click != null && click.args[2] == controller && click.target.equals(controllerTarget(controller));
     }
-
-    private static String enumName(Object value) { return value instanceof Enum ? ((Enum<?>) value).name() : null; }
 }

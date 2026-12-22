@@ -10,12 +10,10 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.smali.ExternalLabel
 
 private object StoryTrayRowsFingerprint : Fingerprint(
     name = "buildRowViewTypes",
@@ -40,16 +38,7 @@ val hideStoriesTrayPatch =
 
         execute {
             listOf(StoryTrayRowsFingerprint.method, FloatingStoryTrayFingerprint.method).forEach { method ->
-                method.addInstructions(
-                    0,
-                    """
-                    $PREF_CALL_DESCRIPTOR->hideStoriesTray()Z
-                    move-result t0
-                    if-eqz t0, :show_tray
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("show_tray", method.getInstruction(0)),
-                )
+                method.returnVoidIf("$PREF_CALL_DESCRIPTOR->hideStoriesTray()Z", "t0", "show_tray")
             }
             enableSettings("hideStoriesTray")
         }

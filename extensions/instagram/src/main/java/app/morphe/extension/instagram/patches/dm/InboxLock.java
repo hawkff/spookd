@@ -21,7 +21,6 @@ import android.graphics.drawable.StateListDrawable;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.view.Gravity;
 import android.view.View;
@@ -53,6 +52,7 @@ import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.Dim;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 
 /** Hides the inbox and chats behind a cover until the device's biometric or screen lock confirms it is you. */
 public final class InboxLock {
@@ -89,7 +89,7 @@ public final class InboxLock {
         initialized = true;
         try {
             Application app = (Application) Utils.getContext().getApplicationContext();
-            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            app.registerActivityLifecycleCallbacks(new ActivityCallbacks() {
                 @Override public void onActivityStarted(Activity activity) { startedActivities++; }
 
                 @Override public void onActivityStopped(Activity activity) {
@@ -105,9 +105,6 @@ public final class InboxLock {
 
                 @Override public void onActivityResumed(Activity activity) { watch(activity); }
                 @Override public void onActivityPaused(Activity activity) { unwatch(activity); }
-                @Override public void onActivityCreated(Activity a, Bundle b) { }
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
-                @Override public void onActivityDestroyed(Activity a) { }
             });
         } catch (Throwable t) {
             Logger.printException(() -> "InboxLock init failed", t);
@@ -335,13 +332,15 @@ public final class InboxLock {
             activity.finish();
             return;
         }
-        confirmIfLocked(activity, () -> {
-            if (initialized && Pref.inboxLock()) {
-                viewers.add(activity);
-                hideFromRecents(activity, true);
-            }
-            setup.run();
-        }, activity::finish);
+        confirmIfLocked(activity, () -> showViewer(activity, setup), activity::finish);
+    }
+
+    private static void showViewer(Activity activity, Runnable setup) {
+        if (initialized && Pref.inboxLock()) {
+            viewers.add(activity);
+            hideFromRecents(activity, true);
+        }
+        setup.run();
     }
 
     /** {@link #confirmViewer} that asks for the device credential even while the lock is off; the caller checked for a secure screen lock. */
@@ -356,13 +355,7 @@ public final class InboxLock {
             return;
         }
         cancelAction = activity::finish;
-        authenticate(activity, () -> {
-            if (initialized && Pref.inboxLock()) {
-                viewers.add(activity);
-                hideFromRecents(activity, true);
-            }
-            setup.run();
-        }, promptTitle);
+        authenticate(activity, () -> showViewer(activity, setup), promptTitle);
     }
 
     /** Whether the prompt can check the device lock here: Android 10 or newer with a secure screen lock. */

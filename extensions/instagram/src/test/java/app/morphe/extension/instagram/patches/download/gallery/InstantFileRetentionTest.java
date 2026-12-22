@@ -56,7 +56,7 @@ public final class InstantFileRetentionTest {
             assertArrayEquals(PHOTO, Files.readAllBytes(entry.file.toPath()));
             assertEquals("33", entry.item.accountId);
             assertEquals("alice", entry.item.ownerUsername);
-            assertTrue(store.hasCapture("33", "101", GalleryTab.INSTANTS));
+            assertTrue(store.hasCapture("33", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
         }
     }
 
@@ -83,7 +83,7 @@ public final class InstantFileRetentionTest {
             response.join(5000);
             assertNotNull(error.get());
             assertEquals(0, store.totals()[0]);
-            assertFalse(store.hasCapture("33", "101", GalleryTab.INSTANTS));
+            assertFalse(store.hasCapture("33", "101", GalleryTab.INSTANTS, GalleryItem.PHOTO));
             Thread retry = respond(source, PHOTO.length);
             assertTrue(download(store, source.getLocalPort(), null));
             retry.join(5000);

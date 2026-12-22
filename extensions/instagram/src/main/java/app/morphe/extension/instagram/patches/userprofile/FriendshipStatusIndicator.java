@@ -9,17 +9,12 @@ package app.morphe.extension.instagram.patches.userprofile;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
-import java.util.List;
-import java.util.ArrayList;
 import java.util.Map;
-import java.util.Arrays;
 import java.util.WeakHashMap;
 import android.text.TextUtils;
 import android.widget.TextView;
 import android.view.View;
 import android.content.Context;
-import android.app.Dialog;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -29,7 +24,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import android.view.ViewParent;
 
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -45,7 +39,6 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.ui.Dim;
 
-import com.instagram.common.session.UserSession;
 
 public class FriendshipStatusIndicator {
 
@@ -76,24 +69,7 @@ public class FriendshipStatusIndicator {
         // Removes last \n
         if(content.length()>2)  content.deleteCharAt(content.length() - 2);
         dialog.setMessage(content.toString());
-
-
-
-        Dialog dlg = dialog.getDialog();
-        dlg.show();
-    }
-
-    public static TextView createStatusTextView(
-            Context context,
-            UserFriendshipStatus userFriendshipStatus,
-            String text,
-            String indicatorColorHex,
-            String indicatorIconDrawable
-    ) {
-        TextView friendshipStatusTextView = new TextView(context);
-        bindStatusTextView(friendshipStatusTextView, userFriendshipStatus, text,
-                indicatorColorHex, indicatorIconDrawable);
-        return friendshipStatusTextView;
+        dialog.getDialog().show();
     }
 
     private static void bindStatusTextView(
@@ -176,47 +152,29 @@ public class FriendshipStatusIndicator {
     // Split out so a recycled badge's listener can be refreshed for its new row without
     // rebuilding the whole view.
     public static void setStatusClickListener(View statusView, UserFriendshipStatus userFriendshipStatus) {
-        statusView.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                friendshipStatusDialogBox(v.getContext(), userFriendshipStatus);
-            }
-        });
+        statusView.setOnClickListener(v -> friendshipStatusDialogBox(v.getContext(), userFriendshipStatus));
     }
 
-    private static void addFriendshipTextView(
-            View internalBadgeTextView,
+    private static void showFriendshipStatus(
+            ViewGroup viewGroup,
+            TextView badgeView,
             UserFriendshipStatus userFriendshipStatus,
             String text,
             String indicatorColorHex,
             String indicatorIconDrawable
-    ) throws Exception {
-        if (internalBadgeTextView == null) return;
+    ) {
+        TextView existingStatus = viewGroup.findViewWithTag(STATUS_TAG);
+        TextView status = existingStatus != null ? existingStatus : new TextView(badgeView.getContext());
+        bindStatusTextView(status, userFriendshipStatus, text, indicatorColorHex, indicatorIconDrawable);
+        if (existingStatus != null) return;
 
-        ViewParent parent = internalBadgeTextView.getParent();
-        if (parent instanceof ViewGroup) {
-            ViewGroup viewGroup = (ViewGroup) parent;
-
-            TextView existingStatus = viewGroup.findViewWithTag(STATUS_TAG);
-            if (existingStatus != null) {
-                bindStatusTextView(existingStatus, userFriendshipStatus, text,
-                        indicatorColorHex, indicatorIconDrawable);
-                return;
-            }
-
-            TextView friendshipStatusTextView = createStatusTextView(
-                    internalBadgeTextView.getContext(), userFriendshipStatus, text,
-                    indicatorColorHex, indicatorIconDrawable);
-            friendshipStatusTextView.setTag(STATUS_TAG);
-
-            int targetIndex = viewGroup.indexOfChild(internalBadgeTextView);
-            ViewGroup.MarginLayoutParams layoutParams = new ViewGroup.MarginLayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            layoutParams.setMargins(0, Dim.dp4, 0, Dim.dp6);
-            viewGroup.addView(friendshipStatusTextView, targetIndex + 1, layoutParams);
-        }
+        status.setTag(STATUS_TAG);
+        ViewGroup.MarginLayoutParams layoutParams = new ViewGroup.MarginLayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        layoutParams.setMargins(0, Dim.dp4, 0, Dim.dp6);
+        viewGroup.addView(status, viewGroup.indexOfChild(badgeView) + 1, layoutParams);
     }
 
     public static void addFriendshipIndicator(Object profileInfoObject, Object badgeObject){
@@ -224,14 +182,12 @@ public class FriendshipStatusIndicator {
         try {
             Entity entity = new Entity(badgeObject);
             TextView badgeView = (TextView) entity.getMethod("getView");
-            if (badgeView == null) return;
+            if (badgeView == null || !(badgeView.getParent() instanceof ViewGroup)) return;
 
-            ViewParent parent = badgeView.getParent();
-            if (parent instanceof ViewGroup) {
-                View existingStatus = ((ViewGroup) parent).findViewWithTag(STATUS_TAG);
-                // A reused profile may now be unknown, self, or disabled.
-                if (existingStatus != null) existingStatus.setVisibility(View.GONE);
-            }
+            ViewGroup parent = (ViewGroup) badgeView.getParent();
+            View existingStatus = parent.findViewWithTag(STATUS_TAG);
+            // A reused profile may now be unknown, self, or disabled.
+            if (existingStatus != null) existingStatus.setVisibility(View.GONE);
 
             if(Pref.followBackIndicator() && SettingsStatus.followBackIndicator) {
                 ProfileInfo profileInfo = new ProfileInfo(profileInfoObject);
@@ -265,7 +221,8 @@ public class FriendshipStatusIndicator {
                     indicatorColorHex = useStatusColor ? "#EB4941" : null;
                 }
 
-                addFriendshipTextView(
+                showFriendshipStatus(
+                        parent,
                         badgeView,
                         userFriendshipStatus,
                         indicatorText,

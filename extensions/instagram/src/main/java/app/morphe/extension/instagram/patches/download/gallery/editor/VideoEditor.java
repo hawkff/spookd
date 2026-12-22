@@ -3,7 +3,6 @@ package app.morphe.extension.instagram.patches.download.gallery.editor;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -15,13 +14,11 @@ import android.media.AudioManager;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
-import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -31,13 +28,10 @@ import android.widget.TextView;
 import android.widget.VideoView;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
@@ -51,34 +45,23 @@ import app.morphe.extension.shared.Utils;
  * audio alone and the frame shown, each saved as a new gallery item beside the untouched original.
  * The screen runs on the main thread; reading the keyframes and every save run on one background thread.
  */
-public final class VideoEditor extends Dialog {
+public final class VideoEditor extends EditorDialog {
     private static final Executor WORKER = Executors.newSingleThreadExecutor();
-    private static final int JPEG_QUALITY = 95;
     private static final long TICK_MS = 50;
     private static final int HANDLE_DP = 16;
     private static final int ACTION_PREVIOUS = 0x7e5e0000;
     private static final int ACTION_NEXT = 0x7e5e0001;
 
-    private final Activity activity;
-    private final File file;
-    private final GalleryItem item;
-    private final String subFolder;
-    private final String fileName;
-    private final Runnable saved;
-    private final float density;
     private final VideoView video;
     private final FrameLayout stage;
     private final TextView playGlyph;
     private final ProgressBar progress;
     private final TextView range;
     private final Timeline timeline;
-    private final TextView saveAction;
     private final TextView[] steps = new TextView[4];
     private final TextView frameAction;
     private final TextView audioAction;
     private final Runnable tick = this::tick;
-    private final int primaryColor = InstagramPreferenceStyle.primaryTextColor();
-    private final int backgroundColor = InstagramPreferenceStyle.backgroundColor();
 
     // Main thread only.
     /** Sorted keyframe times then the duration; null until read. */
@@ -95,98 +78,37 @@ public final class VideoEditor extends Dialog {
     /** Set while Save writes the trim, which closes the editor when done. */
     private boolean savingTrim;
 
-    /** Background-thread work that writes a new item into {@code part}. */
-    private interface Output {
-        void write(File part) throws Exception;
-    }
-
-    private interface Job {
-        void run() throws Exception;
-    }
-
     /**
      * Main thread: opens the editor on a video download. After each save {@code saved} runs on the
      * main thread. Never throws; returns null when the editor cannot open.
      */
     public static Dialog show(Activity activity, File file, GalleryItem item, String subFolder, String fileName,
                               Runnable saved) {
-        try {
-            VideoEditor editor = new VideoEditor(activity, file, item, subFolder, fileName, saved);
-            editor.show();
-            WORKER.execute(editor::load);
-            return editor;
-        } catch (Exception e) {
-            Logger.printException(() -> "VideoEditor.show failed", e);
-            Utils.showToastShort(str("spookd_gallery_action_failed"));
-            return null;
-        }
+        Source source = new Source(file, item, subFolder, fileName, saved);
+        return open(() -> new VideoEditor(activity, source), WORKER);
     }
 
-    private VideoEditor(Activity activity, File file, GalleryItem item, String subFolder, String fileName,
-                        Runnable saved) {
-        super(activity, InstagramUi.isDarkMode() ? android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen
-                : android.R.style.Theme_DeviceDefault_Light_NoActionBar_Fullscreen);
-        this.activity = activity;
-        this.file = file;
-        this.item = item;
-        this.subFolder = subFolder;
-        this.fileName = fileName;
-        this.saved = saved;
+    private VideoEditor(Activity activity, Source source) {
+        super(activity, source, str("spookd_gallery_edit_video"));
         Context context = getContext();
-        density = context.getResources().getDisplayMetrics().density;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        getWindow().setNavigationBarColor(backgroundColor);
-        if (!InstagramUi.isDarkMode()) {
-            View decor = getWindow().getDecorView();
-            decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        }
-
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(backgroundColor);
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-
-        LinearLayout toolbar = new LinearLayout(context);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(SpookdType.SPACE_XS), 0, dp(SpookdType.SPACE_XS), 0);
-        toolbar.addView(action(str("spookd_cancel"), v -> leave()));
-        TextView title = new TextView(context);
-        title.setText(str("spookd_gallery_edit_video"));
-        InstagramPreferenceStyle.applyToolbarTitle(title);
-        title.setTextColor(primaryColor);
-        title.setGravity(Gravity.CENTER);
-        toolbar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        saveAction = action(str("spookd_photo_editor_save"), v -> saveTrim());
-        saveAction.setTextColor(InstagramPreferenceStyle.selectionColor());
-        toolbar.addView(saveAction);
-        toolbar.setMinimumHeight(dp(SpookdType.TOOLBAR_HEIGHT));
-        root.addView(toolbar);
-
         stage = new FrameLayout(context);
         stage.setBackgroundColor(Color.BLACK);
         video = new VideoView(context);
         video.setSecure(true);
         // Opening the editor should not pause music playing elsewhere.
         video.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE);
-        stage.addView(video, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        stage.addView(video, centered());
         playGlyph = new TextView(context);
         playGlyph.setText("▶");
         playGlyph.setTextSize(TypedValue.COMPLEX_UNIT_SP, 48);
         playGlyph.setTextColor(Color.WHITE);
         playGlyph.setShadowLayer(4, 0, 1, Color.BLACK);
         playGlyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        stage.addView(playGlyph, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        stage.addView(playGlyph, centered());
         progress = new ProgressBar(context);
-        stage.addView(progress, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        stage.addView(progress, centered());
         stage.setOnClickListener(v -> toggle());
-        root.addView(stage, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(stage, filling());
 
         range = text("", SpookdType.SECONDARY);
         range.setGravity(Gravity.CENTER);
@@ -207,7 +129,7 @@ public final class VideoEditor extends Dialog {
             int direction = i % 2 == 0 ? -1 : 1;
             TextView step = action(labels[i], v -> stepHandle(endHandle, direction));
             step.setContentDescription(str(descriptions[i]));
-            stepRow.addView(step, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            stepRow.addView(step, weighted());
             steps[i] = step;
         }
         root.addView(stepRow);
@@ -215,8 +137,8 @@ public final class VideoEditor extends Dialog {
         LinearLayout tools = new LinearLayout(context);
         frameAction = action(str("spookd_video_editor_save_frame"), v -> saveFrame());
         audioAction = action(str("spookd_video_editor_save_audio"), v -> saveAudio());
-        tools.addView(frameAction, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        tools.addView(audioAction, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        tools.addView(frameAction, weighted());
+        tools.addView(audioAction, weighted());
         root.addView(tools);
 
         TextView note = new TextView(context);
@@ -245,7 +167,6 @@ public final class VideoEditor extends Dialog {
         });
         video.setVideoPath(file.getPath());
 
-        setContentView(root);
         setOnDismissListener(d -> {
             video.removeCallbacks(tick);
             player = null;
@@ -255,55 +176,12 @@ public final class VideoEditor extends Dialog {
     }
 
     @Override
-    public void onBackPressed() {
-        leave();
-    }
-
-    private int dp(int value) {
-        return (int) (value * density);
-    }
-
-    private TextView text(CharSequence value, int role) {
-        TextView view = new TextView(getContext());
-        view.setText(value);
-        SpookdType.apply(view, role);
-        view.setTextColor(primaryColor);
-        view.setSingleLine(true);
-        view.setEllipsize(TextUtils.TruncateAt.END);
-        return view;
-    }
-
-    private TextView action(String value, View.OnClickListener click) {
-        TextView view = text(value, SpookdType.LABEL);
-        view.setGravity(Gravity.CENTER);
-        view.setMinHeight(dp(SpookdType.MIN_TOUCH));
-        view.setPadding(dp(SpookdType.SPACE_M), 0, dp(SpookdType.SPACE_M), 0);
-        view.setOnClickListener(click);
-        return view;
-    }
-
-    private static void enable(View view, boolean enabled) {
-        view.setEnabled(enabled);
-        view.setAlpha(enabled ? 1f : 0.4f);
-    }
-
-    /** Background thread. */
-    private void load() {
-        try {
-            VideoTrim.Probe probe = VideoTrim.probe(file.getPath());
-            Utils.runOnMainThread(() -> loaded(probe));
-        } catch (Exception | OutOfMemoryError e) {
-            Logger.printException(() -> "VideoEditor: cannot open " + file.getName(), e);
-            Utils.runOnMainThread(() -> {
-                if (!isShowing()) return;
-                Utils.showToastShort(str("spookd_media_unreadable"));
-                dismiss();
-            });
-        }
+    Runnable read() throws IOException {
+        VideoTrim.Probe probe = VideoTrim.probe(file.getPath());
+        return () -> loaded(probe);
     }
 
     private void loaded(VideoTrim.Probe probe) {
-        if (!isShowing()) return;
         points = probe.points;
         audioMime = probe.audioMime;
         trimExtension = VideoTrim.trimExtension(VideoTrim.extension(file.getName(), ".mp4"), probe.videoMime,
@@ -426,20 +304,18 @@ public final class VideoEditor extends Dialog {
         timeline.handle(endHandle).announceForAccessibility(handleDescription(endHandle));
     }
 
-    /** Cancel and Back: asks first when there is something to lose; an audio or frame save keeps the trim unsaved. */
-    private void leave() {
+    /** An audio or frame save keeps the trim unsaved. */
+    @Override
+    void leave() {
         if (savingTrim || !hasChanges()) {
             dismiss();
             return;
         }
-        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
-                .setMessage(str("spookd_video_editor_discard_confirm"))
-                .setPositiveButton(str("spookd_photo_editor_discard"), (d, which) -> dismiss())
-                .setNegativeButton(str("spookd_photo_editor_keep_editing"), null)
-                .show();
+        confirmDiscard(str("spookd_video_editor_discard_confirm"), this::dismiss);
     }
 
-    private void saveTrim() {
+    @Override
+    void save() {
         if (busy || !hasChanges()) return;
         String extension = trimExtension;
         if (extension == null) {
@@ -448,9 +324,9 @@ public final class VideoEditor extends Dialog {
         }
         long from = start;
         long to = end;
-        work(() -> publish(GalleryItem.VIDEO, VideoTrim.derivedName(fileName, "_trimmed", extension),
-                        part -> VideoTrim.remux(file.getPath(), part.getPath(), VideoTrim.muxerFormat(extension),
-                                true, from, to)),
+        work(GalleryItem.VIDEO, VideoTrim.derivedName(source.fileName, "_trimmed", extension),
+                part -> VideoTrim.remux(file.getPath(), part.getPath(), VideoTrim.muxerFormat(extension), true,
+                        from, to),
                 str("spookd_video_editor_saved", VideoTrim.time(start), VideoTrim.time(end)), true);
     }
 
@@ -464,9 +340,9 @@ public final class VideoEditor extends Dialog {
         }
         long from = start;
         long to = end;
-        work(() -> publish(GalleryItem.AUDIO, VideoTrim.derivedName(fileName, "_audio", extension),
-                        part -> VideoTrim.remux(file.getPath(), part.getPath(), VideoTrim.muxerFormat(extension),
-                                false, from, to)),
+        work(GalleryItem.AUDIO, VideoTrim.derivedName(source.fileName, "_audio", extension),
+                part -> VideoTrim.remux(file.getPath(), part.getPath(), VideoTrim.muxerFormat(extension), false,
+                        from, to),
                 str("spookd_video_editor_audio_saved", VideoTrim.time(start), VideoTrim.time(end)), false);
     }
 
@@ -474,13 +350,15 @@ public final class VideoEditor extends Dialog {
         if (busy || points == null) return;
         pause();
         long at = playhead;
-        work(() -> publish(GalleryItem.PHOTO, VideoTrim.derivedName(fileName, "_frame", ".jpg"),
-                        part -> writeFrame(part, at)),
+        work(GalleryItem.PHOTO, VideoTrim.derivedName(source.fileName, "_frame", ".jpg"), part -> writeFrame(part, at),
                 str("spookd_video_editor_frame_saved", VideoTrim.time(at)), false);
     }
 
-    /** Main thread: runs {@code job} on the background thread with the spinner up; Save closes the editor. */
-    private void work(Job job, String done, boolean close) {
+    /**
+     * Main thread: saves a new item of {@code kind} with the original's details on the background thread, with the
+     * spinner up, then shows {@code done}; Save closes the editor.
+     */
+    private void work(String kind, String name, Output output, String done, boolean close) {
         if (busy || points == null) return;
         pause();
         busy = true;
@@ -489,12 +367,16 @@ public final class VideoEditor extends Dialog {
         updateViews();
         WORKER.execute(() -> {
             try {
-                job.run();
+                GalleryItem item = source.item;
+                GalleryItem details = new GalleryItem(item.tab, kind, item.ownerUsername, item.ownerId, item.mediaId,
+                        item.link, item.accountId, item.takenAt);
+                // Read before the write, so a gallery clear meanwhile drops this item.
+                publish(details, name, GalleryStore.get().clearEpoch(), output);
                 Utils.runOnMainThread(() -> {
                     busy = false;
                     savingTrim = false;
                     Utils.showToastLong(done);
-                    saved.run();
+                    source.saved.run();
                     if (close) {
                         dismiss();
                         return;
@@ -515,24 +397,6 @@ public final class VideoEditor extends Dialog {
         });
     }
 
-    /** Background thread: a new gallery item of {@code kind} with the original's details, then the cleanup. */
-    private void publish(String kind, String name, Output output) throws Exception {
-        GalleryStore store = GalleryStore.get();
-        // Read before the write, so a gallery clear meanwhile drops this item.
-        long epoch = store.clearEpoch();
-        File part = store.partFile();
-        try {
-            output.write(part);
-            GalleryItem details = new GalleryItem(item.tab, kind, item.ownerUsername, item.ownerId, item.mediaId,
-                    item.link, item.accountId, item.takenAt);
-            store.publish(part, details, subFolder, name, GalleryStore.Conflict.RENAME, epoch);
-        } finally {
-            // Publishing moved the part to its item name, so this only removes a partial file.
-            part.delete();
-        }
-        Gallery.prune();
-    }
-
     /** Background thread: the frame nearest {@code at}, upright, as JPEG. */
     private void writeFrame(File part, long at) throws IOException {
         MediaMetadataRetriever retriever = new MediaMetadataRetriever();
@@ -541,16 +405,11 @@ public final class VideoEditor extends Dialog {
             retriever.setDataSource(file.getPath());
             frame = retriever.getFrameAtTime(at, MediaMetadataRetriever.OPTION_CLOSEST);
         } finally {
-            try {
-                retriever.release();
-            } catch (Exception ignored) {
-            }
+            Gallery.release(retriever);
         }
         if (frame == null) throw new IOException("No frame at " + at);
-        try (OutputStream out = new FileOutputStream(part)) {
-            if (!frame.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) {
-                throw new IOException("Cannot encode the frame");
-            }
+        try {
+            writeImage(part, frame, Bitmap.CompressFormat.JPEG);
         } finally {
             frame.recycle();
         }

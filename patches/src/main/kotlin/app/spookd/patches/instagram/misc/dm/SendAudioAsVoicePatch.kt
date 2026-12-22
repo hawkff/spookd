@@ -10,6 +10,8 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
+import app.spookd.patches.instagram.utils.requirePublic
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -19,11 +21,9 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -37,8 +37,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 
 private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/dm/voice/VoiceUpload;"
 private const val STRING_CLASS = "Ljava/lang/String;"
@@ -136,20 +134,8 @@ private fun micLongPressFingerprint(start: MethodReference) = Fingerprint(
 )
 
 /** Replaces the extension stub [name] with [smali] in a method of [registers] registers. */
-private fun replaceStub(name: String, registers: Int, smali: String) {
-    val stub = Fingerprint(definingClass = EXTENSION_CLASS, name = name).method
-    val bridge = MutableMethod(
-        ImmutableMethod(
-            stub.definingClass, stub.name, stub.parameters, stub.returnType,
-            stub.accessFlags, stub.annotations, stub.hiddenApiRestrictions,
-            ImmutableMethodImplementation(registers, emptyList(), emptyList(), emptyList()),
-        ),
-    ).apply { addInstructions(0, smali.trimIndent()) }
-    mutableClassDefBy(EXTENSION_CLASS).methods.apply {
-        remove(stub)
-        add(bridge)
-    }
-}
+private fun replaceStub(name: String, registers: Int, smali: String) =
+    Fingerprint(definingClass = EXTENSION_CLASS, name = name).method.replaceBody(registers, smali)
 
 private const val MEDIA_RECORDER_CLASS = "Landroid/media/MediaRecorder;"
 
@@ -188,10 +174,6 @@ private fun requireRecorderConstant(code: List<Instruction>, setter: String, val
     ) {
         throw PatchException("The recorder's $setter is not $value")
     }
-}
-
-private fun requirePublic(what: String, accessFlags: Int) {
-    if (!AccessFlags.PUBLIC.isSet(accessFlags)) throw PatchException("$what is not public")
 }
 
 /**

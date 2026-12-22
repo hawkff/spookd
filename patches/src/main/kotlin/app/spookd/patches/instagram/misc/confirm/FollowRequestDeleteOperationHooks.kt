@@ -13,7 +13,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
-import app.morphe.patcher.util.smali.ExternalLabel
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -21,8 +20,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 
-private const val OBJECT = "Ljava/lang/Object;"
-private const val STRING = "Ljava/lang/String;"
 private const val CAPTURE = "$FOLLOW_REQUEST_CONFIRM->captureDeleteContinuation($OBJECT)V"
 private const val INHERIT = "$FOLLOW_REQUEST_CONFIRM->inheritDeleteContinuation($OBJECT$OBJECT)V"
 
@@ -84,24 +81,16 @@ internal fun installFollowRequestDeleteOperationHooks() {
     if (dispatch.implementation!!.registerCount != 19 || body[send].registersUsed != listOf(3, 2, 1, 0)) {
         throw PatchException("Unexpected delayed delete frame")
     }
-    dispatch.addInstructions(send, """
+    dispatch.returnUnitUnless(send, "v8", "delete_send", """
         iget-object v8, v3, LX/05MC;->A02:$USER_SESSION_CLASS
         iget-object v9, v0, LX/0jAE;->A01:$OBJECT
         invoke-static {v0, v8, v2, v9}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
-        move-result v8
-        if-nez v8, :delete_send
-        sget-object v8, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v8
-    """.trimIndent(), ExternalLabel("delete_send", dispatch.getInstruction(send)))
-    dispatch.addInstructions(render, """
+    """)
+    dispatch.returnUnitUnless(render, "v8", "delete_render", """
         iget-object v8, v5, LX/05MC;->A02:$USER_SESSION_CLASS
         iget-object v9, v0, LX/0jAE;->A03:$STRING
         invoke-static {v0, v8, v9}, $FOLLOW_REQUEST_CONFIRM->continueDelete($OBJECT$OBJECT$STRING)Z
-        move-result v8
-        if-nez v8, :delete_render
-        sget-object v8, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v8
-    """.trimIndent(), ExternalLabel("delete_render", dispatch.getInstruction(render)))
+    """)
 }
 
 private fun inheritDeleteCreate(type: String) {

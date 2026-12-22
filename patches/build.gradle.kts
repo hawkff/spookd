@@ -72,23 +72,6 @@ tasks {
         mainClass.set("app.morphe.util.resource.CheckStringKt")
     }
 
-    register<JavaExec>("checkExtensionDescriptors") {
-        description = "Checks patch-side extension descriptors against the built extension dex files"
-        group = "verification"
-
-        dependsOn(classes)
-
-        classpath = sourceSets["main"].runtimeClasspath
-        mainClass.set("app.crimera.tools.lint.ExtensionDescriptorLinterKt")
-        args(
-            "--extensions=${layout.buildDirectory.dir("resources/main/extensions").get().asFile.absolutePath}",
-            "--sources=${projectDir.resolve("src/main/kotlin").absolutePath}",
-        )
-        if (providers.gradleProperty("extensionDescriptorReportOnly").isPresent) {
-            args("--report-only")
-        }
-    }
-
     register<JavaExec>("generatePatchesList") {
         description = "Build patch with patch list"
 
@@ -96,9 +79,5 @@ tasks {
 
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("app.morphe.util.PatchListGeneratorKt")
-    }
-    // Used by gradle-semantic-release-plugin.
-    publish {
-        dependsOn("generatePatchesList")
     }
 }

@@ -107,9 +107,7 @@ private val materialYouCreationButtonMappings =
     )
 
 internal fun Document.remapSurfaceAndMediaColors() {
-    val items = getElementsByTagName("item")
-    for (index in 0 until items.length) {
-        val item = items.item(index) as? Element ?: continue
+    for (item in elements("item")) {
         val name = item.getAttribute("name")
         if (name in onMediaChromeAttrs) {
             item.textContent = "@color/bds_white"
@@ -129,9 +127,7 @@ internal fun Document.remapSurfaceAndMediaColors() {
 
 internal fun Document.preserveCreationButtonContrastItems(): Int {
     var replacements = 0
-    val items = getElementsByTagName("item")
-    for (index in 0 until items.length) {
-        val item = items.item(index) as? Element ?: continue
+    for (item in elements("item")) {
         if (
             item.getAttribute("name") == "igds_color_creation_button" &&
             item.textContent == "@color/igds_prism_gray_1500"
@@ -145,9 +141,7 @@ internal fun Document.preserveCreationButtonContrastItems(): Int {
 
 internal fun Document.preserveLightOverflowStampBackgroundItems(): Int {
     var replacements = 0
-    val items = getElementsByTagName("item")
-    for (index in 0 until items.length) {
-        val item = items.item(index) as? Element ?: continue
+    for (item in elements("item")) {
         if (item.getAttribute("name") != "igds_color_stamp_background") continue
 
         val (resourceName) = stockLightOverflowStampBackgrounds[item.textContent] ?: continue
@@ -158,51 +152,23 @@ internal fun Document.preserveLightOverflowStampBackgroundItems(): Int {
 }
 
 internal fun preserveLightOverflowStampBackgrounds() {
-    ensureColorsXml("res/values")
-    document("res/values/colors.xml").use { document ->
-        stockLightOverflowStampBackgrounds.values.forEach { (name, value) ->
-            document.upsertColor(name, value)
-        }
-    }
+    writeColors("res/values", stockLightOverflowStampBackgrounds.values.toMap())
 
     var stampBackgroundReplacements = 0
-    listOf(
-        "res/values/styles.xml",
-        "res/values-night/styles.xml",
-    ).forEach { path ->
-        if (!resourceFile(path).exists()) return@forEach
-        document(path).use { document ->
-            stampBackgroundReplacements +=
-                document.preserveLightOverflowStampBackgroundItems()
-        }
-    }
+    editStyles { stampBackgroundReplacements += it.preserveLightOverflowStampBackgroundItems() }
     check(stampBackgroundReplacements > 0) {
         "Unable to preserve light overflow stamp backgrounds"
     }
 }
 
 internal fun preserveCreationButtonContrast() {
-    ensureColorsXml("res/values")
-    document("res/values/colors.xml").use { document ->
-        document.upsertColor(
-            CREATION_BUTTON_BACKGROUND,
-            STOCK_CREATION_BUTTON_BACKGROUND,
-        )
-    }
+    writeColors("res/values", mapOf(CREATION_BUTTON_BACKGROUND to STOCK_CREATION_BUTTON_BACKGROUND))
     document("res/values/public.xml").use { document ->
         document.ensurePublicResource("color", CREATION_BUTTON_BACKGROUND)
     }
 
     var replacements = 0
-    listOf(
-        "res/values/styles.xml",
-        "res/values-night/styles.xml",
-    ).forEach { path ->
-        if (!resourceFile(path).exists()) return@forEach
-        document(path).use { document ->
-            replacements += document.preserveCreationButtonContrastItems()
-        }
-    }
+    editStyles { replacements += it.preserveCreationButtonContrastItems() }
     check(replacements > 0) {
         "Unable to preserve creation button contrast"
     }
@@ -216,18 +182,11 @@ internal fun forceBlackStoryBackground() {
     }
 
     var replacements = 0
-    listOf("res/values/styles.xml", "res/values-night/styles.xml").forEach { path ->
-        if (!resourceFile(path).exists()) return@forEach
-        document(path).use { document ->
-            val items = document.getElementsByTagName("item")
-            for (index in 0 until items.length) {
-                val item = items.item(index) as? Element ?: continue
-                if (
-                    item.getAttribute("name") == "igds_color_stories_loading_background"
-                ) {
-                    item.textContent = "@color/$STORY_LOADING_BACKGROUND"
-                    replacements++
-                }
+    editStyles { styles ->
+        for (item in styles.elements("item")) {
+            if (item.getAttribute("name") == "igds_color_stories_loading_background") {
+                item.textContent = "@color/$STORY_LOADING_BACKGROUND"
+                replacements++
             }
         }
     }
@@ -295,9 +254,7 @@ private val buttonSelectors =
 
 internal fun Document.retintButtonSelector(name: String, colors: ButtonColors) {
     val spec = buttonSelectors.getValue(name)
-    val items = getElementsByTagName("item")
-    for (index in 0 until items.length) {
-        val item = items.item(index) as? Element ?: continue
+    for (item in elements("item")) {
         val target =
             when {
                 item.getAttribute("android:state_pressed") == "true" -> spec.pressedColor
@@ -333,9 +290,7 @@ private val buttonAndLinkColorAttrs =
     )
 
 internal fun Document.remapButtonAndLinkColors(colors: ButtonColors) {
-    val items = getElementsByTagName("item")
-    for (index in 0 until items.length) {
-        val item = items.item(index) as? Element ?: continue
+    for (item in elements("item")) {
         val name = item.getAttribute("name")
         if (name !in buttonAndLinkColorAttrs) continue
 
@@ -357,11 +312,7 @@ internal fun Document.remapButtonAndLinkColors(colors: ButtonColors) {
 
 internal fun installButtonColors(legacyAmoled: Boolean): Map<String, String> {
     val colors = ButtonColors()
-    listOf("res/values/styles.xml", "res/values-night/styles.xml").forEach { path ->
-        if (resourceFile(path).exists()) {
-            document(path).use { it.remapButtonAndLinkColors(colors) }
-        }
-    }
+    editStyles { it.remapButtonAndLinkColors(colors) }
     buttonSelectors.keys.forEach { name ->
         val path = "res/color/$name.xml"
         check(resourceFile(path).isFile) { "Unable to find button color selector $name" }
@@ -529,12 +480,7 @@ private fun writeMonochromeSplashDrawables() {
 
 private fun writeSplashStyles(stylesPath: String, modes: List<SplashThemeMode>) {
     document(stylesPath).use { document ->
-        val existingStyles =
-            document.getElementsByTagName("style").let { styles ->
-                (0 until styles.length)
-                    .mapNotNull { index -> (styles.item(index) as? Element)?.getAttribute("name") }
-                    .toSet()
-            }
+        val existingStyles = document.elements("style").map { it.getAttribute("name") }.toSet()
         val resources = document.documentElement
         modes.forEach { mode ->
             SplashStyleVariant.entries.forEach variantLoop@{ variant ->
@@ -644,15 +590,7 @@ internal fun preserveLightClipsComposerContrast() {
 }
 
 internal fun remapSurfaceAndMediaColors() {
-    listOf(
-        "res/values/styles.xml",
-        "res/values-night/styles.xml",
-    ).forEach { path ->
-        if (!resourceFile(path).exists()) return@forEach
-        document(path).use { document ->
-            document.remapSurfaceAndMediaColors()
-        }
-    }
+    editStyles { it.remapSurfaceAndMediaColors() }
 }
 
 internal fun captureApi31Base(): Api31BaseSnapshot {
@@ -796,11 +734,7 @@ internal fun amoledOverlayValues(snapshot: Api31BaseSnapshot): OverlayValues =
 
 private fun applyLegacyAmoledTheme() {
     document("res/values-night/colors.xml").use { document ->
-        val colors = document.getElementsByTagName("color")
-        val existing =
-            (0 until colors.length)
-                .mapNotNull { index -> colors.item(index) as? Element }
-                .associateBy { it.getAttribute("name") }
+        val existing = document.elements("color").associateBy { it.getAttribute("name") }
         amoledNightOverrides
             .filterKeys { it != PRISM_BLACK }
             .forEach { (name, value) ->
@@ -822,12 +756,7 @@ private fun applyLegacyMaterialYouTheme() {
         "res/values" to (materialYouLightFallbackAliases + materialYouNeutralConstantsHex),
         "res/values-night" to (materialYouDarkFallbackAliases + materialYouNeutralConstantsHex),
     ).forEach { (directoryPath, aliases) ->
-        ensureColorsXml(directoryPath)
-        document("$directoryPath/colors.xml").use { document ->
-            (aliases + namedMappings).forEach { (name, value) ->
-                document.upsertColor(name, value)
-            }
-        }
+        writeColors(directoryPath, aliases + namedMappings)
     }
 }
 
@@ -835,13 +764,7 @@ private fun readColors(path: String): Map<String, String> {
     if (!resourceFile(path).exists()) return emptyMap()
 
     return document(path).use { document ->
-        buildMap {
-            val colors = document.getElementsByTagName("color")
-            for (index in 0 until colors.length) {
-                val color = colors.item(index) as? Element ?: continue
-                put(color.getAttribute("name"), color.textContent)
-            }
-        }
+        document.elements("color").associate { it.getAttribute("name") to it.textContent }
     }
 }
 
@@ -896,7 +819,7 @@ private fun ensureColorsXml(directoryPath: String) {
 }
 
 private fun Document.upsertColor(name: String, value: String) {
-    val existingColor = findColor(name)
+    val existingColor = elements("color").firstOrNull { it.getAttribute("name") == name }
     if (existingColor != null) {
         existingColor.textContent = value
     } else {
@@ -922,9 +845,7 @@ internal fun Document.ensurePublicResources(resources: List<PublicName>) {
     if (pending.isEmpty()) return
 
     val idsByType = pending.values.toSet().associateWith { mutableListOf<Long>() }
-    val publicNodes = getElementsByTagName("public")
-    for (index in 0 until publicNodes.length) {
-        val resource = publicNodes.item(index) as? Element ?: continue
+    for (resource in elements("public")) {
         val name = resource.getAttribute("name")
         val type = resource.getAttribute("type")
         val requestedType = pending.remove(name)
@@ -959,14 +880,14 @@ internal fun Document.ensurePublicResources(resources: List<PublicName>) {
     }
 }
 
-private fun Document.findColor(name: String): Element? {
-    val colors = getElementsByTagName("color")
-    for (index in 0 until colors.length) {
-        val color = colors.item(index) as? Element ?: continue
-        if (color.getAttribute("name") == name) {
-            return color
-        }
-    }
+private fun Document.elements(tag: String): List<Element> {
+    val nodes = getElementsByTagName(tag)
+    return (0 until nodes.length).mapNotNull { nodes.item(it) as? Element }
+}
 
-    return null
+/** Runs [edit] on the day and night styles of the app, skipping a file it does not have. */
+private fun editStyles(edit: (Document) -> Unit) {
+    listOf("res/values/styles.xml", "res/values-night/styles.xml").forEach { path ->
+        if (resourceFile(path).exists()) document(path).use(edit)
+    }
 }

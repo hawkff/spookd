@@ -9,7 +9,7 @@ import java.util.concurrent.Executors;
 
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.entity.UserData;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Utils;
 
 /** Records the profiles each own account opens, for the analyzer's visited list. */
@@ -52,13 +52,11 @@ final class ProfileVisits {
                 try {
                     SpookdFollowDb.getInstance(context).recordVisit(accountId, userId, username, now);
                 } catch (Exception e) {
-                    String error = e.getClass().getSimpleName();
-                    Logger.printException(() -> "ProfileVisits: write failed: " + error);
+                    SafeHook.logFailureType("ProfileVisits: write failed", e);
                 }
             });
         } catch (Exception e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "ProfileVisits: visit failed: " + error);
+            SafeHook.logFailureType("ProfileVisits: visit failed", e);
         }
     }
 }

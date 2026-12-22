@@ -5,7 +5,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.annotation.SuppressLint;
 import android.app.Dialog;
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.RoundRectShape;
 import android.view.Gravity;
@@ -17,12 +16,9 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.LinearLayout;
-import android.widget.ListView;
-import android.widget.ScrollView;
 import android.widget.Scroller;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import app.morphe.extension.shared.Utils;
 
@@ -74,19 +70,10 @@ public class SheetBottomDialog {
         return dialog;
     }
 
-    public static DraggableLinearLayout createMainLayout(@NonNull Context context, @Nullable Integer backgroundColor) {
-        DraggableLinearLayout mainLayout = new DraggableLinearLayout(context);
+    /** The sheet's panel with its handle bar; the caller sets its size and background. */
+    public static DraggableLinearLayout createMainLayout(@NonNull Context context, int backgroundColor) {
+        DraggableLinearLayout mainLayout = new DraggableLinearLayout(context, 0);
         mainLayout.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        layoutParams.setMargins(Dim.dp8, 0, Dim.dp8, Dim.dp8);
-        mainLayout.setLayoutParams(layoutParams);
-
-        ShapeDrawable background = new ShapeDrawable(new RoundRectShape(
-                Dim.roundedCorners(12), null, null));
-        int color = (backgroundColor != null) ? backgroundColor : (Utils.isDarkModeEnabled() ? 0xFF080808 : Color.WHITE);
-        background.getPaint().setColor(color);
-        mainLayout.setBackground(background);
 
         // Add handle bar.
         LinearLayout handleContainer = new LinearLayout(context);
@@ -98,7 +85,7 @@ public class SheetBottomDialog {
         View handleBar = new View(context);
         ShapeDrawable handleBackground = new ShapeDrawable(new RoundRectShape(
                 Dim.roundedCorners(4), null, null));
-        handleBackground.getPaint().setColor(Utils.adjustColorBrightness(color, 0.9f, 1.25f));
+        handleBackground.getPaint().setColor(Utils.adjustColorBrightness(backgroundColor, 0.9f, 1.25f));
         LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(Dim.dp40, Dim.dp4);
         handleBar.setLayoutParams(handleParams);
         handleBar.setBackground(handleBackground);
@@ -125,13 +112,6 @@ public class SheetBottomDialog {
 
         private SlideDialog dialog;
         private float dismissThreshold;
-
-        /**
-         * Constructs a new {@link DraggableLinearLayout} with the specified context.
-         */
-        public DraggableLinearLayout(@NonNull Context context) {
-            this(context, 0);
-        }
 
         public DraggableLinearLayout(@NonNull Context context, int animDuration) {
             super(context);
@@ -294,11 +274,6 @@ public class SheetBottomDialog {
                     .setDuration(duration)
                     .setListener(null)
                     .start();
-        }
-
-        @Override
-        public void cancel() {
-            super.cancel();
         }
 
         @Override

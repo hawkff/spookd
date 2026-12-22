@@ -44,6 +44,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -125,14 +126,8 @@ public class MediaDownloader {
         if (notificationManager == null) {
             throw new IllegalStateException("Notification service is unavailable");
         }
-        createNotificationChannel();
-    }
-
-    private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Downloads", NotificationManager.IMPORTANCE_LOW);
-            notificationManager.createNotificationChannel(channel);
-        }
+        notificationManager.createNotificationChannel(
+                new NotificationChannel(CHANNEL_ID, "Downloads", NotificationManager.IMPORTANCE_LOW));
     }
 
     public void enqueue(DownloadRequest request) {
@@ -210,13 +205,8 @@ public class MediaDownloader {
         File staged = null;
         Throwable failure = null;
         try {
-            Notification.Builder builder;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                builder = new Notification.Builder(context, CHANNEL_ID);
-            } else {
-                builder = new Notification.Builder(context);
-            }
-            builder.setSmallIcon(android.R.drawable.stat_sys_download)
+            Notification.Builder builder = new Notification.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.stat_sys_download)
                     .setContentTitle(ExtensionStrings.DOWNLOAD_ONGOING + request.fileName)
                     .setOngoing(true) // Keeps notification un-swipable during download execution.
                     .setProgress(100, 0, false);
@@ -543,12 +533,9 @@ public class MediaDownloader {
         File backup = File.createTempFile("piko-backup-", ".tmp", context.getCacheDir());
         boolean keepBackup = false;
         try {
-            try (InputStream input = context.getContentResolver().openInputStream(destination);
-                 OutputStream output = new BufferedOutputStream(new FileOutputStream(backup))) {
+            try (InputStream input = context.getContentResolver().openInputStream(destination)) {
                 if (input == null) throw new IOException("Could not read existing download");
-                byte[] buffer = new byte[8192];
-                int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                Files.copy(input, backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
             try {
                 copyRawFile(replacement, destination);
@@ -788,7 +775,7 @@ public class MediaDownloader {
             try (InputStream cached = request.firstFrameVideo.call()) {
                 if (cached == null) return null;
                 video = File.createTempFile("piko-cover-", ".mp4", context.getCacheDir());
-                Files.copy(cached, video.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(cached, video.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
             request.throwIfCancelled();
             MediaMetadataRetriever retriever = new MediaMetadataRetriever();

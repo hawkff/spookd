@@ -10,18 +10,16 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
@@ -117,33 +115,20 @@ val hiddenChatsSharePatch =
                 parameters = listOf(USER_SESSION_CLASS),
                 filters = listOf(methodCall(name = "getScopedLazy")),
             ).originalMethod
-            CachedThreadExtensionFingerprint.method.apply {
-                removeInstructions(0, instructions.size)
-                addInstructions(
-                    0,
-                    """
-                    invoke-static/range {p0 .. p0}, $storeOf
-                    move-result-object p0
-                    invoke-interface/range {p0 .. p1}, $store->${getThread.name}(Ljava/lang/String;)${getThread.returnType}
-                    move-result-object p0
-                    return-object p0
-                    """.trimIndent(),
-                )
-            }
+            CachedThreadExtensionFingerprint.method.replaceBody("""
+                invoke-static/range {p0 .. p0}, $storeOf
+                move-result-object p0
+                invoke-interface/range {p0 .. p1}, $store->${getThread.name}(Ljava/lang/String;)${getThread.returnType}
+                move-result-object p0
+                return-object p0
+            """)
 
             val session = RecipientRowsFingerprint.classDef.fields.first { it.type == USER_SESSION_CLASS }
             RecipientAddFingerprint.method.apply {
-                addInstructions(
-                    0,
-                    """
+                returnVoidIf("""
                     iget-object v0, p0, $session
                     invoke-static {v0, p1, p2}, $EXTENSION_CLASS->skipRecipient(Ljava/lang/Object;Ljava/lang/Object;Z)Z
-                    move-result v0
-                    if-eqz v0, :spookd_recipient
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd_recipient", getInstruction(0)),
-                )
+                """, "v0", "spookd_recipient")
             }
 
             // Hiding a chat by @username needs the chat store lookup installed above.

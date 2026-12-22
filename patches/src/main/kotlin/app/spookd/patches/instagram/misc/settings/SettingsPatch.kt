@@ -35,6 +35,7 @@ import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.common.parameterRegisterStart
 import app.spookd.patches.instagram.utils.Constants.SSTS_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.crimera.utils.InitMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
@@ -48,7 +49,6 @@ import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
-import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.patches.all.misc.resources.addAppResources
 import app.morphe.patches.all.misc.resources.addResourcesPatch
@@ -78,15 +78,9 @@ internal val whitehatIndicatorPatch = patch {
             val activityRegister = parameterRegisterStart(this)
 
             // Spookd modal layouts do not contain Instagram's certificate indicator stub.
-            addInstructions(
-                0,
-                """
-                    invoke-static/range {v$activityRegister .. v$activityRegister}, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isSpookd(Landroid/app/Activity;)Z
-                    move-result t0
-                    if-eqz t0, :instagram_indicator
-                    return-void
-                """.trimIndent(),
-                ExternalLabel("instagram_indicator", getInstruction(0)),
+            returnVoidIf(
+                "invoke-static/range {v$activityRegister .. v$activityRegister}, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isSpookd(Landroid/app/Activity;)Z",
+                "t0", "instagram_indicator",
             )
         }
     }

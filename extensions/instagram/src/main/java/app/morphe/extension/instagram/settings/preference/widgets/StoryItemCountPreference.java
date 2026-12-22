@@ -57,7 +57,7 @@ abstract class StoryNumberPreference extends EditTextPref implements TextWatcher
         setKey(setting.key);
         setTitle(title);
         setDialogTitle(title);
-        setNumericOnly(true);
+        setNumericOnly();
         getEditText().setHint(setting.defaultValue);
     }
 

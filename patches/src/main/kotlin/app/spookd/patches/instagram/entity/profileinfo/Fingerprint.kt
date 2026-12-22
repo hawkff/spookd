@@ -18,31 +18,6 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val EXTENSION_CLASS = "$ENTITY_CLASS/ProfileInfo;"
 
-internal object GetProfileRelatedDetailsExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS,
-    name = "getProfileRelatedDetails",
-)
-
-internal object GetUserDetailViewModelExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS,
-    name = "getUserDetailViewModel",
-)
-
-internal object IsSelfProfileExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS,
-    name = "isSelfProfile",
-)
-
-internal object GetProfileSessionExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS,
-    name = "getUserSession",
-)
-
-internal object GetProfileUserExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS,
-    name = "getProfileUser",
-)
-
 internal object ProfileUserIdFingerprint : Fingerprint(
     definingClass = USER_DETAIL_VIEW_MODEL_CLASS,
     parameters = emptyList(),

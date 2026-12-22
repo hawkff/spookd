@@ -8,8 +8,6 @@ package app.morphe.extension.instagram.settings.preference.widgets;
 
 import android.content.Context;
 import android.preference.EditTextPreference;
-import android.util.AttributeSet;
-import android.preference.Preference;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
@@ -37,24 +35,10 @@ public class EditTextPref extends EditTextPreference {
         helper = new PreferenceHelper(context);
         init();
     }
-    public EditTextPref(Context context, AttributeSet attrs) {
-        super(context, attrs);
-        helper = new PreferenceHelper(context);
-        init();
-    }
 
-    public EditTextPref(Context context, AttributeSet attrs, int defStyleAttr) {
-        super(context, attrs, defStyleAttr);
-        helper = new PreferenceHelper(context);
-        init();
-    }
-    public void setNumericOnly(boolean numericOnly) {
-        if (numericOnly) {
-            getEditText().setInputType(InputType.TYPE_CLASS_NUMBER);
-            getEditText().setSingleLine(true);
-        } else {
-            getEditText().setInputType(InputType.TYPE_CLASS_TEXT);
-        }
+    public void setNumericOnly() {
+        getEditText().setInputType(InputType.TYPE_CLASS_NUMBER);
+        getEditText().setSingleLine(true);
     }
 
     protected void allowLineBreaks() {
@@ -72,19 +56,12 @@ public class EditTextPref extends EditTextPreference {
         singleLineFilters[filters.length] = SINGLE_LINE_FILTER;
         getEditText().setFilters(singleLineFilters);
 
-        setOnPreferenceChangeListener(new OnPreferenceChangeListener() {
-            @Override
-            public boolean onPreferenceChange(Preference preference, Object newValue) {
-                String value = (String) newValue;
-                if (!helper.setValue(preference, value)) return false;
-                //TODO: Implement better soution for summary.
-                String summary = value;
-                if (Settings.CUSTOM_SHARING_DOMAIN.key.equals(preference.getKey())) {
-                    summary = Links.customSharingDomainSummary(summary);
-                }
-                preference.setSummary(summary);
-                return true;
-            }
+        setOnPreferenceChangeListener((preference, newValue) -> {
+            String value = (String) newValue;
+            if (!helper.setValue(preference, value)) return false;
+            preference.setSummary(Settings.CUSTOM_SHARING_DOMAIN.key.equals(preference.getKey())
+                    ? Links.customSharingDomainSummary(value) : value);
+            return true;
         });
     }
 

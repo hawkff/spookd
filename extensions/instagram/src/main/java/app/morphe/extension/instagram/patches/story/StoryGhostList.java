@@ -14,8 +14,6 @@ import android.content.DialogInterface;
 import java.util.Map;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
-import app.morphe.extension.instagram.entity.MediaData;
-import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
@@ -99,13 +97,11 @@ public final class StoryGhostList {
     /** The story menu item, on the main thread. The menu left resuming the story to this action. */
     public static void addStoryOwner(UserSession session, Object media, DialogInterface.OnDismissListener onDismiss) {
         try {
-            UserData owner = new MediaData(media, session).getUserData();
-            String userId = owner.getUserId();
-            String username = owner.getUsername();
-            if (userId != null && username != null && !userId.equals(session.getUserId())) {
-                Utils.showToastShort(str(StoryUserList.GHOST.add(userId, username)
+            String[] owner = StoryUserList.listableOwner(session, media);
+            if (owner != null) {
+                Utils.showToastShort(str(StoryUserList.GHOST.add(owner[0], owner[1])
                         ? "spookd_story_ghost_added"
-                        : "spookd_story_ghost_already_added", username));
+                        : "spookd_story_ghost_already_added", owner[1]));
             }
         } catch (Exception e) {
             Logger.printException(() -> "Failed to add the story owner to the story ghost list", e);
@@ -117,13 +113,11 @@ public final class StoryGhostList {
     /** The action menu's item, on the main thread: lists the story owner, or unlists them when listed. */
     public static void toggleStoryOwner(UserSession session, Object media) {
         try {
-            UserData owner = new MediaData(media, session).getUserData();
-            String userId = owner.getUserId();
-            String username = owner.getUsername();
-            if (userId != null && username != null && !userId.equals(session.getUserId())) {
-                Boolean added = StoryUserList.GHOST.toggle(userId, username);
+            String[] owner = StoryUserList.listableOwner(session, media);
+            if (owner != null) {
+                Boolean added = StoryUserList.GHOST.toggle(owner[0], owner[1]);
                 Utils.showToastShort(added == null ? str("spookd_story_ghost_failed")
-                        : str(added ? "spookd_story_ghost_added" : "spookd_story_ghost_removed", username));
+                        : str(added ? "spookd_story_ghost_added" : "spookd_story_ghost_removed", owner[1]));
             }
         } catch (Exception e) {
             Logger.printException(() -> "Failed to change the story ghost list", e);

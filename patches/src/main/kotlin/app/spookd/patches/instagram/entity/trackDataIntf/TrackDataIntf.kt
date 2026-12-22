@@ -7,15 +7,18 @@
 package app.spookd.patches.instagram.entity.trackDataIntf
 
 import app.crimera.utils.changeFirstString
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val trackDataIntfEntity =
     patch(
         description = "This patch is used for decoding obfuscated code of track data interface",
     ) {
         execute {
-            GetTrackDataExtension.changeFirstString(TrackDataFromMusicInfoMethodFingerprint.originalMethod.name)
-            GetMappingsExtension.changeFirstString(
+            extensionMethod("getTrackData").changeFirstString(TrackDataFromMusicInfoMethodFingerprint.originalMethod.name)
+            extensionMethod("getMappings").changeFirstString(
                 AudioFilterInfoTreeUpdaterFingerprint.instructionMatches.first().methodReference.name,
             )
         }

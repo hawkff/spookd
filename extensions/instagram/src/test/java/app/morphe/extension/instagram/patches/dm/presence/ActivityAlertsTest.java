@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import app.morphe.extension.instagram.patches.dm.ChatMenuEntry;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -119,10 +120,10 @@ public class ActivityAlertsTest {
 
     @Test
     public void theMenuEntryUsesAButtonNoOtherEntryBorrows() {
-        assertEquals("LAUNCH_INTEROP_UPGRADE_FLOW", ActivityAlerts.freeButton(new HashSet<>(
-                Arrays.asList("THREAD_LEVEL_DEBUG", "DETAILS", "REPLAY_VISUAL_MESSAGE"))));
-        assertEquals("MUTE_NOTIFICATIONS", ActivityAlerts.freeButton(new HashSet<>(
-                Collections.singletonList("LAUNCH_INTEROP_UPGRADE_FLOW"))));
-        assertNull(ActivityAlerts.freeButton(new HashSet<>(Arrays.asList(ActivityAlerts.MENU_BUTTONS))));
+        assertEquals("LAUNCH_INTEROP_UPGRADE_FLOW", ChatMenuEntry.freeButton(new HashSet<>(
+                Arrays.asList("THREAD_LEVEL_DEBUG", "DETAILS", "REPLAY_VISUAL_MESSAGE")), ActivityAlerts.MENU_BUTTONS));
+        assertEquals("MUTE_NOTIFICATIONS", ChatMenuEntry.freeButton(new HashSet<>(
+                Collections.singletonList("LAUNCH_INTEROP_UPGRADE_FLOW")), ActivityAlerts.MENU_BUTTONS));
+        assertNull(ChatMenuEntry.freeButton(new HashSet<>(Arrays.asList(ActivityAlerts.MENU_BUTTONS)), ActivityAlerts.MENU_BUTTONS));
     }
 }

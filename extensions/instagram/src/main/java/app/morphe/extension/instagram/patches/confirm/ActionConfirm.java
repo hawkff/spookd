@@ -12,9 +12,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.graphics.Rect;
-import android.os.Bundle;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
@@ -34,6 +32,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+import app.morphe.extension.instagram.patches.HomeLongPress;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.patches.dm.voice.VoiceUpload;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -44,9 +44,9 @@ import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 
 /**
- * Asks before a like, follow, unfollow, repost, comment, reaction, call, follow request approval, pull to
- * refresh, disappearing messages switch, chat reaction, voice message, new group chat, chat message or Instant video goes through. Every entry point runs on the main thread from
- * Instagram's own click, gesture and refresh handlers. Most allow the action to run on failure;
+ * Asks before a like, follow, repost, comment, reaction, call, pull to refresh, disappearing messages switch,
+ * chat reaction, voice message, new group chat, chat message or Instant video goes through. Every entry point runs
+ * on the main thread from Instagram's own click, gesture and refresh handlers. Most allow the action to run on failure;
  * an enabled Story heart confirmation rejects clicks it cannot verify or ask about.
  */
 @SuppressWarnings("unused")
@@ -59,8 +59,6 @@ public final class ActionConfirm {
     static final String WITHDRAW = "withdraw";
     static final String REACTION = "reaction";
     static final String CALL = "call";
-    static final String FOLLOW_REQUEST = "follow_request";
-    static final String FOLLOW_REQUEST_DELETE = "follow_request_delete";
     static final String REFRESH = "refresh";
     static final String DISAPPEARING = "disappearing";
     static final String INSTANT_VIDEO = "instant_video";
@@ -84,8 +82,6 @@ public final class ActionConfirm {
     // Counts click listener changes, so a rebound button no longer matches an earlier prompt.
     private static final WeakHashMap<View, Integer> bindCounts = new WeakHashMap<>();
     private static int repostsUfiId;
-    private static int followRequestAcceptId;
-    private static int followRequestDeleteId;
     private static volatile StoryLikePrompt storyLikePrompt;
     private static final List<ReelLikeOrigin> pendingReelLikes = new CopyOnWriteArrayList<>();
 
@@ -94,7 +90,7 @@ public final class ActionConfirm {
 
     /** From the follow button's click; {@code textType} is the label it shows. */
     public static boolean allowFollowClick(View button, Object textType) {
-        try {
+        return allowOnFailure("allowFollowClick", () -> {
             String type = textType instanceof Enum ? ((Enum<?>) textType).name() : null;
             String name = followNames.get(button);
             List<Object> state = followState(followAccounts.get(button), bindCount(button), name, type);
@@ -104,8 +100,15 @@ public final class ActionConfirm {
             String title = name == null || name.isEmpty()
                     ? str("spookd_confirm_follow_title") : str("spookd_confirm_follow_user_title", name);
             return !ask(button, FOLLOW, title, button, state, button::performClick);
+        });
+    }
+
+    /** The answer of {@code check}, or true when it fails, so an action that cannot be asked about goes on. */
+    private static boolean allowOnFailure(String entry, Callable<Boolean> check) {
+        try {
+            return check.call();
         } catch (Throwable t) {
-            Logger.printException(() -> "allowFollowClick failure", t);
+            Logger.printException(() -> entry + " failure", t);
             return true;
         }
     }
@@ -178,25 +181,17 @@ public final class ActionConfirm {
                 .setPositiveButton(str("spookd_confirm_" + action + "_action"), (shown, which) -> {
                     if (!((AlertDialog) shown).isShowing()) return;
                     try {
-                        if (!pending.approve()) Utils.showToastShort(str("spookd_confirm_not_done"));
+                        if (!pending.approve()) CapturedAccountAction.notDone();
                     } catch (Throwable t) {
                         Logger.printException(() -> "Captured post continuation failed", t);
-                        Utils.showToastShort(str("spookd_confirm_not_done"));
+                        CapturedAccountAction.notDone();
                     }
                 }).create();
-        Application application = activity.getApplication();
-        CloseOnPause closeOnPause = new CloseOnPause(activity, dialog);
-        application.registerActivityLifecycleCallbacks(closeOnPause);
-        dialog.setOnDismissListener(shown -> {
-            pending.cancel();
-            application.unregisterActivityLifecycleCallbacks(closeOnPause);
-        });
         try {
-            dialog.show();
+            showUntilPaused(activity, dialog, pending::cancel);
             return true;
         } catch (RuntimeException e) {
             pending.cancel();
-            application.unregisterActivityLifecycleCallbacks(closeOnPause);
             throw e;
         }
     }
@@ -217,11 +212,11 @@ public final class ActionConfirm {
                 args[args.length - 2] = enabled;
                 args[args.length - 1] = liked;
                 return askReelLike(view, origin, invoker(owner, name, refs[0], args));
-            }, ActionConfirm::reelLikeNotDone);
+            }, CapturedAccountAction::notDone);
         } catch (Throwable t) {
             Logger.printException(() -> "allowReelLike failure", t);
             if (replaying) pendingDropped = true;
-            else reelLikeNotDone();
+            else CapturedAccountAction.notDone();
             return false;
         }
     }
@@ -234,10 +229,6 @@ public final class ActionConfirm {
         }
         notDone.run();
         return false;
-    }
-
-    private static void reelLikeNotDone() {
-        Utils.showToastShort(str("spookd_confirm_not_done"));
     }
 
     private static boolean askReelLike(View view, ReelLikeOrigin origin, Runnable rerun) {
@@ -338,7 +329,7 @@ public final class ActionConfirm {
     private static ReelLikeOrigin reelLikeOrigin(View view, Object[] refs, boolean enabled, boolean liked)
             throws ReflectiveOperationException {
         if (view == null || !view.isAttachedToWindow() || !view.getGlobalVisibleRect(new Rect())) return null;
-        Activity activity = activityFromContext(view.getContext());
+        Activity activity = HomeLongPress.findActivity(view.getContext());
         Object window = view.getWindowToken();
         if (activity == null || activity.isFinishing() || activity.isDestroyed() || window == null) return null;
 
@@ -395,17 +386,14 @@ public final class ActionConfirm {
 
     /** From the classic comment box's static post method, with the text and post it holds. */
     public static boolean allowComment(Object composer, CharSequence text, Object media, Class<?> owner, String name) {
-        try {
+        return allowOnFailure("allowComment", () -> {
             List<Object> state = Arrays.asList(text == null ? null : text.toString(), media);
             Boolean replay = replayVerdict(composer, state);
             if (replay != null) return replay;
             if (composer == null || isBlank(text) || !Pref.confirmComment()) return true;
             return !ask(null, COMMENT, str("spookd_confirm_comment_title"), composer, state,
                     invoker(owner, name, null, new Object[]{composer}));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowComment failure", t);
-            return true;
-        }
+        });
     }
 
     /**
@@ -413,7 +401,7 @@ public final class ActionConfirm {
      * reference arguments: the activity, the composer, the text at 9 and the post holder at 8.
      */
     public static boolean allowCommentSend(Object[] refs, boolean last, Class<?> owner, String name) {
-        try {
+        return allowOnFailure("allowCommentSend", () -> {
             Object composer = refs[1];
             Object text = refs[9];
             List<Object> state = Arrays.asList(text, refs[8]);
@@ -427,32 +415,12 @@ public final class ActionConfirm {
             return !ask(null, COMMENT, str("spookd_confirm_comment_title"), composer, state, () -> {
                 if (activity == null || !activity.isFinishing()) send.run();
             });
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowCommentSend failure", t);
-            return true;
-        }
-    }
-
-    /** From the follow button's click handler, once it knows the account's follow status and privacy. */
-    public static boolean allowUnfollow(Object[] refs, Object status, Object privacy, String name) {
-        try {
-            Object controller = refs[2];
-            List<Object> state = Arrays.asList(status, privacy);
-            Boolean replay = replayVerdict(controller, state);
-            if (replay != null) return replay;
-            String action = unfollowAction(enumName(status), enumName(privacy));
-            if (controller == null || action == null || !Pref.confirmUnfollow()) return true;
-            return !ask(null, action, str("spookd_confirm_" + action + "_title"), controller, state,
-                    invoker(controller.getClass(), name, null, refs));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowUnfollow failure", t);
-            return true;
-        }
+        });
     }
 
     /** From the bouncy UFI button's click; the feed repost button is identified by its resource ID. */
     public static boolean allowUfiClick(View button) {
-        try {
+        return allowOnFailure("allowUfiClick", () -> {
             if (repostsUfiId == 0) repostsUfiId = idOf(button, "reposts_ufi_icon");
             if (button.getId() != repostsUfiId) return true;
             List<Object> state = Arrays.asList(bindCount(button), button.isSelected(), null);
@@ -460,19 +428,13 @@ public final class ActionConfirm {
             if (replay != null) return replay;
             if (button.isSelected() || !Pref.confirmRepost()) return true;
             return !ask(button, REPOST, str("spookd_confirm_repost_title"), button, state, button::performClick);
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowUfiClick failure", t);
-            return true;
-        }
+        });
     }
 
     public static boolean shouldCheckStoryLikeClick() {
-        try {
+        return allowOnFailure("shouldCheckStoryLikeClick", () -> {
             return pendingToken instanceof StoryLikePrompt || Pref.confirmStoryLike();
-        } catch (Throwable t) {
-            Logger.printException(() -> "shouldCheckStoryLikeClick failure", t);
-            return true;
-        }
+        });
     }
 
     /** From the concrete heart listener, before it changes the button or calls its presenter. */
@@ -525,7 +487,7 @@ public final class ActionConfirm {
 
     private static void storyLikeNotDone() {
         try {
-            Utils.showToastShort(str("spookd_confirm_not_done"));
+            CapturedAccountAction.notDone();
         } catch (Throwable t) {
             Logger.printException(() -> "Story like feedback failed", t);
         }
@@ -605,7 +567,7 @@ public final class ActionConfirm {
 
     /** From the story reply bar's quick reaction send; {@code refs} holds the handler and its six arguments. */
     public static boolean allowStoryReaction(Object[] refs, Class<?> owner, String name) {
-        try {
+        return allowOnFailure("allowStoryReaction", () -> {
             Object emoji = refs[5];
             List<Object> state = Arrays.asList(emoji, refs[4]);
             Boolean replay = replayVerdict(refs[0], state);
@@ -613,15 +575,12 @@ public final class ActionConfirm {
             if (refs[0] == null || !(emoji instanceof String) || ((String) emoji).isEmpty() || !Pref.confirmStoryLike()) return true;
             return !ask(null, REACTION, str("spookd_confirm_reaction_title", emoji), refs[0], state,
                     invoker(owner, name, refs[0], Arrays.copyOfRange(refs, 1, refs.length)));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowStoryReaction failure", t);
-            return true;
-        }
+        });
     }
 
     /** From the chat header's static button click; {@code refs} holds the view, the button and the header. */
     public static boolean allowCall(Object[] refs, Object type, Class<?> owner, String name) {
-        try {
+        return allowOnFailure("allowCall", () -> {
             View view = (View) refs[0];
             List<Object> state = Arrays.asList(type);
             Boolean replay = replayVerdict(view, state);
@@ -629,78 +588,7 @@ public final class ActionConfirm {
             String title = callTitle(enumName(type));
             if (view == null || title == null || !Pref.confirmCall()) return true;
             return !ask(view, CALL, str(title), view, state, invoker(owner, name, null, refs));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowCall failure", t);
-            return true;
-        }
-    }
-
-    /**
-     * From the follow requests list's row click; only its Accept and Delete buttons are asked. Each bind installs
-     * a new {@code listener} holding its requester, so a recycled row no longer matches the prompt.
-     */
-    public static boolean allowFollowRequestClick(View button, Object listener) {
-        try {
-            if (followRequestAcceptId == 0) followRequestAcceptId = idOf(button, "row_requested_user_accept");
-            if (followRequestDeleteId == 0) followRequestDeleteId = idOf(button, "row_requested_user_ignore");
-            String action = followRequestAction(button.getId(), followRequestAcceptId, followRequestDeleteId);
-            if (action == null) return true;
-            List<Object> state = Arrays.asList(listener);
-            Boolean replay = replayVerdict(button, state);
-            if (replay != null) return replay;
-            if (!Pref.confirmFollowRequest()) return true;
-            return !ask(button, action, str("spookd_confirm_" + action + "_title"), button, state, button::performClick);
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowFollowRequestClick failure", t);
-            return true;
-        }
-    }
-
-    /** What a follow requests list button asks, or null for its other buttons. */
-    static String followRequestAction(int id, int acceptId, int deleteId) {
-        if (id == acceptId) return FOLLOW_REQUEST;
-        return id == deleteId ? FOLLOW_REQUEST_DELETE : null;
-    }
-
-    /**
-     * From a callback that accepts a follow request and then raises cached counts itself; it runs for
-     * every {@code callCase} of its class, and only {@code acceptCase} is asked.
-     */
-    public static boolean allowFollowRequestCallback(Object callback, int callCase, int acceptCase, Object arg, String name) {
-        try {
-            List<Object> state = Arrays.asList(arg);
-            Boolean replay = replayVerdict(callback, state);
-            if (replay != null) return replay;
-            if (callback == null || !asksFollowRequestCallback(callCase, acceptCase) || !Pref.confirmFollowRequest()) return true;
-            return !ask(null, FOLLOW_REQUEST, str("spookd_confirm_follow_request_title"), callback, state,
-                    invoker(callback.getClass(), name, callback, new Object[]{arg}));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowFollowRequestCallback failure", t);
-            return true;
-        }
-    }
-
-    /** Whether a follow request callback case is asked: its accept case, unless an approved action replays. */
-    static boolean asksFollowRequestCallback(int callCase, int acceptCase) {
-        return callCase == acceptCase && pendingToken == null;
-    }
-
-    /** From the static accept of a follow request; {@code refs} holds the activity and the next four arguments. */
-    public static boolean allowFollowRequest(Object[] refs, boolean last, Class<?> owner, String name) {
-        try {
-            // An approved replay, such as the requests list's Accept button, was asked already.
-            if (pendingToken != null || !Pref.confirmFollowRequest()) return true;
-            Object[] args = Arrays.copyOf(refs, refs.length + 1);
-            args[refs.length] = last;
-            Runnable accept = invoker(owner, name, null, args);
-            Activity activity = refs[0] instanceof Activity ? (Activity) refs[0] : null;
-            return !ask(null, FOLLOW_REQUEST, str("spookd_confirm_follow_request_title"), refs[4], Arrays.asList(refs[4]), () -> {
-                if (activity == null || !activity.isFinishing()) accept.run();
-            });
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowFollowRequest failure", t);
-            return true;
-        }
+        });
     }
 
     /**
@@ -708,7 +596,7 @@ public final class ActionConfirm {
      * {@code loading}, the spinner Instagram itself sets, stops loading.
      */
     public static boolean allowFeedRefresh(Object feed, Object reason, Object loading, String name) {
-        try {
+        return allowOnFailure("allowFeedRefresh", () -> {
             List<Object> state = Arrays.asList(reason);
             Boolean replay = replayVerdict(feed, state);
             if (replay != null) return replay;
@@ -716,10 +604,7 @@ public final class ActionConfirm {
             return !ask(null, REFRESH, str("spookd_confirm_refresh_title"), feed, state,
                     invoker(feed.getClass(), name, feed, new Object[]{reason}),
                     publicCall(loading, "setIsLoading", new Class<?>[]{boolean.class}, false));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowFeedRefresh failure", t);
-            return true;
-        }
+        });
     }
 
     static boolean isPullToRefresh(String reason) {
@@ -731,7 +616,7 @@ public final class ActionConfirm {
      * asked. On cancel {@code stopSpinner}, which Instagram runs itself when refreshes come too fast, runs.
      */
     public static boolean allowReelsRefresh(Object refresh, boolean pull, boolean refreshOption, Object stopSpinner, String name) {
-        try {
+        return allowOnFailure("allowReelsRefresh", () -> {
             List<Object> state = Arrays.asList(pull, refreshOption);
             Boolean replay = replayVerdict(refresh, state);
             if (replay != null) return replay;
@@ -739,10 +624,7 @@ public final class ActionConfirm {
             return !ask(null, REFRESH, str("spookd_confirm_refresh_title"), refresh, state,
                     invoker(refresh.getClass(), name, refresh, state.toArray()),
                     publicCall(stopSpinner, "invoke", new Class<?>[0]));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowReelsRefresh failure", t);
-            return true;
-        }
+        });
     }
 
     /**
@@ -750,16 +632,13 @@ public final class ActionConfirm {
      * which Instagram posts itself when refreshes come too fast, runs.
      */
     public static boolean allowInboxRefresh(Runnable refresh, Runnable stopSpinner) {
-        try {
+        return allowOnFailure("allowInboxRefresh", () -> {
             List<Object> state = Collections.emptyList();
             Boolean replay = replayVerdict(refresh, state);
             if (replay != null) return replay;
             if (refresh == null || !Pref.confirmRefresh()) return true;
             return !ask(null, REFRESH, str("spookd_confirm_refresh_title"), refresh, state, refresh::run, stopSpinner);
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowInboxRefresh failure", t);
-            return true;
-        }
+        });
     }
 
     /**
@@ -767,7 +646,7 @@ public final class ActionConfirm {
      * the comment's current reaction, the post, the comment id and a String. Unliking is not asked.
      */
     public static boolean allowCommentLike(Object[] refs, boolean last, String name) {
-        try {
+        return allowOnFailure("allowCommentLike", () -> {
             Object comments = refs[0];
             // The comment id makes a replay match only the comment that was asked about.
             List<Object> state = Arrays.asList(refs[1], refs[2], refs[3], refs[4], last);
@@ -780,10 +659,7 @@ public final class ActionConfirm {
             args[args.length - 1] = last;
             return !ask(null, LIKE, str("spookd_confirm_comment_like_title"), comments, state,
                     invoker(comments.getClass(), name, comments, args));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowCommentLike failure", t);
-            return true;
-        }
+        });
     }
 
     static boolean isLiked(String reaction) {
@@ -896,17 +772,14 @@ public final class ActionConfirm {
      * off. Each chat screen has its own {@code chat} controller, so a replay cannot reach another chat.
      */
     public static boolean allowDisappearingMessagesSwitch(Object chat, String name) {
-        try {
+        return allowOnFailure("allowDisappearingMessagesSwitch", () -> {
             List<Object> state = Collections.emptyList();
             Boolean replay = replayVerdict(chat, state);
             if (replay != null) return replay;
             if (chat == null || !Pref.confirmDmActionsOn().contains(VANISH)) return true;
             return !ask(null, DISAPPEARING, str("spookd_confirm_disappearing_title"), chat, state,
                     invoker(chat.getClass(), name, chat, new Object[0]));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowDisappearingMessagesSwitch failure", t);
-            return true;
-        }
+        });
     }
 
     /** From the common double-tap and emoji-picker dispatcher, before Instagram changes the message. */
@@ -932,7 +805,7 @@ public final class ActionConfirm {
                     String.class, String.class, String.class, boolean.class, boolean.class};
             Runnable send = call(owner.getDeclaredMethod(name, types), requester, dmReactionArguments(refs, remove, go));
             return !ask(anchor, REACTION, str("spookd_confirm_reaction_title", dmReactionEmoji(refs)),
-                    requester, state, dmReactionOnce(send));
+                    requester, state, once(send));
         } catch (Throwable t) {
             Logger.printException(() -> "allowDmReaction failure", t);
             if (replaying) pendingDropped = true;
@@ -961,21 +834,12 @@ public final class ActionConfirm {
         return state;
     }
 
-    static Runnable dmReactionOnce(Runnable send) {
-        boolean[] used = {false};
-        return () -> {
-            if (used[0]) return;
-            used[0] = true;
-            send.run();
-        };
-    }
-
     /**
      * From a chat voice controller's static send of a finished recording, on the main thread, which a released
      * mic, the recording's send button and its preview's send reach. The audio file sheet asked already.
      */
     public static boolean allowVoiceSend(Object controller, Object recording, Class<?> owner, String name) {
-        try {
+        return allowOnFailure("allowVoiceSend", () -> {
             List<Object> state = Collections.emptyList();
             Boolean replay = replayVerdict(recording, state);
             if (replay != null) return replay;
@@ -983,10 +847,7 @@ public final class ActionConfirm {
                     || calledFromAudioFileSheet()) return true;
             return !ask(null, VOICE, str("spookd_confirm_voice_message_title"), recording, state,
                     invoker(owner, name, null, new Object[]{controller, recording}));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowVoiceSend failure", t);
-            return true;
-        }
+        });
     }
 
     /**
@@ -994,17 +855,14 @@ public final class ActionConfirm {
      * more people and no chat yet; {@code refs} holds the entry point, the chat type, the screen and the people.
      */
     public static boolean allowGroupChatCreate(Object[] refs, Class<?> owner, String name) {
-        try {
+        return allowOnFailure("allowGroupChatCreate", () -> {
             Object screen = refs[2];
             List<Object> state = Arrays.asList(refs[3]);
             Boolean replay = replayVerdict(screen, state);
             if (replay != null) return replay;
             if (screen == null || refs[3] == null || !Pref.confirmDmActionsOn().contains(GROUP)) return true;
             return !ask(null, GROUP, str("spookd_confirm_group_title"), screen, state, invoker(owner, name, null, refs));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowGroupChatCreate failure", t);
-            return true;
-        }
+        });
     }
 
     /**
@@ -1013,7 +871,7 @@ public final class ActionConfirm {
      * through its {@code textField} and that field's {@code textGetter}.
      */
     public static boolean allowMessageSend(Object composer, boolean edit, String textField, String textGetter, String name) {
-        try {
+        return allowOnFailure("allowMessageSend", () -> {
             // While nothing can be asked, the composer is not touched.
             if (composer == null || (composer != pendingToken
                     && (edit || !Pref.confirmDmActionsOn().contains(MESSAGE)))) return true;
@@ -1024,10 +882,7 @@ public final class ActionConfirm {
             if (isBlank(text)) return true;
             return !ask(null, MESSAGE, str("spookd_confirm_message_title"), composer, state,
                     call(composer.getClass().getDeclaredMethod(name, boolean.class), composer, new Object[]{false}));
-        } catch (Throwable t) {
-            Logger.printException(() -> "allowMessageSend failure", t);
-            return true;
-        }
+        });
     }
 
     /** What {@code composer}'s {@code field} returns from its no-argument {@code getter}, when that is a String. */
@@ -1091,7 +946,7 @@ public final class ActionConfirm {
         return null;
     }
 
-    private static String enumName(Object value) {
+    static String enumName(Object value) {
         return value instanceof Enum ? ((Enum<?>) value).name() : null;
     }
 
@@ -1179,15 +1034,11 @@ public final class ActionConfirm {
                 .setPositiveButton(str("spookd_confirm_" + action + "_action"), (shown, which) -> {
                     // A recycled or closed screen means the prompt no longer matches what is shown.
                     done[0] = (anchor == null || anchor.isAttachedToWindow()) && runConfirmed(token, state, rerun);
-                    if (!done[0]) Utils.showToastShort(str("spookd_confirm_not_done"));
+                    if (!done[0]) CapturedAccountAction.notDone();
                 })
                 .create();
         // Leaving the screen, where Reels and the comment sheet may move on, withdraws the question.
-        Application application = activity.getApplication();
-        CloseOnPause closeOnPause = new CloseOnPause(activity, dialog);
-        application.registerActivityLifecycleCallbacks(closeOnPause);
-        dialog.setOnDismissListener(shown -> {
-            application.unregisterActivityLifecycleCallbacks(closeOnPause);
+        showUntilPaused(activity, dialog, () -> {
             if (done[0] || onCancel == null) return;
             try {
                 onCancel.run();
@@ -1195,52 +1046,32 @@ public final class ActionConfirm {
                 Logger.printException(() -> "Cancel cleanup failed", t);
             }
         });
+        return true;
+    }
+
+    /**
+     * Shows {@code dialog} and closes it once {@code activity} pauses; {@code onDismissed} runs when it closes.
+     * Throws when it cannot be shown, without running {@code onDismissed}.
+     */
+    static void showUntilPaused(Activity activity, AlertDialog dialog, Runnable onDismissed) {
+        Application application = activity.getApplication();
+        Application.ActivityLifecycleCallbacks closeOnPause = new ActivityCallbacks() {
+            @Override
+            public void onActivityPaused(Activity paused) {
+                if (paused == activity) dialog.dismiss();
+            }
+        };
+        application.registerActivityLifecycleCallbacks(closeOnPause);
+        dialog.setOnDismissListener(shown -> {
+            application.unregisterActivityLifecycleCallbacks(closeOnPause);
+            onDismissed.run();
+        });
         try {
             dialog.show();
         } catch (RuntimeException e) {
             // A dialog that never showed is never dismissed, so its callback would stay registered.
             application.unregisterActivityLifecycleCallbacks(closeOnPause);
             throw e;
-        }
-        return true;
-    }
-
-    private static final class CloseOnPause implements Application.ActivityLifecycleCallbacks {
-        private final Activity activity;
-        private final AlertDialog dialog;
-
-        CloseOnPause(Activity activity, AlertDialog dialog) {
-            this.activity = activity;
-            this.dialog = dialog;
-        }
-
-        @Override
-        public void onActivityPaused(Activity paused) {
-            if (paused == activity) dialog.dismiss();
-        }
-
-        @Override
-        public void onActivityCreated(Activity created, Bundle state) {
-        }
-
-        @Override
-        public void onActivityStarted(Activity started) {
-        }
-
-        @Override
-        public void onActivityResumed(Activity resumed) {
-        }
-
-        @Override
-        public void onActivityStopped(Activity stopped) {
-        }
-
-        @Override
-        public void onActivitySaveInstanceState(Activity saved, Bundle state) {
-        }
-
-        @Override
-        public void onActivityDestroyed(Activity destroyed) {
         }
     }
 
@@ -1283,18 +1114,9 @@ public final class ActionConfirm {
         };
     }
 
-    private static Activity activityOf(Context context) {
-        Activity activity = activityFromContext(context);
+    /** The activity behind {@code context}, else the one shown now; null when there is none. */
+    static Activity activityOf(Context context) {
+        Activity activity = HomeLongPress.findActivity(context);
         return activity != null ? activity : Utils.getActivity();
-    }
-
-    private static Activity activityFromContext(Context context) {
-        while (context instanceof ContextWrapper) {
-            if (context instanceof Activity) return (Activity) context;
-            Context base = ((ContextWrapper) context).getBaseContext();
-            if (base == context) break;
-            context = base;
-        }
-        return null;
     }
 }

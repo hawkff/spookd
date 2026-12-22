@@ -6,7 +6,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -76,10 +75,10 @@ public class ActionConfirmDmActionsTest {
     }
 
     @Test
-    public void dmReactionOnceDoesNotSendOnCancelOrRunARepeatedApproval() {
+    public void onceDoesNotSendOnCancelOrRunARepeatedApproval() {
         List<String> sent = new ArrayList<>();
-        ActionConfirm.dmReactionOnce(() -> sent.add("cancelled"));
-        Runnable approved = ActionConfirm.dmReactionOnce(() -> sent.add("approved"));
+        ActionConfirm.once(() -> sent.add("cancelled"));
+        Runnable approved = ActionConfirm.once(() -> sent.add("approved"));
         assertTrue(sent.isEmpty());
         approved.run();
         approved.run();

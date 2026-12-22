@@ -43,16 +43,14 @@ public final class FeedDownloadClickFunction implements Function1<Object, Object
 
     @Override
     public Object invoke(Object clickEvent) {
+        Object media = DownloadUtils.extractMedia(mediaSource);
+        int index = DownloadUtils.currentMediaIndex(mediaSource);
         if (action) {
             ActionButton.show(ActionButton.Surface.FEED, context, ActionButton.clickedView(clickEvent), userSession,
-                    DownloadUtils.extractMedia(mediaSource), DownloadUtils.currentMediaIndex(mediaSource));
-            return Unit.INSTANCE;
+                    media, index);
+        } else {
+            DownloadUtils.downloadPost(context, userSession, media, index);
         }
-        DownloadUtils.downloadPost(
-                context,
-                userSession,
-                DownloadUtils.extractMedia(mediaSource),
-                DownloadUtils.currentMediaIndex(mediaSource));
         return Unit.INSTANCE;
     }
 

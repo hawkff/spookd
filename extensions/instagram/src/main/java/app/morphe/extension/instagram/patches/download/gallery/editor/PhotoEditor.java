@@ -3,7 +3,6 @@ package app.morphe.extension.instagram.patches.download.gallery.editor;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -16,14 +15,12 @@ import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.media.ExifInterface;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewParent;
-import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -36,16 +33,12 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-import app.morphe.extension.instagram.ui.InstagramUi;
-import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -58,9 +51,8 @@ import app.morphe.extension.shared.Utils;
  * straighten, saved as a new gallery item beside the untouched original. The screen runs on the
  * main thread; the preview decode and the full-size render and save run on one background thread.
  */
-public final class PhotoEditor extends Dialog {
+public final class PhotoEditor extends EditorDialog {
     private static final Executor WORKER = Executors.newSingleThreadExecutor();
-    private static final int JPEG_QUALITY = 95;
     private static final int MAX_DEGREES = 45;
     /** Slider steps per degree. */
     private static final int STEPS = 2;
@@ -90,24 +82,14 @@ public final class PhotoEditor extends Dialog {
     /** Unsaved edits of editors the gallery closed, by photo file path, for this process; main thread only. */
     private static final Map<String, Kept> kept = EditGeometry.recent(8);
 
-    private final Activity activity;
-    private final File file;
-    private final GalleryItem item;
-    private final String subFolder;
-    private final String fileName;
-    private final Runnable saved;
-    private final float density;
     private final CropView cropView;
     private final ProgressBar progress;
     private final SeekBar slider;
     private final TextView angle;
-    private final TextView saveAction;
     private final TextView rotateAction;
     private final TextView flipAction;
     private final TextView resetAction;
     private final TextView[] chips = new TextView[RATIOS.length];
-    private final int primaryColor = InstagramPreferenceStyle.primaryTextColor();
-    private final int backgroundColor = InstagramPreferenceStyle.backgroundColor();
     private final int chipColor = InstagramPreferenceStyle.searchBackgroundColor();
 
     // Main thread only.
@@ -160,70 +142,20 @@ public final class PhotoEditor extends Dialog {
      */
     public static Dialog show(Activity activity, File file, GalleryItem item, String subFolder, String fileName,
                               Runnable saved) {
-        try {
-            PhotoEditor editor = new PhotoEditor(activity, file, item, subFolder, fileName, saved);
-            editor.show();
-            WORKER.execute(editor::load);
-            return editor;
-        } catch (Exception e) {
-            Logger.printException(() -> "PhotoEditor.show failed", e);
-            Utils.showToastShort(str("spookd_gallery_action_failed"));
-            return null;
-        }
+        Source source = new Source(file, item, subFolder, fileName, saved);
+        return open(() -> new PhotoEditor(activity, source), WORKER);
     }
 
-    private PhotoEditor(Activity activity, File file, GalleryItem item, String subFolder, String fileName,
-                        Runnable saved) {
-        super(activity, InstagramUi.isDarkMode() ? android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen
-                : android.R.style.Theme_DeviceDefault_Light_NoActionBar_Fullscreen);
-        this.activity = activity;
-        this.file = file;
-        this.item = item;
-        this.subFolder = subFolder;
-        this.fileName = fileName;
-        this.saved = saved;
+    private PhotoEditor(Activity activity, Source source) {
+        super(activity, source, str("spookd_gallery_edit_photo"));
         Context context = getContext();
-        density = context.getResources().getDisplayMetrics().density;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        getWindow().setNavigationBarColor(backgroundColor);
-        if (!InstagramUi.isDarkMode()) {
-            View decor = getWindow().getDecorView();
-            decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        }
-
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(backgroundColor);
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-
-        LinearLayout toolbar = new LinearLayout(context);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(SpookdType.SPACE_XS), 0, dp(SpookdType.SPACE_XS), 0);
-        toolbar.addView(action(str("spookd_cancel"), v -> leave()));
-        TextView title = new TextView(context);
-        title.setText(str("spookd_gallery_edit_photo"));
-        InstagramPreferenceStyle.applyToolbarTitle(title);
-        title.setTextColor(primaryColor);
-        title.setGravity(Gravity.CENTER);
-        toolbar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        saveAction = action(str("spookd_photo_editor_save"), v -> save());
-        saveAction.setTextColor(InstagramPreferenceStyle.selectionColor());
-        toolbar.addView(saveAction);
-        toolbar.setMinimumHeight(dp(SpookdType.TOOLBAR_HEIGHT));
-        root.addView(toolbar);
-
         FrameLayout stage = new FrameLayout(context);
         cropView = new CropView(context);
         stage.addView(cropView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         progress = new ProgressBar(context);
-        stage.addView(progress, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        root.addView(stage, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        stage.addView(progress, centered());
+        root.addView(stage, filling());
 
         LinearLayout straightenRow = new LinearLayout(context);
         straightenRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -292,11 +224,10 @@ public final class PhotoEditor extends Dialog {
             reset();
         });
         for (TextView tool : new TextView[]{rotateAction, flipAction, resetAction}) {
-            tools.addView(tool, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            tools.addView(tool, weighted());
         }
         root.addView(tools);
 
-        setContentView(root);
         setOnDismissListener(d -> {
             // The gallery closes when the app leaves the foreground; the edit waits for the next open.
             if (!dropped && hasChanges()) kept.put(file.getPath(), new Kept(this));
@@ -305,63 +236,22 @@ public final class PhotoEditor extends Dialog {
         updateViews();
     }
 
+    /** Reads the size, type and EXIF orientation, and decodes a screen-sized preview. */
     @Override
-    public void onBackPressed() {
-        leave();
-    }
-
-    private int dp(int value) {
-        return (int) (value * density);
-    }
-
-    private TextView text(CharSequence value, int role) {
-        TextView view = new TextView(getContext());
-        view.setText(value);
-        SpookdType.apply(view, role);
-        view.setTextColor(primaryColor);
-        view.setSingleLine(true);
-        view.setEllipsize(TextUtils.TruncateAt.END);
-        return view;
-    }
-
-    private TextView action(String value, View.OnClickListener click) {
-        TextView view = text(value, SpookdType.LABEL);
-        view.setGravity(Gravity.CENTER);
-        view.setMinHeight(dp(SpookdType.MIN_TOUCH));
-        view.setPadding(dp(SpookdType.SPACE_M), 0, dp(SpookdType.SPACE_M), 0);
-        view.setOnClickListener(click);
-        return view;
-    }
-
-    private static void enable(View view, boolean enabled) {
-        view.setEnabled(enabled);
-        view.setAlpha(enabled ? 1f : 0.4f);
-    }
-
-    /** Background thread: reads the size, type and EXIF orientation, and decodes a screen-sized preview. */
-    private void load() {
-        try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getPath(), bounds);
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("Not a photo");
-            int[] upright = EditGeometry.orientation(exifOrientation(file));
-            DisplayMetrics screen = getContext().getResources().getDisplayMetrics();
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = EditGeometry.previewSample(bounds.outWidth, bounds.outHeight,
-                    screen.widthPixels, screen.heightPixels);
-            Bitmap bitmap = BitmapFactory.decodeFile(file.getPath(), options);
-            if (bitmap == null) throw new IOException("Cannot decode the photo");
-            boolean isPng = "image/png".equals(bounds.outMimeType);
-            Utils.runOnMainThread(() -> loaded(bitmap, bounds.outWidth, bounds.outHeight, upright, isPng));
-        } catch (Exception | OutOfMemoryError e) {
-            Logger.printException(() -> "PhotoEditor: cannot open " + file.getName(), e);
-            Utils.runOnMainThread(() -> {
-                if (!isShowing()) return;
-                Utils.showToastShort(str("spookd_media_unreadable"));
-                dismiss();
-            });
-        }
+    Runnable read() throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("Not a photo");
+        int[] upright = EditGeometry.orientation(exifOrientation(file));
+        DisplayMetrics screen = getContext().getResources().getDisplayMetrics();
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = EditGeometry.previewSample(bounds.outWidth, bounds.outHeight,
+                screen.widthPixels, screen.heightPixels);
+        Bitmap bitmap = BitmapFactory.decodeFile(file.getPath(), options);
+        if (bitmap == null) throw new IOException("Cannot decode the photo");
+        boolean isPng = "image/png".equals(bounds.outMimeType);
+        return () -> loaded(bitmap, bounds.outWidth, bounds.outHeight, upright, isPng);
     }
 
     private static int exifOrientation(File file) {
@@ -374,7 +264,6 @@ public final class PhotoEditor extends Dialog {
     }
 
     private void loaded(Bitmap bitmap, int width, int height, int[] upright, boolean isPng) {
-        if (!isShowing()) return;
         preview = bitmap;
         sourceWidth = width;
         sourceHeight = height;
@@ -552,8 +441,8 @@ public final class PhotoEditor extends Dialog {
         return true;
     }
 
-    /** Cancel and Back: asks first when there is something to lose. */
-    private void leave() {
+    @Override
+    void leave() {
         if (saving) {
             dismiss();
             return;
@@ -562,15 +451,12 @@ public final class PhotoEditor extends Dialog {
             drop();
             return;
         }
-        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
-                .setMessage(str("spookd_photo_editor_discard_confirm"))
-                .setPositiveButton(str("spookd_photo_editor_discard"), (d, which) -> drop())
-                .setNegativeButton(str("spookd_photo_editor_keep_editing"), null)
-                .show();
+        confirmDiscard(str("spookd_photo_editor_discard_confirm"), this::drop);
     }
 
     /** Main thread; renders the full-size photo and publishes it on the background thread. */
-    private void save() {
+    @Override
+    void save() {
         if (saving || !hasChanges()) return;
         saving = true;
         progress.setVisibility(View.VISIBLE);
@@ -589,7 +475,7 @@ public final class PhotoEditor extends Dialog {
                     saving = false;
                     Utils.showToastLong(str(smaller ? "spookd_photo_editor_saved_smaller"
                             : "spookd_photo_editor_saved"));
-                    saved.run();
+                    source.saved.run();
                     drop();
                 });
             } catch (Exception | OutOfMemoryError e) {
@@ -609,7 +495,7 @@ public final class PhotoEditor extends Dialog {
      * halving again on running out of memory. Returns whether the result is smaller than full size.
      */
     private boolean write(int width, int height, int turns, boolean mirror, float degrees, double[] crop,
-                          boolean png) throws IOException {
+                          boolean png) throws Exception {
         // Read before the decode, so a gallery clear meanwhile drops this edit.
         long epoch = GalleryStore.get().clearEpoch();
         Runtime runtime = Runtime.getRuntime();
@@ -626,7 +512,8 @@ public final class PhotoEditor extends Dialog {
                 continue;
             }
             try {
-                publish(result, png, epoch);
+                publish(source.item, EditGeometry.editedName(source.fileName, png), epoch,
+                        part -> writeImage(part, result, png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG));
             } finally {
                 result.recycle();
             }
@@ -638,11 +525,11 @@ public final class PhotoEditor extends Dialog {
                           int sample) throws IOException {
         BitmapFactory.Options options = new BitmapFactory.Options();
         options.inSampleSize = sample;
-        Bitmap source = BitmapFactory.decodeFile(file.getPath(), options);
-        if (source == null) throw new IOException("Cannot decode the photo");
+        Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
+        if (decoded == null) throw new IOException("Cannot decode the photo");
         try {
-            int decodedWidth = source.getWidth();
-            int decodedHeight = source.getHeight();
+            int decodedWidth = decoded.getWidth();
+            int decodedHeight = decoded.getHeight();
             // Each side is sampled on its own, so the decode is mapped back to source pixels per axis.
             double scale = Math.min(decodedWidth / (double) width, decodedHeight / (double) height);
             double baseWidth = turns % 2 == 0 ? width : height;
@@ -655,31 +542,11 @@ public final class PhotoEditor extends Dialog {
             matrix.postTranslate((float) (baseWidth / 2), (float) (baseHeight / 2));
             matrix.postScale((float) scale, (float) scale);
             matrix.postTranslate(-out[0], -out[1]);
-            new Canvas(result).drawBitmap(source, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
+            new Canvas(result).drawBitmap(decoded, matrix, new Paint(Paint.FILTER_BITMAP_FLAG));
             return result;
         } finally {
-            source.recycle();
+            decoded.recycle();
         }
-    }
-
-    /** Background thread: a new gallery item with the original's details; JPEG, or PNG for a PNG. */
-    private void publish(Bitmap result, boolean png, long epoch) throws IOException {
-        GalleryStore store = GalleryStore.get();
-        File part = store.partFile();
-        try {
-            try (OutputStream out = new FileOutputStream(part)) {
-                if (!result.compress(png ? Bitmap.CompressFormat.PNG : Bitmap.CompressFormat.JPEG, JPEG_QUALITY,
-                        out)) {
-                    throw new IOException("Cannot encode the edit");
-                }
-            }
-            store.publish(part, item, subFolder, EditGeometry.editedName(fileName, png),
-                    GalleryStore.Conflict.RENAME, epoch);
-        } finally {
-            // Publishing moved the part to its item name, so this only removes a partial file.
-            part.delete();
-        }
-        Gallery.prune();
     }
 
     /** Sets {@code matrix} to map a {@code width} by {@code height} source onto the straightened frame, in source pixels. */

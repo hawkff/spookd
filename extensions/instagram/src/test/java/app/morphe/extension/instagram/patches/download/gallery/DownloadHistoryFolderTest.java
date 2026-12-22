@@ -1,7 +1,6 @@
 package app.morphe.extension.instagram.patches.download.gallery;
 
 import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -47,7 +46,7 @@ import app.morphe.extension.instagram.patches.download.DownloadUtils;
 /** "Already downloaded" records of download folder files match the bytes actually there. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE, shadows = {
-        InstantPublicCaptureTest.LegacyDocumentsQueryShadow.class, InstantPublicCaptureTest.CurrentContextShadow.class})
+        InstantPublicCaptureTest.LegacyDocumentsQueryShadow.class})
 public final class DownloadHistoryFolderTest {
     private static final String AUTHORITY = "history.folder.test";
     private static final byte[] FIRST = "first media".getBytes(StandardCharsets.US_ASCII);

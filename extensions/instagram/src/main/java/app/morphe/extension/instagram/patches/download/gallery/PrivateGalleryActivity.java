@@ -4,7 +4,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Application;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
@@ -19,7 +18,6 @@ import android.media.MediaDataSource;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -34,7 +32,6 @@ import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -59,10 +56,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
@@ -70,9 +67,7 @@ import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.ui.InstagramUi;
-import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.dm.vault.MediaVault;
-import app.morphe.extension.instagram.patches.dm.vault.PlainMedia;
 import app.morphe.extension.instagram.patches.dm.vault.VaultViewer;
 import app.morphe.extension.instagram.patches.dm.vault.ViewerMedia;
 import app.morphe.extension.instagram.patches.download.AudioPageDownload;
@@ -126,31 +121,9 @@ public final class PrivateGalleryActivity {
         return true;
     }
 
-    /**
-     * Main thread, from the launch dispatch. Fails closed: below Android 11 or without a secure
-     * screen lock only the screen-lock notice shows; otherwise one credential prompt, and
-     * cancelling it closes the screen.
-     */
+    /** Main thread, from the launch dispatch. */
     public static void open(Activity activity) {
-        try {
-            activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            Controller controller = new Controller(activity);
-            if (!Gallery.canOpen(activity)) {
-                controller.showNotice();
-                return;
-            }
-            InboxLock.confirmViewerWithCredential(activity, () -> {
-                try {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) controller.setup();
-                } catch (Exception e) {
-                    Logger.printException(() -> "PrivateGalleryActivity setup failed", e);
-                    activity.finish();
-                }
-            });
-        } catch (Exception e) {
-            Logger.printException(() -> "PrivateGalleryActivity.open failed", e);
-            activity.finish();
-        }
+        GalleryScreen.open(activity, Controller::new);
     }
 
     /** One tile: a gallery download, or a stored DM vault item. */
@@ -233,6 +206,11 @@ public final class PrivateGalleryActivity {
 
         boolean unknownOwner() {
             return TextUtils.isEmpty(ownerUsername);
+        }
+
+        /** Background thread; null when the stored DM media is gone. */
+        ViewerMedia open() throws IOException {
+            return GalleryActions.media(vault, id, file);
         }
 
         /** The filters {@link GalleryStore#list} applies in SQL, for vault items. */
@@ -325,8 +303,7 @@ public final class PrivateGalleryActivity {
         return out;
     }
 
-    private static final class Controller {
-        private final Activity activity;
+    private static final class Controller extends GalleryScreen {
         /** Opened by Instagram's media picker: a tap returns that photo or video. */
         private final boolean picking;
         private final boolean photosOnly;
@@ -367,7 +344,6 @@ public final class PrivateGalleryActivity {
         private GridView grid;
         private BaseAdapter adapter;
         private ThumbLoader thumbs;
-        private float density;
         private int tileSize;
         private int loads;
         private boolean closed;
@@ -380,7 +356,7 @@ public final class PrivateGalleryActivity {
         private String[] tabLabels;
 
         Controller(Activity activity) {
-            this.activity = activity;
+            super(activity);
             Intent intent = activity.getIntent();
             picking = intent != null && intent.getBooleanExtra(GalleryPicker.EXTRA_PICK, false);
             // Back, a cancelled lock or leaving the app return this until an item is picked.
@@ -389,14 +365,20 @@ public final class PrivateGalleryActivity {
             String requested = intent == null ? null : intent.getStringExtra(EXTRA_SOURCE);
             if (Arrays.asList(SOURCES).contains(requested)) source = requested;
             accountScopedEntry = "instants".equals(source);
-            density = activity.getResources().getDisplayMetrics().density;
         }
 
-        void showNotice() {
-            buildRoot().addView(message(str("spookd_vault_needs_screen_lock")),
-                    new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        @Override
+        String title() {
+            return str("spookd_private_gallery");
         }
 
+        @Override
+        void onBack() {
+            if (selecting) cancelSelection();
+            else activity.finish();
+        }
+
+        @Override
         void setup() {
             controllers.put(activity, this);
             viewPrefs = activity.getSharedPreferences(VIEW_PREFS, Context.MODE_PRIVATE);
@@ -422,15 +404,13 @@ public final class PrivateGalleryActivity {
             tabViews = new TextView[SOURCES.length];
             for (int i = 0; i < SOURCES.length; i++) {
                 String target = SOURCES[i];
-                TextView view = new TextView(activity);
-                view.setText(tabLabels[i]);
-                SpookdType.apply(view, SpookdType.LABEL);
+                TextView view = text(tabLabels[i], SpookdType.LABEL, InstagramPreferenceStyle.secondaryTextColor());
                 view.setGravity(Gravity.CENTER);
                 view.setSingleLine(true);
                 view.setEllipsize(TextUtils.TruncateAt.END);
                 view.setPadding(dp(2), dp(12), dp(2), dp(12));
                 view.setOnClickListener(v -> select(target));
-                tabsRow.addView(view, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                tabsRow.addView(view, weighted());
                 tabViews[i] = view;
             }
             root.addView(tabsRow);
@@ -445,15 +425,11 @@ public final class PrivateGalleryActivity {
             LinearLayout header = new LinearLayout(activity);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
-            summary = new TextView(activity);
-            SpookdType.apply(summary, SpookdType.SECONDARY);
-            summary.setTextColor(InstagramPreferenceStyle.secondaryTextColor());
+            summary = text(null, SpookdType.SECONDARY, InstagramPreferenceStyle.secondaryTextColor());
             summary.setPadding(dp(16), dp(4), dp(16), dp(8));
-            header.addView(summary, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            exportAll = new TextView(activity);
-            exportAll.setText(str("spookd_gallery_export_all"));
-            SpookdType.apply(exportAll, SpookdType.LABEL);
-            exportAll.setTextColor(InstagramPreferenceStyle.primaryTextColor());
+            header.addView(summary, weighted());
+            exportAll = text(str("spookd_gallery_export_all"), SpookdType.LABEL,
+                    InstagramPreferenceStyle.primaryTextColor());
             exportAll.setPadding(dp(16), dp(4), dp(16), dp(8));
             exportAll.setVisibility(View.GONE);
             exportAll.setOnClickListener(v -> {
@@ -464,59 +440,12 @@ public final class PrivateGalleryActivity {
             root.addView(header);
 
             content = new FrameLayout(activity);
-            root.addView(content, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+            root.addView(content, filling());
             updateTabs();
             watchLifecycle();
             Context app = activity.getApplicationContext();
             JOBS.execute(() -> GalleryActions.clearShared(app));
             reload(true);
-        }
-
-        /** Toolbar, insets and back handling; sets the content view and returns the column to fill. */
-        private LinearLayout buildRoot() {
-            LinearLayout root = new LinearLayout(activity);
-            root.setOrientation(LinearLayout.VERTICAL);
-            root.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            InstagramPreferenceStyle.applySystemBarStyle(activity);
-
-            LinearLayout toolbar = new LinearLayout(activity);
-            toolbar.setBaselineAligned(false);
-            toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            ImageView back = new ImageView(activity);
-            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
-            back.setOnClickListener(v -> {
-                if (selecting) cancelSelection();
-                else activity.finish();
-            });
-            TextView title = new TextView(activity);
-            title.setText(str("spookd_private_gallery"));
-            title.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            InstagramPreferenceStyle.applyToolbarLayout(activity, toolbar, back, title);
-            toolbar.addView(back);
-            toolbar.addView(title);
-            root.addView(toolbar);
-
-            root.setOnApplyWindowInsetsListener((v, insets) -> {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-                return insets;
-            });
-            if (activity instanceof androidx.activity.ComponentActivity) {
-                try {
-                    ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback(
-                            (androidx.lifecycle.LifecycleOwner) activity,
-                            new androidx.activity.OnBackPressedCallback(true) {
-                                @Override
-                                public void handleOnBackPressed() {
-                                    if (selecting) cancelSelection();
-                                    else activity.finish();
-                                }
-                            });
-                } catch (Throwable ignored) {
-                }
-            }
-            activity.setContentView(root);
-            return root;
         }
 
         /** Username search, then Sort, Filter and View. */
@@ -553,7 +482,7 @@ public final class PrivateGalleryActivity {
                     ui.postDelayed(searchReload, 250);
                 }
             });
-            row.addView(search, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(search, weighted());
             row.addView(action(str("spookd_gallery_sort"), null, v -> chooseSort()));
             filterAction = action(str("spookd_gallery_filter"), null, v -> chooseFilter());
             row.addView(filterAction);
@@ -581,16 +510,9 @@ public final class PrivateGalleryActivity {
             return row;
         }
 
-        private LinearLayout.LayoutParams weighted() {
-            return new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-        }
-
         private TextView action(String text, String description, View.OnClickListener click) {
-            TextView view = new TextView(activity);
-            view.setText(text);
+            TextView view = text(text, SpookdType.LABEL, InstagramPreferenceStyle.primaryTextColor());
             view.setContentDescription(description);
-            SpookdType.apply(view, SpookdType.LABEL);
-            view.setTextColor(InstagramPreferenceStyle.primaryTextColor());
             view.setGravity(Gravity.CENTER);
             view.setSingleLine(true);
             view.setEllipsize(TextUtils.TruncateAt.END);
@@ -600,38 +522,13 @@ public final class PrivateGalleryActivity {
             return view;
         }
 
-        /** Leaving the app or the screen ends it, so nothing shown outlives a stop; a rotation keeps it. */
-        private void watchLifecycle() {
-            Application app = activity.getApplication();
-            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-                @Override public void onActivityCreated(Activity a, Bundle b) {}
-                @Override public void onActivityStarted(Activity a) {}
-                @Override public void onActivityResumed(Activity a) {}
-                @Override public void onActivityPaused(Activity a) {}
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-
-                @Override
-                public void onActivityStopped(Activity a) {
-                    if (a != activity || a.isChangingConfigurations()) return;
-                    close();
-                    a.finish();
-                }
-
-                @Override
-                public void onActivityDestroyed(Activity a) {
-                    if (a != activity) return;
-                    app.unregisterActivityLifecycleCallbacks(this);
-                    controllers.remove(a);
-                    close();
-                }
-            });
-        }
-
-        private void close() {
+        @Override
+        void close() {
             VaultViewer.close(activity);
             if (editor != null) editor.dismiss();
             if (closed) return;
             closed = true;
+            controllers.remove(activity);
             ui.removeCallbacksAndMessages(null);
             content.removeAllViews();
             thumbs.shutdown();
@@ -1027,9 +924,7 @@ public final class PrivateGalleryActivity {
         }
 
         private TextView overlayText(int role) {
-            TextView view = new TextView(activity);
-            view.setTextColor(Color.WHITE);
-            SpookdType.apply(view, role);
+            TextView view = text(null, role, Color.WHITE);
             view.setShadowLayer(3, 0, 1, Color.BLACK);
             view.setSingleLine(true);
             view.setEllipsize(TextUtils.TruncateAt.END);
@@ -1037,9 +932,7 @@ public final class PrivateGalleryActivity {
         }
 
         private TextView badge() {
-            TextView view = new TextView(activity);
-            view.setTextColor(Color.WHITE);
-            SpookdType.apply(view, SpookdType.CAPTION);
+            TextView view = text(null, SpookdType.CAPTION, Color.WHITE);
             view.setPadding(dp(4), 0, dp(4), 0);
             view.setBackgroundColor(0x99000000);
             view.setSingleLine(true);
@@ -1082,7 +975,7 @@ public final class PrivateGalleryActivity {
                 LinearLayout bottom = new LinearLayout(activity);
                 bottom.setGravity(Gravity.CENTER_VERTICAL);
                 bottom.setPadding(dp(4), 0, dp(4), dp(2));
-                bottom.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                bottom.addView(label, weighted());
                 star.setText("★");
                 bottom.addView(star);
                 addView(bottom, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1138,9 +1031,10 @@ public final class PrivateGalleryActivity {
         private final class Row extends LinearLayout {
             private final SelectionCheck check = selectionCheck(InstagramPreferenceStyle.primaryTextColor());
             private final ImageView image = new ImageView(activity);
-            private final TextView name = new TextView(activity);
-            private final TextView details = new TextView(activity);
-            private final TextView star = new TextView(activity);
+            private final TextView name = text(null, SpookdType.BODY, InstagramPreferenceStyle.primaryTextColor());
+            private final TextView details =
+                    text(null, SpookdType.SECONDARY, InstagramPreferenceStyle.secondaryTextColor());
+            private final TextView star = text("★", SpookdType.LABEL, InstagramPreferenceStyle.primaryTextColor());
 
             Row() {
                 super(activity);
@@ -1156,20 +1050,13 @@ public final class PrivateGalleryActivity {
                 addView(image, imageParams);
                 LinearLayout texts = new LinearLayout(activity);
                 texts.setOrientation(VERTICAL);
-                SpookdType.apply(name, SpookdType.BODY);
-                name.setTextColor(InstagramPreferenceStyle.primaryTextColor());
                 name.setSingleLine(true);
                 name.setEllipsize(TextUtils.TruncateAt.END);
-                SpookdType.apply(details, SpookdType.SECONDARY);
-                details.setTextColor(InstagramPreferenceStyle.secondaryTextColor());
                 details.setMaxLines(2);
                 details.setEllipsize(TextUtils.TruncateAt.END);
                 texts.addView(name);
                 texts.addView(details);
-                addView(texts, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-                star.setText("★");
-                SpookdType.apply(star, SpookdType.LABEL);
-                star.setTextColor(InstagramPreferenceStyle.primaryTextColor());
+                addView(texts, weighted());
                 star.setPadding(dp(SpookdType.SPACE_S), 0, 0, 0);
                 addView(star);
             }
@@ -1200,15 +1087,6 @@ public final class PrivateGalleryActivity {
             }
         }
 
-        /** Opens the item for the viewer on its loader thread. */
-        private static Callable<VaultViewer.Opened> viewerSource(Item item) {
-            if (!item.vault) return () -> new VaultViewer.Opened(new PlainMedia(item.file), item.kind);
-            return () -> {
-                MediaVault.Stored stored = MediaVault.get().open(item.id);
-                return stored == null ? null : new VaultViewer.Opened(stored.file, stored.kind);
-            };
-        }
-
         /** Main thread. The viewer's buttons star or unstar the item and show its media info. */
         private void showViewer(Item item) {
             List<Supplier<CharSequence>> labels = Arrays.asList(
@@ -1218,20 +1096,19 @@ public final class PrivateGalleryActivity {
             List<Runnable> actions = Arrays.asList(
                     () -> setFavorite(Collections.singletonList(item), !item.favorite),
                     () -> showInfo(item));
-            VaultViewer.showFor(activity, viewerSource(item), labels, actions);
+            VaultViewer.showFor(activity, () -> {
+                ViewerMedia media = item.open();
+                return media == null ? null : new VaultViewer.Opened(media, item.kind);
+            }, labels, actions);
         }
 
         /** Main thread; the file is read on the info sheet's own thread. */
         private void showInfo(Item item) {
-            Callable<ViewerMedia> open = item.vault ? () -> {
-                MediaVault.Stored stored = MediaVault.get().open(item.id);
-                return stored == null ? null : stored.file;
-            } : () -> new PlainMedia(item.file);
             // Stored DM media keeps only its message's time.
             Long savedAt = item.vault ? null : item.time;
             Long postedAt = item.vault ? Long.valueOf(item.time) : item.details.takenAt;
-            MediaInfo.show(activity, open, item.kind, item.fileName, item.size, ownerLabel(item), sourceLabel(item),
-                    item.link, savedAt, postedAt);
+            MediaInfo.show(activity, item::open, item.kind, item.fileName, item.size, ownerLabel(item),
+                    sourceLabel(item), item.link, savedAt, postedAt);
         }
 
         /** Main thread; the stars are written on the jobs thread, before any reload that follows. */
@@ -1305,12 +1182,16 @@ public final class PrivateGalleryActivity {
                     new MediaDownloader(activity).enqueue(exportRequest(items.get(0)));
                     return;
                 }
-                List<DownloadRequest> requests = new ArrayList<>();
-                for (Item item : items) requests.add(exportRequest(item));
-                GalleryActions.exportAll(activity, requests);
+                exportTogether(items);
             } catch (Exception e) {
                 failed("export", e);
             }
+        }
+
+        private void exportTogether(List<Item> items) {
+            List<DownloadRequest> requests = new ArrayList<>();
+            for (Item item : items) requests.add(exportRequest(item));
+            GalleryActions.exportAll(activity, requests);
         }
 
         private void confirmExportAll() {
@@ -1320,9 +1201,7 @@ public final class PrivateGalleryActivity {
                     .setMessage(str("spookd_gallery_export_all_confirm", items.size()))
                     .setPositiveButton(str("spookd_gallery_export"), (d, which) -> {
                         try {
-                            List<DownloadRequest> requests = new ArrayList<>();
-                            for (Item item : items) requests.add(exportRequest(item));
-                            GalleryActions.exportAll(activity, requests);
+                            exportTogether(items);
                         } catch (Exception e) {
                             failed("export all", e);
                         }
@@ -1343,7 +1222,7 @@ public final class PrivateGalleryActivity {
                 try {
                     File dir = GalleryActions.clearShared(app);
                     for (Item item : items) {
-                        uris.add(GalleryActions.shareCopy(app, dir, item.fileName, item.vault, item.id, item.file));
+                        uris.add(GalleryActions.copy(app, dir, "", item.fileName, item.vault, item.id, item.file));
                         types.add(GalleryActions.mimeType(item.fileName, item.kind));
                     }
                 } catch (Exception e) {
@@ -1381,7 +1260,8 @@ public final class PrivateGalleryActivity {
                         Utils.showToastShort(str("spookd_gallery_pick_full"));
                         return;
                     }
-                    uri = GalleryActions.pickCopy(app, dir, item.fileName, item.vault, item.id, item.file);
+                    uri = GalleryActions.copy(app, dir, GalleryActions.PICK_PREFIX, item.fileName, item.vault, item.id,
+                            item.file);
                 } catch (Exception e) {
                     ui.post(() -> sharing = false);
                     failed("pick", e);
@@ -1438,22 +1318,6 @@ public final class PrivateGalleryActivity {
                     if (!closed) reload(false);
                 });
             });
-        }
-
-        private TextView message(CharSequence text) {
-            TextView view = new TextView(activity);
-            view.setText(text);
-            view.setTextColor(InstagramPreferenceStyle.secondaryTextColor());
-            SpookdType.apply(view, SpookdType.BODY);
-            view.setGravity(Gravity.CENTER);
-            view.setPadding(dp(24), dp(24), dp(24), dp(24));
-            view.setLayoutParams(new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            return view;
-        }
-
-        private int dp(int value) {
-            return (int) (value * density);
         }
 
         private static int themed(String attr, int fallback) {
@@ -1536,19 +1400,10 @@ public final class PrivateGalleryActivity {
                         if (shorter >= size || shorter + 1 >= sourceShorterSide(item, size)) return disk;
                     }
                 }
-                ViewerMedia media;
-                if (item.vault) {
-                    MediaVault.Stored stored = MediaVault.get().open(item.id);
-                    if (stored == null) return null;
-                    media = stored.file;
-                } else {
-                    media = new PlainMedia(item.file);
-                }
                 Bitmap bitmap;
-                try {
+                try (ViewerMedia media = item.open()) {
+                    if (media == null) return null;
                     bitmap = item.photo() ? photo(media, size) : frame(media, size);
-                } finally {
-                    media.close();
                 }
                 // The store writes it only while the item still exists, so a delete meanwhile leaves none.
                 if (bitmap != null && cached != null) {
@@ -1564,13 +1419,7 @@ public final class PrivateGalleryActivity {
         }
 
         private static Bitmap photo(ViewerMedia media, int size) {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeStream(media.openStream(), null, bounds);
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, size);
-            return BitmapFactory.decodeStream(media.openStream(), null, options);
+            return sampled(options -> BitmapFactory.decodeStream(media.openStream(), null, options), size);
         }
 
         /** Pool thread: the shorter side a thumbnail made now from the download's file would have. */
@@ -1591,23 +1440,25 @@ public final class PrivateGalleryActivity {
                     height = dimension(retriever, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
                 } catch (RuntimeException ignored) {
                 } finally {
-                    try {
-                        retriever.release();
-                    } catch (Exception ignored) {
-                    }
+                    Gallery.release(retriever);
                 }
             }
             return bestShorterSide(width, height, size, item.photo());
         }
 
         private static Bitmap decodeFile(File file, int size) {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getPath(), bounds);
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            return sampled(options -> BitmapFactory.decodeFile(file.getPath(), options), size);
+        }
+
+        /** Decodes the size first, then the image sampled down for {@code size} tiles; null when it is no image. */
+        private static Bitmap sampled(Function<BitmapFactory.Options, Bitmap> decode, int size) {
             BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, size);
-            return BitmapFactory.decodeFile(file.getPath(), options);
+            options.inJustDecodeBounds = true;
+            decode.apply(options);
+            if (options.outWidth <= 0 || options.outHeight <= 0) return null;
+            options.inSampleSize = sampleSize(options.outWidth, options.outHeight, size);
+            options.inJustDecodeBounds = false;
+            return decode.apply(options);
         }
 
         private static Bitmap frame(ViewerMedia media, int size) {
@@ -1632,10 +1483,7 @@ public final class PrivateGalleryActivity {
                 if (scaled != frame) frame.recycle();
                 return scaled;
             } finally {
-                try {
-                    retriever.release();
-                } catch (Exception ignored) {
-                }
+                Gallery.release(retriever);
             }
         }
     }

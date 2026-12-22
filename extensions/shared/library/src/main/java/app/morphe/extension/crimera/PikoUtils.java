@@ -9,34 +9,28 @@ package app.morphe.extension.crimera;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.Resources;
 import android.net.Uri;
 import android.os.Environment;
 import android.util.Log;
-import android.util.TypedValue;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.FileReader;
-import java.io.IOException;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.Logger;
 
 @SuppressWarnings("unused")
 public class PikoUtils {
-    private static final Context ctx = Utils.getContext();
-
+    // Read each time: a failure logged here before the app context is set would otherwise cache null for good.
     public static Context getContext() {
-        return ctx;
+        return Utils.getContext();
     }
 
     // Credits to Morphe:
     // https://github.com/MorpheApp/morphe-patches/blob/d6a88edcfba71f9b630314c4c8b56347a10c8b2a/extensions/youtube/src/main/java/app/morphe/extension/youtube/settings/preference/ExternalDownloaderPreference.java#L128-L138
     public static boolean isAppInstalledAndEnabled(String packageName) {
         try {
-            return ctx.getPackageManager().getApplicationInfo(packageName, 0).enabled;
+            return getContext().getPackageManager().getApplicationInfo(packageName, 0).enabled;
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
@@ -45,7 +39,7 @@ public class PikoUtils {
     public static void launchIntent(Intent intent){
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(intent);
+            getContext().startActivity(intent);
          } catch (Exception e) {
             Logger.printException(() -> "launchIntent failure", e);
             logger(e);
@@ -60,32 +54,13 @@ public class PikoUtils {
         launchIntent(intent);
     }
 
-    public static void shareText(String txt) {
-        final String appPackageName = ctx.getPackageName();
-        Intent sendIntent = new Intent();
-        sendIntent.setAction(Intent.ACTION_SEND);
-        sendIntent.putExtra(Intent.EXTRA_TEXT, txt);
-        sendIntent.setType("text/plain");
-        launchIntent(sendIntent);
-    }
-
     public static void openUrl(String url, boolean currentPackageName) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         if(currentPackageName){
-             intent.setPackage(ctx.getPackageName());
+             intent.setPackage(getContext().getPackageName());
         }
         launchIntent(intent);
 
-    }
-
-    public static void openDefaultLinks() {
-        Intent intent = new Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS);
-        intent.setData(Uri.parse("package:" + ctx.getPackageName()));
-        launchIntent(intent);
-    }
-
-    public static boolean pikoWriteFile(String fileName,String data,boolean append){
-        return pikoWriteFile(fileName,"Piko",data,append);
     }
 
     public static boolean pikoWriteFile(String fileName,String subFolder, String data,boolean append){
@@ -112,38 +87,8 @@ public class PikoUtils {
         return false;
     }
 
-    public static String readFile(File fileName) {
-        try {
-            if (!fileName.exists())
-                return null;
-
-            StringBuilder content = new StringBuilder();
-            BufferedReader reader = null;
-            try {
-                reader = new BufferedReader(new FileReader(fileName));
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    content.append(line);
-                }
-            } catch (IOException e) {
-                e.printStackTrace();
-            } finally {
-                if (reader != null) {
-                    try {
-                        reader.close();
-                    } catch (IOException ignored) {
-                    }
-                }
-            }
-            return content.toString();
-        } catch (Exception e) {
-            logger(e.toString());
-        }
-        return null;
-    }
-
     public static void toast(String msg) {
-        app.morphe.extension.shared.Utils.showToastShort(msg);
+        Utils.showToastShort(msg);
     }
 
     public static void logger(Object e) {
@@ -157,18 +102,5 @@ public class PikoUtils {
                         + "." + element.getMethodName());
             }
         }
-    }
-
-    /**
-     * Converts sp value to actual device pixels.
-     *
-     * @return The device pixel value.
-     */
-    public static int spToPixels(float sp) {
-        return  (int) TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_SP,
-                sp,
-                Resources.getSystem().getDisplayMetrics()
-        );
     }
 }

@@ -18,31 +18,6 @@ import com.android.tools.smali.dexlib2.Opcode
 internal const val EXTENSION_CLASS_DESCRIPTOR = "$ENTITY_CLASS/DeveloperOptions;"
 internal const val ITEM_CLASS_DESCRIPTOR = "$ENTITY_CLASS/DeveloperOptionsItem;"
 
-internal object GetUniversalIdHelperClassExtension : Fingerprint(
-    name = "getUniversalIdHelperClass",
-    definingClass = ITEM_CLASS_DESCRIPTOR,
-)
-
-internal object GetUniversalIdMethodExtension : Fingerprint(
-    name = "getUniversalIdMethod",
-    definingClass = ITEM_CLASS_DESCRIPTOR,
-)
-
-internal object GetQuickExperimentHelperClassExtension : Fingerprint(
-    name = "getQuickExperimentHelperClass",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetExperimentItemHelperClassExtension : Fingerprint(
-    name = "getExperimentItemHelperClass",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetAllExperimentsClassExtension : Fingerprint(
-    name = "getAllExperiments",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
 internal object ExperimentsValueBuilderFingerprint : Fingerprint(
     strings = listOf("default[after mc dispose]", "default[before mc init]", "override", "server"),
 )

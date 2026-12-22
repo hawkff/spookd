@@ -1,28 +1,24 @@
 package app.spookd.patches.instagram.misc.analyzer
 
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
-import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
 import app.spookd.patches.instagram.misc.settings.SettingsStatusLoadFingerprint
+import app.spookd.patches.instagram.misc.settings.hookCurrentSession
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.misc.userProfile.friendshipStatusIndicatorPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
-import app.morphe.util.findInstructionIndicesReversedOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
@@ -34,7 +30,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.util.MethodUtil
 
 private const val PROFILE_ANALYZER_CLASS = "$PATCHES_DESCRIPTOR/analyzer/ProfileAnalyzer;"
@@ -56,6 +51,8 @@ private class ListRequest(
     val callerType: String,
 )
 
+private fun extensionMethod(name: String) = Fingerprint(definingClass = FOLLOW_SCAN_REQUEST_CLASS, name = name)
+
 @Suppress("unused")
 val profileAnalyzerPatch =
     patch(
@@ -67,13 +64,6 @@ val profileAnalyzerPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            // The session manager method that makes a session current; the per-account patch may hook it too.
-            val currentSession = SetCurrentUserSessionFingerprint.method
-            val currentSessionReturn = currentSession.findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT)
-                .singleOrNull() ?: throw PatchException("Expected a single return in the current session method")
-            val currentSessionRegister =
-                currentSession.getInstruction<OneRegisterInstruction>(currentSessionReturn).registerA
-
             // The app's own Followers and Following requests, as its list screen sends them.
             val followers = listRequest(FollowersListRequestFingerprint.originalMethod)
             val following = listRequest(FollowingListRequestFingerprint.originalMethod)
@@ -159,15 +149,15 @@ val profileAnalyzerPatch =
                 }
             }
 
-            replaceBody(FetchFollowersNativeFingerprint, 16, fetchBody(
+            extensionMethod("fetchFollowersNative").method.replaceBody(registers = 16, fetchBody(
                 followers, holderType, holderInit, holderSession.toString(), executor.toString(),
                 runner.toString(), operation, failed, result, successType, successValue.toString(),
             ))
-            replaceBody(FetchFollowingNativeFingerprint, 16, fetchBody(
+            extensionMethod("fetchFollowingNative").method.replaceBody(registers = 16, fetchBody(
                 following, holderType, holderInit, holderSession.toString(), executor.toString(),
                 runner.toString(), operation, failed, result, successType, successValue.toString(),
             ))
-            PageUsersNativeFingerprint.method.addInstructions(
+            extensionMethod("pageUsersNative").method.addInstructions(
                 0,
                 """
                 check-cast p0, ${model.type}
@@ -176,7 +166,7 @@ val profileAnalyzerPatch =
                 return-object p0
                 """.trimIndent(),
             )
-            PageNextMaxIdNativeFingerprint.method.addInstructions(
+            extensionMethod("pageNextMaxIdNative").method.addInstructions(
                 0,
                 """
                 check-cast p0, ${model.type}
@@ -186,11 +176,7 @@ val profileAnalyzerPatch =
                 """.trimIndent(),
             )
 
-            currentSession.addInstruction(
-                currentSessionReturn,
-                "invoke-static/range { v$currentSessionRegister .. v$currentSessionRegister }, " +
-                    "$PROFILE_ANALYZER_CLASS->onCurrentSession($USER_SESSION_CLASS)V",
-            )
+            hookCurrentSession(PROFILE_ANALYZER_CLASS)
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,
                 "invoke-static {}, $PROFILE_ANALYZER_CLASS->onAppStart()V",
@@ -385,18 +371,4 @@ private fun constructorField(constructor: MethodReference, offset: Int, type: St
     }
     return stores.singleOrNull()?.takeIf { it.type == type }
         ?: throw PatchException("Could not resolve the field $constructor stores its argument at $offset in")
-}
-
-/** Gives an extension stub a new body with [registers] registers, parameters included. */
-private fun replaceBody(fingerprint: Fingerprint, registers: Int, body: String) {
-    val original = fingerprint.method
-    val replacement = ImmutableMethod(
-        original.definingClass, original.name, original.parameters, original.returnType,
-        original.accessFlags, original.annotations, original.hiddenApiRestrictions,
-        MutableMethodImplementation(registers),
-    ).toMutable().apply { addInstructions(0, body.trimIndent()) }
-    mutableClassDefBy(original.definingClass).methods.apply {
-        remove(original)
-        add(replacement)
-    }
 }

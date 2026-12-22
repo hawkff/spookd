@@ -32,15 +32,6 @@ public class DeveloperOptionsItem {
         this.paramId = this.getParamId(mobileConfigSpecifier);
     }
 
-    public DeveloperOptionsItem(long mobileConfigSpecifier) {
-        this.mobileConfigSpecifier = mobileConfigSpecifier;
-        this.universalName = "";
-        this.paramName = "";
-
-        this.universalId = this.getUniversalId(mobileConfigSpecifier);
-        this.paramId = this.getParamId(mobileConfigSpecifier);
-    }
-
     private static Class<?> getUniversalIdHelperClass() throws Exception {
         Class<?> cached = universalIdHelperClassCache;
         if (cached != null) return cached;
@@ -61,16 +52,10 @@ public class DeveloperOptionsItem {
     }
 
     public static String getUniversalId(long mobileConfigSpecifier) {
-        try {
-            int universalId = (int) getUniversalIdMethod().invoke(null, mobileConfigSpecifier);
-            return String.valueOf(universalId);
-        } catch (Exception e){
-            PikoUtils.logger(e);
-        }
-        return "0";
+        return String.valueOf(getUniversalIdValue(mobileConfigSpecifier));
     }
 
-    // Same lookup as getUniversalId(long) without the String, 0 on failure as there.
+    // 0 on failure.
     public static int getUniversalIdValue(long mobileConfigSpecifier) {
         try {
             return (int) getUniversalIdMethod().invoke(null, mobileConfigSpecifier);
@@ -81,55 +66,29 @@ public class DeveloperOptionsItem {
     }
 
     public static String getParamId(long mobileConfigSpecifier) {
-        try{
-            long shifted = mobileConfigSpecifier >>> 16;
-            boolean flag = ((mobileConfigSpecifier >>> 62) & 1L) == 1L;
-            Object paramId = flag ? (shifted & 0xffff) : (shifted & 0xfff);
-            return String.valueOf(paramId);
-        } catch (Exception e){
-            PikoUtils.logger(e);
-        }
-        return "0";
+        long shifted = mobileConfigSpecifier >>> 16;
+        boolean wide = ((mobileConfigSpecifier >>> 62) & 1L) == 1L;
+        return String.valueOf(wide ? (shifted & 0xffff) : (shifted & 0xfff));
     }
 
     public long getMobileConfigSpecifier() {
         return mobileConfigSpecifier;
     }
 
-    public void setMobileConfigSpecifier(long mobileConfigSpecifier) {
-        this.mobileConfigSpecifier = mobileConfigSpecifier;
-    }
-
     public String getUniversalName() {
         return universalName;
-    }
-
-    public void setUniversalName(String universalName) {
-        this.universalName = universalName;
     }
 
     public String getParamName() {
         return paramName;
     }
 
-    public void setParamName(String paramName) {
-        this.paramName = paramName;
-    }
-
     public String getUniversalId() {
         return universalId;
     }
 
-    public void setUniversalId(String universalId) {
-        this.universalId = universalId;
-    }
-
     public String getParamId() {
         return paramId;
-    }
-
-    public void setParamId(String paramId) {
-        this.paramId = paramId;
     }
 
     public String getConfigId(){

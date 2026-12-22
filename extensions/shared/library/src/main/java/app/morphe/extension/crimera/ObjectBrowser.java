@@ -27,7 +27,9 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import app.morphe.extension.shared.Utils;
 
@@ -35,13 +37,84 @@ public class ObjectBrowser {
 
     private static final int MAX_DISPLAY_LENGTH = 50;
 
-    private static class SearchableRow {
-        View view;
-        String searchText;
+    private static final int BLUE = 0xFF64B5F6;
+    private static final int GREEN = 0xFF81C784;
+    private static final int ORANGE = 0xFFFFB74D;
+    private static final int LIGHT_GRAY = 0xFFCCCCCC;
+    private static final int GRAY = 0xFF888888;
 
-        SearchableRow(View view, String searchText) {
-            this.view = view;
-            this.searchText = searchText;
+    /** The rows of one dialog, which its search box shows and hides by their search text. */
+    private static final class Rows {
+        final Context context;
+        final LinearLayout container;
+        private final Map<View, String> searchTexts = new LinkedHashMap<>();
+
+        Rows(Context context) {
+            this.context = context;
+            container = new LinearLayout(context);
+            container.setOrientation(LinearLayout.VERTICAL);
+        }
+
+        void add(View row, String searchText) {
+            searchTexts.put(row, searchText);
+            container.addView(row);
+        }
+
+        /** A row the search never hides. */
+        void addError(String text) {
+            TextView error = new TextView(context);
+            error.setText(text);
+            container.addView(error);
+        }
+
+        void addHeader(String text, int color, int topPadding, String searchText) {
+            TextView header = label(context, text, color);
+            header.setTypeface(null, Typeface.BOLD);
+            header.setPadding(dpToPx(16), dpToPx(topPadding), dpToPx(16), dpToPx(8));
+            add(header, searchText);
+        }
+
+        void show(String title, String searchHint) {
+            LinearLayout mainContainer = new LinearLayout(context);
+            mainContainer.setOrientation(LinearLayout.VERTICAL);
+
+            EditText searchBox = new EditText(context);
+            searchBox.setHint(searchHint);
+            LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            searchParams.setMargins(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
+            mainContainer.addView(searchBox, searchParams);
+            searchBox.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                @Override
+                public void afterTextChanged(Editable s) {
+                    filter(s.toString().toLowerCase().trim());
+                }
+            });
+
+            ScrollView scrollView = new ScrollView(context);
+            scrollView.addView(container);
+            mainContainer.addView(scrollView);
+
+            new AlertDialog.Builder(context)
+                    .setTitle(title)
+                    .setView(mainContainer)
+                    .setNeutralButton("Close", null)
+                    .show();
+        }
+
+        private void filter(String query) {
+            searchTexts.forEach((row, searchText) -> {
+                boolean visible = query.isEmpty() || searchText.contains(query);
+                row.setVisibility(visible ? View.VISIBLE : View.GONE);
+            });
         }
     }
 
@@ -52,22 +125,15 @@ public class ObjectBrowser {
                 return;
             }
 
-            String title = getClassName(obj.getClass());
-            showObjectDialog(context, obj, title, false, null);
+            showObjectDialog(context, obj, obj.getClass(), getClassName(obj.getClass()));
         } catch (Exception ex) {
-            app.morphe.extension.crimera.PikoUtils.logger(ex);
+            PikoUtils.logger(ex);
             Utils.showToastShort("Could not open object browser");
         }
     }
 
     private static void browseObject(Context context, Object obj, String path) {
-        if (context == null || obj == null) {
-            Utils.showToastShort("Cannot browse null object");
-            return;
-        }
-
-        String title = path + "." + getClassName(obj.getClass());
-        showObjectDialog(context, obj, title, false, null);
+        showObjectDialog(context, obj, obj.getClass(), path + "." + getClassName(obj.getClass()));
     }
 
     private static void browseClass(Context context, Class<?> clazz) {
@@ -76,381 +142,193 @@ public class ObjectBrowser {
             return;
         }
 
-        // For class types, show the object browser with class info header
-        showObjectDialog(context, null, getClassName(clazz), true, clazz);
+        showObjectDialog(context, null, clazz, getClassName(clazz));
     }
 
-    private static void showObjectDialog(Context context, Object obj, String title, boolean isClassView, Class<?> classView) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(title);
+    /** Lists the fields and methods of {@code clazz}, with the values of {@code obj} unless it is null. */
+    private static void showObjectDialog(Context context, Object obj, Class<?> clazz, String title) {
+        Rows rows = new Rows(context);
+        addClassInfoSection(rows, clazz);
 
-        LinearLayout mainContainer = new LinearLayout(context);
-        mainContainer.setOrientation(LinearLayout.VERTICAL);
-
-        EditText searchBox = new EditText(context);
-        searchBox.setHint("Search fields and methods...");
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        searchParams.setMargins(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
-        searchBox.setLayoutParams(searchParams);
-        mainContainer.addView(searchBox);
-
-        ScrollView scrollView = new ScrollView(context);
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-        scrollView.addView(container);
-
-        List<SearchableRow> searchableRows = new ArrayList<>();
-
-        Class<?> clazz = classView != null ? classView : (obj != null ? obj.getClass() : null);
-        if (clazz == null) {
-            TextView error = new TextView(context);
-            error.setText("Could not resolve class: " + title);
-            container.addView(error);
-        } else {
-            // Class info section at the top
-            addClassInfoSection(context, clazz, container, searchableRows);
-        }
-
-        if (clazz != null) {
-            // Fields section header
-            TextView fieldsHeader = new TextView(context);
-            fieldsHeader.setText("━━ Fields ━━");
-            fieldsHeader.setTextColor(0xFF64B5F6);
-            fieldsHeader.setTypeface(null, Typeface.BOLD);
-            fieldsHeader.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(8));
-            container.addView(fieldsHeader);
-            searchableRows.add(new SearchableRow(fieldsHeader, "fields"));
-
-            // Fields
-            Field[] fields = clazz.getDeclaredFields();
-            List<Field> sortedFields = obj != null ? sortFieldsByNullLast(fields, obj) : Arrays.asList(fields);
-
-            for (Field field : sortedFields) {
-                try {
-                    field.setAccessible(true);
-                    View row = createFieldRow(context, field, obj, title);
-                    String searchText = buildFieldSearchText(field, obj);
-                    searchableRows.add(new SearchableRow(row, searchText));
-                    container.addView(row);
-                } catch (Exception e) {
-                    TextView errorRow = new TextView(context);
-                    errorRow.setText("Error reading field: " + field.getName());
-                    container.addView(errorRow);
-                }
+        rows.addHeader("━━ Fields ━━", BLUE, 16, "fields");
+        Field[] fields = clazz.getDeclaredFields();
+        List<Field> sortedFields = obj != null ? sortFieldsByNullLast(fields, obj) : Arrays.asList(fields);
+        for (Field field : sortedFields) {
+            try {
+                field.setAccessible(true);
+                rows.add(createFieldRow(context, field, obj, title), buildFieldSearchText(field, obj));
+            } catch (Exception e) {
+                rows.addError("Error reading field: " + field.getName());
             }
         }
 
-        // Methods section
-        if (clazz != null) {
-            TextView methodsHeader = new TextView(context);
-            methodsHeader.setText("━━ Methods ━━");
-            methodsHeader.setTextColor(0xFF81C784);
-            methodsHeader.setTypeface(null, Typeface.BOLD);
-            methodsHeader.setPadding(dpToPx(16), dpToPx(24), dpToPx(16), dpToPx(8));
-            container.addView(methodsHeader);
-            searchableRows.add(new SearchableRow(methodsHeader, "methods"));
-
-            // Methods
-            Method[] methods = clazz.getDeclaredMethods();
-            List<Method> sortedMethods = new ArrayList<>(Arrays.asList(methods));
-            Collections.sort(sortedMethods, (m1, m2) -> {
-                int params1 = m1.getParameterCount();
-                int params2 = m2.getParameterCount();
-                if (params1 == 0 && params2 > 0) return -1;
-                if (params1 > 0 && params2 == 0) return 1;
-                return m1.getName().compareTo(m2.getName());
-            });
-
-            for (Method method : sortedMethods) {
-                try {
-                    method.setAccessible(true);
-                    View row = createMethodRow(context, method, obj, title);
-                    String searchText = buildMethodSearchText(method);
-                    searchableRows.add(new SearchableRow(row, searchText));
-                    container.addView(row);
-                } catch (Exception e) {
-                    TextView errorRow = new TextView(context);
-                    errorRow.setText("Error reading method: " + method.getName());
-                    container.addView(errorRow);
-                }
-            }
-        }
-
-        searchBox.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                String query = s.toString().toLowerCase().trim();
-                for (SearchableRow row : searchableRows) {
-                    boolean visible = query.isEmpty() || row.searchText.contains(query);
-                    row.view.setVisibility(visible ? View.VISIBLE : View.GONE);
-                }
-            }
+        rows.addHeader("━━ Methods ━━", GREEN, 24, "methods");
+        Method[] methods = clazz.getDeclaredMethods();
+        Arrays.sort(methods, (m1, m2) -> {
+            int params1 = m1.getParameterCount();
+            int params2 = m2.getParameterCount();
+            if (params1 == 0 && params2 > 0) return -1;
+            if (params1 > 0 && params2 == 0) return 1;
+            return m1.getName().compareTo(m2.getName());
         });
+        for (Method method : methods) {
+            try {
+                method.setAccessible(true);
+                rows.add(createMethodRow(context, method, obj, title), buildMethodSearchText(method));
+            } catch (Exception e) {
+                rows.addError("Error reading method: " + method.getName());
+            }
+        }
 
-        mainContainer.addView(scrollView);
-        builder.setView(mainContainer);
-        builder.setNeutralButton("Close", null);
-        builder.show();
+        rows.show(title, "Search fields and methods...");
     }
 
-    private static void addClassInfoSection(Context context, Class<?> clazz, LinearLayout container, List<SearchableRow> searchableRows) {
+    private static TextView label(Context context, String text, int color) {
+        TextView label = new TextView(context);
+        label.setText(text);
+        label.setTextColor(color);
+        return label;
+    }
+
+    private static TextView infoLabel(Context context, String text, int color) {
+        TextView label = label(context, text, color);
+        label.setTypeface(Typeface.MONOSPACE);
+        label.setTextSize(11);
+        return label;
+    }
+
+    private static TextView classLink(Context context, Class<?> clazz, String separator) {
+        TextView link = infoLabel(context, getClassName(clazz) + separator, ORANGE);
+        link.setOnClickListener(v -> browseClass(context, clazz));
+        return link;
+    }
+
+    private static void addClassInfoSection(Rows rows, Class<?> clazz) {
+        Context context = rows.context;
         LinearLayout infoContainer = new LinearLayout(context);
         infoContainer.setOrientation(LinearLayout.VERTICAL);
         infoContainer.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
 
-        // Package
-        TextView packageLabel = new TextView(context);
-        packageLabel.setText("package: " + (clazz.getPackage() != null ? clazz.getPackage().getName() : "default"));
-        packageLabel.setTextColor(0xFFAAAAAA);
-        packageLabel.setTypeface(Typeface.MONOSPACE);
-        packageLabel.setTextSize(11);
-        infoContainer.addView(packageLabel);
+        String packageName = clazz.getPackage() != null ? clazz.getPackage().getName() : "default";
+        infoContainer.addView(infoLabel(context, "package: " + packageName, 0xFFAAAAAA));
 
-        // Superclass
         Class<?> superclass = clazz.getSuperclass();
         if (superclass != null && superclass != Object.class) {
             LinearLayout superRow = new LinearLayout(context);
-            superRow.setOrientation(LinearLayout.HORIZONTAL);
-            
-            TextView superLabel = new TextView(context);
-            superLabel.setText("extends: ");
-            superLabel.setTextColor(0xFF888888);
-            superLabel.setTypeface(Typeface.MONOSPACE);
-            superLabel.setTextSize(11);
-            superRow.addView(superLabel);
-
-            TextView superValue = new TextView(context);
-            superValue.setText(getClassName(superclass));
-            superValue.setTextColor(0xFFFFB74D);
-            superValue.setTypeface(Typeface.MONOSPACE);
-            superValue.setTextSize(11);
-            superValue.setOnClickListener(v -> browseClass(context, superclass));
-            superRow.addView(superValue);
-
+            superRow.addView(infoLabel(context, "extends: ", GRAY));
+            superRow.addView(classLink(context, superclass, ""));
             infoContainer.addView(superRow);
         }
 
-        // Interfaces
         Class<?>[] interfaces = clazz.getInterfaces();
         if (interfaces.length > 0) {
             LinearLayout ifaceRow = new LinearLayout(context);
-            ifaceRow.setOrientation(LinearLayout.HORIZONTAL);
-
-            TextView ifaceLabel = new TextView(context);
-            ifaceLabel.setText("implements: ");
-            ifaceLabel.setTextColor(0xFF888888);
-            ifaceLabel.setTypeface(Typeface.MONOSPACE);
-            ifaceLabel.setTextSize(11);
-            ifaceRow.addView(ifaceLabel);
-
+            ifaceRow.addView(infoLabel(context, "implements: ", GRAY));
             for (int i = 0; i < interfaces.length; i++) {
-                Class<?> iface = interfaces[i];
-                TextView ifaceName = new TextView(context);
-                ifaceName.setText(getClassName(iface) + (i < interfaces.length - 1 ? ", " : ""));
-                ifaceName.setTextColor(0xFFFFB74D);
-                ifaceName.setTypeface(Typeface.MONOSPACE);
-                ifaceName.setTextSize(11);
-                ifaceName.setOnClickListener(v -> browseClass(context, iface));
-                ifaceRow.addView(ifaceName);
+                ifaceRow.addView(classLink(context, interfaces[i], i < interfaces.length - 1 ? ", " : ""));
             }
-
             infoContainer.addView(ifaceRow);
         }
 
-        container.addView(infoContainer);
-        searchableRows.add(new SearchableRow(infoContainer, "class info package superclass interface extends implements"));
-    }
-
-    private static Class<?> getClassFromName(String name) {
-        try {
-            // Try common packages
-            String[] commonPackages = {
-                "java.lang.",
-                "java.util.",
-                "android.content.",
-                "android.view.",
-                "android.widget.",
-                "com.twitter."
-            };
-            
-            // Try as-is first (fully qualified)
-            try {
-                return Class.forName(name);
-            } catch (ClassNotFoundException ignored) {}
-            
-            // Try with common packages
-            for (String pkg : commonPackages) {
-                try {
-                    return Class.forName(pkg + name);
-                } catch (ClassNotFoundException ignored) {}
-            }
-            
-            // Try primitive types
-            switch (name) {
-                case "int": return int.class;
-                case "long": return long.class;
-                case "boolean": return boolean.class;
-                case "byte": return byte.class;
-                case "short": return short.class;
-                case "char": return char.class;
-                case "float": return float.class;
-                case "double": return double.class;
-                case "void": return void.class;
-            }
-        } catch (Exception ignored) {}
-        return null;
+        rows.add(infoContainer, "class info package superclass interface extends implements");
     }
 
     private static View createFieldRow(Context context, Field field, Object obj, String parentPath) {
-        TextView textView = new TextView(context);
-        textView.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-        textView.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
-
-        String fieldName = field.getName();
         Class<?> fieldType = field.getType();
-        Object fieldValue = null;
+        Object value = null;
         if (obj != null) {
             try {
-                fieldValue = field.get(obj);
+                value = field.get(obj);
             } catch (IllegalAccessException e) {
-                fieldValue = "<access denied>";
+                value = "<access denied>";
             }
         }
 
-        final Object finalFieldValue = fieldValue;
-        final String fieldPath = parentPath + "." + fieldName;
-
+        final Object fieldValue = value;
+        String fieldPath = parentPath + "." + field.getName();
+        String prefix = field.getName() + " - ";
         String typeName = getTypeName(field);
-        String displayValue = getDisplayValue(fieldValue);
-        boolean isPrimitive = isPrimitiveOrWrapper(fieldType);
 
-        if (obj == null) {
-            if (fieldType.isArray()) {
-                String arrayTypeName = fieldType.getComponentType().getSimpleName();
-                textView.setText(fieldName + " - " + arrayTypeName + "[] ->");
-                textView.setTextColor(0xFF64B5F6);
-                textView.setOnClickListener(v -> browseClass(context, fieldType));
-                return textView;
-            }
-            if (List.class.isAssignableFrom(fieldType)) {
-                String itemType = getListItemTypeName(field);
-                textView.setText(fieldName + " - List<" + itemType + "> ->");
-                textView.setTextColor(0xFF81C784);
-                textView.setOnClickListener(v -> browseClass(context, fieldType));
-                return textView;
-            }
-            if (!isPrimitive) {
-                textView.setText(fieldName + " - " + typeName + " ->");
-                textView.setTextColor(0xFFFFB74D);
-                textView.setOnClickListener(v -> browseClass(context, fieldType));
-                return textView;
-            }
-            textView.setText(fieldName + " - " + typeName);
-            textView.setTextColor(0xFF888888);
-            return textView;
+        if (obj != null && fieldValue == null) {
+            return itemRow(context, prefix + typeName + ": null", GRAY, null);
         }
 
-        if (fieldValue == null) {
-            textView.setText(fieldName + " - " + typeName + ": null");
-            textView.setTextColor(0xFF888888);
-            return textView;
-        }
-
-        if (isPrimitive) {
-            textView.setText(fieldName + " - " + typeName + ": " + displayValue);
-            textView.setTextColor(0xFFCCCCCC);
-            textView.setTypeface(Typeface.MONOSPACE);
-            textView.setOnClickListener(v -> {
-                Utils.setClipboard(String.valueOf(finalFieldValue));
-                Utils.showToastShort("Copied: " + String.valueOf(finalFieldValue));
-            });
-            return textView;
+        if (isPrimitiveOrWrapper(fieldType)) {
+            if (obj == null) return itemRow(context, prefix + typeName, GRAY, null);
+            return valueRow(context, prefix + typeName + ": " + getDisplayValue(fieldValue), fieldValue);
         }
 
         if (fieldType.isArray()) {
-            String arrayTypeName = fieldType.getComponentType().getSimpleName();
-            int length = Array.getLength(finalFieldValue);
-            textView.setText(fieldName + " - " + arrayTypeName + "[] (" + length + ") ->");
-            textView.setTextColor(0xFF64B5F6);
-            textView.setOnClickListener(v -> showArrayDialog(context, finalFieldValue, fieldPath));
-            return textView;
+            String text = prefix + fieldType.getComponentType().getSimpleName() + "[]";
+            if (obj == null) return itemRow(context, text + " ->", BLUE, v -> browseClass(context, fieldType));
+            return itemRow(context, text + " (" + Array.getLength(fieldValue) + ") ->", BLUE,
+                    v -> showArrayDialog(context, fieldValue, fieldPath));
         }
 
         if (List.class.isAssignableFrom(fieldType)) {
-            String itemType = getListItemTypeName(field);
-            List<?> list = (List<?>) finalFieldValue;
-            textView.setText(fieldName + " - List<" + itemType + "> (" + list.size() + ") ->");
-            textView.setTextColor(0xFF81C784);
-            textView.setOnClickListener(v -> showListDialog(context, list, fieldPath));
-            return textView;
+            String text = prefix + "List<" + getListItemTypeName(field) + ">";
+            if (obj == null) return itemRow(context, text + " ->", GREEN, v -> browseClass(context, fieldType));
+            List<?> list = (List<?>) fieldValue;
+            return itemRow(context, text + " (" + list.size() + ") ->", GREEN,
+                    v -> showItemsDialog(context, list, fieldPath, " (" + list.size() + " items)"));
         }
 
-        String className = getClassName(fieldType);
-        textView.setText(fieldName + " - " + className + " ->");
-        textView.setTextColor(0xFFFFB74D);
-        textView.setOnClickListener(v -> browseObject(context, finalFieldValue, fieldPath));
-        return textView;
+        if (obj == null) {
+            return itemRow(context, prefix + typeName + " ->", ORANGE, v -> browseClass(context, fieldType));
+        }
+        return itemRow(context, prefix + getClassName(fieldType) + " ->", ORANGE,
+                v -> browseObject(context, fieldValue, fieldPath));
+    }
+
+    private static TextView itemRow(Context context, String text, int color, View.OnClickListener onClick) {
+        TextView row = label(context, text, color);
+        row.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
+        if (onClick != null) row.setOnClickListener(onClick);
+        return row;
+    }
+
+    /** A row whose tap copies {@code value}. */
+    private static TextView valueRow(Context context, String text, Object value) {
+        TextView row = itemRow(context, text, LIGHT_GRAY, v -> {
+            Utils.setClipboard(String.valueOf(value));
+            Utils.showToastShort("Copied: " + value);
+        });
+        row.setTypeface(Typeface.MONOSPACE);
+        return row;
     }
 
     private static View createMethodRow(Context context, Method method, Object obj, String parentPath) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
         row.setPadding(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
 
         String methodName = method.getName();
         Class<?> returnType = method.getReturnType();
-        Parameter[] params = method.getParameters();
+        Class<?>[] params = method.getParameterTypes();
         boolean hasNoArgs = params.length == 0;
-        boolean isVoid = returnType == void.class || returnType == Void.class;
-
-        final String methodPath = parentPath + "." + methodName;
 
         LinearLayout headerRow = new LinearLayout(context);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-
-        TextView methodNameLabel = new TextView(context);
-        methodNameLabel.setText(methodName + (hasNoArgs ? "()" : "(...)") + ": ");
-        methodNameLabel.setTextColor(hasNoArgs ? 0xFF81C784 : 0xFFCCCCCC);
+        TextView methodNameLabel = label(context, methodName + (hasNoArgs ? "()" : "(...)") + ": ",
+                hasNoArgs ? GREEN : LIGHT_GRAY);
         headerRow.addView(methodNameLabel);
 
-        TextView returnTypeLabel = new TextView(context);
-        returnTypeLabel.setText(getClassName(returnType));
-        returnTypeLabel.setTextColor(0xFFFFB74D);
+        TextView returnTypeLabel = label(context, getClassName(returnType), ORANGE);
         returnTypeLabel.setTypeface(Typeface.MONOSPACE);
         returnTypeLabel.setOnClickListener(v -> browseClass(context, returnType));
         headerRow.addView(returnTypeLabel);
 
         row.addView(headerRow);
 
-        // Parameters
         if (params.length > 0) {
             LinearLayout paramsContainer = new LinearLayout(context);
             paramsContainer.setOrientation(LinearLayout.VERTICAL);
             paramsContainer.setPadding(dpToPx(16), dpToPx(4), 0, 0);
 
             for (int i = 0; i < params.length; i++) {
-                Parameter param = params[i];
-                TextView paramLabel = new TextView(context);
-                paramLabel.setText("  param" + i + ": " + getClassName(param.getType()));
-                paramLabel.setTextColor(0xFF64B5F6);
+                Class<?> paramType = params[i];
+                TextView paramLabel = label(context, "  param" + i + ": " + getClassName(paramType), BLUE);
                 paramLabel.setTypeface(Typeface.MONOSPACE);
-                paramLabel.setOnClickListener(v -> browseClass(context, param.getType()));
+                paramLabel.setOnClickListener(v -> browseClass(context, paramType));
                 paramsContainer.addView(paramLabel);
             }
             row.addView(paramsContainer);
@@ -458,199 +336,57 @@ public class ObjectBrowser {
 
         // Click behavior - only if we have an object to invoke on
         if (hasNoArgs && obj != null) {
-            methodNameLabel.setOnClickListener(v -> {
-                if (isVoid) {
-                    try {
-                        method.invoke(obj);
-                        Utils.showToastShort("Executed: " + methodName + "()");
-                    } catch (Exception e) {
-                        Utils.showToastShort("Error: " + e.getMessage());
-                    }
-                } else {
-                    try {
-                        Object result = method.invoke(obj);
-                        if (result == null) {
-                            Utils.showToastShort(methodName + "() = null");
-                        } else if (isPrimitiveOrWrapper(result.getClass())) {
-                            Utils.showToastShort(methodName + "() = " + result);
-                            Utils.setClipboard(String.valueOf(result));
-                        } else {
-                            browseObject(context, result, methodPath + "()");
-                        }
-                    } catch (Exception e) {
-                        Utils.showToastShort("Error: " + e.getMessage());
-                    }
-                }
-            });
+            methodNameLabel.setOnClickListener(v -> invoke(context, method, obj, parentPath + "." + methodName + "()"));
         }
 
         return row;
     }
 
-    private static void showListDialog(Context context, List<?> list, String parentPath) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(parentPath + " (" + list.size() + " items)");
-
-        LinearLayout mainContainer = new LinearLayout(context);
-        mainContainer.setOrientation(LinearLayout.VERTICAL);
-
-        EditText searchBox = new EditText(context);
-        searchBox.setHint("Search items...");
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        searchParams.setMargins(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
-        searchBox.setLayoutParams(searchParams);
-        mainContainer.addView(searchBox);
-
-        ScrollView scrollView = new ScrollView(context);
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-        scrollView.addView(container);
-
-        List<SearchableRow> searchableRows = new ArrayList<>();
-
-        for (int i = 0; i < list.size(); i++) {
-            Object item = list.get(i);
-            TextView textView = new TextView(context);
-            textView.setLayoutParams(new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            ));
-            textView.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
-
-            String itemPath = parentPath + "[" + i + "]";
-
-            if (item == null) {
-                textView.setText("[" + i + "] null");
-                textView.setTextColor(0xFF888888);
-                searchableRows.add(new SearchableRow(textView, "[" + i + "] null"));
-            } else if (isPrimitiveOrWrapper(item.getClass())) {
-                String value = getDisplayValue(item);
-                textView.setText("[" + i + "] " + item.getClass().getSimpleName() + ": " + value);
-                textView.setTextColor(0xFFCCCCCC);
-                textView.setTypeface(Typeface.MONOSPACE);
-                searchableRows.add(new SearchableRow(textView, "[" + i + "] " + String.valueOf(item).toLowerCase()));
-                final String finalValue = String.valueOf(item);
-                textView.setOnClickListener(v -> {
-                    Utils.setClipboard(finalValue);
-                    Utils.showToastShort("Copied: " + finalValue);
-                });
+    private static void invoke(Context context, Method method, Object obj, String resultPath) {
+        String call = method.getName() + "()";
+        Class<?> returnType = method.getReturnType();
+        try {
+            Object result = method.invoke(obj);
+            if (returnType == void.class || returnType == Void.class) {
+                Utils.showToastShort("Executed: " + call);
+            } else if (result == null) {
+                Utils.showToastShort(call + " = null");
+            } else if (isPrimitiveOrWrapper(result.getClass())) {
+                Utils.showToastShort(call + " = " + result);
+                Utils.setClipboard(String.valueOf(result));
             } else {
-                textView.setText("[" + i + "] " + getClassName(item.getClass()) + " ->");
-                textView.setTextColor(0xFFFFB74D);
-                searchableRows.add(new SearchableRow(textView, "[" + i + "] " + getClassName(item.getClass()).toLowerCase()));
-                textView.setOnClickListener(v -> browseObject(context, item, itemPath));
+                browseObject(context, result, resultPath);
             }
-            container.addView(textView);
+        } catch (Exception e) {
+            Utils.showToastShort("Error: " + e.getMessage());
         }
-
-        searchBox.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                String query = s.toString().toLowerCase().trim();
-                for (SearchableRow row : searchableRows) {
-                    boolean visible = query.isEmpty() || row.searchText.contains(query);
-                    row.view.setVisibility(visible ? View.VISIBLE : View.GONE);
-                }
-            }
-        });
-
-        mainContainer.addView(scrollView);
-        builder.setView(mainContainer);
-        builder.setNeutralButton("Close", null);
-        builder.show();
     }
 
     private static void showArrayDialog(Context context, Object array, String parentPath) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(parentPath + " (Array)");
+        List<Object> items = new ArrayList<>();
+        for (int i = 0; i < Array.getLength(array); i++) items.add(Array.get(array, i));
+        showItemsDialog(context, items, parentPath, " (Array)");
+    }
 
-        LinearLayout mainContainer = new LinearLayout(context);
-        mainContainer.setOrientation(LinearLayout.VERTICAL);
-
-        EditText searchBox = new EditText(context);
-        searchBox.setHint("Search items...");
-        LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        searchParams.setMargins(dpToPx(16), dpToPx(8), dpToPx(16), dpToPx(8));
-        searchBox.setLayoutParams(searchParams);
-        mainContainer.addView(searchBox);
-
-        ScrollView scrollView = new ScrollView(context);
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-        scrollView.addView(container);
-
-        int length = Array.getLength(array);
-
-        List<SearchableRow> searchableRows = new ArrayList<>();
-
-        for (int i = 0; i < length; i++) {
-            Object item = Array.get(array, i);
-            TextView textView = new TextView(context);
-            textView.setLayoutParams(new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            ));
-            textView.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
-
-            String itemPath = parentPath + "[" + i + "]";
+    private static void showItemsDialog(Context context, List<?> items, String parentPath, String titleSuffix) {
+        Rows rows = new Rows(context);
+        for (int i = 0; i < items.size(); i++) {
+            Object item = items.get(i);
+            String index = "[" + i + "]";
+            String prefix = index + " ";
 
             if (item == null) {
-                textView.setText("[" + i + "] null");
-                textView.setTextColor(0xFF888888);
-                searchableRows.add(new SearchableRow(textView, "[" + i + "] null"));
+                rows.add(itemRow(context, prefix + "null", GRAY, null), prefix + "null");
             } else if (isPrimitiveOrWrapper(item.getClass())) {
-                String value = getDisplayValue(item);
-                textView.setText("[" + i + "] " + item.getClass().getSimpleName() + ": " + value);
-                textView.setTextColor(0xFFCCCCCC);
-                textView.setTypeface(Typeface.MONOSPACE);
-                searchableRows.add(new SearchableRow(textView, "[" + i + "] " + String.valueOf(item).toLowerCase()));
-                final String finalValue = String.valueOf(item);
-                textView.setOnClickListener(v -> {
-                    Utils.setClipboard(finalValue);
-                    Utils.showToastShort("Copied: " + finalValue);
-                });
+                String text = prefix + item.getClass().getSimpleName() + ": " + getDisplayValue(item);
+                rows.add(valueRow(context, text, item), prefix + String.valueOf(item).toLowerCase());
             } else {
-                textView.setText("[" + i + "] " + getClassName(item.getClass()) + " ->");
-                textView.setTextColor(0xFFFFB74D);
-                searchableRows.add(new SearchableRow(textView, "[" + i + "] " + getClassName(item.getClass()).toLowerCase()));
-                textView.setOnClickListener(v -> browseObject(context, item, itemPath));
+                String className = getClassName(item.getClass());
+                rows.add(itemRow(context, prefix + className + " ->", ORANGE,
+                        v -> browseObject(context, item, parentPath + index)), prefix + className.toLowerCase());
             }
-            container.addView(textView);
         }
-
-        searchBox.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                String query = s.toString().toLowerCase().trim();
-                for (SearchableRow row : searchableRows) {
-                    boolean visible = query.isEmpty() || row.searchText.contains(query);
-                    row.view.setVisibility(visible ? View.VISIBLE : View.GONE);
-                }
-            }
-        });
-
-        mainContainer.addView(scrollView);
-        builder.setView(mainContainer);
-        builder.setNeutralButton("Close", null);
-        builder.show();
+        rows.show(parentPath + titleSuffix, "Search items...");
     }
 
     private static List<Field> sortFieldsByNullLast(Field[] fields, Object obj) {

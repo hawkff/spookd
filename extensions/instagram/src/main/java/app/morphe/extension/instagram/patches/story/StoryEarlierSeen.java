@@ -158,7 +158,7 @@ public final class StoryEarlierSeen {
                     if (StorySeenBridge.state(session, item) != StorySeenBridge.SeenState.UNMARKED) {
                         return Outcome.SKIPPED;
                     }
-                    if (!StorySeenRequestScope.hasCapacity()) return Outcome.FULL;
+                    if (!StorySeenRequestScope.REGISTRY.hasCapacity()) return Outcome.FULL;
                     boolean[] counted = new boolean[1];
                     AtomicBoolean resolved = new AtomicBoolean();
                     // Posted, so the result is read after send returns; a failed schedule also reports a failure.
@@ -182,9 +182,9 @@ public final class StoryEarlierSeen {
                     };
                     boolean marked = StorySeenBridge.markSeen(session, item, reel, source, listener);
                     // Held is read before resolved: a permit leaves the registry before its listener runs.
-                    boolean held = marked && StorySeenRequestScope.holds(listener);
+                    boolean held = marked && StorySeenRequestScope.REGISTRY.holds(listener);
                     Outcome outcome = sendOutcome(
-                            marked, held, resolved.get(), !marked && !StorySeenRequestScope.hasCapacity());
+                            marked, held, resolved.get(), !marked && !StorySeenRequestScope.REGISTRY.hasCapacity());
                     counted[0] = outcome == Outcome.SENT;
                     return outcome;
                 } catch (Throwable throwable) {
@@ -205,7 +205,7 @@ public final class StoryEarlierSeen {
 
             @Override
             public void expireStale() {
-                StorySeenRequestScope.expire();
+                StorySeenRequestScope.REGISTRY.expire();
             }
 
             @Override

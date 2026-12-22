@@ -153,6 +153,23 @@ private fun planTabShortcuts(tabButton: Match, profileHold: MutableMethod): (() 
     }
 }
 
+/** Lets [handler], which returns true when it handled the press, run before this onLongClick. */
+private fun MutableMethod.offerLongClick(handler: String) {
+    val viewRegister = parameterRegisterStart(this) + 1
+    val resultRegister = findFreeRegister(0, viewRegister)
+
+    addInstructions(
+        0,
+        """
+        invoke-static/range {v$viewRegister .. v$viewRegister}, $handler
+        move-result v$resultRegister
+        if-eqz v$resultRegister, :original
+        return v$resultRegister
+        """.trimIndent(),
+        ExternalLabel("original", getInstruction(0)),
+    )
+}
+
 @Suppress("unused")
 val homeLongPressSettingsPatch =
     patch(
@@ -170,36 +187,11 @@ val homeLongPressSettingsPatch =
                 if (returnType != "Z" || parameterTypes.map { it.toString() } != listOf("Landroid/view/View;")) {
                     throw PatchException("Home long-click listener is not onLongClick(View)")
                 }
-                val viewRegister = parameterRegisterStart(this) + 1
-                val resultRegister = findFreeRegister(0, viewRegister)
-
-                addInstructions(
-                    0,
-                    """
-                        invoke-static/range {v$viewRegister .. v$viewRegister}, $PATCHES_DESCRIPTOR/HomeLongPress;->onLongClick(Landroid/view/View;)Z
-                        move-result v$resultRegister
-                        if-eqz v$resultRegister, :original
-                        return v$resultRegister
-                    """.trimIndent(),
-                    ExternalLabel("original", getInstruction(0)),
-                )
+                offerLongClick("$PATCHES_DESCRIPTOR/HomeLongPress;->onLongClick(Landroid/view/View;)Z")
             }
             // Optional: a miss leaves Instagram's Search long-press and the Home gesture untouched.
-            SearchTabLongClickFingerprint.matchOrNull()?.method?.apply {
-                val viewRegister = parameterRegisterStart(this) + 1
-                val resultRegister = findFreeRegister(0, viewRegister)
-
-                addInstructions(
-                    0,
-                    """
-                        invoke-static/range {v$viewRegister .. v$viewRegister}, $PATCHES_DESCRIPTOR/CopiedLink;->onSearchLongClick(Landroid/view/View;)Z
-                        move-result v$resultRegister
-                        if-eqz v$resultRegister, :original
-                        return v$resultRegister
-                    """.trimIndent(),
-                    ExternalLabel("original", getInstruction(0)),
-                )
-            }
+            SearchTabLongClickFingerprint.matchOrNull()?.method
+                ?.offerLongClick("$PATCHES_DESCRIPTOR/CopiedLink;->onSearchLongClick(Landroid/view/View;)Z")
             // Optional, both or neither: a miss leaves the other tabs and Profile's account switcher to Instagram.
             val tabButton = CreateTabButtonFingerprint.matchOrNull()
             val profileHold = ProfileTabLongPressFingerprint.matchOrNull()?.method

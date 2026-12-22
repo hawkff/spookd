@@ -8,21 +8,17 @@ package app.spookd.patches.instagram.misc.distractionFree
 
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val CLIPS_VIEWER_ACTION_BAR = "Linstagram/features/clips/viewer/actionbar/ClipsViewerActionBar;"
 private const val HEADER_MODEL = "LX/0BB5;"
@@ -61,31 +57,19 @@ val hideReelsTabHeaderPatch =
             }
 
             // Instagram shows and hides the header from several places, so the header itself keeps a hidden one hidden.
-            mutableClassDefBy(CLIPS_VIEWER_ACTION_BAR).methods.apply {
-                if (any { it.name == "setVisibility" }) throw PatchException("Reels header already overrides setVisibility")
-                add(
-                    ImmutableMethod(
-                        CLIPS_VIEWER_ACTION_BAR,
-                        "setVisibility",
-                        listOf(ImmutableMethodParameter("I", null, null)),
-                        "V",
-                        AccessFlags.PUBLIC.value,
-                        emptySet(),
-                        emptySet(),
-                        MutableMethodImplementation(2),
-                    ).toMutable().apply {
-                        addInstructions(
-                            0,
-                            """
-                            invoke-static {p0, p1}, $DISTRACTION_FREE_HIDES->reelsHeaderVisibility(Landroid/view/View;I)I
-                            move-result p1
-                            invoke-super {p0, p1}, Landroid/widget/RelativeLayout;->setVisibility(I)V
-                            return-void
-                            """.trimIndent(),
-                        )
-                    },
-                )
+            if (classDefBy(CLIPS_VIEWER_ACTION_BAR).methods.any { it.name == "setVisibility" }) {
+                throw PatchException("Reels header already overrides setVisibility")
             }
+            addMethod(
+                CLIPS_VIEWER_ACTION_BAR, "setVisibility", listOf("I"), "V", registers = 2,
+                flags = AccessFlags.PUBLIC.value,
+                instructions = """
+                    invoke-static {p0, p1}, $DISTRACTION_FREE_HIDES->reelsHeaderVisibility(Landroid/view/View;I)I
+                    move-result p1
+                    invoke-super {p0, p1}, Landroid/widget/RelativeLayout;->setVisibility(I)V
+                    return-void
+                """,
+            )
 
             enableSettings("hideReelsTabHeader")
         }

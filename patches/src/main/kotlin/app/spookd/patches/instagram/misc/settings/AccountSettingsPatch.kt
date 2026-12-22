@@ -23,7 +23,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 private const val ACCOUNT_SETTINGS_CLASS = "$ACTIVITY_SETTINGS_CLASS/AccountSettings;"
 
 // The session manager method that makes an existing or new session the current one.
-internal object SetCurrentUserSessionFingerprint : Fingerprint(
+private object SetCurrentUserSessionFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = USER_SESSION_CLASS,
     parameters = listOf("L", "L", "Ljava/lang/String;"),
@@ -32,6 +32,20 @@ internal object SetCurrentUserSessionFingerprint : Fingerprint(
         fieldAccess(definingClass = USER_SESSION_CLASS, name = "isManaged", opcode = Opcode.IPUT_BOOLEAN),
     ),
 )
+
+/** Passes each session that becomes the current one to onCurrentSession of [extensionClass]. */
+internal fun hookCurrentSession(extensionClass: String) {
+    SetCurrentUserSessionFingerprint.method.apply {
+        val returnIndex = findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT).singleOrNull()
+            ?: throw PatchException("Expected a single return in the current session method")
+        val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
+        addInstruction(
+            returnIndex,
+            "invoke-static/range { v$register .. v$register }, " +
+                "$extensionClass->onCurrentSession($USER_SESSION_CLASS)V",
+        )
+    }
+}
 
 @Suppress("unused")
 val accountSettingsPatch =
@@ -44,16 +58,7 @@ val accountSettingsPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            SetCurrentUserSessionFingerprint.method.apply {
-                val returnIndex = findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT).singleOrNull()
-                    ?: throw PatchException("Expected a single return in the current session method")
-                val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
-                addInstruction(
-                    returnIndex,
-                    "invoke-static/range { v$register .. v$register }, " +
-                        "$ACCOUNT_SETTINGS_CLASS->onCurrentSession($USER_SESSION_CLASS)V",
-                )
-            }
+            hookCurrentSession(ACCOUNT_SETTINGS_CLASS)
 
             SettingsStatusLoadFingerprint.method.addInstruction(
                 0,

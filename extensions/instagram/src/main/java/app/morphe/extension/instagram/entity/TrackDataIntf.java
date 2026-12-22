@@ -37,12 +37,7 @@ public class TrackDataIntf extends Entity implements AudioMediaInterface {
     }
 
     private Object getValue(String key) throws Exception {
-        Map mappings = getMappings();
-        return mappings.getOrDefault(key, null);
-    }
-
-    public String getSongId() throws Exception {
-        return String.valueOf(this.getValue("audio_asset_id"));
+        return getMappings().get(key);
     }
 
     @Override
@@ -57,10 +52,6 @@ public class TrackDataIntf extends Entity implements AudioMediaInterface {
 
     public String getSongArtistName() throws Exception {
         return (String) this.getValue("display_artist");
-    }
-
-    public String getSongArtistUsername() throws Exception {
-        return (String) this.getValue("ig_username");
     }
 
     @Override
@@ -81,10 +72,6 @@ public class TrackDataIntf extends Entity implements AudioMediaInterface {
     @Override
     public String getFastStartUrl() throws Exception {
         return (String) getValue("fast_start_progressive_download_url");
-    }
-
-    public String getSongThumbnailUrl() throws Exception {
-        return (String) this.getValue("cover_artwork_thumbnail_uri");
     }
 
     @Override

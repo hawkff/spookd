@@ -38,6 +38,15 @@ public class FocusLockDialogs {
         button.setSummary(FocusLock.statusSummary());
     }
 
+    private static void confirm(Context context, String titleKey, String message, Runnable onConfirmed) {
+        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(context))
+                .setTitle(str(titleKey))
+                .setMessage(message)
+                .setNegativeButton(str("spookd_cancel"), null)
+                .setPositiveButton(str("spookd_ok"), (d, w) -> onConfirmed.run())
+                .show();
+    }
+
     private static void confirmLock(Context context) {
         if (!FocusLock.hasSelection()) {
             PikoUtils.toast(str("spookd_focus_lock_nothing_selected"));
@@ -48,20 +57,15 @@ public class FocusLockDialogs {
                 FocusLockDuration.summary(),
                 FocusLock.COOLING_OFF_MS / (60 * 60 * 1000)
         );
-        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(context))
-                .setTitle(str("spookd_focus_lock_confirm_lock"))
-                .setMessage(message)
-                .setNegativeButton(str("spookd_cancel"), null)
-                .setPositiveButton(str("spookd_ok"), (d, w) -> {
-                    if (FocusLock.lock()) {
-                        PikoUtils.toast(str("spookd_focus_lock_locked_toast"));
-                        // Some hooks read preferences once at class-load time, so restart.
-                        InstaUtils.restartApp(Utils.getContext());
-                    } else {
-                        PikoUtils.toast(str("spookd_setting_save_failed"));
-                    }
-                })
-                .show();
+        confirm(context, "spookd_focus_lock_confirm_lock", message, () -> {
+            if (FocusLock.lock()) {
+                PikoUtils.toast(str("spookd_focus_lock_locked_toast"));
+                // Some hooks read preferences once at class-load time, so restart.
+                InstaUtils.restartApp(Utils.getContext());
+            } else {
+                PikoUtils.toast(str("spookd_setting_save_failed"));
+            }
+        });
     }
 
     private static void confirmRequestUnlock(Context context, Preference button) {
@@ -69,29 +73,19 @@ public class FocusLockDialogs {
                 str("spookd_focus_lock_confirm_request_unlock_desc"),
                 FocusLock.COOLING_OFF_MS / (60 * 60 * 1000)
         );
-        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(context))
-                .setTitle(str("spookd_focus_lock_confirm_request_unlock"))
-                .setMessage(message)
-                .setNegativeButton(str("spookd_cancel"), null)
-                .setPositiveButton(str("spookd_ok"), (d, w) -> {
-                    if (!FocusLock.requestUnlock()) PikoUtils.toast(str("spookd_setting_save_failed"));
-                    refresh(button);
-                })
-                .show();
+        confirm(context, "spookd_focus_lock_confirm_request_unlock", message, () -> {
+            if (!FocusLock.requestUnlock()) PikoUtils.toast(str("spookd_setting_save_failed"));
+            refresh(button);
+        });
     }
 
     private static void confirmUnlock(Context context) {
-        new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(context))
-                .setTitle(str("spookd_focus_lock_confirm_unlock"))
-                .setMessage(str("spookd_focus_lock_confirm_unlock_desc"))
-                .setNegativeButton(str("spookd_cancel"), null)
-                .setPositiveButton(str("spookd_ok"), (d, w) -> {
-                    if (FocusLock.unlock()) {
-                        InstaUtils.restartApp(Utils.getContext());
-                    } else if (FocusLock.canUnlockNow()) {
-                        PikoUtils.toast(str("spookd_setting_save_failed"));
-                    }
-                })
-                .show();
+        confirm(context, "spookd_focus_lock_confirm_unlock", str("spookd_focus_lock_confirm_unlock_desc"), () -> {
+            if (FocusLock.unlock()) {
+                InstaUtils.restartApp(Utils.getContext());
+            } else if (FocusLock.canUnlockNow()) {
+                PikoUtils.toast(str("spookd_setting_save_failed"));
+            }
+        });
     }
 }

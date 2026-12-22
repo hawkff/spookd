@@ -30,7 +30,7 @@ import app.morphe.extension.instagram.settings.StringSetting;
 import app.morphe.extension.instagram.settings.preference.fragments.FragmentHook;
 import app.morphe.extension.instagram.settings.preference.widgets.NavigationSettingsAccessPolicy;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Utils;
 
 /** What holding a bottom tab opens, chosen per tab in the Navigation bar screen. */
@@ -179,7 +179,7 @@ public final class TabShortcuts {
             if (setting == null) return original;
             return held -> onHold(held, original, () -> choice(setting));
         } catch (Throwable t) {
-            logFailure("Tab shortcut setup failed", t);
+            SafeHook.logFailure("Tab shortcut setup failed", t);
             return original;
         }
     }
@@ -192,7 +192,7 @@ public final class TabShortcuts {
                 view.setOnLongClickListener(held -> onHold(held, null, () -> choice(setting)));
             }
         } catch (Throwable t) {
-            logFailure("Tab shortcut setup failed", t);
+            SafeHook.logFailure("Tab shortcut setup failed", t);
         }
     }
 
@@ -201,7 +201,7 @@ public final class TabShortcuts {
         try {
             if (open(view, choice.get(), false)) return true;
         } catch (Throwable t) {
-            logFailure("Tab shortcut failed", t);
+            SafeHook.logFailure("Tab shortcut failed", t);
         }
         return original != null && original.onLongClick(view);
     }
@@ -218,7 +218,7 @@ public final class TabShortcuts {
             view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             return true;
         } catch (Throwable t) {
-            logFailure("Profile tab shortcut failed", t);
+            SafeHook.logFailure("Profile tab shortcut failed", t);
             return false;
         }
     }
@@ -264,14 +264,6 @@ public final class TabShortcuts {
                 return true;
             default:
                 return false;
-        }
-    }
-
-    private static void logFailure(String message, Throwable t) {
-        try {
-            Logger.printException(() -> message, t);
-        } catch (Throwable ignored) {
-            // Logging must never throw into Instagram's tab handling.
         }
     }
 }

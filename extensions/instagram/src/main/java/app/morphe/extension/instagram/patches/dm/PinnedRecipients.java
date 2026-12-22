@@ -14,7 +14,6 @@ import android.os.SystemClock;
 import org.json.JSONObject;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -26,7 +25,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
@@ -50,13 +48,11 @@ import com.instagram.model.direct.DirectThreadKey;
  */
 @SuppressWarnings("unused")
 public final class PinnedRecipients {
-    // The chat menu can only list buttons Instagram already has; if a press were not caught, these only open details or a replay.
+    // The buttons Pin and Unpin borrow in the chat menu; an uncaught press would only open details or a replay.
     private static final String[] PIN_BUTTONS = {"DETAILS", "REPLAY_VISUAL_MESSAGE"};
     private static final String KEY_PREFIX = "pins_";
-    private static final Field[] NO_FIELDS = new Field[0];
     private static final Store STORE = new Store();
     static final Map<String, Pins> pinsByAccount = new HashMap<>();
-    private static final Map<Class<?>, Field[]> objectFields = new ConcurrentHashMap<>();
     // What Instagram listed for each pin of the current account, by pin, held under CACHE_LOCK for this process only.
     static final long KEEP_MS = 30 * 60 * 1000L;
     private static final Object CACHE_LOCK = new Object();
@@ -73,10 +69,7 @@ public final class PinnedRecipients {
     static BooleanSupplier enabled = () -> Pref.pinRecipients();
     static BooleanSupplier hiddenChatsOn = () -> Pref.hiddenChats();
     private static final ThreadLocal<RecentSearch> recentSearch = new ThreadLocal<>();
-    // The button added to the menu opened last; menus open and are pressed on the main thread.
-    private static String menuButton;
-    private static boolean menuButtonPins;
-    private static boolean labelPending;
+    private static final ChatMenuEntry menuEntry = new ChatMenuEntry();
 
     private PinnedRecipients() { }
 
@@ -87,30 +80,18 @@ public final class PinnedRecipients {
     }
 
     /** Called on the main thread when a chat's menu opens; returns its buttons with Pin or Unpin added. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings("rawtypes")
     public static List menuOpening(List buttons, Object menu, Object threadKey) {
-        menuButton = null;
-        labelPending = false;
+        menuEntry.reset();
         try {
             if (!Pref.pinRecipients() || buttons == null || buttons.isEmpty() || !(threadKey instanceof DirectThreadKey)) {
                 return buttons;
             }
             String chat = ((DirectThreadKey) threadKey).A00;
-            String account = accountOf(HiddenChats.sessionOf(menu));
+            String account = HiddenChats.accountId(HiddenChats.sessionOf(menu));
             if (chat == null || account == null) return buttons;
 
-            Set<String> present = new HashSet<>();
-            for (Object button : buttons) present.add(String.valueOf(button));
-            Class<? extends Enum> type = ((Enum) buttons.get(0)).getDeclaringClass();
-            for (String candidate : PIN_BUTTONS) {
-                if (present.contains(candidate)) continue;
-                List extended = new ArrayList(buttons);
-                extended.add(Enum.valueOf(type, candidate));
-                menuButton = candidate;
-                menuButtonPins = !pins(account).chats.containsKey(chat);
-                labelPending = true;
-                return extended;
-            }
+            return menuEntry.addTo(buttons, !pins(account).chats.containsKey(chat), PIN_BUTTONS);
         } catch (Throwable t) {
             Logger.printException(() -> "PinnedRecipients.menuOpening failed", t);
         }
@@ -120,31 +101,20 @@ public final class PinnedRecipients {
     /** Called on the main thread with the labels Instagram made for the menu's buttons; names the added one. */
     @SuppressWarnings("rawtypes")
     public static String[] menuLabels(List buttons, String[] labels) {
-        try {
-            if (!labelPending || menuButton == null || buttons == null || labels == null) return labels;
-            labelPending = false;
-            for (int i = 0; i < buttons.size() && i < labels.length; i++) {
-                if (menuButton.equals(String.valueOf(buttons.get(i)))) {
-                    labels[i] = str(menuButtonPins ? "spookd_pin_recipients_pin" : "spookd_pin_recipients_unpin");
-                }
-            }
-        } catch (Throwable t) {
-            Logger.printException(() -> "PinnedRecipients.menuLabels failed", t);
-        }
-        return labels;
+        return menuEntry.label(buttons, labels, "spookd_pin_recipients_pin", "spookd_pin_recipients_unpin");
     }
 
     /** Called on the main thread when a chat menu button is pressed; true when it was the added one, so nothing else handles it. */
     public static boolean onMenuButton(Object session, Object button, Object threadKey) {
         try {
-            if (menuButton == null || !menuButton.equals(String.valueOf(button))) return false;
-            String account = accountOf(session);
+            if (!menuEntry.owns(button)) return false;
+            String account = HiddenChats.accountId(session);
             if (account == null || !(threadKey instanceof DirectThreadKey)) return false;
             DirectThreadKey key = (DirectThreadKey) threadKey;
             if (key.A00 == null) return false;
-            menuButton = null;
-            setPinned(account, key.A00, HiddenChatsShare.otherUser(key.A02, account), menuButtonPins);
-            PikoUtils.toast(str(menuButtonPins ? "spookd_pin_recipients_pinned" : "spookd_pin_recipients_unpinned"));
+            menuEntry.reset();
+            setPinned(account, key.A00, HiddenChatsShare.otherUser(key.A02, account), menuEntry.adds());
+            PikoUtils.toast(str(menuEntry.adds() ? "spookd_pin_recipients_pinned" : "spookd_pin_recipients_unpinned"));
             return true;
         } catch (Throwable t) {
             Logger.printException(() -> "PinnedRecipients.onMenuButton failed", t);
@@ -165,7 +135,7 @@ public final class PinnedRecipients {
                 clearCaches();
                 return targets;
             }
-            String account = accountOf(HiddenChats.sessionOf(adapter));
+            String account = HiddenChats.accountId(HiddenChats.sessionOf(adapter));
             if (account == null) return targets;
             Pins pins = pins(account);
             if (pins.chats.isEmpty()) return targets;
@@ -193,7 +163,7 @@ public final class PinnedRecipients {
                 return;
             }
             // With recents hidden, nothing is added back to the empty list.
-            RecentSearch search = beginRecentSearch(accountOf(HiddenChats.sessionOf(dataSource)),
+            RecentSearch search = beginRecentSearch(HiddenChats.accountId(HiddenChats.sessionOf(dataSource)),
                     emptyQuery && !Pref.hideRecentSearches());
             if (search != null) recentSearch.set(search);
         } catch (Throwable t) {
@@ -359,7 +329,7 @@ public final class PinnedRecipients {
     /** Called when Instagram makes a session current; another account or a logout drops what was kept. */
     public static void onCurrentSession(UserSession session) {
         try {
-            sessionChanged(accountOf(session));
+            sessionChanged(HiddenChats.accountId(session));
         } catch (Throwable t) {
             Logger.printException(() -> "PinnedRecipients.onCurrentSession failed", t);
         }
@@ -451,12 +421,6 @@ public final class PinnedRecipients {
         }
     }
 
-    private static String accountOf(Object session) {
-        if (!(session instanceof UserSession)) return null;
-        String account = ((UserSession) session).getUserId();
-        return account == null || account.isEmpty() ? null : account;
-    }
-
     private static String userIdOf(Object result) {
         try {
             // The patch replaces this with the binary name of Instagram's user model.
@@ -476,8 +440,8 @@ public final class PinnedRecipients {
     }
 
     private static Object userIn(Object value, String userClass, int depth) throws IllegalAccessException {
-        if (value == null || depth == 0 || isFramework(value.getClass())) return null;
-        Field[] fields = objectFields(value.getClass());
+        if (value == null || depth == 0 || ObjectFields.isFramework(value.getClass())) return null;
+        List<Field> fields = ObjectFields.of(value.getClass());
         for (Field field : fields) {
             Object inner = field.get(value);
             if (inner != null && userClass.equals(inner.getClass().getName())) return inner;
@@ -487,26 +451,5 @@ public final class PinnedRecipients {
             if (user != null) return user;
         }
         return null;
-    }
-
-    private static Field[] objectFields(Class<?> type) {
-        Field[] fields = objectFields.get(type);
-        if (fields != null) return fields;
-        List<Field> found = new ArrayList<>();
-        for (Class<?> c = type; c != null && !isFramework(c); c = c.getSuperclass()) {
-            for (Field field : c.getDeclaredFields()) {
-                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
-                field.setAccessible(true);
-                found.add(field);
-            }
-        }
-        fields = found.isEmpty() ? NO_FIELDS : found.toArray(new Field[0]);
-        objectFields.put(type, fields);
-        return fields;
-    }
-
-    private static boolean isFramework(Class<?> type) {
-        String name = type.getName();
-        return name.startsWith("java.") || name.startsWith("android.") || name.startsWith("kotlin.") || name.startsWith("androidx.");
     }
 }

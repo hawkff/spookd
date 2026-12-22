@@ -32,8 +32,6 @@
     <string name="spookd_disable_typing_status">入力状態を非表示</string>
     <string name="spookd_disable_screenshot_detection">スクリーンショットの検出を無効化</string>
     <string name="spookd_view_dm_anonymously">DMを匿名で閲覧</string>
-    <string name="spookd_mark_as_read_after_reply">返信後に既読</string>
-    <string name="spookd_mark_as_read_after_reply_desc">匿名でDMを閲覧している場合でも、返信を送信した後にチャットを既読にします</string>
     <string name="spookd_view_dm_anonymously_desc">有効にすると、メッセージを読んだことが相手に表示されません。この設定と「すべての匿名モードを有効化」の両方が無効の場合は、Instagramの「開封証明を表示」設定に従います</string>
     <string name="spookd_turn_on_all_ghost_modes">すべての匿名モードを有効化</string>
     <string name="spookd_ghost_modes_on">匿名モード：有効</string>
@@ -110,7 +108,6 @@
     <string name="spookd_disable_double_tap_like_message">メッセージをダブルタップして「いいね！」を無効化</string>
     <string name="spookd_disable_double_tap_to_like">ダブルタップでの「いいね！」を無効化</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">その他</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">AMOLED</string>
     <string name="spookd_follow_back_indicator">フレンド状態の表示を有効化</string>
@@ -191,8 +188,6 @@
     <string name="spookd_disable_story_flipping_desc">次のストーリーに自動で移動しないようにします</string>
     <string name="spookd_loop_story">ストーリーをループ再生</string>
     <string name="spookd_loop_story_desc">終了時に現在のストーリーを再生します</string>
-    <string name="spookd_hide_story_follow_button">ストーリーのフォローボタンを非表示</string>
-    <string name="spookd_hide_story_follow_button_desc">フォローしていないアカウントのストーリーの上部にある「フォロー」ボタンを非表示にします</string>
     <!-- Download Media Section -->
     <string name="spookd_category_download_media">メディアのダウンロード</string>
     <string name="spookd_category_downloads">ダウンロード</string>
@@ -287,11 +282,6 @@
     <string name="spookd_reset_pref_confirm">spookd設定をリセットしますか？</string>
     <string name="spookd_reset_pref_success">spookd設定をリセットしました</string>
     <string name="spookd_reset_pref_failed">spookd設定のリセットに失敗しました</string>
-    <string name="spookd_app_version">アプリバージョン：v%s</string>
-    <string name="spookd_patch_version">パッチバージョン：v%s</string>
-    <string name="spookd_patch_info_title">パッチ情報</string>
-    <string name="spookd_patch_enabled">有効</string>
-    <string name="spookd_patch_disabled">無効</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">エクスポートしました</string>
     <string name="spookd_export_fail">エクスポートに失敗しました</string>
@@ -345,9 +335,6 @@
     <string name="spookd_action_bar_button_settings_icon">設定</string>
     <string name="spookd_action_bar_button_ghost_mode_icon">匿名モード</string>
     <string name="spookd_action_bar_button_jump_oldest_icon">最も古いメッセージに移動</string>
-    <string name="spookd_jump_oldest_started">最も古いメッセージに移動して、もう一度タップするとキャンセルします</string>
-    <string name="spookd_jump_oldest_cancelled">キャンセルされました</string>
-    <string name="spookd_jump_oldest_stopped">古いメッセージの待機を停止しました。もう一度タップして再試行してください。</string>
     <string name="spookd_action_bar_button_profile_info_icon">プロフィール情報</string>
     <string name="spookd_action_bar_button_create_icon">作成</string>
     <string name="spookd_action_bar_button_notifications_icon">通知</string>

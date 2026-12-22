@@ -16,6 +16,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.LINKS_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -23,7 +24,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -224,15 +224,9 @@ val viewStoriesAnonymouslyPatch =
             storySeenScheduleFingerprint(pendingSeenClass, requestBuilder).match().let {
                 val managerGetter = it.instructionMatches[2].methodReference
                 val scheduleRequest = it.instructionMatches.last().methodReference
-                it.method.addInstructions(
-                    0,
-                    """
-                    invoke-static {}, $LINKS_DESCRIPTOR->shouldSkipStorySeenRequest()Z
-                    move-result t0
-                    if-eqz t0, :original
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("original", it.method.getInstruction(0)),
+                it.method.returnVoidIf(
+                    "invoke-static {}, $LINKS_DESCRIPTOR->shouldSkipStorySeenRequest()Z",
+                    "t0", "original",
                 )
                 ScheduleRequestExtensionFingerprint.method.addInstructions(
                     0,

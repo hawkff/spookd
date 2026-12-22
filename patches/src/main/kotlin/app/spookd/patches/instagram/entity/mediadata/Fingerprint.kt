@@ -23,50 +23,6 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val AUDIO_SRC_KEY = "audio_src"
 internal const val EXTENSION_CLASS_DESCRIPTOR = "${Constants.ENTITY_CLASS}/MediaData;"
-internal object GetHelperClassExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getHelperClass",
-)
-
-internal object GetImageVariantsExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getImageVariants",
-)
-
-internal object GetAdditionalImageCandidatesExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getAdditionalImageCandidates",
-)
-
-internal object GetUserDataWithUserSessionExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getUserDataWithUserSession",
-)
-
-internal object GetMediaPkIdExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getMediaPkId",
-)
-
-internal object GetOriginalSoundDataIntfExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getOriginalSoundDataIntf",
-)
-
-internal object GetTrackDataIntfExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getTrackDataIntf",
-)
-
-internal object GetMessageAudioUrlExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getMessageAudioUrl",
-)
-
-internal object IsVideoExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "isVideo",
-)
 
 // The carousel size calculation accepts a photo first, then tests the same item for video.
 internal object MediaIsVideoFingerprint : Fingerprint(

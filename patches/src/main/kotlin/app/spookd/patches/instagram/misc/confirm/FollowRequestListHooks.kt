@@ -8,53 +8,47 @@ package app.spookd.patches.instagram.misc.confirm
 
 import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME as REQUEST_USER
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
-private const val STRING = "Ljava/lang/String;"
 private const val REQUEST_ROW_BINDER = "LX/0BUI;"
 private const val REQUEST_ROW_MODEL = "LX/0aPd;"
 private const val REQUEST_ROW_ACCEPT = "LX/0Slb;"
 private const val REQUEST_ROW_DELETE = "LX/0SlR;"
 private const val LEGACY_REQUEST_LIST = "LX/0SIq;"
 private const val LEGACY_REQUEST_ACTIONS = "LX/0IrV;"
-private const val REQUEST_VIEW = "Landroid/view/View;"
-private const val REQUEST_CLICK = "Landroid/view/View\$OnClickListener;"
-private const val SET_REQUEST_CLICK = "LX/01vR;->A00($REQUEST_CLICK$REQUEST_VIEW)V"
-private const val WRAP_REQUEST_CLICK = "$FOLLOW_REQUEST_CONFIRM->bindClick($REQUEST_VIEW${REQUEST_CLICK}Ljava/lang/Object;${STRING}Ljava/lang/Object;Z)$REQUEST_CLICK"
+private const val SET_REQUEST_CLICK = "LX/01vR;->A00($CLICK_LISTENER$VIEW)V"
+private const val WRAP_REQUEST_CLICK = "$FOLLOW_REQUEST_CONFIRM->bindClick($VIEW${CLICK_LISTENER}Ljava/lang/Object;${STRING}Ljava/lang/Object;Z)$CLICK_LISTENER"
 
 private fun MutableClass.addRequestBindBridge(name: String, parameters: List<String>, locals: Int, code: String) {
     if (methods.any { it.name == name }) throw PatchException("Follow request binder already has $name")
-    methods.add(ImmutableMethod(
-        type, name, parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, "V",
-        AccessFlags.PRIVATE.value or AccessFlags.STATIC.value, null, null,
-        MutableMethodImplementation(locals + parameters.size),
-    ).toMutable().apply { addInstructions(0, code.trimIndent()) })
+    addMethod(
+        type, name, parameters, "V", registers = locals + parameters.size,
+        flags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+        instructions = code,
+    )
 }
 
 internal fun installFollowRequestListGates() {
     val binder = mutableClassDefBy(REQUEST_ROW_BINDER)
-    val bind = binder.requestBindMethod("bindView", listOf("I", REQUEST_VIEW, "Ljava/lang/Object;", "Ljava/lang/Object;"), 33)
+    val bind = binder.requestBindMethod("bindView", listOf("I", VIEW, "Ljava/lang/Object;", "Ljava/lang/Object;"), 33)
     val listAccept = listOf(0x1b, 0x1d, 0x1e).map { mode ->
-        bind.requestBindSite(mode, "$REQUEST_ROW_ACCEPT->A01(${REQUEST_VIEW}ILjava/lang/Object;Ljava/lang/Object;)V")
+        bind.requestBindSite(mode, "$REQUEST_ROW_ACCEPT->A01(${VIEW}ILjava/lang/Object;Ljava/lang/Object;)V")
     }
-    val deleteBind = "$REQUEST_ROW_DELETE->A01(${REQUEST_VIEW}Ljava/lang/Object;Ljava/lang/Object;II)V"
+    val deleteBind = "$REQUEST_ROW_DELETE->A01(${VIEW}Ljava/lang/Object;Ljava/lang/Object;II)V"
     // Modes 2 and 3 share the delete delegate with mode 5; mode 4 is a different action.
     val listDelete = listOf(bind.requestBindSite(deleteBind, listOf(12, 7, 9, 4, 10))) + listOf(2, 3).map { mode ->
         bind.requestBindSite(mode, deleteBind).also { (_, registers) ->
@@ -68,9 +62,9 @@ internal fun installFollowRequestListGates() {
         legacyBind.requestBindSite(0xe, "LX/0byx;-><init>(${REQUEST_USER}LX/0SO2;${LEGACY_REQUEST_LIST}I)V"),
     ).map { (index, _) -> legacyBind.requestBindSite(index + 1, SET_REQUEST_CLICK, listOf(1, 4)) }
 
-    val acceptParameters = listOf(REQUEST_VIEW, "I", "Ljava/lang/Object;", REQUEST_ROW_MODEL, REQUEST_ROW_BINDER)
-    val deleteParameters = listOf(REQUEST_CLICK, REQUEST_VIEW, REQUEST_ROW_MODEL, REQUEST_ROW_BINDER)
-    val legacyParameters = listOf(REQUEST_CLICK, REQUEST_VIEW, REQUEST_USER, LEGACY_REQUEST_ACTIONS, "Z")
+    val acceptParameters = listOf(VIEW, "I", "Ljava/lang/Object;", REQUEST_ROW_MODEL, REQUEST_ROW_BINDER)
+    val deleteParameters = listOf(CLICK_LISTENER, VIEW, REQUEST_ROW_MODEL, REQUEST_ROW_BINDER)
+    val legacyParameters = listOf(CLICK_LISTENER, VIEW, REQUEST_USER, LEGACY_REQUEST_ACTIONS, "Z")
     val bindAccept = "spookdBindFollowRequestAccept"
     val bindDelete = "spookdBindFollowRequestDelete"
     val bindLegacy = "spookdBindLegacyFollowRequest"

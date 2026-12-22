@@ -63,7 +63,19 @@ public class Flag {
         return entry.optString("key", entry.optString("code"));
     }
 
-    public Flag(JSONObject jsonObject) {
+    /** The app's resources in English, or null. Slow to create, so a catalog shares them between its flags. */
+    static Resources englishResources() {
+        try {
+            Context context = IgStr.baseContext();
+            Configuration configuration = new Configuration(context.getResources().getConfiguration());
+            configuration.setLocale(Locale.ENGLISH);
+            return context.createConfigurationContext(configuration).getResources();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    Flag(JSONObject jsonObject, Resources english) {
         try {
             this.name = jsonObject.optString("name");
             this.desc = jsonObject.optString("desc");
@@ -79,12 +91,12 @@ public class Flag {
             String codeKey = preferenceKey(jsonObject);
             // Default leaves Instagram's value in effect, including overrides set through developer options.
             this.code = new StringSetting(codeKey, FlagState.DEFAULT.toString(), REQUIRED);
-            localize(codeKey);
+            localize(codeKey, english);
         } catch (Exception e) {
         }
     }
 
-    private void localize(String codeKey) {
+    private void localize(String codeKey, Resources english) {
         try {
             String prefix;
             if (codeKey.contains(",")) {
@@ -103,11 +115,7 @@ public class Flag {
             Resources resources = context.getResources();
             int nameId = resources.getIdentifier(prefix + "_name", "string", context.getPackageName());
             int descId = resources.getIdentifier(prefix + "_desc", "string", context.getPackageName());
-            if (nameId == 0 && descId == 0) return;
-
-            Configuration configuration = new Configuration(resources.getConfiguration());
-            configuration.setLocale(Locale.ENGLISH);
-            Resources english = context.createConfigurationContext(configuration).getResources();
+            if (english == null || (nameId == 0 && descId == 0)) return;
             name = localizedText(resources, english, nameId, name);
             desc = localizedText(resources, english, descId, desc);
         } catch (Exception ignored) {

@@ -9,7 +9,7 @@ package app.morphe.extension.instagram.patches.distractionFree;
 import android.view.View;
 
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 
 /** Stands in for every View.performHapticFeedback call Instagram makes. */
 @SuppressWarnings("unused")
@@ -26,11 +26,6 @@ public final class AppHaptics {
     }
 
     private static boolean disabled() {
-        try {
-            return Pref.disableAppHaptics();
-        } catch (Throwable t) {
-            Logger.printException(() -> "disableAppHaptics failure", t);
-            return false;
-        }
+        return SafeHook.decide("disableAppHaptics failure", false, () -> Pref.disableAppHaptics());
     }
 }

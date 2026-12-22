@@ -1,10 +1,8 @@
 package app.morphe.extension.instagram.patches.analyzer;
 
 import android.app.Activity;
-import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -12,6 +10,8 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 
 /**
@@ -31,15 +31,14 @@ public final class FollowScan {
 
     public enum Refusal { TOO_MANY_ACCOUNTS, ALREADY_RUNNING, TOO_SOON }
 
-    public enum State { RUNNING, PAUSED, BACKING_OFF, FINISHED, FAILED, STOPPED }
+    public enum State { RUNNING, PAUSED, BACKING_OFF, FINISHED, FAILED }
 
     public interface Sleeper {
-        /** Must throw when the calling thread is interrupted. */
         void sleep(long millis) throws InterruptedException;
     }
 
     public interface Listener {
-        /** Called on the scan worker thread; FINISHED, FAILED and STOPPED come last, once. */
+        /** Called on the scan worker thread; FINISHED or FAILED comes last, once. */
         void onProgress(int list, int received, int expected, State state);
     }
 
@@ -53,9 +52,6 @@ public final class FollowScan {
 
     // Guarded by this.
     private Thread worker;
-    private boolean fetching;
-    private boolean committed;
-    private volatile boolean stopped;
 
     public FollowScan(Context context, SpookdFollowDb db, PageSource source, Foreground foreground,
                       LongSupplier clock, Sleeper sleeper, Random random) {
@@ -88,8 +84,6 @@ public final class FollowScan {
         if (worker != null) return Refusal.ALREADY_RUNNING;
         if (nextAllowedStart(accountId) != 0) return Refusal.TOO_SOON;
         prefs.edit().putLong(lastStartKey(accountId), clock.getAsLong()).apply();
-        stopped = false;
-        committed = false;
         worker = new Thread(() -> run(accountId, followerCount, followingCount, listener),
                 "spookd-follow-scan");
         worker.start();
@@ -98,14 +92,6 @@ public final class FollowScan {
 
     public synchronized boolean isRunning() {
         return worker != null;
-    }
-
-    /** Any thread. The scan ends after the page in flight and stores nothing. */
-    public synchronized void stop() {
-        if (worker == null || committed) return;
-        stopped = true;
-        // Never interrupt the app's own request code; the worker checks the flag after it.
-        if (!fetching) worker.interrupt();
     }
 
     private void run(String accountId, int followerCount, int followingCount, Listener listener) {
@@ -118,17 +104,12 @@ public final class FollowScan {
             if (scanList(accountId, list, followerCount, rankToken, followers, listener)) {
                 list = SpookdFollowDb.LIST_FOLLOWING;
                 if (scanList(accountId, list, followingCount, rankToken, following, listener)) {
-                    checkStopped();
-                    long scanId = db.commitScan(accountId, clock.getAsLong(), followers.values(),
-                            following.values(), this::mayCommit);
-                    outcome = scanId == -1 ? State.STOPPED : State.FINISHED;
+                    db.commitScan(accountId, clock.getAsLong(), followers.values(), following.values());
+                    outcome = State.FINISHED;
                 }
             }
-        } catch (InterruptedException e) {
-            outcome = State.STOPPED;
         } catch (Throwable t) {
-            String error = t.getClass().getSimpleName();
-            Logger.printException(() -> "FollowScan failed: " + error);
+            SafeHook.logFailureType("FollowScan failed", t);
         }
         // Still running until the last report returned, so no other scan's reports come in between.
         try {
@@ -191,13 +172,6 @@ public final class FollowScan {
         report(listener, list, received, expected, State.RUNNING);
     }
 
-    /** Inside the commit transaction: a stop that came first rolls it back, a later one does nothing. */
-    private synchronized boolean mayCommit() {
-        if (stopped) return false;
-        committed = true;
-        return true;
-    }
-
     private static boolean isThrottle(PageSource.Page page, String cursor, int received, int expected) {
         if (page == null || page.users == null) return true;
         // An empty page only ends a list, with no cursor, once nearly everything expected has arrived.
@@ -207,30 +181,14 @@ public final class FollowScan {
         return page.nextMaxId != null && page.nextMaxId.equals(cursor);
     }
 
-    private PageSource.Page fetch(String accountId, int list, String cursor, String rankToken)
-            throws InterruptedException {
-        synchronized (this) {
-            checkStopped();
-            fetching = true;
-        }
-        PageSource.Page page;
+    private PageSource.Page fetch(String accountId, int list, String cursor, String rankToken) {
         try {
-            page = source.fetchPage(accountId, list, cursor, rankToken);
+            return source.fetchPage(accountId, list, cursor, rankToken);
         } catch (RuntimeException e) {
             String error = e.getClass().getSimpleName();
             Logger.printInfo(() -> "FollowScan page failed: " + error);
-            page = null;
-        } finally {
-            synchronized (this) {
-                fetching = false;
-            }
+            return null;
         }
-        checkStopped();
-        return page;
-    }
-
-    private void checkStopped() throws InterruptedException {
-        if (stopped) throw new InterruptedException();
     }
 
     private static void report(Listener listener, int list, int received, int expected, State state) {
@@ -238,8 +196,7 @@ public final class FollowScan {
         try {
             listener.onProgress(list, received, expected, state);
         } catch (RuntimeException e) {
-            String error = e.getClass().getSimpleName();
-            Logger.printException(() -> "FollowScan listener failed: " + error);
+            SafeHook.logFailureType("FollowScan listener failed", e);
         }
     }
 
@@ -254,14 +211,9 @@ public final class FollowScan {
                 Foreground tracker = new Foreground();
                 tracker.resumed = 1;
                 current.getApplication().registerActivityLifecycleCallbacks(
-                        new Application.ActivityLifecycleCallbacks() {
+                        new ActivityCallbacks() {
                             @Override public void onActivityResumed(Activity activity) { tracker.onResumed(); }
                             @Override public void onActivityPaused(Activity activity) { tracker.onPaused(); }
-                            @Override public void onActivityCreated(Activity a, Bundle b) { }
-                            @Override public void onActivityStarted(Activity a) { }
-                            @Override public void onActivityStopped(Activity a) { }
-                            @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
-                            @Override public void onActivityDestroyed(Activity a) { }
                         });
                 instance = tracker;
             }
@@ -281,7 +233,7 @@ public final class FollowScan {
             return resumed > 0;
         }
 
-        /** Blocks until an activity resumes; stopping the scan interrupts the wait. */
+        /** Blocks until an activity resumes. */
         synchronized void awaitResumed() throws InterruptedException {
             while (resumed == 0) wait();
         }

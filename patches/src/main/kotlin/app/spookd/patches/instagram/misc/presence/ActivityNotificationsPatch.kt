@@ -8,25 +8,24 @@ package app.spookd.patches.instagram.misc.presence
 
 import app.spookd.patches.instagram.misc.dm.MenuButtonActionFingerprint
 import app.spookd.patches.instagram.misc.dm.MenuButtonsEnumFingerprint
-import app.spookd.patches.instagram.misc.dm.MenuButtonsLabelsFingerprint
 import app.spookd.patches.instagram.misc.dm.MenuOpenFingerprint
-import app.spookd.patches.instagram.misc.dm.passReturnedValues
-import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
+import app.spookd.patches.instagram.misc.dm.hookChatMenuLabels
 import app.spookd.patches.instagram.misc.settings.accountSettingsPatch
+import app.spookd.patches.instagram.misc.settings.hookCurrentSession
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionFilter
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
@@ -38,9 +37,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.p0Register
-import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.util.findInstructionIndicesReversedOrThrow
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -143,12 +139,9 @@ private fun Fingerprint.hookRefreshDelay() {
 }
 
 /** Rewrites an extension stub to cast its only argument to [type] and return what [read] puts in v0. */
-private fun replaceStub(name: String, type: String, read: String, returnOpcode: String) {
-    Fingerprint(definingClass = EXTENSION_CLASS, name = name).method.apply {
-        removeInstructions(0, instructions.size)
-        addInstructions(0, "check-cast p0, $type\n$read\n$returnOpcode v0")
-    }
-}
+private fun replaceStub(name: String, type: String, read: String, returnOpcode: String) =
+    Fingerprint(definingClass = EXTENSION_CLASS, name = name).method
+        .replaceBody("check-cast p0, $type\n$read\n$returnOpcode v0")
 
 @Suppress("unused")
 val activityNotificationsPatch =
@@ -232,16 +225,7 @@ val activityNotificationsPatch =
             } ?: throw PatchException("Unexpected read receipt constructor")
 
             // A chat link opens with the current account, so another account's notifications go when it changes.
-            SetCurrentUserSessionFingerprint.method.apply {
-                val returnIndex = findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT).singleOrNull()
-                    ?: throw PatchException("Expected a single return in the current session method")
-                val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
-                addInstruction(
-                    returnIndex,
-                    "invoke-static/range { v$register .. v$register }, " +
-                        "$EXTENSION_CLASS->onCurrentSession($USER_SESSION_CLASS)V",
-                )
-            }
+            hookCurrentSession(EXTENSION_CLASS)
 
             // Refresh interval: the wait before the first refresh and before each next one.
             PresenceRefreshStartFingerprint.hookRefreshDelay()
@@ -267,12 +251,7 @@ val activityNotificationsPatch =
                 )
             }
 
-            MenuButtonsLabelsFingerprint.method.apply {
-                val list = p0Register + parameters.indexOfFirst { it.type == "Ljava/util/List;" }
-                if (passReturnedValues(list, "$EXTENSION_CLASS->menuLabels(Ljava/util/List;[Ljava/lang/String;)[Ljava/lang/String;") == 0) {
-                    throw PatchException("Chat menu labels have no return to hook")
-                }
-            }
+            hookChatMenuLabels(EXTENSION_CLASS)
 
             val buttonEnum = MenuButtonsEnumFingerprint.classDef.type
             MenuButtonActionFingerprint.apply {
@@ -281,19 +260,12 @@ val activityNotificationsPatch =
                     val button = parameters.indexOfFirst { it.type == buttonEnum } + 1
                     if (button < 1) throw PatchException("Chat menu press has no button")
                     // Registers are fixed because the code goes first and nothing is live yet.
-                    addInstructions(
-                        0,
-                        """
+                    returnVoidIf("""
                         move-object/from16 v0, p0
                         iget-object v1, v0, $session
                         move-object/from16 v2, p$button
                         invoke-static {v1, v2}, $EXTENSION_CLASS->onMenuButton(Ljava/lang/Object;Ljava/lang/Object;)Z
-                        move-result v0
-                        if-eqz v0, :spookd_activity_menu
-                        return-void
-                        """.trimIndent(),
-                        ExternalLabel("spookd_activity_menu", getInstruction(0)),
-                    )
+                    """, "v0", "spookd_activity_menu")
                 }
             }
 

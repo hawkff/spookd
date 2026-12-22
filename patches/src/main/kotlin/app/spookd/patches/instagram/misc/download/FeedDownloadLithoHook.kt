@@ -6,6 +6,8 @@
 
 package app.spookd.patches.instagram.misc.download
 
+import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
@@ -23,18 +25,14 @@ import app.morphe.patcher.resource.resourceId
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
 private const val CONTEXT_DESCRIPTOR = "Landroid/content/Context;"
@@ -45,7 +43,7 @@ private const val INTEGER_VALUE_OF = "$INTEGER_DESCRIPTOR->valueOf(I)$INTEGER_DE
 private const val CLICK_HANDLER_DESCRIPTOR =
     "Lapp/morphe/extension/instagram/patches/download/FeedDownloadClickFunction;"
 private const val CLICK_HANDLER_CONSTRUCTOR =
-    "$CLICK_HANDLER_DESCRIPTOR-><init>($CONTEXT_DESCRIPTOR$USER_SESSION_DESCRIPTOR$OBJECT_DESCRIPTOR)V"
+    "$CLICK_HANDLER_DESCRIPTOR-><init>($CONTEXT_DESCRIPTOR$USER_SESSION_CLASS$OBJECT_DESCRIPTOR)V"
 private const val DOWNLOAD_ICON_METHOD = "spookdCreateDownloadIcon"
 
 private fun moveInt(
@@ -140,78 +138,68 @@ internal fun injectLithoDownloadButton(stateType: String) {
 
     val owner = mutableClassDefBy(save.originalClassDef)
     if (owner.methods.any { it.name == DOWNLOAD_ICON_METHOD }) throw PatchException("Download icon helper already exists")
-    val helper = ImmutableMethod(
-        owner.type,
-        DOWNLOAD_ICON_METHOD,
-        listOf(contextType, USER_SESSION_DESCRIPTOR, stateType).map { ImmutableMethodParameter(it, emptySet(), null) },
-        iconConstructor.definingClass,
-        AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
-        emptySet(),
-        emptySet(),
-        MutableMethodImplementation(13),
-    ).toMutable().apply {
-        addInstructions(
-            0,
-            """
-                invoke-static {}, $DOWNLOAD_UTILS_DESCRIPTOR->isFeedDownloadButtonEnabled()Z
-                move-result v0
-                if-eqz v0, :disabled
-                invoke-interface {p0}, $contextGetter
-                move-result-object v1
-                new-instance v0, $CLICK_HANDLER_DESCRIPTOR
-                invoke-direct {v0, v1, p1, p2}, $CLICK_HANDLER_CONSTRUCTOR
+    val helper = addMethod(
+        owner.type, DOWNLOAD_ICON_METHOD, listOf(contextType, USER_SESSION_CLASS, stateType),
+        iconConstructor.definingClass, registers = 13,
+        flags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+        instructions = """
+            invoke-static {}, $DOWNLOAD_UTILS_DESCRIPTOR->isFeedDownloadButtonEnabled()Z
+            move-result v0
+            if-eqz v0, :disabled
+            invoke-interface {p0}, $contextGetter
+            move-result-object v1
+            new-instance v0, $CLICK_HANDLER_DESCRIPTOR
+            invoke-direct {v0, v1, p1, p2}, $CLICK_HANDLER_CONSTRUCTOR
 
-                sget-object v2, $neutralStyle
-                sget-object v3, $alignment
-                invoke-static {v2, v3}, $alignmentSetter
-                move-result-object v2
-                const v3, $heightResource
-                invoke-static {p0, v3}, $heightAccessor
-                move-result-wide v3
-                invoke-static {v2, v3, v4}, $heightSetter
-                move-result-object v2
-                invoke-static {}, $DOWNLOAD_UTILS_DESCRIPTOR->feedDownloadButtonDescription()Ljava/lang/String;
-                move-result-object v3
-                invoke-static {v2, v3}, $descriptionSetter
-                move-result-object v2
-                const-string v3, "android.widget.Button"
-                invoke-static {v2, v3}, $classSetter
-                move-result-object v2
-                const/4 v3, -1
-                invoke-static {v2, v3}, $idSetter
-                move-result-object v2
-                invoke-static {v2, v0}, $onClickSetter
-                move-result-object v5
-                invoke-virtual {v0}, $CLICK_HANDLER_DESCRIPTOR->longClick()$FUNCTION1_DESCRIPTOR
-                move-result-object v0
-                if-eqz v0, :icon
-                invoke-static {v5, v0}, $onLongClickSetter
-                move-result-object v5
+            sget-object v2, $neutralStyle
+            sget-object v3, $alignment
+            invoke-static {v2, v3}, $alignmentSetter
+            move-result-object v2
+            const v3, $heightResource
+            invoke-static {p0, v3}, $heightAccessor
+            move-result-wide v3
+            invoke-static {v2, v3, v4}, $heightSetter
+            move-result-object v2
+            invoke-static {}, $DOWNLOAD_UTILS_DESCRIPTOR->feedDownloadButtonDescription()Ljava/lang/String;
+            move-result-object v3
+            invoke-static {v2, v3}, $descriptionSetter
+            move-result-object v2
+            const-string v3, "android.widget.Button"
+            invoke-static {v2, v3}, $classSetter
+            move-result-object v2
+            const/4 v3, -1
+            invoke-static {v2, v3}, $idSetter
+            move-result-object v2
+            invoke-static {v2, v0}, $onClickSetter
+            move-result-object v5
+            invoke-virtual {v0}, $CLICK_HANDLER_DESCRIPTOR->longClick()$FUNCTION1_DESCRIPTOR
+            move-result-object v0
+            if-eqz v0, :icon
+            invoke-static {v5, v0}, $onLongClickSetter
+            move-result-object v5
 
-                :icon
-                const v3, $dimensionAttribute
-                invoke-static {p0, v3}, $themeAccessor
-                move-result v8
-                const v3, $tintAttribute
-                invoke-static {p0, v3}, $themeAccessor
-                move-result v6
-                invoke-static {v6}, $INTEGER_VALUE_OF
-                move-result-object v6
-                sget-object v4, $CENTER_SCALE_TYPE
-                const v7, ${resourceId(ResourceType.DRAWABLE, "instagram_download_outline_24").toInt()}
-                invoke-static {v7}, $DOWNLOAD_UTILS_DESCRIPTOR->feedDownloadButtonIcon(I)I
-                move-result v7
-                const/4 v9, 0
-                new-instance v3, ${iconConstructor.definingClass}
-                invoke-direct/range {v3 .. v9}, $iconConstructor
-                return-object v3
-                :disabled
-                const/4 v0, 0
-                return-object v0
-            """.trimIndent(),
-        )
-    }
-    owner.methods.add(helper)
+            :icon
+            const v3, $dimensionAttribute
+            invoke-static {p0, v3}, $themeAccessor
+            move-result v8
+            const v3, $tintAttribute
+            invoke-static {p0, v3}, $themeAccessor
+            move-result v6
+            invoke-static {v6}, $INTEGER_VALUE_OF
+            move-result-object v6
+            sget-object v4, $CENTER_SCALE_TYPE
+            const v7, ${resourceId(ResourceType.DRAWABLE, "instagram_download_outline_24").toInt()}
+            invoke-static {v7}, $DOWNLOAD_UTILS_DESCRIPTOR->feedDownloadButtonIcon(I)I
+            move-result v7
+            const/4 v9, 0
+            new-instance v3, ${iconConstructor.definingClass}
+            invoke-direct/range {v3 .. v9}, $iconConstructor
+            return-object v3
+            :disabled
+            const/4 v0, 0
+            return-object v0
+        """,
+    )
     if (inline) {
         // The saved-items control is optional. Insert into its owning list before native visibility checks.
         val controls = Fingerprint(
@@ -236,7 +224,7 @@ internal fun injectLithoDownloadButton(stateType: String) {
         ) {
             throw PatchException("Save icon and native post controls belong to different lists")
         }
-        val session = owner.instanceFields.single { it.type == USER_SESSION_DESCRIPTOR }
+        val session = owner.instanceFields.single { it.type == USER_SESSION_CLASS }
         val (contextArg, sessionArg) = member.reserveFreeRegisters(index, 2, 15, listOf(state, list))
         member.addInstructions(
             index,
@@ -260,7 +248,7 @@ internal fun injectLithoDownloadButton(stateType: String) {
         filters = listOf(
             methodCall(reference = save.originalMethod),
             opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
-            methodCall(parameters = listOf("L", "L", "L", "L", USER_SESSION_DESCRIPTOR, "Z", "Z")),
+            methodCall(parameters = listOf("L", "L", "L", "L", USER_SESSION_CLASS, "Z", "Z")),
             opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
             opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
             methodCall(smali = COMPONENT_LIST_ADD, location = MatchAfterImmediately()),

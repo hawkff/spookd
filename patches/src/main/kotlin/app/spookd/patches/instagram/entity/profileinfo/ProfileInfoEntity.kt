@@ -9,12 +9,13 @@ package app.spookd.patches.instagram.entity.profileinfo
 import app.spookd.patches.instagram.entity.decoder.decoderEntity
 import app.spookd.patches.instagram.utils.Constants.USER_DETAIL_VIEW_MODEL_CLASS
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.replaceBody
 import app.crimera.utils.changeFirstString
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS, name = name)
 
 @Suppress("unused")
 val profileInfoEntity =
@@ -30,20 +31,20 @@ val profileInfoEntity =
                     val profileRelatedDetailsClass = ProfileRelatedDetailsFingerprint.originalClassDef
 
                     val profileRelatedDetailsFieldName = fields.last { it.type == profileRelatedDetailsClass.type }.name
-                    GetProfileRelatedDetailsExtensionFingerprint.changeFirstString(profileRelatedDetailsFieldName)
+                    extensionMethod("getProfileRelatedDetails").changeFirstString(profileRelatedDetailsFieldName)
 
                     val userDetailViewModelFieldName =
                         fields
                             .last { it.type == USER_DETAIL_VIEW_MODEL_CLASS }
                             .name
-                    GetUserDetailViewModelExtensionFingerprint.changeFirstString(userDetailViewModelFieldName)
+                    extensionMethod("getUserDetailViewModel").changeFirstString(userDetailViewModelFieldName)
 
                     val viewModel = classDefBy(USER_DETAIL_VIEW_MODEL_CLASS)
                     val session = viewModel.instanceFields.single { it.type == USER_SESSION_CLASS }
-                    GetProfileSessionExtensionFingerprint.changeFirstString(session.name)
+                    extensionMethod("getUserSession").changeFirstString(session.name)
 
                     val isSelfProfileFieldName = ProfileRelatedDetailsFingerprint.instructionMatches.first().fieldReference.name
-                    IsSelfProfileExtensionFingerprint.changeFirstString(isSelfProfileFieldName)
+                    extensionMethod("isSelfProfile").changeFirstString(isSelfProfileFieldName)
                 }
             }
 
@@ -51,23 +52,17 @@ val profileInfoEntity =
             val state = profileRead[0].fieldReference
             val getValue = profileRead[1].methodReference
             val user = profileRead[5].fieldReference
-            GetProfileUserExtensionFingerprint.method.apply {
-                removeInstructions(0, instructions.size)
-                addInstructions(
-                    0,
-                    """
-                    if-eqz p0, :done
-                    check-cast p0, $USER_DETAIL_VIEW_MODEL_CLASS
-                    iget-object p0, p0, $state
-                    invoke-interface {p0}, $getValue
-                    move-result-object p0
-                    if-eqz p0, :done
-                    check-cast p0, ${user.definingClass}
-                    iget-object p0, p0, $user
-                    :done
-                    return-object p0
-                    """.trimIndent(),
-                )
-            }
+            extensionMethod("getProfileUser").method.replaceBody("""
+                if-eqz p0, :done
+                check-cast p0, $USER_DETAIL_VIEW_MODEL_CLASS
+                iget-object p0, p0, $state
+                invoke-interface {p0}, $getValue
+                move-result-object p0
+                if-eqz p0, :done
+                check-cast p0, ${user.definingClass}
+                iget-object p0, p0, $user
+                :done
+                return-object p0
+            """)
         }
     }

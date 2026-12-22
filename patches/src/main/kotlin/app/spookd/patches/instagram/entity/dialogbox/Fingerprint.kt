@@ -16,6 +16,7 @@ import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.Opcode
 
 internal const val EXTENSION_CLASS_DESCRIPTOR = "${Constants.ENTITY_CLASS}/InstagramDialogBox;"
+
 internal object GetDialogFingerprint : Fingerprint(
     returnType = "Landroid/app/Dialog;",
     strings = listOf("DialogBuilder - Activity is finishing"),
@@ -62,59 +63,4 @@ internal object ShowDialogHelperFingerprint : Fingerprint(
             location = MatchAfterImmediately(),
         ),
     ),
-)
-
-internal object ConstructorExtensionFingerprint : Fingerprint(
-    name = "<init>",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object AddDialogMenuItemsExtensionFingerprint : Fingerprint(
-    name = "addDialogMenuItems",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetDialogExtensionFingerprint : Fingerprint(
-    name = "getDialog",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object ClearMenuBottomCornersExtensionFingerprint : Fingerprint(
-    name = "clearMenuBottomCorners",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetCancelableExtensionFingerprint : Fingerprint(
-    name = "setCancelable",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetCanceledOnTouchOutsideExtensionFingerprint : Fingerprint(
-    name = "setCanceledOnTouchOutside",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetMessageExtensionFingerprint : Fingerprint(
-    name = "setMessage",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetNegativeButtonExtensionFingerprint : Fingerprint(
-    name = "setNegativeButton",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetOnDismissListenerExtensionFingerprint : Fingerprint(
-    name = "setOnDismissListener",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetPositiveButtonExtensionFingerprint : Fingerprint(
-    name = "setPositiveButton",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetTitleExtensionFingerprint : Fingerprint(
-    name = "setTitle",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
 )

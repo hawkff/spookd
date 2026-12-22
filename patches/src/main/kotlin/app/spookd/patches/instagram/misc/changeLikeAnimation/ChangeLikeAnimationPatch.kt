@@ -12,6 +12,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
 import app.crimera.utils.changeString
 import app.crimera.utils.classNameToExtension
 import app.morphe.patcher.Fingerprint
@@ -21,14 +22,10 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 
 private const val EXTENSION_CLASS_DESCRIPTOR = "$PATCHES_DESCRIPTOR/feed/ChangeLikeAnimationPatch;"
 
@@ -113,29 +110,18 @@ private fun installAnimationRendering(animationType: String) {
         }) {
         throw PatchException("Default heart factory instance is not public static")
     }
-    val defaultBridge = Fingerprint(name = "defaultPreviewDrawable", definingClass = EXTENSION_CLASS_DESCRIPTOR).method
-    val defaultPreview = MutableMethod(ImmutableMethod(
-        defaultBridge.definingClass, defaultBridge.name, defaultBridge.parameters, defaultBridge.returnType,
-        defaultBridge.accessFlags, defaultBridge.annotations, defaultBridge.hiddenApiRestrictions,
-        ImmutableMethodImplementation(2, emptyList(), emptyList(), emptyList()),
-    )).apply {
-        addInstructions(
-            0,
-            """
-            sget-object v0, $factoryInstance
-            invoke-virtual {v0, p0}, $defaultFactory
-            move-result-object v0
-            if-eqz v0, :return_heart
-            invoke-virtual {v0, p0}, $colorize
-            :return_heart
-            return-object v0
-            """.trimIndent(),
-        )
-    }
-    mutableClassDefBy(EXTENSION_CLASS_DESCRIPTOR).methods.apply {
-        remove(defaultBridge)
-        add(defaultPreview)
-    }
+    Fingerprint(name = "defaultPreviewDrawable", definingClass = EXTENSION_CLASS_DESCRIPTOR).method.replaceBody(
+        registers = 2,
+        """
+        sget-object v0, $factoryInstance
+        invoke-virtual {v0, p0}, $defaultFactory
+        move-result-object v0
+        if-eqz v0, :return_heart
+        invoke-virtual {v0, p0}, $colorize
+        :return_heart
+        return-object v0
+        """,
+    )
     configure.addInstructions(
         0,
         """

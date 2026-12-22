@@ -22,7 +22,6 @@ import android.webkit.URLUtil;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.FolderPickerFragment;
-import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.analyzer.ProfileAnalyzerActivity;
@@ -58,23 +57,6 @@ public class ActivityHook {
     static final String LAUNCH_TYPE_GALLERY_PICKER = "gallery_picker";
 
 
-    public static void launchActivity(Context context, Class<?> activityClass) {
-        if (activityClass != null && activityClass.equals(InstantsVaultActivity.class)) {
-            startInstantsVaultActivity(context);
-            return;
-        }
-        if (activityClass != null && activityClass.equals(DeletedMessagesActivity.class)) {
-            startDeletedMessagesActivity(context);
-            return;
-        }
-        if (activityClass != null && activityClass.equals(SettingsActivity.class)) {
-            startSpookdActivity(null, null);
-            return;
-        }
-        Intent intent = new Intent(context, activityClass);
-        launchActivity(context, intent);
-    }
-
     /** @return false when the activity could not be started; the failure is logged. */
     private static boolean launchActivity(Context context, Intent intent) {
         try {
@@ -105,8 +87,15 @@ public class ActivityHook {
         return intent;
     }
 
-    private static Intent createProxyIntent(Context context) {
-        return createProxyIntent(context, PROXY_ACTIVITY_CLASS);
+    /** An intent for the spookd screen {@code launchType} names. */
+    private static Intent createLaunchIntent(Context context, String launchType) {
+        return createProxyIntent(context, PROXY_ACTIVITY_CLASS).putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, launchType);
+    }
+
+    /** The launch type of a spookd intent; pinned settings shortcuts carry none. */
+    private static String launchType(Intent intent) {
+        String launchType = intent.getStringExtra(EXTRA_SPOOKD_LAUNCH_TYPE);
+        return launchType == null ? LAUNCH_TYPE_SETTINGS : launchType;
     }
 
     public static boolean isSpookdIntent(Intent intent) {
@@ -144,21 +133,18 @@ public class ActivityHook {
 
     public static boolean onBackPressed(Activity activity) {
         if (!isSpookd(activity)) return false;
-        Intent intent = activity.getIntent();
-        String launchType = intent != null ? intent.getStringExtra(EXTRA_SPOOKD_LAUNCH_TYPE) : null;
-        if (launchType == null && intent != null && LAUNCH_TYPE_SETTINGS.equals(intent.getStringExtra(EXTRA_SHORTCUT))) {
-            launchType = LAUNCH_TYPE_SETTINGS;
+        switch (launchType(activity.getIntent())) {
+            case LAUNCH_TYPE_SETTINGS:
+                return SettingsActivity.handleBackPressed(activity);
+            case LAUNCH_TYPE_DELETED_MESSAGES:
+                return DeletedMessagesActivity.handleBackPressed(activity);
+            case LAUNCH_TYPE_INSTANTS_VAULT:
+                return InstantsVaultActivity.handleBackPressed(activity);
+            case LAUNCH_TYPE_PRIVATE_GALLERY:
+                return PrivateGalleryActivity.handleBackPressed(activity);
+            default:
+                return false;
         }
-        if (launchType == null || LAUNCH_TYPE_SETTINGS.equals(launchType)) {
-            return SettingsActivity.handleBackPressed(activity);
-        } else if (LAUNCH_TYPE_DELETED_MESSAGES.equals(launchType)) {
-            return DeletedMessagesActivity.handleBackPressed(activity);
-        } else if (LAUNCH_TYPE_INSTANTS_VAULT.equals(launchType)) {
-            return InstantsVaultActivity.handleBackPressed(activity);
-        } else if (LAUNCH_TYPE_PRIVATE_GALLERY.equals(launchType)) {
-            return PrivateGalleryActivity.handleBackPressed(activity);
-        }
-        return false;
     }
 
     private static void handleNewIntent(Activity activity, Intent newIntent) {
@@ -168,12 +154,7 @@ public class ActivityHook {
     }
 
     private static boolean dispatchLaunch(Activity activity, Intent intent, Bundle savedInstanceState) {
-        String launchType = intent.getStringExtra(EXTRA_SPOOKD_LAUNCH_TYPE);
-        if (launchType == null && LAUNCH_TYPE_SETTINGS.equals(intent.getStringExtra(EXTRA_SHORTCUT))) {
-            launchType = LAUNCH_TYPE_SETTINGS;
-        }
-        if (launchType == null) launchType = LAUNCH_TYPE_SETTINGS;
-
+        String launchType = launchType(intent);
         Bundle extras = intent.getExtras();
 
         switch (launchType) {
@@ -247,8 +228,7 @@ public class ActivityHook {
 
     public static boolean startSpookdActivity(String fragment_name, String title, String targetPreferenceKey) {
         Context context = PikoUtils.getContext();
-        Intent intent = createProxyIntent(context);
-        intent.putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, LAUNCH_TYPE_SETTINGS);
+        Intent intent = createLaunchIntent(context, LAUNCH_TYPE_SETTINGS);
         intent.putExtra(Constants.SPOOKD_FRAGMENT_NAME, fragment_name);
         intent.putExtra(Constants.SPOOKD_FRAGMENT_TITLE, title);
         if (targetPreferenceKey != null && !targetPreferenceKey.isEmpty()) {
@@ -258,9 +238,7 @@ public class ActivityHook {
     }
 
     public static Intent createDeletedMessagesIntent(Context context) {
-        Intent intent = createProxyIntent(context);
-        intent.putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, LAUNCH_TYPE_DELETED_MESSAGES);
-        return intent;
+        return createLaunchIntent(context, LAUNCH_TYPE_DELETED_MESSAGES);
     }
 
     public static boolean startDeletedMessagesActivity(Context context) {
@@ -268,9 +246,7 @@ public class ActivityHook {
     }
 
     public static boolean startProfileAnalyzerActivity(Context context) {
-        Intent intent = createProxyIntent(context);
-        intent.putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, LAUNCH_TYPE_PROFILE_ANALYZER);
-        return launchActivity(context, intent);
+        return launchActivity(context, createLaunchIntent(context, LAUNCH_TYPE_PROFILE_ANALYZER));
     }
 
     public static boolean startPrivateGalleryActivity(Context context) {
@@ -278,8 +254,7 @@ public class ActivityHook {
     }
 
     public static boolean startPrivateGalleryActivity(Context context, String source) {
-        Intent intent = createProxyIntent(context);
-        intent.putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, LAUNCH_TYPE_PRIVATE_GALLERY);
+        Intent intent = createLaunchIntent(context, LAUNCH_TYPE_PRIVATE_GALLERY);
         intent.putExtra(PrivateGalleryActivity.EXTRA_SOURCE, source);
         return launchActivity(context, intent);
     }
@@ -296,15 +271,11 @@ public class ActivityHook {
     }
 
     public static boolean startDownloadHistoryActivity(Context context) {
-        Intent intent = createProxyIntent(context);
-        intent.putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, LAUNCH_TYPE_DOWNLOAD_HISTORY);
-        return launchActivity(context, intent);
+        return launchActivity(context, createLaunchIntent(context, LAUNCH_TYPE_DOWNLOAD_HISTORY));
     }
 
     public static void startInstantsVaultActivity(Context context) {
-        Intent intent = createProxyIntent(context);
-        intent.putExtra(EXTRA_SPOOKD_LAUNCH_TYPE, LAUNCH_TYPE_INSTANTS_VAULT);
-        launchActivity(context, intent);
+        launchActivity(context, createLaunchIntent(context, LAUNCH_TYPE_INSTANTS_VAULT));
     }
 
     public static void launchFragment(Context ctx, String bundleKey) {

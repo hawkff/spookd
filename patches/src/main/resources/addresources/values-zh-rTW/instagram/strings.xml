@@ -32,8 +32,6 @@
     <string name="spookd_disable_typing_status">隱藏「正在輸入…」狀態</string>
     <string name="spookd_disable_screenshot_detection">停用截圖偵測</string>
     <string name="spookd_view_dm_anonymously">匿名查看私訊</string>
-    <string name="spookd_mark_as_read_after_reply">回覆後標記為已讀</string>
-    <string name="spookd_mark_as_read_after_reply_desc">傳送回覆後自動將對話標記為已讀，即使在匿名瀏覽私訊或使用所有幽靈模式時亦同</string>
     <string name="spookd_view_dm_anonymously_desc">開啟後，其他人將無法得知你是否已讀訊息。當此設定與「開啟所有幽靈模式」皆關閉時，將使用 Instagram 原生的「顯示已讀標記」設定</string>
     <string name="spookd_turn_on_all_ghost_modes">開啟所有幽靈模式</string>
     <string name="spookd_ghost_modes_on">幽靈模式：開啟</string>
@@ -110,7 +108,6 @@
     <string name="spookd_disable_double_tap_like_message">停用訊息雙擊按讚</string>
     <string name="spookd_disable_double_tap_to_like">停用雙擊按讚</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">其他</string>
     <string name="spookd_material_you_title">Material You 模式</string>
     <string name="spookd_amoled_title">AMOLED 純黑模式</string>
     <string name="spookd_follow_back_indicator">啟用好友關係狀態指示器</string>
@@ -191,8 +188,6 @@
     <string name="spookd_disable_story_flipping_desc">停用自動切換/移動至下一個限時動態</string>
     <string name="spookd_loop_story">循環播放限時動態</string>
     <string name="spookd_loop_story_desc">目前限時動態播放結束後自動重播</string>
-    <string name="spookd_hide_story_follow_button">隱藏限時動態中的追蹤按鈕</string>
-    <string name="spookd_hide_story_follow_button_desc">在未追蹤帳號的限時動態上方隱藏追蹤按鈕</string>
     <!-- Download Media Section -->
     <string name="spookd_category_download_media">下載媒體</string>
     <string name="spookd_category_downloads">下載</string>
@@ -223,7 +218,6 @@
     <string name="spookd_download_conflict_policy">當媒體已存在時</string>
     <string name="spookd_download_conflict_policy_desc">適用於所選下載資料夾中的同名檔案</string>
     <string name="spookd_download_conflict_rename">以新名稱儲存</string>
-    <string name="spookd_download_conflict_skip">略過已下載的媒體</string>
     <string name="spookd_download_conflict_overwrite">覆寫現有檔案</string>
     <string name="spookd_download_media_exists">媒體已存在</string>
     <string name="spookd_download_media_in_progress">媒體已在下載中</string>
@@ -294,11 +288,6 @@
     <string name="spookd_reset_pref_confirm">要重設 spookd 設定嗎？</string>
     <string name="spookd_reset_pref_success">spookd 設定已重設</string>
     <string name="spookd_reset_pref_failed">重設 spookd 設定失敗</string>
-    <string name="spookd_app_version">應用程式版本：%s</string>
-    <string name="spookd_patch_version">修補程式版本：%s</string>
-    <string name="spookd_patch_info_title">修補程式資訊</string>
-    <string name="spookd_patch_enabled">已啟用</string>
-    <string name="spookd_patch_disabled">已停用</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">匯出成功</string>
     <string name="spookd_export_fail">匯出失敗</string>
@@ -352,9 +341,6 @@
     <string name="spookd_action_bar_button_settings_icon">設定圖示</string>
     <string name="spookd_action_bar_button_ghost_mode_icon">幽靈模式圖示</string>
     <string name="spookd_action_bar_button_jump_oldest_icon">跳至最舊訊息圖示</string>
-    <string name="spookd_jump_oldest_started">正在跳至最舊的訊息，再次點擊即可取消</string>
-    <string name="spookd_jump_oldest_cancelled">已取消</string>
-    <string name="spookd_jump_oldest_stopped">已停止等待舊訊息。再次點擊即可重試。</string>
     <string name="spookd_action_bar_button_profile_info_icon">個人檔案圖示</string>
     <string name="spookd_action_bar_button_create_icon">建立圖示</string>
     <string name="spookd_action_bar_button_notifications_icon">通知圖示</string>

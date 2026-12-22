@@ -10,6 +10,7 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -284,15 +285,9 @@ val keepOtherAudioPatch =
 
             timedSoundOn.apply {
                 if (p0Register < 1) throw PatchException("Unexpected timed sound on")
-                addInstructions(
-                    0,
-                    """
-                    invoke-static {}, $EXTENSION_CLASS->skipTimedSoundOn()Z
-                    move-result v0
-                    if-eqz v0, :spookd_timed_sound_on_original
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd_timed_sound_on_original", getInstruction(0)),
+                returnVoidIf(
+                    "invoke-static {}, $EXTENSION_CLASS->skipTimedSoundOn()Z",
+                    "v0", "spookd_timed_sound_on_original",
                 )
             }
 

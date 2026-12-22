@@ -10,12 +10,11 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
@@ -82,29 +81,17 @@ val exactLastActivePatch =
                 throw PatchException("The chat header does not preserve the presence list in a low register")
             }
 
-            Fingerprint(definingClass = EXTENSION_CLASS, name = "presenceActive").method.apply {
-                removeInstructions(0, instructions.size)
-                addInstructions(
-                    0,
-                    """
-                    check-cast p0, $presence
-                    invoke-static {p0, p1, p2}, $activeNow
-                    move-result v0
-                    return v0
-                    """.trimIndent(),
-                )
-            }
-            Fingerprint(definingClass = EXTENSION_CLASS, name = "lastActivityMs").method.apply {
-                removeInstructions(0, instructions.size)
-                addInstructions(
-                    0,
-                    """
-                    check-cast p0, $presence
-                    iget-wide v0, p0, $lastActivity
-                    return-wide v0
-                    """.trimIndent(),
-                )
-            }
+            Fingerprint(definingClass = EXTENSION_CLASS, name = "presenceActive").method.replaceBody("""
+                check-cast p0, $presence
+                invoke-static {p0, p1, p2}, $activeNow
+                move-result v0
+                return v0
+            """)
+            Fingerprint(definingClass = EXTENSION_CLASS, name = "lastActivityMs").method.replaceBody("""
+                check-cast p0, $presence
+                iget-wide v0, p0, $lastActivity
+                return-wide v0
+            """)
 
             header.method.addInstructions(
                 resultIndex + 1,

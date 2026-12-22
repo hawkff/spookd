@@ -16,7 +16,6 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
-import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewStub;
@@ -25,7 +24,9 @@ import android.view.WindowInsets;
 import android.view.animation.PathInterpolator;
 import java.lang.ref.WeakReference;
 
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
@@ -79,7 +80,7 @@ public final class FloatingTabBar {
             try {
                 if (view == feed.get()) showNow();
             } catch (Throwable t) {
-                log("FloatingTabBar detach failed", t);
+                SafeHook.logFailure("FloatingTabBar detach failed", t);
             }
         }
     };
@@ -94,12 +95,12 @@ public final class FloatingTabBar {
             initialized = true;
             decision = new TabBarScrollDecision(Dim.dp24, Dim.dp8);
             Application app = (Application) Utils.getContext().getApplicationContext();
-            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            app.registerActivityLifecycleCallbacks(new ActivityCallbacks() {
                 @Override public void onActivityResumed(Activity activity) {
                     try {
                         if (MAIN_ACTIVITY.equals(activity.getClass().getName())) watch(activity);
                     } catch (Throwable t) {
-                        log("FloatingTabBar resume failed", t);
+                        SafeHook.logFailure("FloatingTabBar resume failed", t);
                     }
                 }
 
@@ -107,18 +108,12 @@ public final class FloatingTabBar {
                     try {
                         if (activity == watched.get()) unwatch();
                     } catch (Throwable t) {
-                        log("FloatingTabBar destroy failed", t);
+                        SafeHook.logFailure("FloatingTabBar destroy failed", t);
                     }
                 }
-
-                @Override public void onActivityCreated(Activity a, Bundle b) { }
-                @Override public void onActivityStarted(Activity a) { }
-                @Override public void onActivityPaused(Activity a) { }
-                @Override public void onActivityStopped(Activity a) { }
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
             });
         } catch (Throwable t) {
-            log("FloatingTabBar init failed", t);
+            SafeHook.logFailure("FloatingTabBar init failed", t);
         }
     }
 
@@ -203,7 +198,7 @@ public final class FloatingTabBar {
             if (hidden && (list == null || !feedInFront(list))) showNow();
             if (glass) applyGlass(activity);
         } catch (Throwable t) {
-            log("FloatingTabBar layout check failed", t);
+            SafeHook.logFailure("FloatingTabBar layout check failed", t);
         }
     }
 
@@ -246,7 +241,7 @@ public final class FloatingTabBar {
             bar.invalidate();
         } catch (Throwable t) {
             glass = false;
-            log("FloatingTabBar glass failed", t);
+            SafeHook.logFailure("FloatingTabBar glass failed", t);
             removeGlass();
             GlassTabBarDrawable.repaintActivePills(false, glassStyle);
         }
@@ -289,7 +284,7 @@ public final class FloatingTabBar {
             bar.setBackground(original);
             bar.setPadding(left, top, right, bottom);
         } catch (Throwable t) {
-            log("FloatingTabBar glass removal failed", t);
+            SafeHook.logFailure("FloatingTabBar glass removal failed", t);
         }
     }
 
@@ -298,7 +293,7 @@ public final class FloatingTabBar {
         try {
             GlassTabBarDrawable.paintActivePill(layer, color, Pref.floatingTabBarGlass());
         } catch (Throwable t) {
-            log("FloatingTabBar active tab color failed", t);
+            SafeHook.logFailure("FloatingTabBar active tab color failed", t);
         }
     }
 
@@ -318,7 +313,7 @@ public final class FloatingTabBar {
             View list = feed.get();
             if (list == null || !feedInFront(list)) showNow();
         } catch (Throwable t) {
-            log("FloatingTabBar scroll check failed", t);
+            SafeHook.logFailure("FloatingTabBar scroll check failed", t);
         }
     }
 
@@ -327,7 +322,7 @@ public final class FloatingTabBar {
         try {
             if (!hasFocus) showNow();
         } catch (Throwable t) {
-            log("FloatingTabBar focus check failed", t);
+            SafeHook.logFailure("FloatingTabBar focus check failed", t);
         }
     }
 
@@ -340,7 +335,7 @@ public final class FloatingTabBar {
             }
             setHidden(decision.onScrolled(dy, !view.canScrollVertically(-1)));
         } catch (Throwable t) {
-            log("FloatingTabBar feed scroll failed", t);
+            SafeHook.logFailure("FloatingTabBar feed scroll failed", t);
         }
     }
 
@@ -471,7 +466,7 @@ public final class FloatingTabBar {
             View bar = tabBar.get();
             if (glass && bar != null && bar.getBackground() instanceof GlassTabBarDrawable) bar.invalidate();
         } catch (Throwable t) {
-            log("FloatingTabBar move failed", t);
+            SafeHook.logFailure("FloatingTabBar move failed", t);
         }
     }
 
@@ -485,13 +480,5 @@ public final class FloatingTabBar {
     private static int distance(View view) {
         if (view == null || !(view.getParent() instanceof View)) return 0;
         return ((View) view.getParent()).getHeight() - view.getTop();
-    }
-
-    private static void log(String message, Throwable t) {
-        try {
-            Logger.printException(() -> message, t);
-        } catch (Throwable ignored) {
-            // Logging must never throw into Instagram.
-        }
     }
 }

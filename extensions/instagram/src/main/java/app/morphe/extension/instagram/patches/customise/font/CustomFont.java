@@ -92,12 +92,7 @@ public class CustomFont {
 
     /** How deep into the resolvers of a font the user picked in the app this thread is. */
     private static final ThreadLocal<ContentRequest> contentRequest =
-            new ThreadLocal<ContentRequest>() {
-                @Override
-                protected ContentRequest initialValue() {
-                    return new ContentRequest();
-                }
-            };
+            ThreadLocal.withInitial(ContentRequest::new);
 
     /**
      * Whether a custom font is in use. The only thing a font request reads before it can be sure
@@ -245,10 +240,6 @@ public class CustomFont {
         }
         contentTypefaces.add(content);
         return content;
-    }
-
-    static boolean isActive() {
-        return active;
     }
 
     /**

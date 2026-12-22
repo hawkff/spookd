@@ -19,7 +19,6 @@ import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
-import app.morphe.extension.shared.Utils;
 
 /** A delayed post action keeps its target, not its former row or button binding. */
 final class CapturedPostConfirm {
@@ -239,7 +238,7 @@ final class CapturedPostConfirm {
     }
 
     private static boolean blocked() {
-        Utils.showToastShort(str("spookd_confirm_not_done"));
+        CapturedAccountAction.notDone();
         return false;
     }
 

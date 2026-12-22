@@ -7,6 +7,7 @@
 package app.spookd.patches.instagram.misc.reels
 
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
@@ -145,7 +146,7 @@ internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
         listOf(itemRegister, playerRegister, reasonRegister, controllerRegister).any { it > 15 }
     ) throw PatchException("Unexpected Reels player, item or snapshot in the resume path")
 
-    val helper = addReelMethod(
+    val helper = addMethod(
         resume.definingClass, "spookdRestoreReattachedReel", listOf("Ljava/lang/Object;", item, "Ljava/lang/String;"),
         "V", registers = 9, flags = AccessFlags.PRIVATE.value,
         instructions = """

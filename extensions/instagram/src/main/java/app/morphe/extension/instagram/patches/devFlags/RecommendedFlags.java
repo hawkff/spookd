@@ -9,6 +9,8 @@ package app.morphe.extension.instagram.patches.devFlags;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import android.content.res.Resources;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -56,10 +58,6 @@ public class RecommendedFlags {
 
     private static File cachedCatalog(String version) {
         return new File(Utils.getContext().getFilesDir(), "piko_recommended_flags_" + version + ".json");
-    }
-
-    public static long getLastModified() {
-        return readCatalog(false).lastModified;
     }
 
     static final class Catalog {
@@ -164,22 +162,15 @@ public class RecommendedFlags {
         private Snapshot(Catalog catalog) {
             lastModified = catalog.lastModified;
             flags = new ArrayList<>(catalog.entries.size());
+            Resources english = Flag.englishResources();
             for (JSONObject entry : catalog.entries) {
-                if (!HookFlags.ownsCatalogEntry(Flag.preferenceKey(entry))) flags.add(new Flag(entry));
+                if (!HookFlags.ownsCatalogEntry(Flag.preferenceKey(entry))) flags.add(new Flag(entry, english));
             }
         }
     }
 
     public static Snapshot getSnapshot(boolean notifyErrors) {
         return new Snapshot(SettingsStatus.recommendedFlags ? readCatalog(notifyErrors) : new Catalog());
-    }
-
-    public static List<Flag> getFlags() {
-        return getFlags(true);
-    }
-
-    public static List<Flag> getFlags(boolean notifyErrors) {
-        return getSnapshot(notifyErrors).flags;
     }
 
     private static void replaceCatalog(Path cache, String data) throws IOException {

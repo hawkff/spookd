@@ -44,7 +44,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val LIST = "Ljava/util/List;"
-private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private const val EXTENSION = "$PATCHES_DESCRIPTOR/navigation/NavigationBarPatch;"
 private const val INTENT = "Landroid/content/Intent;"

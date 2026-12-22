@@ -134,23 +134,3 @@ internal fun followListTaskRunFingerprint(taskType: String) = Fingerprint(
         opcode(Opcode.INSTANCE_OF, location = MatchAfterImmediately()),
     ),
 )
-
-internal object FetchFollowersNativeFingerprint : Fingerprint(
-    definingClass = FOLLOW_SCAN_REQUEST_CLASS,
-    name = "fetchFollowersNative",
-)
-
-internal object FetchFollowingNativeFingerprint : Fingerprint(
-    definingClass = FOLLOW_SCAN_REQUEST_CLASS,
-    name = "fetchFollowingNative",
-)
-
-internal object PageUsersNativeFingerprint : Fingerprint(
-    definingClass = FOLLOW_SCAN_REQUEST_CLASS,
-    name = "pageUsersNative",
-)
-
-internal object PageNextMaxIdNativeFingerprint : Fingerprint(
-    definingClass = FOLLOW_SCAN_REQUEST_CLASS,
-    name = "pageNextMaxIdNative",
-)

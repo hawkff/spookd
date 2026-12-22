@@ -9,7 +9,6 @@ package app.morphe.extension.crimera.legacydownloader;
 
 import android.app.LocaleManager;
 import android.content.Context;
-import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.net.Uri;
@@ -39,25 +38,9 @@ public class StorageUtils {
         }
 
         String storageId = storedPath.substring(0, separatorIndex);
-        return formatCustomPathForDisplay(
-                storedPath,
-                resolveStorageLabel(storageId)
-        );
-    }
-
-    static String formatCustomPathForDisplay(
-            String storedPath,
-            String resolvedStorageLabel
-    ) {
-        int separatorIndex = storedPath.indexOf(':');
-        if (separatorIndex < 0) {
-            return storedPath;
-        }
-
-        String storageId = storedPath.substring(0, separatorIndex);
         String relativePath = storedPath.substring(separatorIndex + 1);
-        String displayStorageLabel = resolvedStorageLabel;
-        if (displayStorageLabel == null || displayStorageLabel.trim().isEmpty()) {
+        String displayStorageLabel = resolveStorageLabel(storageId);
+        if (displayStorageLabel == null) {
             displayStorageLabel = isPrimaryStorageId(storageId) ? "" : storageId;
         }
 
@@ -73,12 +56,6 @@ public class StorageUtils {
         return "primary".equals(storageId);
     }
 
-    private static boolean storageUuidMatches(String storageId, String volumeUuid) {
-        return storageId != null
-                && volumeUuid != null
-                && storageId.equalsIgnoreCase(volumeUuid);
-    }
-
     private static StorageVolume findStorageVolume(
             StorageManager storageManager,
             String storageId
@@ -88,7 +65,7 @@ public class StorageUtils {
         }
 
         for (StorageVolume storageVolume : storageManager.getStorageVolumes()) {
-            if (storageUuidMatches(storageId, storageVolume.getUuid())) {
+            if (storageId.equalsIgnoreCase(storageVolume.getUuid())) {
                 return storageVolume;
             }
         }
@@ -166,7 +143,7 @@ public class StorageUtils {
         }
 
         String treeUriString = SharedPref.getStringPref(KEY_TREE_URI, "");
-        if (treeUriString == null || treeUriString.isBlank()) {
+        if (treeUriString.isBlank()) {
             return null;
         }
 
@@ -192,15 +169,7 @@ public class StorageUtils {
 
     public static void allowStorageAccess() {
         try {
-            Context context = PikoUtils.getContext();
-            if (storageAccessLauncher != null) {
-                storageAccessLauncher.launchStorageAccess(context);
-                PikoUtils.toast(ExtensionStrings.DOWNLOAD_GRANT_PERMISSION);
-                return;
-            }
-            Intent intent = new Intent(context, FolderPickerActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(intent);
+            storageAccessLauncher.launchStorageAccess(PikoUtils.getContext());
             PikoUtils.toast(ExtensionStrings.DOWNLOAD_GRANT_PERMISSION);
         } catch (Exception e) {
             PikoUtils.toast(ExtensionStrings.DOWNLOAD_GRANT_PERMISSION_FAILED);

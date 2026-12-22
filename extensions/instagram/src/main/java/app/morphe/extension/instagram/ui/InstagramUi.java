@@ -13,7 +13,6 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
-import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 
@@ -35,7 +34,6 @@ public final class InstagramUi {
     public static final String DRAWABLE_ADS_ICON = "instagram_ads_outline_24";
     public static final String DRAWABLE_GHOST_ICON = "spookd_ghost_icon";
     public static final String DRAWABLE_NAVIGATION_ICON = "spookd_navigation_bar_icon";
-    public static final String DRAWABLE_HISTORY_ICON = "instagram_history_outline_24";
     public static final String DRAWABLE_STORY_ICON = "instagram_story_outline_24";
     public static final String DRAWABLE_APPEARANCE_ICON = "instagram_palette_outline_24";
     public static final String DRAWABLE_TARGET_ICON = "instagram_target_outline_24";
@@ -145,27 +143,18 @@ public final class InstagramUi {
             );
             imageView.setLayoutParams(params);
             if (action != null) {
-                imageView.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        try {
-                            action.run();
-                        } catch (Exception ex) {
-                            Logger.printException(() -> "addImageViewToViewGroup click failed: ", ex);
-                        }
+                imageView.setOnClickListener(v -> {
+                    try {
+                        action.run();
+                    } catch (Exception ex) {
+                        Logger.printException(() -> "addImageViewToViewGroup click failed: ", ex);
                     }
                 });
             }
             int padding = Dim.dp16;
             imageView.setPadding(padding, padding, padding, padding);
 
-            int count = viewGroup.getChildCount();
-            int insertIndex = count - 1;
-            if (insertIndex < 0) {
-                insertIndex = 0;
-            }
-
-            viewGroup.addView(imageView, insertIndex);
+            viewGroup.addView(imageView, Math.max(0, viewGroup.getChildCount() - 1));
             return imageView;
         } catch (Exception e) {
             Logger.printException(() -> "Failed addImageViewToViewGroup: ", e);

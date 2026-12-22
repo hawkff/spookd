@@ -9,14 +9,11 @@ package app.morphe.extension.instagram.entity;
 
 import android.widget.FrameLayout;
 import android.content.Context;
-import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
 import android.animation.ObjectAnimator;
 
 import app.morphe.extension.shared.Logger;
-import app.morphe.extension.instagram.entity.Entity;
-import app.morphe.extension.instagram.entity.InstagramButtonStyleEnum;
 
 import com.instagram.igds.components.button.IgdsButton;
 
@@ -37,14 +34,11 @@ public class InstagramButton extends FrameLayout {
     }
 
     public void setOnClickListener(Runnable action) {
-        this.igdsButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                try {
-                    action.run();
-                } catch (Exception ex) {
-                    Logger.printException(() -> "Button click failed: ", ex);
-                }
+        this.igdsButton.setOnClickListener(v -> {
+            try {
+                action.run();
+            } catch (Exception ex) {
+                Logger.printException(() -> "Button click failed: ", ex);
             }
         });
     }
@@ -55,16 +49,8 @@ public class InstagramButton extends FrameLayout {
 
     public void setStyle(InstagramButtonStyleEnum style){
         try {
-            String styleName = style.name;
-            Entity entity = new Entity();
             Class<?> styleClass = Class.forName("X.0X3");
-            Object buttonStyle = entity.getMethod(
-                    styleClass,
-                    "valueOf",
-                    styleName
-            );
-            setStyleObject(buttonStyle);
-
+            setStyleObject(new Entity().getMethod(styleClass, "valueOf", style.name()));
         } catch (Exception ex) {
             Logger.printException(() -> "Button setStyle failed: ", ex);
         }

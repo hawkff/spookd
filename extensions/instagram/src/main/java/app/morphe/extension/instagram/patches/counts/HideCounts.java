@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
@@ -112,11 +113,6 @@ public final class HideCounts {
     }
 
     private static boolean hides(String kind) {
-        try {
-            return Pref.hideCounts().contains(kind);
-        } catch (Throwable t) {
-            Logger.printException(() -> "HideCounts failure", t);
-            return false;
-        }
+        return SafeHook.decide("HideCounts failure", false, () -> Pref.hideCounts().contains(kind));
     }
 }

@@ -2,6 +2,7 @@ package app.morphe.extension.instagram.patches.download.gallery;
 
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.media.MediaMetadataRetriever;
 import android.os.Build;
 
 import java.io.File;
@@ -96,6 +97,14 @@ public final class Gallery {
                 return true;
             }
         };
+    }
+
+    /** Releases {@code retriever}, ignoring a failure, which leaves nothing to clean up. */
+    public static void release(MediaMetadataRetriever retriever) {
+        try {
+            retriever.release();
+        } catch (Exception ignored) {
+        }
     }
 
     /** Applies the opt-in cleanup settings to downloads only; runs on the caller's background thread, never throws. */

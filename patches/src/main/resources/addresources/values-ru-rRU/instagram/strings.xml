@@ -63,7 +63,6 @@
     <string name="spookd_disable_double_tap_like_message">Отключить двойное нажатие для отметки «Нравится» на сообщении</string>
     <string name="spookd_disable_double_tap_to_like">Отключить двойное нажатие для отметки «Нравится»</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">Разное</string>
     <string name="spookd_material_you_title">Material You</string>
     <string name="spookd_amoled_title">Amoled</string>
     <string name="spookd_follow_back_indicator">Включить индикатор статуса дружбы</string>
@@ -187,11 +186,6 @@
     <string name="spookd_reset_pref_confirm">Сбросить настройки spookd?</string>
     <string name="spookd_reset_pref_success">Настройки spookd сброшены</string>
     <string name="spookd_reset_pref_failed">Не удалось сбросить настройки spookd</string>
-    <string name="spookd_app_version">Версия приложения: %s</string>
-    <string name="spookd_patch_version">Версия патча: %s</string>
-    <string name="spookd_patch_info_title">Информация о патчах</string>
-    <string name="spookd_patch_enabled">Применено</string>
-    <string name="spookd_patch_disabled">Не применено</string>
     <!-- Export and Import Section -->
     <string name="spookd_export_success">Экспорт выполнен успешно</string>
     <string name="spookd_export_fail">Не удалось выполнить экспорт</string>

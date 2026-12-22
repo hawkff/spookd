@@ -62,48 +62,48 @@ val directItemEntity =
             val baseParserClass = DirectItemJsonParserFingerprint.baseParserClass
 
             val itemId = jsonKeyField("item_id", baseParserClass)
-            GetItemIdExtension.changeFirstString(itemId.name)
-            GetClientContextExtension.changeFirstString(jsonKeyField("client_context", baseParserClass).name)
-            GetBaseClassNameExtension.changeFirstString(classNameToExtension(itemId.definingClass))
+            directItemMethod("getItemId").changeFirstString(itemId.name)
+            directItemMethod("getClientContext").changeFirstString(jsonKeyField("client_context", baseParserClass).name)
+            directItemMethod("getBaseClassName").changeFirstString(classNameToExtension(itemId.definingClass))
 
-            GetUserIdExtension.changeFirstString(jsonKeyField("user_id", baseParserClass).name)
+            directItemMethod("getUserId").changeFirstString(jsonKeyField("user_id", baseParserClass).name)
 
             // Text and reaction share their assignment.
             val textField = jsonSharedKeyField("text", baseParserClass)
-            GetTextExtension.changeString("baseTextField", textField.name)
-            SetTextExtension.changeString("baseTextField", textField.name)
+            directItemMethod("getText").changeString("baseTextField", textField.name)
+            directItemMethod("setText").changeString("baseTextField", textField.name)
 
-            GetTimestampRawExtension.changeFirstString(jsonKeyField("timestamp", baseParserClass).name)
+            directItemMethod("getTimestampRaw").changeFirstString(jsonKeyField("timestamp", baseParserClass).name)
 
             val hideField = jsonKeyField("hide_in_thread", baseParserClass).name
-            IsHideInThreadExtension.changeFirstString(hideField)
-            SetHideInThreadExtension.changeFirstString(hideField)
+            directItemMethod("isHideInThread").changeFirstString(hideField)
+            directItemMethod("setHideInThread").changeFirstString(hideField)
 
-            IsSentByViewerExtension.changeFirstString(
+            directItemMethod("isSentByViewer").changeFirstString(
                 sentByViewerFieldFingerprint(baseParserClass, itemId.definingClass).instructionMatches[2].fieldReference.name,
             )
 
-            GetThreadKeyExtension.changeFirstString(jsonKeyField("thread_key", baseParserClass).name)
+            directItemMethod("getThreadKey").changeFirstString(jsonKeyField("thread_key", baseParserClass).name)
 
             val itemTypeField = jsonSharedKeyField("item_type", baseParserClass)
-            GetItemTypeExtension.changeFirstString(itemTypeField.name)
+            directItemMethod("getItemType").changeFirstString(itemTypeField.name)
 
             // getDeclaredField needs the concrete item class because the base class has no media fields.
             val mediaField = jsonKeyField("media", parserClass)
             val itemClass = mediaField.definingClass
-            GetMediaClassNameExtension.changeFirstString(classNameToExtension(itemClass))
-            FieldMediaExtension.changeFirstString(mediaField.name)
-            FieldMediaShareExtension.changeFirstString(jsonKeyField("media_share", parserClass).name)
-            FieldRavenMediaExtension.changeFirstString(jsonKeyField("raven_media", parserClass).name)
+            directItemMethod("mediaClassName").changeFirstString(classNameToExtension(itemClass))
+            directItemMethod("fieldMedia").changeFirstString(mediaField.name)
+            directItemMethod("fieldMediaShare").changeFirstString(jsonKeyField("media_share", parserClass).name)
+            directItemMethod("fieldRavenMedia").changeFirstString(jsonKeyField("raven_media", parserClass).name)
 
             // Both the field and its Media type can be obfuscated. Match the type resolved from this APK.
             // Wrappers like animated_media lack a unique URL field and cannot use this lookup.
             listOf(
-                Triple("clip", FieldClipExtension, FieldClipMediaExtension),
-                Triple("reel_share", FieldReelExtension, FieldReelMediaExtension),
-                Triple("voice_media", FieldVoiceExtension, FieldVoiceMediaExtension),
+                Triple("clip", directItemMethod("fieldClip"), directItemMethod("fieldClipMedia")),
+                Triple("reel_share", directItemMethod("fieldReel"), directItemMethod("fieldReelMedia")),
+                Triple("voice_media", directItemMethod("fieldVoice"), directItemMethod("fieldVoiceMedia")),
                 // Disappearing media: carries the payload that raven_media leaves null.
-                Triple("visual_media", FieldVisualExtension, FieldVisualMediaExtension),
+                Triple("visual_media", directItemMethod("fieldVisual"), directItemMethod("fieldVisualMedia")),
             ).forEach { (key, wrapperExtension, mediaExtension) ->
                 val wrapperField = jsonKeyField(key, parserClass)
                 wrapperExtension.changeFirstString(wrapperField.name)
@@ -114,8 +114,8 @@ val directItemEntity =
 
             // MQTT items store text in an Object field on the item class, set after the item type.
             directItemSubTextFingerprint(itemClass, itemTypeField.type).instructionMatches.last().fieldReference.let {
-                GetTextExtension.changeString("subTextField", it.name)
-                SetTextExtension.changeString("subTextField", it.name)
+                directItemMethod("getText").changeString("subTextField", it.name)
+                directItemMethod("setText").changeString("subTextField", it.name)
             }
 
             // xma reshare permalink. An xma reshare (shared post/reel) has no Media object, instead the item
@@ -135,10 +135,10 @@ val directItemEntity =
                     Opcode.SGET_OBJECT,
                 ),
             ).getReference<FieldReference>()!!.type
-            FieldXmaExtension.changeFirstString(xmaField.name)
-            FieldXmaLinkExtension.changeFirstString(jsonKeyField("target_url", xmaElementParser).name)
+            directItemMethod("fieldXma").changeFirstString(xmaField.name)
+            directItemMethod("fieldXmaLink").changeFirstString(jsonKeyField("target_url", xmaElementParser).name)
 
-            GetThreadIdExtension.changeFirstString(
+            directItemMethod("getThreadId").changeFirstString(
                 DirectThreadKeyToStringFingerprint.instructionMatches.first().fieldReference.name,
             )
         }

@@ -139,7 +139,7 @@ public class RecommendedFlagsCatalogTest {
             if (!HookFlags.ownsCatalogEntry(key)) expected.add(key);
         }
         List<String> visible = new ArrayList<>();
-        for (Flag flag : RecommendedFlags.getFlags(false)) visible.add(flag.getCode().key);
+        for (Flag flag : RecommendedFlags.getSnapshot(false).flags) visible.add(flag.getCode().key);
         assertFalse("No recommended flags loaded for " + version, visible.isEmpty());
         assertEquals(expected, visible);
     }

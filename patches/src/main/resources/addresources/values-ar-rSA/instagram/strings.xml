@@ -24,7 +24,6 @@
     <!-- Distraction-Free Section -->
     <string name="spookd_disable_explore">تعطيل صفحة الإستكشاف</string>
     <!-- Miscellaneous Section -->
-    <string name="spookd_category_misc">اخرى</string>
     <string name="spookd_fbi_follows_you">يتابعك</string>
     <string name="spookd_copy_comment">نسخ التعليق</string>
     <string name="spookd_copy_username">نسخ إسم المستخدم</string>
@@ -46,8 +45,6 @@
     <!-- Navigation Section -->
     <!-- Information Section -->
     <string name="spookd_category_about">حول</string>
-    <string name="spookd_patch_enabled">مفعّل</string>
-    <string name="spookd_patch_disabled">مُعطّل</string>
     <!-- Export and Import Section -->
     <string name="spookd_fail_no_file">لم يتم العثور على الملف</string>
     <string name="spookd_import_fail">فشل الاستيراد</string>

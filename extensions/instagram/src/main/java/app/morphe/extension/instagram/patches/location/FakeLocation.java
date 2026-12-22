@@ -22,6 +22,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 
 /**
@@ -52,12 +53,7 @@ public final class FakeLocation {
 
     /** Whether Instagram's location reads are answered here instead of by the device. */
     public static boolean replacesDevice() {
-        try {
-            return Pref.fakeLocation();
-        } catch (Throwable t) {
-            Logger.printException(() -> "FakeLocation.replacesDevice failed", t);
-            return false;
-        }
+        return SafeHook.decide("FakeLocation.replacesDevice failed", false, () -> Pref.fakeLocation());
     }
 
     /** The location plugin's last-location read and update request while on: the chosen place, or null for none. */
@@ -94,12 +90,8 @@ public final class FakeLocation {
 
     /** Start of the wrapper's factory for device fixes: true makes it return none while there is no place yet. */
     public static boolean blocksFix() {
-        try {
-            return replacesDevice() && FakePlaces.chosen() == null;
-        } catch (Throwable t) {
-            Logger.printException(() -> "FakeLocation.blocksFix failed", t);
-            return true;
-        }
+        return SafeHook.decide("FakeLocation.blocksFix failed", true,
+                () -> replacesDevice() && FakePlaces.chosen() == null);
     }
 
     /**

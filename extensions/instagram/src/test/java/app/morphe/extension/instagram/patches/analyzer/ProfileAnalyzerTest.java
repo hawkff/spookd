@@ -42,7 +42,7 @@ public final class ProfileAnalyzerTest {
     public void anEndedScanShowsTheNextAllowedStartOrStart() {
         assertEquals(ProfileAnalyzer.ROW_NEXT_SCAN, ProfileAnalyzer.rowSummaryKey(State.FINISHED, true, false, NEXT));
         assertEquals(ProfileAnalyzer.ROW_NEXT_SCAN, ProfileAnalyzer.rowSummaryKey(State.FAILED, true, false, NEXT));
-        assertEquals(ProfileAnalyzer.ROW_START, ProfileAnalyzer.rowSummaryKey(State.STOPPED, true, false, 0));
+        assertEquals(ProfileAnalyzer.ROW_START, ProfileAnalyzer.rowSummaryKey(State.FAILED, true, false, 0));
         assertEquals(ProfileAnalyzer.ROW_START, ProfileAnalyzer.rowSummaryKey(null, true, false, 0));
     }
 }

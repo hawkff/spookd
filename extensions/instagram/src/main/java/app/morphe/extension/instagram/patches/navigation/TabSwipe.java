@@ -9,7 +9,7 @@ package app.morphe.extension.instagram.patches.navigation;
 import java.util.function.Supplier;
 
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 
 /** The swipe between tabs setting, applied to Instagram's final decision whether the main tabs swipe. */
 @SuppressWarnings("unused")
@@ -23,12 +23,7 @@ public final class TabSwipe {
 
     /** Called with each result of Instagram's swipeable-tabs check, on whatever thread asks; Default keeps Instagram's answer. */
     public static boolean swipeTabs(boolean instagram) {
-        try {
-            return decide(mode(), instagram);
-        } catch (Throwable t) {
-            Logger.printException(() -> "TabSwipe.swipeTabs failed", t);
-            return instagram;
-        }
+        return SafeHook.decide("TabSwipe.swipeTabs failed", instagram, () -> decide(mode(), instagram));
     }
 
     static String mode() {
