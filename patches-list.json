@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "patches": [
     {
       "name": "Activity notifications",
@@ -3364,8 +3364,8 @@
       "options": []
     },
     {
-      "name": "More options on post",
-      "description": "Adds an overflow menu button to get more options on post/reels, like copy description, copy username etc",
+      "name": "More options",
+      "description": "Adds an overflow menu button to get more options on post/reels/stories, like copy description, copy username etc",
       "default": true,
       "category": null,
       "compatiblePackages": [

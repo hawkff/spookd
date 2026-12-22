@@ -108,7 +108,8 @@ to refresh.
 ### Interface and tools
 
 - Pick the tabs in the navigation bar, their order, the tab Instagram opens
-  on, and what holding each tab does. Add a Saved shortcut to the bar.
+  on, and what holding each tab does. Add a Saved shortcut to the bar,
+  or a Saved button to the Home and Inbox headers.
 - Floating tab bar with an optional glass look.
 - App icon, custom font and emoji font, AMOLED and Material You themes with
   your own Material You color, and the Classic Explore grid.

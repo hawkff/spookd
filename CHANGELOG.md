@@ -1,3 +1,60 @@
+# [0.1.5](https://github.com/hawkff/spookd/compare/v0.1.4...v0.1.5) (2026-12-22)
+
+### Features
+
+* feat(actionbar): open Saved from the Home and Inbox headers. Pick Saved icon
+  in spookd settings → Appearance → Main feed action bar icons or Inbox action
+  bar icons, then restart Instagram. It is off by default and needs the
+  Customize navigation bar patch.
+* feat(stories): open More options from the ⋯ menu of a story. Copy the
+  username, full name or media link, or open the photo or video in another
+  app. Turn it off in spookd settings → Posts and links → More options. It is
+  on by default.
+* feat(posts): copy the media link or open the photo or video in another app
+  from More options on posts and Reels. Both stay in Download options too.
+* feat(reels): pause the Reel or story while Download options, More options or
+  the Action button menu is open. Playback resumes when you close it. A Reel
+  you paused stays paused.
+* feat(media): open photos, videos and voice messages in your default app.
+  The app chooser appears if no app can open them.
+* feat(flags): browse Recommended flags without tapping Refresh flags first.
+  The list for your Instagram version comes with the patches. Find it in
+  spookd settings → Developer options → Recommended flags.
+* feat(flags): show or hide the X in the corner of stories with Show the close
+  button in Stories. It is in Recommended flags → Stories and highlights and
+  starts at Default.
+
+### Bug fixes
+
+* fix(messages): open instagram.com/reels/ links in Instagram from View deleted
+  messages. They used to open the app chooser.
+* fix(messages): mark links as expired in View deleted messages when the link
+  has more than one expiry parameter. They used to look available.
+* fix(messages): leave hidden chats out of the unread badge when the first
+  count runs before your session is ready.
+* fix(downloads): keep downloads and links working after an error during app
+  start. They used to fail until you restarted Instagram.
+* fix(downloads): look up the download button's icon once instead of for each
+  post you scroll past.
+* fix(app): start with less work. Instagram no longer loads the list of
+  applied patches until you open Patches or About.
+* fix(instants): delete saved Instants in the background, so a large selection
+  no longer freezes the screen.
+* fix(app): show spookd's own changelog in Morphe Manager. It used to show
+  Piko's.
+
+### Build and dependencies
+
+* build(app): sign the patch file with the spookd GPG key. The signature is the
+  .asc file. To update, patch Instagram 458.0.0.58.163 (arm64-v8a) again in
+  Morphe 2.12.0 or newer. Keep the same signing key so Android updates the app
+  in place. For Instagram 456.0.0.53.78, use [v0.1.2][v012].
+* build(deps): update Piko Patches Library to 0.11.0-dev.2. This is the
+  [exact source][library] used in this build.
+
+[v012]: https://github.com/hawkff/spookd/releases/tag/v0.1.2
+[library]: https://github.com/crimera/piko-patches-library/archive/344d8d39ea82382590a92bbfdfa6ad52eafb6863.tar.gz
+
 # [0.1.4](https://github.com/hawkff/spookd/compare/v0.1.3...v0.1.4) (2026-12-21)
 
 Patches Instagram 458.0.0.58.163 (arm64-v8a), build 386421780. Needs Morphe
