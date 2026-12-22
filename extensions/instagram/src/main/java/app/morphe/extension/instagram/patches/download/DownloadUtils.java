@@ -75,6 +75,7 @@ import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.crimera.ObjectBrowser;
+import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 import app.morphe.extension.instagram.patches.story.StoryButton;
 import app.morphe.extension.crimera.legacydownloader.DownloadMetadata;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
@@ -183,8 +184,11 @@ public class DownloadUtils {
         options.add(str("spookd_download_current_media"));
         if (isCurrentMediaVideo) options.add(str("spookd_download_as_image"));
         if (currentMediaHasAudio) options.add(str("spookd_download_audio"));
+        // Also in More options, which can be off or left out.
+        options.add(str("spookd_copy_media_link"));
         if (!images.isEmpty()) options.add(str("spookd_image_variants"));
         if (!videos.isEmpty()) options.add(str("spookd_video_variants"));
+        options.add(str(isCurrentMediaVideo ? "spookd_open_video_externally" : "spookd_open_image_externally"));
 
         if (group.size() > 1) {
             options.add(str("spookd_select_media_download"));
@@ -205,6 +209,13 @@ public class DownloadUtils {
 
                     } else if (selectedOption.equals(str("spookd_download_as_image"))) {
                         downloadMedia(context, mediaInfo, position, filenameIndex, MediaType.IMAGE, hint);
+
+                    } else if (selectedOption.equals(str("spookd_copy_media_link"))) {
+                        MoreOptionsPatch.handleMediaOption(context, currentMediaData, true);
+
+                    } else if (selectedOption.equals(str("spookd_open_video_externally"))
+                            || selectedOption.equals(str("spookd_open_image_externally"))) {
+                        MoreOptionsPatch.handleMediaOption(context, currentMediaData, false);
 
                     } else if (selectedOption.equals(str("spookd_select_media_download"))) {
                         DownloadSelectionSheet.show(context, group, onDismiss);

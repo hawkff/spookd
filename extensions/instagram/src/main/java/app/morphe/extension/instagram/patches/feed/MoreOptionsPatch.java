@@ -59,7 +59,8 @@ public class MoreOptionsPatch {
         }
     }
 
-    private static void handleMediaOption(Context context, MediaData media, boolean copyLink) {
+    /** Copies the link of {@code media}, or opens it in the default app. */
+    public static void handleMediaOption(Context context, MediaData media, boolean copyLink) {
         try {
             String link = media.getMediaLink();
             if (link != null && !link.isEmpty()) {
