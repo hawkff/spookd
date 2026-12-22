@@ -34,7 +34,7 @@ import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.patches.dm.JumpToOldestMessage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.SavedShortcut;
-import app.morphe.extension.crimera.sheet.SheetUtils;
+import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.ui.InstagramUi;
@@ -199,7 +199,7 @@ public class ActionBarPatch {
 
     private static void updateHomeButtons(ViewGroup host, Set<String> buttons) {
         Activity activity = buttons.contains(Constants.AB_SAVED_ICON)
-                ? SheetUtils.findActivity(host.getContext()) : null;
+                ? HomeLongPress.activityOf(host.getContext()) : null;
         updateButtons(host, buttons, activity, HOME_ORDER);
     }
 

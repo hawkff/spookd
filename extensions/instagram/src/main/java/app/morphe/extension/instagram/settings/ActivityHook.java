@@ -23,7 +23,7 @@ import android.webkit.URLUtil;
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.FolderPickerFragment;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
-import app.morphe.extension.crimera.sheet.SheetUtils;
+import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.analyzer.ProfileAnalyzerActivity;
 import app.morphe.extension.instagram.patches.dm.DeletedMessagesActivity;
@@ -345,7 +345,7 @@ public class ActivityHook {
         }
 
         Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(mediaUrl), mimeType);
-        if (SheetUtils.findActivity(context) == null) {
+        if (HomeLongPress.activityOf(context) == null) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
 
