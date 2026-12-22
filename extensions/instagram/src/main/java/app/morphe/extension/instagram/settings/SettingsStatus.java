@@ -16,7 +16,7 @@ import app.morphe.extension.instagram.patches.location.FakePlaces;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 public class SettingsStatus {
-    public static TreeMap<String,Boolean> FLAGS = new TreeMap();
+    public static TreeMap<String, Boolean> FLAGS = new TreeMap<>();
 
     public static boolean theme = false;
     public static boolean addSettings = false;
@@ -274,7 +274,15 @@ public class SettingsStatus {
         if (copyMediaCommentButton) CopyMediaImage.cleanupOnStartup();
         // Registering the callback here avoids an extra Instagram startup hook.
         if (hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
+    }
 
+    /** Each patch's title and whether it was applied. Built on first use, because every title is a resource lookup. */
+    public static TreeMap<String, Boolean> patchStatus() {
+        if (FLAGS.isEmpty()) loadPatchStatus();
+        return FLAGS;
+    }
+
+    private static void loadPatchStatus() {
         FLAGS.put(str("spookd_patch_theme"), SettingsStatus.theme);
         FLAGS.put(str("spookd_patch_settings"), SettingsStatus.addSettings);
         FLAGS.put(str("spookd_patch_home_long_press_settings"), SettingsStatus.homeLongPressSettings);

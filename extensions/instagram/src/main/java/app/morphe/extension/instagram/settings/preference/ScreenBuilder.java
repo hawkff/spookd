@@ -95,7 +95,7 @@ public class ScreenBuilder {
         } else if (Constants.SPOOKD_FRAGMENT_PLAYBACK.equals(fragmentName)) {
             playbackSection();
         } else if (Constants.SPOOKD_FRAGMENT_PATCHES.equals(fragmentName)) {
-            patchesSection(SettingsStatus.FLAGS);
+            patchesSection(SettingsStatus.patchStatus());
         } else if (Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE.equals(fragmentName)) {
             distractionFreeSection();
         } else if (Constants.SPOOKD_FRAGMENT_MISC.equals(fragmentName)) {
@@ -107,7 +107,7 @@ public class ScreenBuilder {
         } else if (Constants.SPOOKD_FRAGMENT_DEV_OPTIONS.equals(fragmentName)) {
             buildDeveloperSection();
         } else if (Constants.SPOOKD_FRAGMENT_ABOUT.equals(fragmentName)) {
-            aboutSection(SettingsStatus.FLAGS);
+            aboutSection(SettingsStatus.patchStatus());
         } else if (Constants.SPOOKD_FRAGMENT_ACTION_BAR.equals(fragmentName)) {
             buildActionBarSection();
         } else if (Constants.SPOOKD_FRAGMENT_DM.equals(fragmentName)) {
