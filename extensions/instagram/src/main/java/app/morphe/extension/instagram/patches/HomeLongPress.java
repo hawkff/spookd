@@ -11,7 +11,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
-import android.content.DialogInterface;
 import android.view.View;
 
 import java.util.ArrayList;
@@ -23,7 +22,7 @@ import app.morphe.extension.instagram.patches.navigation.TabShortcuts;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.preference.fragments.FragmentHook;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 
 @SuppressWarnings("unused")
 public class HomeLongPress {
@@ -43,7 +42,7 @@ public class HomeLongPress {
         try {
             return TabShortcuts.open(view, TabShortcuts.homeChoice(), true);
         } catch (Throwable t) {
-            logFailure("Home long-press failed", t);
+            SafeHook.logFailure("Home long-press failed", t);
             return false;
         }
     }
@@ -72,41 +71,33 @@ public class HomeLongPress {
         if (devOptions) keys.add("spookd_category_dev_options");
         CharSequence[] items = new CharSequence[keys.size()];
         for (int i = 0; i < items.length; i++) items[i] = str(keys.get(i));
-        dialog.addDialogMenuItems(items, new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface d, int which) {
-                try {
-                    String key = keys.get(which);
-                    if (key.equals("spookd_title_settings")) {
+        dialog.addDialogMenuItems(items, (d, which) -> {
+            try {
+                switch (keys.get(which)) {
+                    case "spookd_title_settings":
                         FragmentHook.startSettings();
-                    } else if (key.equals("spookd_private_gallery")) {
+                        break;
+                    case "spookd_private_gallery":
                         // The gallery screen asks for the screen lock itself before showing anything.
                         ActivityHook.startPrivateGalleryActivity(view.getContext());
-                    } else if (key.equals("spookd_instants_title")) {
+                        break;
+                    case "spookd_instants_title":
                         InstantsMenu.show(activity);
-                    } else {
+                        break;
+                    default:
                         replayingLongPress = true;
                         try {
                             view.performLongClick();
                         } finally {
                             replayingLongPress = false;
                         }
-                    }
-                } catch (Throwable t) {
-                    logFailure("Home long-press choice failed", t);
                 }
+            } catch (Throwable t) {
+                SafeHook.logFailure("Home long-press choice failed", t);
             }
         });
 
         dialog.getDialog().show();
-    }
-
-    private static void logFailure(String message, Throwable t) {
-        try {
-            Logger.printException(() -> message, t);
-        } catch (Throwable ignored) {
-            // Logging must never throw into Instagram's long-click handling.
-        }
     }
 
     public static Activity activityOf(Context context) {

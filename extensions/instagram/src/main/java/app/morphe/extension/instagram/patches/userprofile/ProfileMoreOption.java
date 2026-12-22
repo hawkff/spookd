@@ -9,10 +9,9 @@ package app.morphe.extension.instagram.patches.userprofile;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.content.Context;
-import android.app.Dialog;
-import android.content.DialogInterface;
 import android.view.ViewGroup;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,80 +31,61 @@ import app.morphe.extension.shared.ui.Dim;
 import com.instagram.igds.components.button.IgdsButton;
 
 public class ProfileMoreOption {
-    private static boolean DEBUG;
-
-    static {
-        DEBUG = Pref.spookdDebug();
-    }
+    private static final boolean DEBUG = Pref.spookdDebug();
 
     public static void moreOptionsDailogueBox(Context context, UserData userData, Callable<String> refreshUrl) {
         try {
             InstagramDialogBox dialog = new InstagramDialogBox(context);
 
-            ArrayList<String> options = new ArrayList<>();
-            options.add(str("spookd_view_profile_picture"));
-            options.add(str("spookd_copy_username"));
-            options.add(str("spookd_copy_full_name"));
-            options.add(str("spookd_copy_user_id"));
-            options.add(str("spookd_copy_bio"));
-            options.add(str("spookd_copy_links_from_bio"));
-            if (DEBUG) options.add(str("spookd_debug"));
+            List<String> options = new ArrayList<>(List.of(
+                    "spookd_view_profile_picture",
+                    "spookd_copy_username",
+                    "spookd_copy_full_name",
+                    "spookd_copy_user_id",
+                    "spookd_copy_bio",
+                    "spookd_copy_links_from_bio"));
+            if (DEBUG) options.add("spookd_debug");
+            CharSequence[] items = new CharSequence[options.size()];
+            for (int i = 0; i < items.length; i++) items[i] = str(options.get(i));
 
-            CharSequence[] items = options.toArray(new CharSequence[0]);
-
-            dialog.addDialogMenuItems(items, new DialogInterface.OnClickListener() {
-                @Override
-                public void onClick(DialogInterface d, int which) {
-                    try {
-                        // Doing like this because options are dynamic.
-                        String selectedOption = options.get(which);
-                        boolean toCopy = false;
-                        String text = null;
-
-                        if (selectedOption.equals(str("spookd_copy_username"))) {
+            dialog.addDialogMenuItems(items, (d, which) -> {
+                try {
+                    String text = null;
+                    switch (options.get(which)) {
+                        case "spookd_view_profile_picture":
+                            ProfilePictureViewer.show(context, userData, refreshUrl);
+                            break;
+                        case "spookd_copy_username":
                             text = userData.getUsername();
-                            toCopy = true;
-
-                        } else if (selectedOption.equals(str("spookd_copy_full_name"))) {
+                            break;
+                        case "spookd_copy_full_name":
                             text = userData.getFullName();
-                            toCopy = true;
-
-                        } else if (selectedOption.equals(str("spookd_copy_user_id"))) {
+                            break;
+                        case "spookd_copy_user_id":
                             text = userData.getUserId();
-                            toCopy = true;
-
-                        } else if (selectedOption.equals(str("spookd_copy_bio"))) {
+                            break;
+                        case "spookd_copy_bio":
                             text = userData.getBio();
-                            toCopy = true;
-
-                        } else if (selectedOption.equals(str("spookd_copy_links_from_bio"))) {
+                            break;
+                        case "spookd_copy_links_from_bio":
                             // Links live in the bio as plain text; the profile object
                             // carries no separate list of them.
-                            String links = linksFrom(userData.getBio());
-                            if (links == null) {
-                                Utils.showToastShort(str("spookd_no_links_in_bio"));
-                            } else {
-                                text = links;
-                                toCopy = true;
-                            }
-
-                        } else if (selectedOption.equals(str("spookd_view_profile_picture"))) {
-                            ProfilePictureViewer.show(context, userData, refreshUrl);
-
-                        } else if (selectedOption.equals(str("spookd_debug"))) {
+                            text = linksFrom(userData.getBio());
+                            if (text == null) Utils.showToastShort(str("spookd_no_links_in_bio"));
+                            break;
+                        case "spookd_debug":
                             // Using userData as it will be easier to debug known functions.
                             ObjectBrowser.browseObject(context, userData);
-
-                        }
-
-                        if (toCopy && text != null && text.length() > 0) {
-                            InstaUtils.setClipboard(text);
-                            Utils.showToastShort(str("spookd_copied"));
-                        }
-                    } catch (Exception e) {
-                        Logger.printException(() -> "Error at moreOptionsDailogueBox onclick", e);
-                        Utils.showToastShort(String.valueOf(e));
+                            break;
                     }
+
+                    if (text != null && !text.isEmpty()) {
+                        InstaUtils.setClipboard(text);
+                        Utils.showToastShort(str("spookd_copied"));
+                    }
+                } catch (Exception e) {
+                    Logger.printException(() -> "Error at moreOptionsDailogueBox onclick", e);
+                    Utils.showToastShort(String.valueOf(e));
                 }
             });
             dialog.setTitle(str("spookd_more_profile_options"));
@@ -113,8 +93,7 @@ public class ProfileMoreOption {
             dialog.setCancelable(true);
             dialog.setCanceledOnTouchOutside(true);
 
-            Dialog dlg = dialog.getDialog();
-            dlg.show();
+            dialog.getDialog().show();
         } catch (Exception e) {
             Logger.printException(() -> "Error at moreOptionsDailogueBox", e);
             Utils.showToastShort(String.valueOf(e));

@@ -35,7 +35,7 @@ import androidx.annotation.RequiresApi;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.ui.Dim;
 
 /**
@@ -168,7 +168,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
                 if (blurDp > 0) blur = new Blur(Dim.dp(blurDp));
             } catch (Throwable t) {
                 blurFailed = true;
-                log("GlassTabBarDrawable blur setup failed, using the tint only", t);
+                SafeHook.logFailure("GlassTabBarDrawable blur setup failed, using the tint only", t);
             }
         }
         set(night, style);
@@ -190,7 +190,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
             build();
         } catch (Throwable t) {
             broken = true;
-            log("GlassTabBarDrawable layout failed, showing Instagram's bar", t);
+            SafeHook.logFailure("GlassTabBarDrawable layout failed, showing Instagram's bar", t);
         }
     }
 
@@ -217,7 +217,7 @@ final class GlassTabBarDrawable extends InsetDrawable {
         } catch (Throwable t) {
             broken = true;
             mode = GlassTabBarMode.OFF;
-            log("GlassTabBarDrawable draw failed, showing Instagram's bar", t);
+            SafeHook.logFailure("GlassTabBarDrawable draw failed, showing Instagram's bar", t);
         } finally {
             canvas.restoreToCount(save);
         }
@@ -298,16 +298,8 @@ final class GlassTabBarDrawable extends InsetDrawable {
             return true;
         } catch (Throwable t) {
             blurFailed = true;
-            log("GlassTabBarDrawable blur failed, using the tint only", t);
+            SafeHook.logFailure("GlassTabBarDrawable blur failed, using the tint only", t);
             return false;
-        }
-    }
-
-    private static void log(String message, Throwable t) {
-        try {
-            Logger.printException(() -> message, t);
-        } catch (Throwable ignored) {
-            // Logging must never throw into Instagram.
         }
     }
 

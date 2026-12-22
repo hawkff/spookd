@@ -14,7 +14,7 @@ import java.util.WeakHashMap;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.instagram.utils.SafeHook;
 
 public final class ReelsPlayerOptions {
     // A request belongs to one player and can wrap a carousel child instead of the tapped parent.
@@ -45,12 +45,7 @@ public final class ReelsPlayerOptions {
         }
 
         static boolean isOn(Pref.Cached<Boolean> option) {
-            try {
-                return option.get();
-            } catch (Throwable t) {
-                Logger.printException(() -> "Failed to read a Reels player option", t);
-                return false;
-            }
+            return SafeHook.decide("Failed to read a Reels player option", false, () -> option.get());
         }
     }
 
@@ -66,12 +61,9 @@ public final class ReelsPlayerOptions {
      * Returns whether to turn Instagram's sound off now: once per viewer opened from the home feed.
      */
     public static boolean muteExpandedFeedVideo(Object viewer, Object source) {
-        try {
-            return isHomeFeedSource(source) && Switches.isOn(Switches.EXPANDED_FEED_MUTED) && firstSoundCheck(viewer);
-        } catch (Throwable t) {
-            Logger.printException(() -> "Failed to mute an expanded feed video", t);
-            return false;
-        }
+        return SafeHook.decide("Failed to mute an expanded feed video", false,
+                () -> isHomeFeedSource(source) && Switches.isOn(Switches.EXPANDED_FEED_MUTED)
+                        && firstSoundCheck(viewer));
     }
 
     // Instagram's Reels viewer sources for videos opened from the home feed are named FEED_TIMELINE*.

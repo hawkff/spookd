@@ -17,7 +17,6 @@ import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -31,6 +30,7 @@ import android.widget.TextView;
 
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
+import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.shared.Logger;
 
 /** A bottom panel with speed presets and a seek bar for one playing video. Main thread only. */
@@ -63,7 +63,7 @@ final class PlaybackSpeedPanel {
         }
     };
 
-    private final Application.ActivityLifecycleCallbacks lifecycle = new Application.ActivityLifecycleCallbacks() {
+    private final Application.ActivityLifecycleCallbacks lifecycle = new ActivityCallbacks() {
         @Override
         public void onActivityDestroyed(Activity activity) {
             if (activity != host) return;
@@ -74,24 +74,6 @@ final class PlaybackSpeedPanel {
                 Logger.printDebug(() -> "Speed panel window already gone: " + e);
             }
         }
-
-        @Override
-        public void onActivityCreated(Activity activity, Bundle state) {}
-
-        @Override
-        public void onActivityStarted(Activity activity) {}
-
-        @Override
-        public void onActivityResumed(Activity activity) {}
-
-        @Override
-        public void onActivityPaused(Activity activity) {}
-
-        @Override
-        public void onActivityStopped(Activity activity) {}
-
-        @Override
-        public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
     };
 
     private PlaybackSpeedPanel(Context context, Activity host, Object player, boolean story, Object reelSource,

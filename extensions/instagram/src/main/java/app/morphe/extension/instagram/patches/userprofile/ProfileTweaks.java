@@ -10,6 +10,7 @@ import java.text.NumberFormat;
 import java.util.List;
 
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.utils.SafeHook;
 import app.morphe.extension.shared.Logger;
 
 @SuppressWarnings("unused")
@@ -35,12 +36,8 @@ public final class ProfileTweaks {
 
     /** Takes the grid row's 3:4 switch; false gives square cells. */
     public static boolean squareProfileGrid(boolean threeByFour) {
-        try {
-            return threeByFour && !Pref.squareProfileGrid();
-        } catch (Throwable t) {
-            Logger.printException(() -> "squareProfileGrid failure", t);
-            return threeByFour;
-        }
+        return SafeHook.decide("squareProfileGrid failure", threeByFour,
+                () -> threeByFour && !Pref.squareProfileGrid());
     }
 
     public static void addProfileSavedTab(List<Object> tabs, boolean ownProfile) {
