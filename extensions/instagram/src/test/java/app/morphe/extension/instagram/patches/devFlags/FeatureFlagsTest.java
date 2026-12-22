@@ -433,7 +433,7 @@ public class FeatureFlagsTest {
     public void followingStartKeepsBothReelsFeedsAvailableWithoutChangingTheHomeFeed() {
         createHost();
         Map<String, Boolean> overrides = new HashMap<>();
-        SettingsStatus.openReelsOnFollowing();
+        SettingsStatus.openReelsOnFollowing = true;
         HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
         assertTrue(overrides.isEmpty());
 
