@@ -750,7 +750,18 @@ public class DownloadUtils {
     }
 
     private static final Object FEED_DOWNLOAD_BUTTON_TAG = new Object();
+    // Looked up by name once; feed rows ask on every bind.
     private static int saveButtonId;
+    private static int downloadIconId;
+    private static int iconTintAttribute;
+
+    private static int downloadIconId(Context context) {
+        if (downloadIconId == 0) {
+            downloadIconId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE,
+                    InstagramUi.DRAWABLE_DOWNLOAD_ICON);
+        }
+        return downloadIconId;
+    }
 
     private static final Pref.Cached<Boolean> FEED_DOWNLOAD_BUTTON_ENABLED = new Pref.Cached<>(
             () -> Pref.on(Settings.ENABLE_DOWNLOAD) && Pref.on(Settings.FEED_DOWNLOAD_BUTTON),
@@ -895,17 +906,17 @@ public class DownloadUtils {
 
     /** Uses the row context: the application context cannot resolve activity scoped theme attributes. */
     private static void applyFeedDownloadIcon(ImageView button, Context context) {
-        int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, InstagramUi.DRAWABLE_DOWNLOAD_ICON);
+        int drawableId = downloadIconId(context);
         if (drawableId == 0) return;
         button.setImageDrawable(context.getDrawable(drawableId));
         applyFeedIconTint(button, context);
     }
 
     private static void applyFeedIconTint(ImageView button, Context context) {
-        int attrId = ResourceUtils.getAttrIdentifier("igds_color_primary_icon");
+        if (iconTintAttribute == 0) iconTintAttribute = ResourceUtils.getAttrIdentifier("igds_color_primary_icon");
         TypedValue typedValue = new TypedValue();
-        if (attrId != 0
-                && context.getTheme().resolveAttribute(attrId, typedValue, true)
+        if (iconTintAttribute != 0
+                && context.getTheme().resolveAttribute(iconTintAttribute, typedValue, true)
                 && typedValue.resourceId != 0) {
             button.setColorFilter(context.getColor(typedValue.resourceId));
         }
@@ -940,8 +951,7 @@ public class DownloadUtils {
             }
             // A reused button may still show the action button.
             if (!str("spookd_download_current_media").contentEquals(button.getContentDescription())) {
-                int drawableId = ResourceUtils.getIdentifier(button.getContext(), ResourceType.DRAWABLE,
-                        InstagramUi.DRAWABLE_DOWNLOAD_ICON);
+                int drawableId = downloadIconId(button.getContext());
                 if (drawableId != 0) button.setImageDrawable(button.getContext().getDrawable(drawableId).mutate());
                 button.setContentDescription(str("spookd_download_current_media"));
             }
@@ -978,7 +988,7 @@ public class DownloadUtils {
             model = row.getChildCount() == 0 ? null : row.getChildAt(0);
         }
         if (model == null) return null;
-        int drawableId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, InstagramUi.DRAWABLE_DOWNLOAD_ICON);
+        int drawableId = downloadIconId(context);
         if (drawableId == 0) return null;
 
         ImageView button = new ImageView(context);
