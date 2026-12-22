@@ -34,10 +34,6 @@ final class DownloadSources {
         return VideoResolution.group(videos);
     }
 
-    static void addBestImageFallbacks(DownloadRequest request, MediaData media) {
-        addBestImageFallbacks(request, media, null);
-    }
-
     static void addBestImageFallbacks(DownloadRequest request, MediaData media, CarouselImageDownload carousel) {
         try {
             MediaInterface image = media.getBestImage();

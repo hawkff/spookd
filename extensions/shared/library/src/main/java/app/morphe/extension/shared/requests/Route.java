@@ -18,7 +18,7 @@ public class Route {
         return method;
     }
 
-    public CompiledRoute compile(String... params) {
+    public String compile(String... params) {
         if (params.length != paramCount)
             throw new IllegalArgumentException("Error compiling route [" + route + "], incorrect amount of parameters provided. " +
                     "Expected: " + paramCount + ", provided: " + params.length);
@@ -29,25 +29,7 @@ public class Route {
             int paramEnd = compiledRoute.indexOf("}");
             compiledRoute.replace(paramStart, paramEnd + 1, params[i]);
         }
-        return new CompiledRoute(this, compiledRoute.toString());
-    }
-
-    public static class CompiledRoute {
-        private final Route baseRoute;
-        private final String compiledRoute;
-
-        private CompiledRoute(Route baseRoute, String compiledRoute) {
-            this.baseRoute = baseRoute;
-            this.compiledRoute = compiledRoute;
-        }
-
-        public String getCompiledRoute() {
-            return compiledRoute;
-        }
-
-        public Method getMethod() {
-            return baseRoute.method;
-        }
+        return compiledRoute.toString();
     }
 
     private int countMatches(CharSequence seq, char c) {

@@ -29,10 +29,6 @@ final class DownloadMediaGroup {
     // Where the media was saved from when its own type cannot tell, such as a DM; null otherwise.
     private final PostType origin;
 
-    private DownloadMediaGroup(MediaData carouselParent, List<MediaData> stories, int currentStoryIndex) {
-        this(carouselParent, stories, currentStoryIndex, null);
-    }
-
     private DownloadMediaGroup(MediaData carouselParent, List<MediaData> stories, int currentStoryIndex,
                                PostType origin) {
         this.carouselParent = carouselParent;
@@ -53,7 +49,7 @@ final class DownloadMediaGroup {
     }
 
     static DownloadMediaGroup carousel(MediaData parent) {
-        return new DownloadMediaGroup(parent, null, 0);
+        return new DownloadMediaGroup(parent, null, 0, null);
     }
 
     static DownloadMediaGroup stories(MediaData current, Object reel, UserSession session) {
@@ -75,13 +71,13 @@ final class DownloadMediaGroup {
                         if (id.equals(currentId)) currentIndex = stories.size();
                         stories.add(item);
                     }
-                    if (currentIndex >= 0) return new DownloadMediaGroup(null, stories, currentIndex);
+                    if (currentIndex >= 0) return new DownloadMediaGroup(null, stories, currentIndex, null);
                 }
             } catch (Exception | LinkageError e) {
                 Logger.printException(() -> "Could not read story download items", e);
             }
         }
-        return new DownloadMediaGroup(null, Collections.singletonList(current), 0);
+        return new DownloadMediaGroup(null, Collections.singletonList(current), 0, null);
     }
 
     int currentFilenameIndex(int position) {

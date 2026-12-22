@@ -505,7 +505,7 @@ public final class GalleryArchiveTest {
     private long save(GalleryItem item, String subFolder, String fileName, String content) throws IOException {
         File part = store.partFile();
         Files.write(part.toPath(), content.getBytes(StandardCharsets.UTF_8));
-        return store.publish(part, item, subFolder, fileName, false);
+        return store.publish(part, item, subFolder, fileName, GalleryStore.Conflict.RENAME);
     }
 
     private byte[] backup() throws IOException {

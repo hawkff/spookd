@@ -163,12 +163,10 @@ public final class DownloadHistory {
         return store;
     }
 
-    /** Adds a downloading row and drops rows beyond the newest the history size keeps; returns its id. */
-    synchronized long start(String kind, String ownerUsername, String fileName) {
-        return start(kind, ownerUsername, fileName, null, null);
-    }
-
-    /** {@link #start(String, String, String)} of media {@code mediaId} as the {@code variant} the user chose; null when unknown or automatic. */
+    /**
+     * Adds a downloading row of media {@code mediaId} as the {@code variant} the user chose, each null when unknown
+     * or automatic, and drops rows beyond the newest the history size keeps; returns its id.
+     */
     synchronized long start(String kind, String ownerUsername, String fileName, String mediaId, String variant) {
         ContentValues values = new ContentValues();
         values.put("media_id", mediaId);
@@ -206,25 +204,17 @@ public final class DownloadHistory {
 
     /** Marks a retried row downloading again. */
     synchronized void restart(long id) {
-        ContentValues values = new ContentValues();
-        values.put("status", DOWNLOADING);
-        values.putNull("error");
-        update(id, values);
-    }
-
-    /** {@code galleryId} or {@code document} is where it was saved; {@code fileName} is the name it got. */
-    synchronized void saved(long id, String fileName, Long galleryId, String document) {
-        saved(id, fileName, galleryId, null, document, null);
+        update(id, DOWNLOADING, null);
     }
 
     /**
-     * {@link #saved(long, String, Long, String)} with the gallery item file it published, and the saved folder
-     * file's {@code state}; each null when unknown. Older rows whose folder file this one replaced no longer hold
-     * their media.
+     * {@code galleryId} or {@code document} is where it was saved and {@code fileName} the name it got, with the
+     * gallery item file it published and the saved folder file's {@code state}, each null when unknown. Older rows
+     * whose folder file this one replaced no longer hold their media.
      */
     synchronized void saved(long id, String fileName, Long galleryId, String galleryFile, String document, Copy state) {
         // A gallery item needs no such step: a row counts only while the item still has the file it published.
-        if (document != null) replaced(id, "document = ?", document);
+        if (document != null) overwritten(id, document);
         ContentValues values = new ContentValues();
         values.put("status", SAVED);
         values.put("file_name", fileName);
@@ -237,35 +227,19 @@ public final class DownloadHistory {
         update(id, values);
     }
 
-    /** Rows other than {@code id} saved where {@code where} matches {@code value} no longer hold their media. */
-    private void replaced(long id, String where, String value) {
+    /** Row {@code id}, or -1 for a download without one, saved over {@code document}: other rows lose their media. */
+    private synchronized void overwritten(long id, String document) {
         ContentValues values = new ContentValues();
         values.putNull("media_id");
-        db.update(TABLE, values, "id != ? AND " + where, new String[]{String.valueOf(id), value});
-    }
-
-    /** A download without a row saved over {@code document}: the rows saved there no longer hold their media. */
-    synchronized void overwritten(String document) {
-        replaced(-1, "document = ?", document);
+        db.update(TABLE, values, "id != ? AND document = ?", new String[]{String.valueOf(id), document});
     }
 
     synchronized void cancelled(long id) {
-        ContentValues values = new ContentValues();
-        values.put("status", CANCELLED);
-        values.putNull("error");
-        update(id, values);
+        update(id, CANCELLED, null);
     }
 
     synchronized void failed(long id, String error) {
-        ContentValues values = new ContentValues();
-        values.put("status", FAILED);
-        values.put("error", error);
-        update(id, values);
-    }
-
-    /** Newest first. */
-    synchronized List<Entry> list() {
-        return list(null, null);
+        update(id, FAILED, error);
     }
 
     /** Newest first, only rows with {@code status} and {@code kind}; null matches any. */
@@ -346,6 +320,13 @@ public final class DownloadHistory {
         db.delete(TABLE, null, null);
         retryable.clear();
         changed();
+    }
+
+    private void update(long id, String status, String error) {
+        ContentValues values = new ContentValues();
+        values.put("status", status);
+        values.put("error", error);
+        update(id, values);
     }
 
     private void update(long id, ContentValues values) {
@@ -443,7 +424,7 @@ public final class DownloadHistory {
             public void ended(boolean saved, Uri document, Throwable error) {
                 if (!saved || document == null) return;
                 try {
-                    get().overwritten(document.toString());
+                    get().overwritten(-1, document.toString());
                 } catch (Exception e) {
                     Logger.printException(() -> "Download history: cannot record an overwrite", e);
                 }

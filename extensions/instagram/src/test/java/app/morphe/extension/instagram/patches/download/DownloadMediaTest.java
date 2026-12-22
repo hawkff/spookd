@@ -154,7 +154,7 @@ public class DownloadMediaTest {
         };
 
         DownloadRequest request = new DownloadRequest(original, null, "photo.jpg");
-        DownloadSources.addBestImageFallbacks(request, media);
+        DownloadSources.addBestImageFallbacks(request, media, null);
         assertEquals(original, request.url);
         assertEquals(1, request.sameResolutionFallbacks);
         assertEquals(List.of(new Source(alternative, null)), request.fallbackSources);

@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,21 +51,19 @@ public final class DownloadFileNameFormatter {
      * underscore unless the name already ends with it, and only the part before it is shortened to fit.
      */
     public static String format(String template, Values values, boolean keepMediaId, String extension, ZoneId zoneId) {
-        Values safeValues = values == null ? Values.EMPTY : values;
-        ZoneId safeZoneId = zoneId == null ? ZoneId.systemDefault() : zoneId;
         String effectiveTemplate = isValidTemplate(template)
                 ? template
                 : DEFAULT_TEMPLATE;
-        String filename = sanitize(render(effectiveTemplate, safeValues, safeZoneId));
+        String filename = sanitize(render(effectiveTemplate, values, zoneId));
 
         if (filename.isEmpty()) {
-            filename = sanitize(render(DEFAULT_TEMPLATE, safeValues, safeZoneId));
+            filename = sanitize(render(DEFAULT_TEMPLATE, values, zoneId));
         }
         if (filename.isEmpty()) {
             filename = "download";
         }
 
-        String mediaId = keepMediaId ? sanitize(safeValues.mediaId) : "";
+        String mediaId = keepMediaId ? sanitize(values.mediaId) : "";
         if (mediaId.isEmpty()) return limitFilenameLength(filename, normalizeExtension(extension));
         String head = filename.endsWith(mediaId) ? filename.substring(0, filename.length() - mediaId.length()) : null;
         // Reuse a trailing id only when it stands on its own, so a longer id ending in this one cannot give the same name.
@@ -106,10 +105,7 @@ public final class DownloadFileNameFormatter {
             return false;
         }
 
-        Values safeValues = values == null ? Values.EMPTY : values;
-        ZoneId safeZoneId = zoneId == null ? ZoneId.systemDefault() : zoneId;
-        String filename = sanitize(render(template, safeValues, safeZoneId))
-                + normalizeExtension(extension);
+        String filename = sanitize(render(template, values, zoneId)) + normalizeExtension(extension);
         return utf8Length(filename) <= MAX_FILENAME_BYTES;
     }
 
@@ -131,7 +127,7 @@ public final class DownloadFileNameFormatter {
             if (token == null) {
                 throw new IllegalArgumentException("Unsupported filename template token");
             }
-            String replacement = token.resolve(values, zoneId);
+            String replacement = token.resolver.apply(values, zoneId);
             if (replacement.isEmpty()) {
                 // Avoid an orphaned separator when optional data, such as the quality variant, is absent.
                 int lastLiteralIndex = literal.length() - 1;
@@ -157,27 +153,37 @@ public final class DownloadFileNameFormatter {
     }
 
     public enum Token {
-        USERNAME("username"),
-        MEDIA_ID("media_id"),
-        SHORTCODE("shortcode"),
-        UPLOAD_DATE("upload_date"),
-        UPLOAD_TIME("upload_time"),
-        UPLOAD_TIMESTAMP("upload_timestamp"),
-        DOWNLOAD_DATE("download_date"),
-        DOWNLOAD_TIME("download_time"),
-        DOWNLOAD_TIMESTAMP("download_timestamp"),
-        TYPE("type"),
-        POST_TYPE("post_type"),
-        CAPTION("caption"),
-        CAROUSEL_INDEX("carousel_index"),
-        VARIANT_SUFFIX("variant_suffix"),
-        POST_DATE("post_date"),
-        POST_TIME("post_time");
+        USERNAME("username", (values, zoneId) -> values.username),
+        MEDIA_ID("media_id", (values, zoneId) -> values.mediaId),
+        SHORTCODE("shortcode", (values, zoneId) -> values.shortcode),
+        UPLOAD_DATE("upload_date",
+                (values, zoneId) -> formatTimestamp(values.uploadTimestampMillis, DATE_FORMATTER, zoneId)),
+        UPLOAD_TIME("upload_time",
+                (values, zoneId) -> formatTimestamp(values.uploadTimestampMillis, TIME_FORMATTER, zoneId)),
+        UPLOAD_TIMESTAMP("upload_timestamp",
+                (values, zoneId) -> formatTimestamp(values.uploadTimestampMillis, TIMESTAMP_FORMATTER, zoneId)),
+        DOWNLOAD_DATE("download_date",
+                (values, zoneId) -> formatTimestamp(values.downloadTimestampMillis, DATE_FORMATTER, zoneId)),
+        DOWNLOAD_TIME("download_time",
+                (values, zoneId) -> formatTimestamp(values.downloadTimestampMillis, TIME_FORMATTER, zoneId)),
+        DOWNLOAD_TIMESTAMP("download_timestamp",
+                (values, zoneId) -> formatTimestamp(values.downloadTimestampMillis, TIMESTAMP_FORMATTER, zoneId)),
+        TYPE("type", (values, zoneId) -> values.type),
+        POST_TYPE("post_type", (values, zoneId) -> values.postType),
+        CAPTION("caption", (values, zoneId) -> captionExcerpt(values.caption)),
+        CAROUSEL_INDEX("carousel_index", (values, zoneId) -> String.valueOf(values.carouselIndex + 1)),
+        VARIANT_SUFFIX("variant_suffix", (values, zoneId) -> values.variantSuffix),
+        POST_DATE("post_date",
+                (values, zoneId) -> formatTimestamp(values.uploadTimestampMillis, DATE_FORMATTER, zoneId)),
+        POST_TIME("post_time",
+                (values, zoneId) -> formatTimestamp(values.uploadTimestampMillis, POST_TIME_FORMATTER, zoneId));
 
         private final String key;
+        private final BiFunction<Values, ZoneId, String> resolver;
 
-        Token(String key) {
+        Token(String key, BiFunction<Values, ZoneId, String> resolver) {
             this.key = key;
+            this.resolver = resolver;
         }
 
         public String key() {
@@ -186,45 +192,6 @@ public final class DownloadFileNameFormatter {
 
         public String placeholder() {
             return "{" + key + "}";
-        }
-
-        private String resolve(Values values, ZoneId zoneId) {
-            switch (this) {
-                case USERNAME:
-                    return values.username;
-                case MEDIA_ID:
-                    return values.mediaId;
-                case SHORTCODE:
-                    return values.shortcode;
-                case UPLOAD_DATE:
-                    return formatTimestamp(values.uploadTimestampMillis, DATE_FORMATTER, zoneId);
-                case UPLOAD_TIME:
-                    return formatTimestamp(values.uploadTimestampMillis, TIME_FORMATTER, zoneId);
-                case UPLOAD_TIMESTAMP:
-                    return formatTimestamp(values.uploadTimestampMillis, TIMESTAMP_FORMATTER, zoneId);
-                case DOWNLOAD_DATE:
-                    return formatTimestamp(values.downloadTimestampMillis, DATE_FORMATTER, zoneId);
-                case DOWNLOAD_TIME:
-                    return formatTimestamp(values.downloadTimestampMillis, TIME_FORMATTER, zoneId);
-                case DOWNLOAD_TIMESTAMP:
-                    return formatTimestamp(values.downloadTimestampMillis, TIMESTAMP_FORMATTER, zoneId);
-                case TYPE:
-                    return values.type;
-                case POST_TYPE:
-                    return values.postType;
-                case CAPTION:
-                    return captionExcerpt(values.caption);
-                case CAROUSEL_INDEX:
-                    return String.valueOf(values.carouselIndex + 1);
-                case VARIANT_SUFFIX:
-                    return values.variantSuffix;
-                case POST_DATE:
-                    return formatTimestamp(values.uploadTimestampMillis, DATE_FORMATTER, zoneId);
-                case POST_TIME:
-                    return formatTimestamp(values.uploadTimestampMillis, POST_TIME_FORMATTER, zoneId);
-                default:
-                    throw new IllegalStateException("Unsupported filename template token");
-            }
         }
 
         static Token fromKey(String key) {
@@ -352,8 +319,6 @@ public final class DownloadFileNameFormatter {
     }
 
     public static final class Values {
-        private static final Values EMPTY = new Values("", "", "", null, null, "", "", "", 0, "");
-
         public final String username;
         public final String mediaId;
         public final String shortcode;
