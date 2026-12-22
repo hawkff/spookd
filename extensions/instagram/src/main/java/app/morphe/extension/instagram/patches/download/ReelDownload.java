@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import app.morphe.extension.instagram.patches.ReelsPlayerOptions;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.instagram.utils.Pref;
@@ -196,6 +197,8 @@ public final class ReelDownload {
     }
 
     public static DialogInterface.OnDismissListener pauseForDialog(Object fragment) {
+        // Resuming would replay a Reel that stopped at its end.
+        if (ReelsPlayerOptions.currentReelEnded()) return null;
         Object controller = playerController(fragment);
         if (controller == null) return null;
         Object item;

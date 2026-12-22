@@ -111,6 +111,11 @@ public final class ReelsPlayerOptions {
         return endedReel != null && hasEndedReel(stopLooping());
     }
 
+    /** Whether the Reel on screen stopped at its end. The marker alone can outlive a swipe to the next Reel. */
+    public static synchronized boolean currentReelEnded() {
+        return hasEndedReel() && PlaybackSpeed.isLastStarted(endedReel.player.get());
+    }
+
     public static synchronized boolean isEndedReel(Object request) {
         return request != null && hasEndedReel() && endedReel.request.get() == request;
     }

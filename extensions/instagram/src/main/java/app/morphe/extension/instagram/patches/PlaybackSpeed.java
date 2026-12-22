@@ -56,6 +56,10 @@ public final class PlaybackSpeed {
         ReelsPlayerOptions.onReelStarted(player);
     }
 
+    static boolean isLastStarted(Object player) {
+        return player != null && startedReel.get() == player;
+    }
+
     /** Called on the main thread when a speed is picked in Instagram's Reels menu. */
     public static void onMenuSpeedPicked(Object media, float speed) {
         if (media == null) return;

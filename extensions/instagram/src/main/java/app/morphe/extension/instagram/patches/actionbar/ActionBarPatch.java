@@ -199,7 +199,7 @@ public class ActionBarPatch {
 
     private static void updateHomeButtons(ViewGroup host, Set<String> buttons) {
         Activity activity = buttons.contains(Constants.AB_SAVED_ICON)
-                ? HomeLongPress.activityOf(host.getContext()) : null;
+                ? HomeLongPress.findActivity(host.getContext()) : null;
         updateButtons(host, buttons, activity, HOME_ORDER);
     }
 

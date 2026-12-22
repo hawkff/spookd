@@ -345,7 +345,7 @@ public class ActivityHook {
         }
 
         Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(mediaUrl), mimeType);
-        if (HomeLongPress.activityOf(context) == null) {
+        if (HomeLongPress.findActivity(context) == null) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
 

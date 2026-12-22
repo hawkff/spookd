@@ -110,12 +110,19 @@ public class HomeLongPress {
     }
 
     public static Activity activityOf(Context context) {
+        Activity activity = findActivity(context);
+        if (activity == null) throw new IllegalStateException("No activity behind the Home tab");
+        return activity;
+    }
+
+    /** The activity behind {@code context}, or null, for example for the application context. */
+    public static Activity findActivity(Context context) {
         while (context instanceof ContextWrapper) {
             if (context instanceof Activity) return (Activity) context;
             Context base = ((ContextWrapper) context).getBaseContext();
             if (base == context) break;
             context = base;
         }
-        throw new IllegalStateException("No activity behind the Home tab");
+        return null;
     }
 }
