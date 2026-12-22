@@ -11,6 +11,7 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.content.Context;
+import android.preference.DialogPreference;
 import android.preference.Preference;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
@@ -85,7 +86,7 @@ public class PreferenceHelper {
         }
     }
 
-    public Preference switchPreference(String title, String summary, BooleanSetting setting) {
+    public SwitchPref switchPreference(String title, String summary, BooleanSetting setting) {
         SwitchPref preference = new SwitchPref(context);
         preference.setTitle(title);
         preference.setSummary(summary);
@@ -109,7 +110,7 @@ public class PreferenceHelper {
             boolean forced,
             String forcedSummary
     ) {
-        SwitchPref preference = (SwitchPref) switchPreference(title, forced ? forcedSummary : summary, setting);
+        SwitchPref preference = switchPreference(title, forced ? forcedSummary : summary, setting);
         if (forced) updateForcedSwitch(preference, setting, true, false);
         return preference;
     }
@@ -118,7 +119,7 @@ public class PreferenceHelper {
             String title, String summary, BooleanSetting setting,
             BooleanSupplier forced, BooleanSupplier available
     ) {
-        SwitchPref preference = (SwitchPref) switchPreference(title, summary, setting);
+        SwitchPref preference = switchPreference(title, summary, setting);
         return withDependency(preference, () -> updateForcedSwitch(
                 preference, setting, forced.getAsBoolean(), available.getAsBoolean()));
     }
@@ -138,11 +139,14 @@ public class PreferenceHelper {
     public Preference listPreference(String title, String summary, StringSetting setting) {
         ListPref preference = setting == Settings.CHANGE_LIKE_ANIMATION
                 ? new LikeAnimationPreference(context) : new ListPref(context);
-        String key = setting.key;
+        return dialogPreference(preference, title, summary, setting);
+    }
+
+    <T extends DialogPreference> T dialogPreference(T preference, String title, String summary, StringSetting setting) {
         preference.setTitle(title);
         preference.setDialogTitle(title);
         preference.setSummary(summary);
-        preference.setKey(key);
+        preference.setKey(setting.key);
         preference.setDefaultValue(setting.defaultValue);
         return preference;
     }
@@ -183,18 +187,12 @@ public class PreferenceHelper {
         return preference;
     }
 
-    public Preference editTextPreference(String title, String summary, StringSetting setting) {
-        EditTextPref preference = new EditTextPref(context);
-        preference.setTitle(title);
-        preference.setDialogTitle(title);
-        preference.setSummary(summary);
-        preference.setKey(setting.key);
-        preference.setDefaultValue(setting.defaultValue);
-        return preference;
+    public EditTextPref editTextPreference(String title, String summary, StringSetting setting) {
+        return dialogPreference(new EditTextPref(context), title, summary, setting);
     }
 
     public Preference editTextNumPreference(String title, String summary, StringSetting setting) {
-        EditTextPref preference = (EditTextPref)editTextPreference(title,summary,setting);
+        EditTextPref preference = editTextPreference(title, summary, setting);
         preference.setNumericOnly(true);
         return preference;
     }
@@ -204,16 +202,10 @@ public class PreferenceHelper {
             String summary,
             StringSetting setting
     ) {
-        DownloadFileNameTemplatePref preference = new DownloadFileNameTemplatePref(context);
-        preference.setTitle(title);
-        preference.setDialogTitle(title);
-        preference.setSummary(summary);
-        preference.setKey(setting.key);
-        preference.setDefaultValue(setting.defaultValue);
-        return preference;
+        return dialogPreference(new DownloadFileNameTemplatePref(context), title, summary, setting);
     }
 
-    public Preference multiSelectListPref(String title, String summary, StringSetting setting) {
+    public MultiSelectListPref multiSelectListPref(String title, String summary, StringSetting setting) {
         MultiSelectListPref preference = new MultiSelectListPref(context);
         preference.setTitle(title);
         preference.setDialogTitle(title);
