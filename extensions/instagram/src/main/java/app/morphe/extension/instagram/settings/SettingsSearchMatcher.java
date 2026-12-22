@@ -29,11 +29,6 @@ public final class SettingsSearchMatcher {
     private SettingsSearchMatcher() {
     }
 
-    static boolean isSearchQueryEmpty(String query) {
-        String displayQuery = query == null ? "" : query.trim();
-        return Normalizer.normalize(displayQuery, Normalizer.Form.NFC).isEmpty();
-    }
-
     static boolean isSearchQueryReady(String query) {
         String displayQuery = query == null ? "" : query.trim();
         String canonicalQuery = Normalizer.normalize(displayQuery, Normalizer.Form.NFC);
@@ -168,55 +163,15 @@ public final class SettingsSearchMatcher {
         return false;
     }
 
-    private static int firstSubstringMatchIndex(
-            String normalizedText,
-            String normalizedQuery
-    ) {
-        return nextSubstringMatchIndex(normalizedText, normalizedQuery, 0);
-    }
-
-    private static int nextSubstringMatchIndex(
-            String normalizedText,
-            String normalizedQuery,
-            int fromIndex
-    ) {
-        int matchIndex = normalizedText.indexOf(normalizedQuery, fromIndex);
+    /** The first match that a negation prefix does not turn into its opposite. */
+    private static int firstSubstringMatchIndex(String normalizedText, String normalizedQuery) {
+        int matchIndex = normalizedText.indexOf(normalizedQuery);
         while (matchIndex >= 0
-                && !isAllowedSubstringMatch(normalizedText, matchIndex, normalizedQuery)) {
+                && (isWeakBoundaryNegationPrefixMatch(normalizedText, matchIndex, normalizedQuery)
+                || isKoreanNegatedActivationSubstringMatch(normalizedText, matchIndex, normalizedQuery))) {
             matchIndex = normalizedText.indexOf(normalizedQuery, matchIndex + 1);
         }
         return matchIndex;
-    }
-
-    private static boolean isAllowedSubstringMatch(
-            String normalizedText,
-            int matchIndex,
-            String normalizedQuery
-    ) {
-        return !isNegatedMeaningSubstringMatch(
-                normalizedText,
-                matchIndex,
-                normalizedQuery
-        );
-    }
-
-    private static boolean isNegatedMeaningSubstringMatch(
-            String normalizedText,
-            int matchIndex,
-            String normalizedQuery
-    ) {
-        if (matchIndex <= 0 || isEmpty(normalizedQuery)) {
-            return false;
-        }
-        return isWeakBoundaryNegationPrefixMatch(
-                normalizedText,
-                matchIndex,
-                normalizedQuery
-        ) || isKoreanNegatedActivationSubstringMatch(
-                normalizedText,
-                matchIndex,
-                normalizedQuery
-        );
     }
 
     private static boolean isWeakBoundaryNegationPrefixMatch(
