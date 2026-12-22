@@ -147,19 +147,6 @@ public final class DeletedMessagesActivity {
                 || path.contains("/p/") || path.contains("/tv/"));
     }
 
-    private static boolean isExpiredMediaUrl(String url) {
-        try {
-            int i = url.indexOf("oe=");
-            if (i < 1 || (url.charAt(i - 1) != '?' && url.charAt(i - 1) != '&')) return false;
-            int end = i + 3;
-            while (end < url.length() && Character.digit(url.charAt(end), 16) >= 0) end++;
-            if (end == i + 3) return false;
-            return Long.parseLong(url.substring(i + 3, end), 16) * 1000L < System.currentTimeMillis();
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     private static String mediaLabel(String type, String url) {
         if (type == null) return "[" + str("spookd_media_unknown") + "]";
         // Instagram uses these item types for both photos and videos, including saved rows.
@@ -1025,7 +1012,7 @@ public final class DeletedMessagesActivity {
                             str("spookd_removed_reaction"), msg[7], message));
                 } else if (isMediaUrl) {
                     contentView.setText(mediaLabel(type, content) + "  ·  " + (saved != null ? saved
-                            : str(isExpiredMediaUrl(content) ? "spookd_media_expired" : "spookd_tap_to_view")));
+                            : str(MediaUrls.isExpired(content) ? "spookd_media_expired" : "spookd_tap_to_view")));
                 } else {
                     String text = content != null && !content.isEmpty() ? content
                             : (type != null ? "[" + type + "]" : str("spookd_media_deleted_generic"));
