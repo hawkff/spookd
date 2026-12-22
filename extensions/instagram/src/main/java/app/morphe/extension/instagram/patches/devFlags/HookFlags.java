@@ -17,7 +17,6 @@ import java.util.Set;
 import java.util.function.LongToIntFunction;
 
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.instagram.entity.DeveloperOptions;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.settings.SafeStartup;
@@ -31,12 +30,10 @@ import app.morphe.extension.shared.Utils;
 
 public class HookFlags {
     private static Map<String, Boolean> BOOL_FLAGS = new HashMap<>();
-    private static Map<String, Long> LONG_FLAGS = new HashMap<>();
     private static volatile Map<String, Object> extendedFlags = java.util.Collections.emptyMap();
-    private static DeveloperOptions developerOptions = new DeveloperOptions();
-    // Overrides indexed by numeric id; null until load() publishes them, so earlier checks still read the maps.
+    // Overrides indexed by numeric id. Until load() publishes the booleans, checks still read BOOL_FLAGS.
     private static volatile FlagOverrides<Boolean> boolOverrides = null;
-    private static volatile FlagOverrides<Long> longOverrides = null;
+    private static volatile FlagOverrides<Long> longOverrides = new FlagOverrides<>(new HashMap<>());
     // 16384 slots (128 KB) for about 6,000 configs in this app version, so hot configs rarely share a slot.
     private static final FlagOverrides.UniversalIdCache universalIdCache = new FlagOverrides.UniversalIdCache(14);
     private static final LongToIntFunction universalIdLookup = DeveloperOptionsItem::getUniversalIdValue;
@@ -61,10 +58,6 @@ public class HookFlags {
             "130063::4", // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
             "130063::3", // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
             "130063::2", // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
-            // 130063::0 = ig_su_in_search_null_state_fbid::is_enabled
-            // 130063::4 = ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
-            // 130063::3 = ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
-            // 130063::2 = ig_su_in_search_null_state_fbid::new_see_all_label_enabled
             "130063::0,130063::4,130063::3,130063::2");
 
     public enum ActionBarButton {
@@ -170,106 +163,39 @@ public class HookFlags {
         }
     }
 
+    private static void putAll(boolean value, String... ids) {
+        for (String id : ids) BOOL_FLAGS.put(id, value);
+    }
+
     private static void hideMetaAiFlags() {
         if (Pref.hideMetaAi()) {
-            BOOL_FLAGS.put("59918::2", false); //Show Meta AI entry points and prompts
-            BOOL_FLAGS.put("59918::39", false);
-            BOOL_FLAGS.put("59918::46", false);
-            BOOL_FLAGS.put("59918::59", false);
-            BOOL_FLAGS.put("59918::61", false);
-            BOOL_FLAGS.put("62449::45", false);
-            BOOL_FLAGS.put("62485::0", false);
-            BOOL_FLAGS.put("62485::4", false);
-            BOOL_FLAGS.put("62485::5", false);
-            BOOL_FLAGS.put("62485::6", false); //igd_android_gen_ai_search_xstack::enable_search_bar_ui_improvements (DM search hint and Meta AI ring)
-            BOOL_FLAGS.put("62485::11", false);
-            BOOL_FLAGS.put("70108::0", false);
-            BOOL_FLAGS.put("71155::6", false);
-            BOOL_FLAGS.put("71628::0", false);
-            BOOL_FLAGS.put("72519::10", false);
-            BOOL_FLAGS.put("72519::11", false);
-            BOOL_FLAGS.put("72519::18", false);
-            BOOL_FLAGS.put("73643::0", false);
-            BOOL_FLAGS.put("73643::1", false);
-            BOOL_FLAGS.put("74933::17", false);
-            BOOL_FLAGS.put("74933::36", false);
-            BOOL_FLAGS.put("75278::0", false);
-            BOOL_FLAGS.put("75278::9", false);
-            BOOL_FLAGS.put("76479::0", false);
-            BOOL_FLAGS.put("77059::11", false);
-            BOOL_FLAGS.put("77059::14", false);
-            BOOL_FLAGS.put("78149::0", false);
-            BOOL_FLAGS.put("78149::1", false);
-            BOOL_FLAGS.put("78149::2", false);
-            BOOL_FLAGS.put("78970::1", false);
-            BOOL_FLAGS.put("78970::37", false);
-            BOOL_FLAGS.put("78970::38", false);
-            BOOL_FLAGS.put("80654::1", false);
-            BOOL_FLAGS.put("80654::37", false);
-            BOOL_FLAGS.put("91489::6", false);
-            BOOL_FLAGS.put("93548::1", false);
-            BOOL_FLAGS.put("93786::0", false);
-            BOOL_FLAGS.put("94598::84", false);
-            BOOL_FLAGS.put("96235::1", false);
-            BOOL_FLAGS.put("96543::0", false);
-            BOOL_FLAGS.put("105426::21", false);
-            BOOL_FLAGS.put("105426::27", false);
-            BOOL_FLAGS.put("105426::41", false);
-            BOOL_FLAGS.put("108911::19", false);
-            BOOL_FLAGS.put("109730::0", false);
-            BOOL_FLAGS.put("110316::0", false);
-            BOOL_FLAGS.put("110316::1", false);
-            BOOL_FLAGS.put("110316::11", false);
-            BOOL_FLAGS.put("119736::6", false);
-            BOOL_FLAGS.put("121836::0", false);
-            BOOL_FLAGS.put("122162::3", false);
-            BOOL_FLAGS.put("128853::13", false);
-            BOOL_FLAGS.put("145349::1", false);
-            BOOL_FLAGS.put("145349::3", false);
-            BOOL_FLAGS.put("75278::4", true); //Hide additional Meta AI prompts and entry points
-            BOOL_FLAGS.put("75278::5", true);
-            BOOL_FLAGS.put("92518::1", true);
-            BOOL_FLAGS.put("92518::2", true);
-            BOOL_FLAGS.put("92518::6", true);
-            BOOL_FLAGS.put("94598::56", true);
-            BOOL_FLAGS.put("94598::117", true);
-            BOOL_FLAGS.put("122162::1", true);
-            BOOL_FLAGS.put("109730::0", false); //Add Meta AI in reels overflow menu
-            BOOL_FLAGS.put("109730::5", false);
-            BOOL_FLAGS.put("109730::6", false);
-            BOOL_FLAGS.put("109730::7", false);
-            BOOL_FLAGS.put("109730::9", false);
-            BOOL_FLAGS.put("109730::14", false);
-            BOOL_FLAGS.put("109730::15", false);
-            BOOL_FLAGS.put("109730::17", false);
-            BOOL_FLAGS.put("109730::20", false);
-            BOOL_FLAGS.put("109730::21", false);
-            BOOL_FLAGS.put("109730::22", false);
-            BOOL_FLAGS.put("109730::23", false);
-            BOOL_FLAGS.put("109730::25", false);
-            BOOL_FLAGS.put("109730::26", false);
-            BOOL_FLAGS.put("109730::27", false);
-            BOOL_FLAGS.put("109730::29", false);
-            BOOL_FLAGS.put("109730::30", false);
-            BOOL_FLAGS.put("109730::31", false);
-            BOOL_FLAGS.put("109730::32", false);
-            BOOL_FLAGS.put("109730::34", false);
-            BOOL_FLAGS.put("109730::35", false);
-            BOOL_FLAGS.put("80654::0", false); //Add Meta AI reels description pills
-            BOOL_FLAGS.put("80654::1", false);
-            BOOL_FLAGS.put("80654::22", false);
-            BOOL_FLAGS.put("80654::23", false);
-            BOOL_FLAGS.put("80654::24", false);
-            BOOL_FLAGS.put("80654::25", false);
-            BOOL_FLAGS.put("80654::26", false);
-            BOOL_FLAGS.put("80654::30", false);
-            BOOL_FLAGS.put("80654::31", false);
-            BOOL_FLAGS.put("80654::32", false);
-            BOOL_FLAGS.put("80654::33", false);
-            BOOL_FLAGS.put("80654::34", false);
-            BOOL_FLAGS.put("80654::36", false);
-            BOOL_FLAGS.put("80654::37", false);
-            BOOL_FLAGS.put("80654::39", false);
+            // Show Meta AI entry points and prompts
+            putAll(false,
+                    "59918::2", "59918::39", "59918::46", "59918::59", "59918::61", "62449::45", "62485::0",
+                    "62485::4", "62485::5", "62485::11", "70108::0", "71155::6", "71628::0", "72519::10",
+                    "72519::11", "72519::18", "73643::0", "73643::1", "74933::17", "74933::36", "75278::0",
+                    "75278::9", "76479::0", "77059::11", "77059::14", "78149::0", "78149::1", "78149::2",
+                    "78970::1", "78970::37", "78970::38", "91489::6", "93548::1", "93786::0", "94598::84",
+                    "96235::1", "96543::0", "105426::21", "105426::27", "105426::41", "108911::19", "110316::0",
+                    "110316::1", "110316::11", "119736::6", "121836::0", "122162::3", "128853::13", "145349::1",
+                    "145349::3");
+            // igd_android_gen_ai_search_xstack::enable_search_bar_ui_improvements (DM search hint and Meta AI ring)
+            BOOL_FLAGS.put("62485::6", false);
+            // Hide additional Meta AI prompts and entry points
+            putAll(true,
+                    "75278::4", "75278::5", "92518::1", "92518::2", "92518::6", "94598::56", "94598::117",
+                    "122162::1");
+            // Add Meta AI in reels overflow menu
+            putAll(false,
+                    "109730::0", "109730::5", "109730::6", "109730::7", "109730::9", "109730::14", "109730::15",
+                    "109730::17", "109730::20", "109730::21", "109730::22", "109730::23", "109730::25",
+                    "109730::26", "109730::27", "109730::29", "109730::30", "109730::31", "109730::32",
+                    "109730::34", "109730::35");
+            // Add Meta AI reels description pills
+            putAll(false,
+                    "80654::0", "80654::1", "80654::22", "80654::23", "80654::24", "80654::25", "80654::26",
+                    "80654::30", "80654::31", "80654::32", "80654::33", "80654::34", "80654::36", "80654::37",
+                    "80654::39");
             BOOL_FLAGS.put("111509::3", false); //Meta AI suggestions in search
         }
     }
@@ -451,10 +377,11 @@ public class HookFlags {
             hideSuggestedAccounts = false;
             extendedFlags = java.util.Collections.emptyMap();
             // Empty overrides make every MobileConfig read return "no override" on the fast path.
-            boolOverrides = new FlagOverrides<>(new HashMap<String, Boolean>());
-            longOverrides = new FlagOverrides<>(new HashMap<String, Long>());
+            boolOverrides = new FlagOverrides<>(new HashMap<>());
+            longOverrides = new FlagOverrides<>(new HashMap<>());
             return;
         }
+        Map<String, Long> longFlags = new HashMap<>();
         Context context = Utils.getContext();
         if (context != null) {
             try {
@@ -467,15 +394,15 @@ public class HookFlags {
                     && Pref.disableDiscoverPeople();
             applyFeatureFlags(context.getSharedPreferences(Constants.SPOOKD_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
-            LONG_FLAGS = loadLongFlags();
+            longFlags = loadLongFlags();
             extendedFlags = java.util.Collections.emptyMap();
             if (SettingsStatus.recommendedFlags) {
                 Map<String, Object> extended = loadExtendedFlags(context);
                 // Skip parsing the catalog at startup when nothing was chosen.
-                if (!choices.isEmpty() || !LONG_FLAGS.isEmpty() || !extended.isEmpty()) {
+                if (!choices.isEmpty() || !longFlags.isEmpty() || !extended.isEmpty()) {
                     // Filter expanded choices, leaving the saved group keys and other patches' overrides intact.
                     RecommendedFlags.Catalog catalog = RecommendedFlags.readCatalog(false);
-                    catalog.filterOverrides(LONG_FLAGS, Set.of());
+                    catalog.filterOverrides(longFlags, Set.of());
                     extended.keySet().retainAll(catalog.activeIds);
                     extendedFlags = extended;
                     // Caption taps also have legacy overrides outside the recommended catalog.
@@ -485,7 +412,7 @@ public class HookFlags {
             }
         }
         boolOverrides = new FlagOverrides<>(BOOL_FLAGS);
-        longOverrides = new FlagOverrides<>(LONG_FLAGS);
+        longOverrides = new FlagOverrides<>(longFlags);
     }
 
     private static Object extendedOverride(long specifier) {
@@ -529,16 +456,10 @@ public class HookFlags {
     // as long instead of boolean
     public static Long handleLongFlags(long mobileConfigSpecifier) {
         FlagOverrides<Long> overrides = longOverrides;
-        if (overrides != null && overrides.isEmpty()) return null;
+        if (overrides.isEmpty()) return null;
         try {
-            int universalIdValue = universalIdCache.get(mobileConfigSpecifier, universalIdLookup);
-            if (overrides != null) return overrides.get(universalIdValue, FlagOverrides.paramId(mobileConfigSpecifier));
-            String universalId = String.valueOf(universalIdValue);
-            Long universalFlag = LONG_FLAGS.getOrDefault(universalId, null);
-            if(universalFlag!=null) return universalFlag;
-
-            String configId = universalId + "::" + DeveloperOptionsItem.getParamId(mobileConfigSpecifier);
-            return LONG_FLAGS.getOrDefault(configId, null);
+            return overrides.get(universalIdCache.get(mobileConfigSpecifier, universalIdLookup),
+                    FlagOverrides.paramId(mobileConfigSpecifier));
         } catch (Exception e) {
             PikoUtils.logger(e);
         }

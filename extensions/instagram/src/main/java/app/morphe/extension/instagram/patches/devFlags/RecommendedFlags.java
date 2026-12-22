@@ -58,10 +58,6 @@ public class RecommendedFlags {
         return new File(Utils.getContext().getFilesDir(), "piko_recommended_flags_" + version + ".json");
     }
 
-    public static long getLastModified() {
-        return readCatalog(false).lastModified;
-    }
-
     static final class Catalog {
         final List<JSONObject> entries = new ArrayList<>();
         final Set<String> activeIds = new HashSet<>();
@@ -172,14 +168,6 @@ public class RecommendedFlags {
 
     public static Snapshot getSnapshot(boolean notifyErrors) {
         return new Snapshot(SettingsStatus.recommendedFlags ? readCatalog(notifyErrors) : new Catalog());
-    }
-
-    public static List<Flag> getFlags() {
-        return getFlags(true);
-    }
-
-    public static List<Flag> getFlags(boolean notifyErrors) {
-        return getSnapshot(notifyErrors).flags;
     }
 
     private static void replaceCatalog(Path cache, String data) throws IOException {

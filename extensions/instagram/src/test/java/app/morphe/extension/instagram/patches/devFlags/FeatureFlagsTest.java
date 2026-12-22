@@ -91,7 +91,7 @@ public class FeatureFlagsTest {
         installCatalog(host, catalog("456.0.0.53.78", "{\"code\":\"93316\"}").getBytes(StandardCharsets.UTF_8));
 
         assertEquals(List.of("93316"), visibleKeys());
-        assertEquals(0L, RecommendedFlags.getLastModified());
+        assertEquals(0L, RecommendedFlags.getSnapshot(false).lastModified);
         assertEquals(original, new String(Files.readAllBytes(legacy), StandardCharsets.UTF_8));
         SettingsStatus.recommendedFlags = false;
         assertTrue(visibleKeys().isEmpty());
@@ -104,7 +104,7 @@ public class FeatureFlagsTest {
         Path cache = host.getFilesDir().toPath().resolve("piko_recommended_flags_458.0.0.58.163.json");
         Files.write(cache, catalog("456.0.0.53.78", "{\"code\":\"93316\"}").getBytes(StandardCharsets.UTF_8));
         assertEquals(List.of("73245"), visibleKeys());
-        assertEquals(0L, RecommendedFlags.getLastModified());
+        assertEquals(0L, RecommendedFlags.getSnapshot(false).lastModified);
         assertEquals("", refreshSummary(host));
 
         createHost("999.0.0.0.0");
@@ -129,7 +129,7 @@ public class FeatureFlagsTest {
 
         Files.write(cache, "[".getBytes(StandardCharsets.UTF_8));
         assertEquals(List.of("73245"), visibleKeys());
-        assertEquals(0L, RecommendedFlags.getLastModified());
+        assertEquals(0L, RecommendedFlags.getSnapshot(false).lastModified);
         assertEquals("", refreshSummary(host));
 
         // Search can finish building from a snapshot taken before the file changed.
@@ -164,7 +164,7 @@ public class FeatureFlagsTest {
     }
 
     private static List<String> visibleKeys() {
-        return RecommendedFlags.getFlags(false).stream()
+        return RecommendedFlags.getSnapshot(false).flags.stream()
                 .map(flag -> flag.getCode().key).collect(Collectors.toList());
     }
 
@@ -184,7 +184,7 @@ public class FeatureFlagsTest {
                 .putString("90917::0", "string:allowed").putString("141766::2", "string:unavailable").commit();
 
         assertEquals(List.of(group, "111509::17", "64571::4", "90917::0"), visibleKeys());
-        assertTrue(RecommendedFlags.getFlags(false).get(0).isModified());
+        assertTrue(RecommendedFlags.getSnapshot(false).flags.get(0).isModified());
         loadSavedChoices();
         assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(id(122162, 3)));
         assertNull(HookFlags.handleBoolFlags(id(122162, 2)));
@@ -279,18 +279,18 @@ public class FeatureFlagsTest {
                 + "{\"code\":\"159126::7\",\"category\":\"quality\"},"
                 + "{\"code\":\"117613::0\",\"category\":\"other\"}");
         installCatalog(host, before.getBytes(StandardCharsets.UTF_8));
-        assertEquals(List.of("feed", "quality", "quality", "other"), RecommendedFlags.getFlags(false).stream()
+        assertEquals(List.of("feed", "quality", "quality", "other"), RecommendedFlags.getSnapshot(false).flags.stream()
                 .map(flag -> flag.getCategory().id).collect(Collectors.toList()));
 
         String after = before.replace("\"feed\"", "\"search\"").replace("\"quality\"", "\"video_calls\"")
                 .replace("\"other\"", "\"navigation\"");
         assertTrue(RecommendedFlags.saveCatalog(after));
-        assertTrue(RecommendedFlags.getLastModified() > 0L);
+        assertTrue(RecommendedFlags.getSnapshot(false).lastModified > 0L);
         assertFalse(RecommendedFlags.saveCatalog(before.replace("456.0.0.53.78", "458.0.0.58.163")));
         assertFalse(RecommendedFlags.saveCatalog("["));
         assertFalse(RecommendedFlags.saveCatalog(catalog("456.0.0.53.78", "{\"code\":\"\"}")));
         assertFalse(RecommendedFlags.saveCatalog(catalog("456.0.0.53.78", "{\"code\":\"2\",\"key\":\"1,3\"}")));
-        List<Flag> refreshed = RecommendedFlags.getFlags(false);
+        List<Flag> refreshed = RecommendedFlags.getSnapshot(false).flags;
         assertEquals(List.of("search", "video_calls", "video_calls", "navigation"), refreshed.stream()
                 .map(flag -> flag.getCategory().id).collect(Collectors.toList()));
         assertEquals(savedButton, refreshed.get(0).getCode().key);

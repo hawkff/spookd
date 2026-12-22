@@ -11,6 +11,7 @@ import org.json.JSONObject;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.sharedPreference.BaseSharedPref;
@@ -39,47 +40,43 @@ public class FlagsSharedPref extends BaseSharedPref {
         return INSTANCE.flushPreferences();
     }
 
-    public static Map<String, Boolean> getAll(){
-        Map<String, Boolean> outFlags = new HashMap();
+    /** Every choice in the store, which holds all flag types as text. */
+    private static Map<String, String> choices() {
+        Map<String, String> choices = new LinkedHashMap<>();
         try {
             JSONObject flags = INSTANCE.all();
-            Iterator<String> keys = flags.keys();
             boolean skippedEntry = false;
-            while (keys.hasNext()) {
+            for (Iterator<String> keys = flags.keys(); keys.hasNext(); ) {
                 String key = keys.next();
-                Object storedState = flags.opt(key);
-                if (!(storedState instanceof String)) {
-                    skippedEntry = true;
-                    continue;
-                }
-                String flagState = (String) storedState;
-                // All flag types share this store, so only explicit enable and disable choices override booleans.
-                if (!flagState.equals(FlagState.ENABLE.toString()) && !flagState.equals(FlagState.DISABLE.toString())) continue;
-                Boolean value = flagState.equals(FlagState.ENABLE.toString()) ? true:false;
-                // PikoUtils.logger(key+" : "+Boolean.valueOf(value));
-                if (!key.contains(",")) outFlags.put(key, value);
+                Object state = flags.opt(key);
+                if (state instanceof String) choices.put(key, (String) state);
+                else skippedEntry = true;
             }
             if (skippedEntry) PikoUtils.logger("Skipped non-string recommended flag overrides");
-            // A grouped choice takes precedence over older individual overrides, including Default.
-            keys = flags.keys();
-            while (keys.hasNext()) {
-                String key = keys.next();
-                if (!key.contains(",")) continue;
-                String state = flags.optString(key);
-                if (!state.equals(FlagState.DEFAULT.toString())
-                        && !state.equals(FlagState.ENABLE.toString())
-                        && !state.equals(FlagState.DISABLE.toString())) continue;
-                for (String code : key.split(",")) {
-                    if (state.equals(FlagState.DEFAULT.toString())) {
-                        outFlags.remove(code);
-                    } else {
-                        outFlags.put(code, state.equals(FlagState.ENABLE.toString()));
-                    }
-                }
-            }
         } catch (Exception e) {
             PikoUtils.logger(e);
         }
+        return choices;
+    }
+
+    public static Map<String, Boolean> getAll() {
+        Map<String, Boolean> outFlags = new HashMap<>();
+        Map<String, String> choices = choices();
+        choices.forEach((key, state) -> {
+            if (key.contains(",")) return;
+            // All flag types share this store, so only explicit enable and disable choices override booleans.
+            boolean enabled = state.equals(FlagState.ENABLE.toString());
+            if (enabled || state.equals(FlagState.DISABLE.toString())) outFlags.put(key, enabled);
+        });
+        // A grouped choice takes precedence over older individual overrides, including Default.
+        choices.forEach((key, state) -> {
+            if (!key.contains(",")) return;
+            boolean enabled = state.equals(FlagState.ENABLE.toString());
+            for (String code : key.split(",")) {
+                if (state.equals(FlagState.DEFAULT.toString())) outFlags.remove(code);
+                else if (enabled || state.equals(FlagState.DISABLE.toString())) outFlags.put(code, enabled);
+            }
+        });
         return outFlags;
     }
 
@@ -103,31 +100,15 @@ public class FlagsSharedPref extends BaseSharedPref {
         return overrides;
     }
 
-    public static Map<String, Long> getAllLong(){
-        Map<String, Long> outFlags = new HashMap();
-        try {
-            JSONObject flags = INSTANCE.all();
-            Iterator<String> keys = flags.keys();
-            boolean skippedEntry = false;
-            while (keys.hasNext()) {
-                String key = keys.next();
-                Object storedState = flags.opt(key);
-                if (!(storedState instanceof String)) {
-                    skippedEntry = true;
-                    continue;
-                }
-                String flagState = (String) storedState;
-                try {
-                    Long value = Long.parseLong(flagState);
-                    outFlags.put(key, value);
-                } catch (NumberFormatException ignored) {
-                    // Not a long override (empty, or a bool flag's own state) -- skip.
-                }
+    public static Map<String, Long> getAllLong() {
+        Map<String, Long> outFlags = new HashMap<>();
+        choices().forEach((key, state) -> {
+            try {
+                outFlags.put(key, Long.parseLong(state));
+            } catch (NumberFormatException ignored) {
+                // Not a long override (empty, or a bool flag's own state) -- skip.
             }
-            if (skippedEntry) PikoUtils.logger("Skipped non-string recommended flag overrides");
-        } catch (Exception e) {
-            PikoUtils.logger(e);
-        }
+        });
         return outFlags;
     }
 }

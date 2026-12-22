@@ -22,10 +22,6 @@ import app.morphe.extension.crimera.PikoUtils;
 
 public class DeveloperOptions extends Entity {
 
-    public DeveloperOptions() {
-        super();
-    }
-
     private Class<?> getQuickExperimentHelperClass() throws Exception {
         return Class.forName("X.Sb1");
     }
@@ -34,33 +30,17 @@ public class DeveloperOptions extends Entity {
         return Class.forName("X.BSw");
     }
 
-    private String getMobileConfigSpecifierFieldName() throws Exception {
-        return "A00";
-    }
-
-    private String getParamNameFieldName() throws Exception {
-        return "A01";
-    }
-
-    private String getUniversalNameFieldName() throws Exception {
-        return "A02";
-    }
-
     private List getAllExperiments() throws Exception {
         Class<?> quickExperimentHelper = this.getQuickExperimentHelperClass();
-        Object result = super.getMethod(quickExperimentHelper, "A06");
-        if (result != null) {
-            return (List) result;
-        }
-        return null;
+        return (List) super.getMethod(quickExperimentHelper, "A06");
     }
 
     public DeveloperOptionsItem getDeveloperOptionsItem(Object experimentItem) throws Exception {
         Class<?> experimentItemHelperClass = this.getExperimentItemHelperClass();
 
-        String universalName = (String) super.getField(experimentItemHelperClass, experimentItem, this.getUniversalNameFieldName());
-        long mobileConfigSpecifier = (long) super.getField(experimentItemHelperClass, experimentItem, this.getMobileConfigSpecifierFieldName());
-        String paramName = (String) super.getField(experimentItemHelperClass, experimentItem, this.getParamNameFieldName());
+        String universalName = (String) super.getField(experimentItemHelperClass, experimentItem, "A02");
+        long mobileConfigSpecifier = (long) super.getField(experimentItemHelperClass, experimentItem, "A00");
+        String paramName = (String) super.getField(experimentItemHelperClass, experimentItem, "A01");
 
         return new DeveloperOptionsItem(mobileConfigSpecifier, universalName, paramName);
     }
@@ -107,8 +87,7 @@ public class DeveloperOptions extends Entity {
                 String paramName = developerOptionsItem.getParamName();
                 String configId = developerOptionsItem.getConfigId();
 
-                if (!seenUniversalNames.contains(universalName)) {
-                    seenUniversalNames.add(universalName);
+                if (seenUniversalNames.add(universalName)) {
                     sb.append("---------------------\n").append("Universal name: ").append(universalName).append("\n\n");
                 }
 
