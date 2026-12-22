@@ -11,9 +11,10 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 
@@ -21,23 +22,16 @@ public class TooltipHelper {
 
     public static void showPersistentTooltip(Context context, View anchorView, String text) {
         if (anchorView == null || context == null) return;
-        anchorView.post(new Runnable() {
-            @Override
-            public void run() {
-                createAndShowTooltip(context, anchorView, text);
-            }
-        });
+        anchorView.post(() -> createAndShowTooltip(context, anchorView, text));
     }
 
     private static void createAndShowTooltip(Context context, View anchorView, String text) {
-
-        android.widget.FrameLayout container = new android.widget.FrameLayout(context);
+        FrameLayout container = new FrameLayout(context);
 
         // Add generous vertical padding to the container so the bounce isn't clipped
         // 40px on top and bottom gives plenty of room for a 20px translation
         container.setPadding(0, 30, 0, 30);
 
-        // Design the styled TextView for the tooltip
         TextView tooltipTextView = new TextView(context);
         tooltipTextView.setText(text);
         tooltipTextView.setTextColor(Color.WHITE);
@@ -49,13 +43,8 @@ public class TooltipHelper {
         shape.setColor(Color.parseColor("#E6212121"));
         tooltipTextView.setBackground(shape);
 
-        // Add the TextView to our padded container
-        android.widget.FrameLayout.LayoutParams layoutParams = new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        layoutParams.gravity = android.view.Gravity.CENTER;
-        container.addView(tooltipTextView, layoutParams);
+        container.addView(tooltipTextView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         // Wrap the CONTAINER inside the PopupWindow (not the TextView directly)
         PopupWindow popupWindow = new PopupWindow(
@@ -65,9 +54,7 @@ public class TooltipHelper {
         );
         popupWindow.setOutsideTouchable(true);
 
-        // Measure screen metrics & anchor positioning
-        DisplayMetrics displayMetrics = context.getResources().getDisplayMetrics();
-        int screenHeight = displayMetrics.heightPixels;
+        int screenHeight = context.getResources().getDisplayMetrics().heightPixels;
 
         int[] location = new int[2];
         anchorView.getLocationOnScreen(location);
@@ -93,21 +80,11 @@ public class TooltipHelper {
             positionAtBottom = false;
         }
 
-        // Show the popup window safely
         popupWindow.showAsDropDown(anchorView, xOffset, yOffset);
-
-        // Smooth Animation targeting the TEXTVIEW (not the container)
-        float startDelta = 0f;
-        float endDelta = positionAtBottom ? 20f : -20f;
 
         // We animate tooltipTextView. The parent container stays wide open, preventing any crops!
         ObjectAnimator bounceAnim = ObjectAnimator.ofFloat(
-                tooltipTextView,
-                "translationY",
-                startDelta,
-                endDelta
-        );
-
+                tooltipTextView, "translationY", 0f, positionAtBottom ? 20f : -20f);
         bounceAnim.setDuration(600);
         bounceAnim.setRepeatMode(ValueAnimator.REVERSE);
         bounceAnim.setRepeatCount(ValueAnimator.INFINITE);

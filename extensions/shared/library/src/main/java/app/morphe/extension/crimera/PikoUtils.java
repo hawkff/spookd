@@ -63,10 +63,6 @@ public class PikoUtils {
 
     }
 
-    public static boolean pikoWriteFile(String fileName,String data,boolean append){
-        return pikoWriteFile(fileName,"Piko",data,append);
-    }
-
     public static boolean pikoWriteFile(String fileName,String subFolder, String data,boolean append){
         File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
         File pikoDir = new File(downloadsDir, subFolder);
@@ -92,7 +88,7 @@ public class PikoUtils {
     }
 
     public static void toast(String msg) {
-        app.morphe.extension.shared.Utils.showToastShort(msg);
+        Utils.showToastShort(msg);
     }
 
     public static void logger(Object e) {

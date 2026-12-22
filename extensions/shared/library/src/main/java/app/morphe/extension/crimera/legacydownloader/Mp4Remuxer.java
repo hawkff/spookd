@@ -147,27 +147,18 @@ public final class Mp4Remuxer {
 
     private static List<Metadata.Entry> buildMetadataEntries(DownloadMetadata metadata) {
         List<Metadata.Entry> entries = new ArrayList<>();
-        addDescription(entries, metadata.caption);
-        addTextPair(entries, "comment", "purl", metadata.postUrl);
-        addTextPair(entries, "artist", "performer", metadata.performer);
+        addText(entries, metadata.caption, "description", "longdescription", "synopsis");
+        addText(entries, metadata.postUrl, "comment", "purl");
+        addText(entries, metadata.performer, "artist", "performer");
 
         if (metadata.uploadTimestampMillis != null) {
             Instant uploadTime = Instant.ofEpochMilli(metadata.uploadTimestampMillis);
-            addText(entries, "date", DATE_FORMATTER.format(uploadTime));
-            addText(entries, "creation_time", uploadTime.toString());
+            addText(entries, DATE_FORMATTER.format(uploadTime), "date");
+            addText(entries, uploadTime.toString(), "creation_time");
             long mp4Time = Mp4TimestampData.unixTimeToMp4TimeSeconds(metadata.uploadTimestampMillis);
             entries.add(new Mp4TimestampData(mp4Time, mp4Time));
         }
         return entries;
-    }
-
-    private static void addDescription(List<Metadata.Entry> entries, String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return;
-        }
-        addText(entries, "description", value);
-        addText(entries, "longdescription", value);
-        addText(entries, "synopsis", value);
     }
 
     private static Map<Integer, Integer> addTracks(MediaExtractor extractor, Mp4Muxer muxer)
@@ -240,24 +231,17 @@ public final class Mp4Remuxer {
         }
     }
 
-    private static void addTextPair(
-            List<Metadata.Entry> entries,
-            String firstKey,
-            String secondKey,
-            String value
-    ) {
+    /** Stores {@code value} under each of {@code keys}; an unknown or blank one is left out. */
+    private static void addText(List<Metadata.Entry> entries, String value, String... keys) {
         if (value == null || value.trim().isEmpty()) {
             return;
         }
-        addText(entries, firstKey, value);
-        addText(entries, secondKey, value);
-    }
-
-    private static void addText(List<Metadata.Entry> entries, String key, String value) {
-        entries.add(new MdtaMetadataEntry(
-                key,
-                value.getBytes(StandardCharsets.UTF_8),
-                MdtaMetadataEntry.TYPE_INDICATOR_STRING
-        ));
+        for (String key : keys) {
+            entries.add(new MdtaMetadataEntry(
+                    key,
+                    value.getBytes(StandardCharsets.UTF_8),
+                    MdtaMetadataEntry.TYPE_INDICATOR_STRING
+            ));
+        }
     }
 }

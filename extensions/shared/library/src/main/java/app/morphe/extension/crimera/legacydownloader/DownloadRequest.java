@@ -41,10 +41,6 @@ public class DownloadRequest {
         public final long durationUs;
         public final boolean audioRepresentation;
 
-        public DashIndex(long indexStart, long indexEnd, long durationUs) {
-            this(indexStart, indexEnd, durationUs, false);
-        }
-
         public DashIndex(long indexStart, long indexEnd, long durationUs, boolean audioRepresentation) {
             this.indexStart = indexStart;
             this.indexEnd = indexEnd;

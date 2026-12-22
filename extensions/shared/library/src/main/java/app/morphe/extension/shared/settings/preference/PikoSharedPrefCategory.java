@@ -21,28 +21,16 @@ import java.util.*;
  */
 public class PikoSharedPrefCategory {
     @NonNull
-    public final String name;
-    @NonNull
     public final SharedPreferences preferences;
 
-    public PikoSharedPrefCategory(@NonNull String name) {
-        this(Objects.requireNonNull(Utils.getContext()), name);
-    }
-
     public PikoSharedPrefCategory(@NonNull Context context, @NonNull String name) {
-        this.name = Objects.requireNonNull(name);
-        preferences = Objects.requireNonNull(context).getSharedPreferences(name, Context.MODE_PRIVATE);
+        preferences = context.getSharedPreferences(name, Context.MODE_PRIVATE);
     }
 
     private void removeConflictingPreferenceKeyValue(@NonNull String key) {
         Logger.printException(() -> "Found conflicting preference: " + key);
-        removeKey(key);
+        preferences.edit().remove(key).apply();
     }
-
-    private void saveObjectAsString(@NonNull String key, @Nullable Object value) {
-        preferences.edit().putString(key, (value == null ? null : value.toString())).apply();
-    }
-
 
     public Set<String> getSet(@NonNull String key, Set<String> _default) {
         try {
@@ -61,13 +49,6 @@ public class PikoSharedPrefCategory {
         }catch (Exception ex){
             return new JSONObject();
         }
-    }
-
-    /**
-     * Removes any preference data type that has the specified key.
-     */
-    public void removeKey(@NonNull String key) {
-        preferences.edit().remove(Objects.requireNonNull(key)).apply();
     }
 
     public boolean clearAll(){
@@ -91,7 +72,7 @@ public class PikoSharedPrefCategory {
      * @param value a NULL parameter removes the value from the preferences
      */
     public void saveString(@NonNull String key, @Nullable String value) {
-        saveObjectAsString(key, value);
+        preferences.edit().putString(key, value).apply();
     }
 
     @NonNull
@@ -114,11 +95,5 @@ public class PikoSharedPrefCategory {
             removeConflictingPreferenceKeyValue(key);
             return _default;
         }
-    }
-
-    @NonNull
-    @Override
-    public String toString() {
-        return name;
     }
 }

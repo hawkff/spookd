@@ -10,6 +10,8 @@ package app.morphe.extension.crimera.sharedPreference;
 import android.content.Context;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import org.json.JSONObject;
 
 import app.morphe.extension.shared.Utils;
@@ -52,6 +54,26 @@ public abstract class BaseSharedPref {
         }
     }
 
+    /** What {@code use} returns, or {@code fallback} while there is no context yet or when it fails. */
+    private <T> T withPreferences(T fallback, Function<PikoSharedPrefCategory, T> use) {
+        try {
+            PikoSharedPrefCategory preferences = preferences();
+            if (preferences != null) {
+                return use.apply(preferences);
+            }
+        } catch (Exception ex) {
+            Utils.showToastShort(ex.toString());
+        }
+        return fallback;
+    }
+
+    private Boolean save(Consumer<PikoSharedPrefCategory> change) {
+        return withPreferences(false, preferences -> {
+            change.accept(preferences);
+            return true;
+        });
+    }
+
     public Boolean getBoolean(BooleanSetting setting) {
         Boolean defaultValue = setting.defaultValue;
         PikoSharedPrefCategory preferences = preferences();
@@ -62,29 +84,11 @@ public abstract class BaseSharedPref {
     }
 
     public Boolean setBoolean(String key, Boolean val) {
-        try {
-            PikoSharedPrefCategory preferences = preferences();
-            if (preferences != null) {
-                preferences.saveBoolean(key, val);
-                return true;
-            }
-        } catch (Exception ex) {
-            Utils.showToastShort(ex.toString());
-        }
-        return false;
+        return save(preferences -> preferences.saveBoolean(key, val));
     }
 
     public Boolean setString(String key, String val) {
-        try {
-            PikoSharedPrefCategory preferences = preferences();
-            if (preferences != null) {
-                preferences.saveString(key, val);
-                return true;
-            }
-        } catch (Exception ex) {
-            Utils.showToastShort(ex.toString());
-        }
-        return false;
+        return save(preferences -> preferences.saveString(key, val));
     }
 
     public String getString(String key, String defaultValue) {
@@ -112,52 +116,19 @@ public abstract class BaseSharedPref {
     }
 
     public Boolean setSet(String key, Set<String> value) {
-        try {
-            PikoSharedPrefCategory preferences = preferences();
-            if (preferences != null) {
-                preferences.saveSet(key, value);
-                return true;
-            }
-        } catch (Exception ex) {
-            Utils.showToastShort(ex.toString());
-        }
-        return false;
+        return save(preferences -> preferences.saveSet(key, value));
     }
 
     public boolean clear() {
-        try {
-            PikoSharedPrefCategory preferences = preferences();
-            if (preferences != null) {
-                return preferences.clearAll();
-            }
-        } catch (Exception ex) {
-            Utils.showToastShort(ex.toString());
-        }
-        return false;
+        return withPreferences(false, PikoSharedPrefCategory::clearAll);
     }
 
     protected boolean flushPreferences() {
-        try {
-            PikoSharedPrefCategory preferences = preferences();
-            if (preferences != null) {
-                return preferences.preferences.edit().commit();
-            }
-        } catch (Exception ex) {
-            Utils.showToastShort(ex.toString());
-        }
-        return false;
+        return withPreferences(false, preferences -> preferences.preferences.edit().commit());
     }
 
     public JSONObject all() {
-        try {
-            PikoSharedPrefCategory preferences = preferences();
-            if (preferences != null) {
-                return preferences.getAll();
-            }
-        } catch (Exception ex) {
-            Utils.showToastShort(ex.toString());
-        }
-        return null;
+        return withPreferences(null, PikoSharedPrefCategory::getAll);
     }
 
 }
