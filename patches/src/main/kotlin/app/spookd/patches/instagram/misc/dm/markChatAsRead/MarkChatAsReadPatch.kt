@@ -15,6 +15,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.classNameToExtension
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -23,6 +24,8 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_NAME, name = name)
 
 @Suppress("unused")
 val markChatAsReadPatch =
@@ -35,25 +38,25 @@ val markChatAsReadPatch =
         execute {
 
             DMSeenFingerprint.apply {
-                GetThreadSeenFunctionClassNameExtensionFingerprint.changeFirstString(classNameToExtension(classDef.type))
+                extensionMethod("getThreadSeenFunctionClassName").changeFirstString(classNameToExtension(classDef.type))
 
                 method.apply {
-                    GetThreadSeenFunctionMethodNameExtensionFingerprint.changeFirstString(name)
+                    extensionMethod("getThreadSeenFunctionMethodName").changeFirstString(name)
 
                     val dummyParameterClassName = parameters[1].toString()
-                    GetThreadSeenDummyParameterClassNameExtensionFingerprint.changeFirstString(
+                    extensionMethod("getThreadSeenDummyParameterClassName").changeFirstString(
                         classNameToExtension(dummyParameterClassName),
                     )
                 }
             }
 
             val messageCursorField = DmInfoJsonParserFingerprint.instructionMatches.last().fieldReference
-            GetMessageCursorFieldNameExtensionFingerprint.changeFirstString(messageCursorField.name)
+            extensionMethod("getMessageCursorFieldName").changeFirstString(messageCursorField.name)
 
             // -------------------------
 
             val buttonEnumClassName = ThreadLongPressButtonsEnumInitFingerprint.instructionMatches.last().fieldReference.definingClass
-            GetButtonEnumClassNameExtensionFingerprint.changeFirstString(classNameToExtension(buttonEnumClassName))
+            extensionMethod("getButtonEnumClassName").changeFirstString(classNameToExtension(buttonEnumClassName))
 
             ThreadLongPressMuteButtonBuilderFingerprint.method.apply {
                 val listParameterIndex = parameterTypes.indexOf("Ljava/util/List;")
@@ -79,7 +82,7 @@ val markChatAsReadPatch =
                     parameters[it].type == threadInfoClass.type || parameters[it].type in threadInfoClass.interfaces
                 } ?: throw PatchException("Could not resolve the chat menu thread info parameter")
                 chatMenuThreadInfoParameter = parameter + 1
-                GetThreadInfoFieldNameExtensionFingerprint.changeFirstString(threadInfoField.name)
+                extensionMethod("getThreadInfoFieldName").changeFirstString(threadInfoField.name)
             }
 
             enableSettings("markChatAsRead")

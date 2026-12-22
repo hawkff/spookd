@@ -11,15 +11,13 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 
 internal object ShareSheetItemsBinderFingerprint : Fingerprint(
@@ -49,15 +47,9 @@ val hideGroupCreationOnShareSheetPatch =
             ShareSheetItemsBinderFingerprint.method.apply {
                 val conditionIndex = ShareSheetItemsBinderFingerprint.instructionMatches.last().index
 
-                addInstructions(
-                    conditionIndex,
-                    """
-                    ${PREF_CALL_DESCRIPTOR}->hideGroupCreationOnSharesheet()Z
-                     move-result t0
-                     if-eqz t0, :spookd
-                     return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd", getInstruction(conditionIndex)),
+                returnVoidIf(
+                    "${PREF_CALL_DESCRIPTOR}->hideGroupCreationOnSharesheet()Z",
+                    "t0", "spookd", index = conditionIndex,
                 )
 
                 enableSettings("hideGroupCreationOnSharesheet")

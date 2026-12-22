@@ -7,7 +7,10 @@
 package app.spookd.patches.instagram.entity.videoData
 
 import app.crimera.utils.changeFirstString
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val videoDataEntity =
     patch(
@@ -15,10 +18,10 @@ val videoDataEntity =
     ) {
         execute {
             VideoVersionMapperFingerprint.instructionMatches.let {
-                VideoHeightExtensionFingerprint.changeFirstString(it[1].methodReference.name)
-                VideoCodecExtensionFingerprint.changeFirstString(it[3].methodReference.name)
-                VideoUrlExtensionFingerprint.changeFirstString(it[5].methodReference.name)
-                VideoWidthExtensionFingerprint.changeFirstString(it[7].methodReference.name)
+                extensionMethod("getHeight").changeFirstString(it[1].methodReference.name)
+                extensionMethod("getCodec").changeFirstString(it[3].methodReference.name)
+                extensionMethod("getUrl").changeFirstString(it[5].methodReference.name)
+                extensionMethod("getWidth").changeFirstString(it[7].methodReference.name)
             }
         }
     }

@@ -29,8 +29,3 @@ internal object ProfileUserRequestFingerprint : Fingerprint(
         fieldAccess(type = USER_MODEL_CLASS_NAME, opcode = Opcode.IGET_OBJECT),
     ),
 )
-
-internal object FetchProfileUserExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "fetchProfileUser",
-)

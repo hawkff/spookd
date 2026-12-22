@@ -7,18 +7,14 @@
 package app.spookd.patches.instagram.misc.settings
 
 import app.spookd.patches.instagram.misc.extension.sharedExtensionPatch
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.document
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import org.w3c.dom.Element
 
 private const val AUTHENTICATOR = "android.accounts.AccountAuthenticator"
@@ -81,7 +77,7 @@ private val taskRemovalServiceResourcePatch = patch {
 internal val settingsTaskRemovalPatch = patch {
     dependsOn(sharedExtensionPatch, taskRemovalServiceResourcePatch)
     execute {
-        val service = mutableClassDefBy("L${taskServiceName.replace('.', '/')};")
+        val service = classDefBy("L${taskServiceName.replace('.', '/')};")
         if (service.superclass != SERVICE || service.methods.any {
                 it.name == "onStartCommand" || it.name == "onTaskRemoved"
             }
@@ -101,53 +97,28 @@ internal val settingsTaskRemovalPatch = patch {
 
         // Reuse a registered, in-process bound service so mount installs need no manifest change.
         // Its constructor, account-authenticator creation and binder remain untouched.
-        service.methods.add(
-            ImmutableMethod(
-                service.type,
-                "onStartCommand",
-                listOf(INTENT, "I", "I").map { ImmutableMethodParameter(it, emptySet(), null) },
-                "I",
-                AccessFlags.PUBLIC.value,
-                emptySet(),
-                emptySet(),
-                MutableMethodImplementation(5),
-            ).toMutable().apply {
-                addInstructions(
-                    0,
-                    """
-                    invoke-static {p1}, $SETTINGS_RESTART->isTaskServiceIntent($INTENT)Z
-                    move-result v0
-                    if-eqz v0, :native_start
-                    const/4 v0, 0x2
-                    return v0
-                    :native_start
-                    invoke-super {p0, p1, p2, p3}, $SERVICE->onStartCommand(${INTENT}II)I
-                    move-result v0
-                    return v0
-                    """.trimIndent(),
-                )
-            },
+        addMethod(
+            service.type, "onStartCommand", listOf(INTENT, "I", "I"), "I", registers = 5,
+            flags = AccessFlags.PUBLIC.value,
+            instructions = """
+                invoke-static {p1}, $SETTINGS_RESTART->isTaskServiceIntent($INTENT)Z
+                move-result v0
+                if-eqz v0, :native_start
+                const/4 v0, 0x2
+                return v0
+                :native_start
+                invoke-super {p0, p1, p2, p3}, $SERVICE->onStartCommand(${INTENT}II)I
+                move-result v0
+                return v0
+            """,
         )
-        service.methods.add(
-            ImmutableMethod(
-                service.type,
-                "onTaskRemoved",
-                listOf(ImmutableMethodParameter(INTENT, emptySet(), null)),
-                "V",
-                AccessFlags.PUBLIC.value,
-                emptySet(),
-                emptySet(),
-                MutableMethodImplementation(2),
-            ).toMutable().apply {
-                addInstructions(
-                    0,
-                    """
-                    invoke-super {p0, p1}, $SERVICE->onTaskRemoved($INTENT)V
-                    invoke-static {}, $SETTINGS_RESTART->onTaskRemoved()V
-                    return-void
-                    """.trimIndent(),
-                )
-            },
+        addMethod(
+            service.type, "onTaskRemoved", listOf(INTENT), "V", registers = 2, flags = AccessFlags.PUBLIC.value,
+            instructions = """
+                invoke-super {p0, p1}, $SERVICE->onTaskRemoved($INTENT)V
+                invoke-static {}, $SETTINGS_RESTART->onTaskRemoved()V
+                return-void
+            """,
         )
     }
 }

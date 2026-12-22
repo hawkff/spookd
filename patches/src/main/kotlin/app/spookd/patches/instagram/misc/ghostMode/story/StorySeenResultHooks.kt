@@ -6,15 +6,12 @@
 
 package app.spookd.patches.instagram.misc.ghostMode.story
 
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.getReference
 import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val RESULT_METHOD = "spookdStorySeenSucceeded"
 
@@ -31,28 +28,17 @@ internal fun addStorySeenResultHooks(
     val resultGetter = runMatch.instructionMatches[2].methodReference
     val successType = runMatch.instructionMatches[5].instruction.getReference<TypeReference>()!!.type
 
-    val resultMethod = ImmutableMethod(
-        requestType,
-        RESULT_METHOD,
-        emptyList(),
-        "Z",
-        AccessFlags.PUBLIC.value or AccessFlags.SYNTHETIC.value,
-        emptySet(),
-        emptySet(),
-        MutableMethodImplementation(3),
-    ).toMutable().apply {
-        addInstructions(
-            0,
-            """
+    addMethod(
+        requestType, RESULT_METHOD, emptyList(), "Z", registers = 3,
+        flags = AccessFlags.PUBLIC.value or AccessFlags.SYNTHETIC.value,
+        instructions = """
             iget-object v0, p0, $taskField
             invoke-virtual {v0}, $resultGetter
             move-result-object v0
             instance-of v0, v0, $successType
             return v0
-            """.trimIndent(),
-        )
-    }
-    mutableClassDefBy(requestType).methods.add(resultMethod)
+        """,
+    )
 
     extensionMethod.addInstructions(
         0,

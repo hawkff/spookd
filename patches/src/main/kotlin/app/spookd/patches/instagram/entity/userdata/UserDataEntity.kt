@@ -8,9 +8,8 @@ package app.spookd.patches.instagram.entity.userdata
 
 import app.spookd.patches.instagram.entity.decoder.decoderEntity
 import app.spookd.patches.instagram.entity.userfriendshipstatus.userFriendshipStatusEntity
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
+import app.spookd.patches.instagram.utils.replaceBody
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.AccessFlags
 
@@ -25,17 +24,11 @@ val userDataEntity =
             val repository = ProfileUserRequestFingerprint.originalClassDef.staticFields.single {
                 it.type == request.definingClass && AccessFlags.PUBLIC.isSet(it.accessFlags)
             }
-            FetchProfileUserExtensionFingerprint.method.apply {
-                removeInstructions(0, instructions.size)
-                addInstructions(
-                    0,
-                    """
-                    sget-object p0, $repository
-                    invoke-virtual/range {p0 .. p2}, $request
-                    move-result-object p0
-                    return-object p0
-                    """.trimIndent(),
-                )
-            }
+            Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = "fetchProfileUser").method.replaceBody("""
+                sget-object p0, $repository
+                invoke-virtual/range {p0 .. p2}, $request
+                move-result-object p0
+                return-object p0
+            """)
         }
     }

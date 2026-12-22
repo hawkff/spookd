@@ -15,32 +15,27 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.INSTANTS_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val INSTANTS_DOWNLOAD_HOOK_DESCRIPTOR = "$INSTANTS_DESCRIPTOR/InstantsDownloadHook;"
 private const val VIEWER_MODEL = "Lcom/instagram/quicksnap/viewer/viewmodel/QuickSnapConsumptionViewModel;"
@@ -156,28 +151,25 @@ val instantsDownloadPatch = patch(
         val mediaField = publicFinalField(itemType, MEDIA_CLASS_NAME)
         val authorField = publicFinalField(itemType, USER)
         val sessionField = publicFinalField(VIEWER_MODEL, USER_SESSION_CLASS)
-        val owner = mutableClassDefBy(ownerType)
-        if (owner.methods.any { it.name == DISPLAY_BRIDGE }) throw PatchException("Instants display bridge already exists")
-        val bridge = ImmutableMethod(
-            ownerType, DISPLAY_BRIDGE,
-            listOf(itemType, VIEWER_MODEL).map { ImmutableMethodParameter(it, emptySet(), null) }, "V",
-            AccessFlags.PRIVATE.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
-            emptySet(), emptySet(), MutableMethodImplementation(5),
-        ).toMutable().apply {
-            addInstructions(0, """
+        if (classDefBy(ownerType).methods.any { it.name == DISPLAY_BRIDGE }) {
+            throw PatchException("Instants display bridge already exists")
+        }
+        val bridge = addMethod(
+            ownerType, DISPLAY_BRIDGE, listOf(itemType, VIEWER_MODEL), "V", registers = 5,
+            flags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
+            instructions = """
                 iget-object v0, p0, $mediaField
                 iget-object v1, p0, $authorField
                 iget-object v2, p1, $sessionField
                 invoke-static {v0, v1, v2}, $INSTANTS_DOWNLOAD_HOOK_DESCRIPTOR->onInstantDisplayed(Ljava/lang/Object;Ljava/lang/Object;$USER_SESSION_CLASS)V
                 return-void
-            """.trimIndent())
-        }
+            """,
+        )
         // No caller register is written; false/dispose and unmatched items never reach this success edge.
         val nativeTargets = code.filterIsInstance<BuilderOffsetInstruction>().map { it to code[it.target.location.index] }
         if (nativeTargets.any { it.second === code[insertIndex] }) {
             throw PatchException("Instants capture edge has an unexpected incoming branch")
         }
-        owner.methods.add(bridge)
         method.addInstruction(insertIndex, "invoke-static {v$itemRegister, v$viewerRegister}, $bridge")
         // Normalize switch/payload fixups before reading label indices, not inside an indexed getter.
         val updated = method.instructions.toList()

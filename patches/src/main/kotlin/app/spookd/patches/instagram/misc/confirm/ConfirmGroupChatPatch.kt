@@ -14,8 +14,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.AccessFlags
 
-private const val STRING = "Ljava/lang/String;"
-
 // New message's static create of a group chat, which its Chat button calls with two or more people and no chat yet.
 private object GroupChatCreateFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),

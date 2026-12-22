@@ -12,10 +12,10 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -27,7 +27,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -203,56 +202,21 @@ val hiddenChatsPatch =
                 )
             }
 
-            val buttonEnum = MenuButtonsEnumFingerprint.classDef.type
-            MenuButtonActionFingerprint.apply {
-                val session = classDef.fields.first { it.type == USER_SESSION_CLASS }
-                method.apply {
-                    val button = parameters.indexOfFirst { it.type == buttonEnum } + 1
-                    val key = parameters.indexOfFirst { it.type == "Lcom/instagram/model/direct/DirectThreadKey;" } + 1
-                    // Registers are fixed because the code goes first and nothing is live yet.
-                    addInstructions(
-                        0,
-                        """
-                        move-object/from16 v0, p0
-                        iget-object v1, v0, $session
-                        move-object/from16 v2, p$button
-                        move-object/from16 v3, p$key
-                        invoke-static {v1, v2, v3}, $EXTENSION_CLASS->onMenuButton(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
-                        move-result v0
-                        if-eqz v0, :spookd_menu
-                        return-void
-                        """.trimIndent(),
-                        ExternalLabel("spookd_menu", getInstruction(0)),
-                    )
-                }
-            }
+            hookChatMenuPress(EXTENSION_CLASS, "spookd_menu")
 
             MessageNotificationFingerprint.method.apply {
-                addInstructions(
-                    0,
-                    """
-                    invoke-static/range {p1 .. p3}, $EXTENSION_CLASS->shouldMuteNotification(Ljava/lang/Object;Ljava/lang/Runnable;Ljava/lang/String;)Z
-                    move-result v0
-                    if-eqz v0, :spookd_continue
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd_continue", instructions.first()),
+                returnVoidIf(
+                    "invoke-static/range {p1 .. p3}, $EXTENSION_CLASS->shouldMuteNotification(Ljava/lang/Object;Ljava/lang/Runnable;Ljava/lang/String;)Z",
+                    "v0", "spookd_continue",
                 )
             }
 
             BadgeSetterFingerprint.method.apply {
                 badgeType = parameters.first().type
                 stateType = badgeStateType(badgeType)
-                val first = instructions.first()
-                addInstructions(
-                    0,
-                    """
-                    invoke-static {p0, p1}, $EXTENSION_CLASS->onBadge(Ljava/lang/Object;Ljava/lang/Object;)Z
-                    move-result v0
-                    if-eqz v0, :spookd_badge
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd_badge", first),
+                returnVoidIf(
+                    "invoke-static {p0, p1}, $EXTENSION_CLASS->onBadge(Ljava/lang/Object;Ljava/lang/Object;)Z",
+                    "v0", "spookd_badge",
                 )
             }
 

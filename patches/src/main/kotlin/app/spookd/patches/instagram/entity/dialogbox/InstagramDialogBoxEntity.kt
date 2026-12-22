@@ -8,32 +8,35 @@ package app.spookd.patches.instagram.entity.dialogbox
 
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.classNameToExtension
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val instagramDialogBoxEntity =
     patch(
         description = "This patch is used for decoding obfuscated code of the native box of Instagram",
     ) {
         execute {
-            ConstructorExtensionFingerprint.changeFirstString(
+            extensionMethod("<init>").changeFirstString(
                 classNameToExtension(GetDialogFingerprint.originalClassDef.type),
             )
 
-            GetDialogExtensionFingerprint.changeFirstString(GetDialogFingerprint.originalMethod.name)
+            extensionMethod("getDialog").changeFirstString(GetDialogFingerprint.originalMethod.name)
 
             ShowDialogHelperFingerprint.instructionMatches.let {
-                SetTitleExtensionFingerprint.changeFirstString(it[0].fieldReference.name)
-                SetMessageExtensionFingerprint.changeFirstString(it[1].methodReference.name)
-                SetCancelableExtensionFingerprint.changeFirstString(it[3].methodReference.name)
-                SetCanceledOnTouchOutsideExtensionFingerprint.changeFirstString(it[5].methodReference.name)
-                SetNegativeButtonExtensionFingerprint.changeFirstString(it[7].methodReference.name)
-                SetPositiveButtonExtensionFingerprint.changeFirstString(it[9].methodReference.name)
-                SetOnDismissListenerExtensionFingerprint.changeFirstString(it[10].methodReference.name)
+                extensionMethod("setTitle").changeFirstString(it[0].fieldReference.name)
+                extensionMethod("setMessage").changeFirstString(it[1].methodReference.name)
+                extensionMethod("setCancelable").changeFirstString(it[3].methodReference.name)
+                extensionMethod("setCanceledOnTouchOutside").changeFirstString(it[5].methodReference.name)
+                extensionMethod("setNegativeButton").changeFirstString(it[7].methodReference.name)
+                extensionMethod("setPositiveButton").changeFirstString(it[9].methodReference.name)
+                extensionMethod("setOnDismissListener").changeFirstString(it[10].methodReference.name)
             }
 
-            AddDialogMenuItemsExtensionFingerprint.changeFirstString(AddDialogMenuItemsFingerprint.originalMethod.name)
+            extensionMethod("addDialogMenuItems").changeFirstString(AddDialogMenuItemsFingerprint.originalMethod.name)
 
-            ClearMenuBottomCornersExtensionFingerprint.changeFirstString(
+            extensionMethod("clearMenuBottomCorners").changeFirstString(
                 GetDialogFingerprint.instructionMatches.last().fieldReference.name,
             )
         }

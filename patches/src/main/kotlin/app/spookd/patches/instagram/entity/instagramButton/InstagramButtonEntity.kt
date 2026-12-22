@@ -8,8 +8,11 @@ package app.spookd.patches.instagram.entity.instagramButton
 
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.classNameToExtension
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val instagramButtonEntity =
     patch(
@@ -18,9 +21,9 @@ val instagramButtonEntity =
         execute {
             val buttonStyleClass = IgdsButtonSetStyleFingerprint.originalMethod.parameterTypes.first().toString()
 
-            SetStyleExtensionFingerprint.changeFirstString(classNameToExtension(buttonStyleClass))
+            extensionMethod("setStyle").changeFirstString(classNameToExtension(buttonStyleClass))
 
-            SetStyleObjectExtensionFingerprint.method.apply {
+            extensionMethod("setStyleObject").method.apply {
                 // p1 arrives typed as java.lang.Object (the setStyleObject(Object)
                 // signature is intentionally generic so callers don't depend on
                 // the obfuscated IgdsButtonStyle class name). ART's verifier

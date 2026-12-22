@@ -21,8 +21,6 @@ import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
-private const val STRING = "Ljava/lang/String;"
-
 // Turns disappearing messages on or off when a swipe up in a chat is released past the threshold.
 private object DisappearingMessagesSwitchFingerprint : Fingerprint(
     parameters = emptyList(),

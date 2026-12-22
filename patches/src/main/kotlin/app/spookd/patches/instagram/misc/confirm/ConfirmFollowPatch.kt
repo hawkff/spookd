@@ -10,27 +10,25 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.classDefByOrNull
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 internal const val ACTION_CONFIRM = "$PATCHES_DESCRIPTOR/confirm/ActionConfirm;"
+internal const val STRING = "Ljava/lang/String;"
+internal const val OBJECT = "Ljava/lang/Object;"
+internal const val VIEW = "Landroid/view/View;"
+internal const val CLICK_LISTENER = "Landroid/view/View\$OnClickListener;"
 
 private const val FOLLOW_BUTTON = "Lcom/instagram/user/follow/FollowButtonBase;"
-private const val STRING = "Ljava/lang/String;"
-private const val CLICK_LISTENER = "Landroid/view/View\$OnClickListener;"
 
 private object FollowButtonTextTypeFingerprint : Fingerprint(
     definingClass = FOLLOW_BUTTON,
@@ -60,13 +58,9 @@ internal fun addConfirmedPerformClick(classType: String, gate: String): Boolean 
         }) {
         return false
     }
-    val performClick = ImmutableMethod(
-        classType, "performClick", emptyList(), "Z", AccessFlags.PUBLIC.value,
-        null, null, MutableMethodImplementation(2),
-    ).toMutable()
-    performClick.addInstructions(
-        0,
-        gate.trimIndent() + "\n" +
+    addMethod(
+        classType, "performClick", emptyList(), "Z", registers = 2, flags = AccessFlags.PUBLIC.value,
+        instructions = gate.trimIndent() + "\n" +
             """
             if-eqz v0, :confirm_pending
             invoke-super {p0}, $superclass->performClick()Z
@@ -77,22 +71,14 @@ internal fun addConfirmedPerformClick(classType: String, gate: String): Boolean 
             return v0
             """.trimIndent(),
     )
-    val setOnClickListener = ImmutableMethod(
-        classType, "setOnClickListener", listOf(ImmutableMethodParameter(CLICK_LISTENER, emptySet(), null)), "V",
-        AccessFlags.PUBLIC.value, null, null, MutableMethodImplementation(2),
-    ).toMutable()
-    setOnClickListener.addInstructions(
-        0,
-        """
+    addMethod(
+        classType, "setOnClickListener", listOf(CLICK_LISTENER), "V", registers = 2, flags = AccessFlags.PUBLIC.value,
+        instructions = """
         invoke-static {p0}, $ACTION_CONFIRM->onClickListenerSet(Landroid/view/View;)V
         invoke-super {p0, p1}, $superclass->setOnClickListener($CLICK_LISTENER)V
         return-void
-        """.trimIndent(),
+        """,
     )
-    mutableClassDefBy(classType).methods.apply {
-        add(performClick)
-        add(setOnClickListener)
-    }
     return true
 }
 

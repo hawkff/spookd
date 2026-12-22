@@ -8,7 +8,10 @@ package app.spookd.patches.instagram.entity.userfriendshipstatus
 
 import app.crimera.utils.changeString
 import app.crimera.utils.classNameToExtension
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS, name = name)
 
 @Suppress("unused")
 val userFriendshipStatusEntity =
@@ -19,8 +22,8 @@ val userFriendshipStatusEntity =
         execute {
 
             val mapping = FriendshipStatusMapperFingerprint.originalMethod
-            GetMappingsFingerprint.changeString("classname", classNameToExtension(mapping.definingClass))
-            GetMappingsFingerprint.changeString("methodname", mapping.name)
-            GetMappingsFingerprint.changeString("friendshipstatusclass", classNameToExtension(FRIENDSHIP_STATUS_CLASS))
+            extensionMethod("getMappings").changeString("classname", classNameToExtension(mapping.definingClass))
+            extensionMethod("getMappings").changeString("methodname", mapping.name)
+            extensionMethod("getMappings").changeString("friendshipstatusclass", classNameToExtension(FRIENDSHIP_STATUS_CLASS))
         }
     }

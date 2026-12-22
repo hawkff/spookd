@@ -12,6 +12,7 @@ import app.spookd.patches.instagram.entity.userdata.ProfileUserRequestFingerprin
 import app.spookd.patches.instagram.misc.improveImageViewing.SetDPIMetricsFingerprint
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.replaceBody
 import app.spookd.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -23,11 +24,8 @@ import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val CAROUSEL_IMAGE_DOWNLOAD = "$DOWNLOAD_DESCRIPTOR/CarouselImageDownload;"
 
@@ -119,13 +117,8 @@ internal val carouselImageDownloadPatch = patch {
             """.trimIndent(),
         )
         // Mirror the no-ad media info request with a header on this builder only.
-        val replacement = ImmutableMethod(
-            fetch.definingClass, fetch.name, fetch.parameters, fetch.returnType,
-            fetch.accessFlags, fetch.annotations, fetch.hiddenApiRestrictions,
-            MutableMethodImplementation(5),
-        ).toMutable()
-        replacement.addInstructions(
-            0,
+        fetch.replaceBody(
+            registers = 5,
             """
             sget-object v0, $policy
             invoke-static {p1, v0, p2}, $create
@@ -137,11 +130,7 @@ internal val carouselImageDownloadPatch = patch {
             invoke-virtual {p1, p0}, $attach
             invoke-static {p1}, $schedule
             return-void
-            """.trimIndent(),
+            """,
         )
-        downloadClass.methods.apply {
-            remove(fetch)
-            add(replacement)
-        }
     }
 }

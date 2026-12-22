@@ -10,11 +10,10 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -97,17 +96,11 @@ val galleryPickerPatch =
 
         execute {
             val videosAllowed = videosAllowedField()
-            Fingerprint(definingClass = GALLERY_PICKER_DESCRIPTOR, name = "allowsVideo").method.apply {
-                removeInstructions(0, instructions.size)
-                addInstructions(
-                    0,
-                    """
-                    check-cast p0, ${videosAllowed.definingClass}
-                    iget-boolean p0, p0, $videosAllowed
-                    return p0
-                    """.trimIndent(),
-                )
-            }
+            Fingerprint(definingClass = GALLERY_PICKER_DESCRIPTOR, name = "allowsVideo").method.replaceBody("""
+                check-cast p0, ${videosAllowed.definingClass}
+                iget-boolean p0, p0, $videosAllowed
+                return p0
+            """)
 
             MediaPickerSheetViewCreatedFingerprint.method.addInstruction(
                 0,

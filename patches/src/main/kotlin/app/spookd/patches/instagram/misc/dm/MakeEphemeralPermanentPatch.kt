@@ -15,6 +15,8 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.spookd.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -37,7 +39,6 @@ import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.util.indexOfFirstInstructionReversedOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -192,28 +193,15 @@ private fun suppressEphemeralMediaReceipts(): Boolean {
         returnType = "Z",
         parameters = listOf(USER_MODEL_CLASS_NAME),
     ).method
-    unseen.addInstructions(
-        0,
-        """
-        invoke-static {p0, p1}, $EXTENSION->wasEphemeralMediaViewed(Ljava/lang/Object;Ljava/lang/Object;)Z
-        move-result t0
-        if-eqz t0, :spookd_native_unread
-        const/4 t0, 0x0
-        return t0
-        """.trimIndent(),
-        ExternalLabel("spookd_native_unread", unseen.getInstruction(0)),
+    unseen.returnZeroIf(
+        "invoke-static {p0, p1}, $EXTENSION->wasEphemeralMediaViewed(Ljava/lang/Object;Ljava/lang/Object;)Z",
+        "t0", "spookd_native_unread",
     )
 
     // Stop before enqueueing: returning from the network handler would leave its queued task unfinished.
-    producer.addInstructions(
-        index,
-        """
-        invoke-static {v$sessionRegister, v$itemRegister}, $EXTENSION->shouldSuppressEphemeralMediaReceipt(${USER_SESSION_CLASS}Ljava/lang/Object;)Z
-        move-result t0
-        if-eqz t0, :spookd_send_receipt
-        return-void
-        """.trimIndent(),
-        ExternalLabel("spookd_send_receipt", producer.getInstruction(index)),
+    producer.returnVoidIf(
+        "invoke-static {v$sessionRegister, v$itemRegister}, $EXTENSION->shouldSuppressEphemeralMediaReceipt(${USER_SESSION_CLASS}Ljava/lang/Object;)Z",
+        "t0", "spookd_send_receipt", index = index,
     )
     return addManualSeenHooks(producer, eventType, unseenReference.definingClass)
 }

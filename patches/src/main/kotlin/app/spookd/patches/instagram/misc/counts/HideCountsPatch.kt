@@ -7,6 +7,7 @@ import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.spookd.patches.instagram.utils.feedUfiStateField
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -200,19 +201,11 @@ private fun hideReelCounts() {
     if (!AccessFlags.PRIVATE.isSet(method.accessFlags) || method.implementation!!.registerCount - parameterRegisters < 2) {
         throw PatchException("Unexpected Reel rail text builder")
     }
-    method.addInstructions(
-        0,
-        """
+    method.returnZeroIf("""
         move-object/from16 v0, p1
         move/from16 v1, p$viewIdParameter
         invoke-static {v0, v1}, $HIDE_COUNTS->hideReelCount(${TRUNCATE_AT}I)Z
-        move-result v0
-        if-eqz v0, :keep_count
-        const/4 v0, 0x0
-        return-object v0
-        """.trimIndent(),
-        ExternalLabel("keep_count", method.getInstruction(0)),
-    )
+    """, "v0", "keep_count")
 }
 
 /**

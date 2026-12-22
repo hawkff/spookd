@@ -14,6 +14,7 @@ import app.spookd.patches.instagram.utils.Constants
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.addFlags
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchFirst
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -83,9 +84,7 @@ val disableAdsPatch =
             ContextualFeedFilterFingerprint.let {
                 val getMedia = it.instructionMatches[2].methodReference
 
-                it.method.addInstructions(
-                    1,
-                    """
+                it.method.returnZeroIf("""
                     ${Constants.PREF_CALL_DESCRIPTOR}->disableAds()Z
                     move-result v0
                     if-eqz v0, :spookd_original
@@ -94,13 +93,7 @@ val disableAdsPatch =
                     move-result-object v0
                     if-eqz v0, :spookd_original
                     invoke-virtual {v0}, $isAd
-                    move-result v0
-                    if-eqz v0, :spookd_original
-                    const/4 v0, 0x0
-                    return v0
-                    """.trimIndent(),
-                    ExternalLabel("spookd_original", it.method.getInstruction(1)),
-                )
+                """, "v0", "spookd_original", index = 1)
             }
 
             enableSettings("disableAds")

@@ -17,36 +17,6 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val EXTENSION_CLASS_DESCRIPTOR = "${Constants.ENTITY_CLASS}/OriginalSoundDataIntf;"
 
-internal object GetUserDataExtension : Fingerprint(
-    name = "getUserData",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetAudioIdExtension : Fingerprint(
-    name = "getAudioId",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetAudioNameExtension : Fingerprint(
-    name = "getAudioName",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetAudioUrlExtension : Fingerprint(
-    name = "getAudioUrl",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetAudioDashManifestExtension : Fingerprint(
-    name = "getAudioDashManifest",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetDurationExtension : Fingerprint(
-    name = "getDurationMs",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
 internal object OriginalSoundMapperFingerprint : Fingerprint(
     returnType = "Ljava/util/Map;",
     filters = listOf(

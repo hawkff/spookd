@@ -10,6 +10,7 @@ import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.spookd.patches.instagram.utils.feedUfiStateField
 import app.spookd.patches.instagram.utils.hideFeedUfiStates
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -58,7 +59,7 @@ internal fun hideFeedLikes() {
             string("open_carousel_prompt"),
             methodCall(smali = "Ljava/lang/String;->endsWith(Ljava/lang/String;)Z"),
         ),
-    ).method.returnHiddenLikeState(HIDE_FEED_LIKES)
+    ).method.returnZeroIf(HIDE_FEED_LIKES, "t0", "original")
 }
 
 private fun hideFeedLikeSummary() {

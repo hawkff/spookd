@@ -11,6 +11,7 @@ import app.spookd.patches.instagram.misc.extension.sharedExtensionPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
+import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -46,10 +47,10 @@ internal fun storyViewerItemList(): MethodReference {
     val candidates = StoryToolbarBinderFingerprint.originalMethod.parameterTypes.mapNotNull { type ->
         val methods = classDefByOrNull(type.toString())?.virtualMethods ?: return@mapNotNull null
         val indexedItem = methods.singleOrNull {
-            it.parameterTypes == listOf(USER_SESSION_DESCRIPTOR, "I") && it.returnType == REEL_ITEM_DESCRIPTOR
+            it.parameterTypes == listOf(USER_SESSION_CLASS, "I") && it.returnType == REEL_ITEM_DESCRIPTOR
         } ?: return@mapNotNull null
         val items = methods.singleOrNull {
-            it.parameterTypes == listOf(USER_SESSION_DESCRIPTOR) && it.returnType == "Ljava/util/List;" &&
+            it.parameterTypes == listOf(USER_SESSION_CLASS) && it.returnType == "Ljava/util/List;" &&
                 AccessFlags.PUBLIC.isSet(it.accessFlags)
         } ?: return@mapNotNull null
 
@@ -129,9 +130,9 @@ private fun hookStoryToolbarBinder() {
     binder.addInstructions(
         0,
         """
-        ${moveObject(session, binder.parameterRegister(USER_SESSION_DESCRIPTOR))}
+        ${moveObject(session, binder.parameterRegister(USER_SESSION_CLASS))}
         ${moveObject(reel, binder.parameterRegister(reelType))}
-        invoke-static {v$container, v$media, v$session, v$reel}, $DOWNLOAD_UTILS_DESCRIPTOR->addStoryDownloadButton($VIEW_DESCRIPTOR$OBJECT_DESCRIPTOR$USER_SESSION_DESCRIPTOR$OBJECT_DESCRIPTOR)V
+        invoke-static {v$container, v$media, v$session, v$reel}, $DOWNLOAD_UTILS_DESCRIPTOR->addStoryDownloadButton($VIEW_DESCRIPTOR$OBJECT_DESCRIPTOR$USER_SESSION_CLASS$OBJECT_DESCRIPTOR)V
         """.trimIndent(),
     )
     // Inserted before the call above; a story without media skips the media read and goes straight to it.

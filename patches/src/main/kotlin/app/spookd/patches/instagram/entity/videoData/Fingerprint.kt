@@ -15,26 +15,6 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val EXTENSION_CLASS_DESCRIPTOR = "$ENTITY_CLASS/VideoData;"
 
-internal object VideoHeightExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getHeight",
-)
-
-internal object VideoWidthExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getWidth",
-)
-
-internal object VideoCodecExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getCodec",
-)
-
-internal object VideoUrlExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getUrl",
-)
-
 internal object VideoVersionMapperFingerprint : Fingerprint(
     returnType = "Ljava/util/Map;",
     parameters = listOf("/VideoVersionIntf;"),

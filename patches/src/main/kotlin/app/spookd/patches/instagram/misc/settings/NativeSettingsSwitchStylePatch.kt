@@ -7,9 +7,9 @@
 package app.spookd.patches.instagram.misc.settings
 
 import app.spookd.patches.instagram.misc.extension.sharedExtensionPatch
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
@@ -17,16 +17,12 @@ import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.matchAllMethodIndicesForEach
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val IGDS_SWITCH = "Lcom/instagram/igds/components/switchbutton/IgdsSwitch;"
 private const val STYLE_METHOD = "spookdUseMaterialSwitchStyle"
@@ -129,27 +125,14 @@ internal val nativeSettingsSwitchStylePatch = patch {
             throw PatchException("Native switch style does not cover creation, drawing and animation")
         }
 
-        mutableClassDefBy(IGDS_SWITCH).methods.add(
-            ImmutableMethod(
-                IGDS_SWITCH,
-                STYLE_METHOD,
-                emptyList(),
-                "Z",
-                AccessFlags.PRIVATE.value,
-                emptySet(),
-                emptySet(),
-                MutableMethodImplementation(2),
-            ).toMutable().apply {
-                addInstructions(
-                    0,
-                    """
-                    sget-boolean v0, $styleField
-                    invoke-static {p0, v0}, $PREFERENCE_STYLE->useMaterialSwitchStyle(Landroid/view/View;Z)Z
-                    move-result v0
-                    return v0
-                    """.trimIndent(),
-                )
-            },
+        addMethod(
+            IGDS_SWITCH, STYLE_METHOD, emptyList(), "Z", registers = 2, flags = AccessFlags.PRIVATE.value,
+            instructions = """
+                sget-boolean v0, $styleField
+                invoke-static {p0, v0}, $PREFERENCE_STYLE->useMaterialSwitchStyle(Landroid/view/View;Z)Z
+                move-result v0
+                return v0
+            """,
         )
     }
 }

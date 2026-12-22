@@ -6,7 +6,7 @@
 
 package app.spookd.patches.instagram.misc.actionBar.userProfileActionBarButton
 
-import app.spookd.patches.instagram.entity.profileinfo.GetProfileUserExtensionFingerprint
+import app.spookd.patches.instagram.entity.profileinfo.EXTENSION_CLASS
 import app.spookd.patches.instagram.entity.profileinfo.profileInfoEntity
 import app.spookd.patches.instagram.utils.Constants.ACTIONBAR_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -89,7 +89,7 @@ val userProfileActionBarButtonPatch =
                 ?: throw PatchException("Expected one profile header referenced by the action bar")
             val userDetailViewModelFieldInProfileHeaderRelatedClass =
                 classDefBy(profileHeaderFieldInActionBarRelatedClass.type).instanceFields.single { it.type == USER_DETAIL_VIEW_MODEL_CLASS }
-            val getProfileUser = GetProfileUserExtensionFingerprint.originalMethod
+            val getProfileUser = Fingerprint(definingClass = EXTENSION_CLASS, name = "getProfileUser").originalMethod
 
             ProfileActionIconFactoryFingerprint.let {
                 val drawableRead = it.instructionMatches.first()

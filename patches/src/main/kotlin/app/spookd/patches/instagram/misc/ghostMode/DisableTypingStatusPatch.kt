@@ -10,15 +10,14 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
@@ -55,15 +54,9 @@ val disableTypingStatusPatch =
                 val index = it.instructionMatches.first().index
                 val originalInstruction = it.method.getInstruction<OneRegisterInstruction>(index)
                 val register = originalInstruction.registerA
-                it.method.addInstructions(
-                    index,
-                    """
-                    $PREF_CALL_DESCRIPTOR->disableTypingStatus()Z
-                    move-result v$register
-                    if-eqz v$register, :spookd
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd", originalInstruction),
+                it.method.returnVoidIf(
+                    "$PREF_CALL_DESCRIPTOR->disableTypingStatus()Z",
+                    "v$register", "spookd", index = index,
                 )
             }
 

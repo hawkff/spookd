@@ -18,8 +18,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val STRING = "Ljava/lang/String;"
-
 // Static click of a chat header button; it switches on the button's type enum.
 private object ThreadHeaderButtonClickFingerprint : Fingerprint(
     returnType = "V",

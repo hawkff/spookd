@@ -12,6 +12,8 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -167,17 +169,7 @@ val fakeLocationPatch =
             )
 
             ImmutableLocationFactoryFingerprint.method.apply {
-                addInstructions(
-                    0,
-                    """
-                    invoke-static {}, $FAKE_LOCATION_DESCRIPTOR->blocksFix()Z
-                    move-result v0
-                    if-eqz v0, :fake_location_device
-                    const/4 v0, 0x0
-                    return-object v0
-                    """.trimIndent(),
-                    ExternalLabel("fake_location_device", getInstruction(0)),
-                )
+                returnZeroIf("invoke-static {}, $FAKE_LOCATION_DESCRIPTOR->blocksFix()Z", "v0", "fake_location_device")
             }
 
             // Right after the cached fix is read, so every way out of the method sees the replaced one.
@@ -314,15 +306,9 @@ val fakeLocationPatch =
             // Both collect device signals such as Wi-Fi scans, which would give the real location away.
             listOf(PluginPlaceSignatureCollectionFingerprint, PluginForegroundCollectionFingerprint).forEach {
                 it.method.apply {
-                    addInstructions(
-                        0,
-                        """
-                        invoke-static {}, $FAKE_LOCATION_DESCRIPTOR->blocksCollection()Z
-                        move-result v0
-                        if-eqz v0, :fake_location_collect
-                        return-void
-                        """.trimIndent(),
-                        ExternalLabel("fake_location_collect", getInstruction(0)),
+                    returnVoidIf(
+                        "invoke-static {}, $FAKE_LOCATION_DESCRIPTOR->blocksCollection()Z",
+                        "v0", "fake_location_collect",
                     )
                 }
             }

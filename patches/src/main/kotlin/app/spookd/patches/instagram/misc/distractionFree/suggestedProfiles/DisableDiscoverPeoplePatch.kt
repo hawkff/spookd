@@ -13,6 +13,7 @@ import app.spookd.patches.instagram.utils.Constants.HOOK_FLAGS_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.spookd.patches.instagram.utils.returnOfflineRequestIf
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -20,7 +21,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private const val SUGGESTED_PROFILES = "$PATCHES_DESCRIPTOR/SuggestedProfiles;"
@@ -53,16 +53,9 @@ internal val inboxSuggestionsPatch = patch {
         if (name != category.method.implementation!!.registerCount - 1) {
             throw PatchException("Expected the inbox category name in p1")
         }
-        category.method.addInstructions(
-            0,
-            """
-            invoke-static/range {p1 .. p1}, $HOOK_FLAGS_DESCRIPTOR->hideInboxSuggestions(Ljava/lang/String;)Z
-            move-result t0
-            if-eqz t0, :original
-            const/4 t0, 0x0
-            return t0
-            """.trimIndent(),
-            ExternalLabel("original", category.method.getInstruction(0)),
+        category.method.returnZeroIf(
+            "invoke-static/range {p1 .. p1}, $HOOK_FLAGS_DESCRIPTOR->hideInboxSuggestions(Ljava/lang/String;)Z",
+            "t0", "original",
         )
     }
 }

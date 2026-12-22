@@ -10,16 +10,15 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.findFreeRegister
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 
@@ -63,19 +62,11 @@ val hideAudioUnavailableToastPatch =
                 parameters = TOAST_HELPER_PARAMETERS,
             ).method.apply {
                 val free = findFreeRegister(0)
-                addInstructions(
-                    0,
-                    """
+                returnZeroIf("""
                     const v$free, $message
                     if-ne p2, v$free, :spookd_toast
                     $PREF_CALL_DESCRIPTOR->hideAudioUnavailableToast()Z
-                    move-result v$free
-                    if-eqz v$free, :spookd_toast
-                    const/4 v$free, 0x0
-                    return-object v$free
-                    """.trimIndent(),
-                    ExternalLabel("spookd_toast", getInstruction(0)),
-                )
+                """, "v$free", "spookd_toast")
             }
 
             enableSettings("hideAudioUnavailableToast")

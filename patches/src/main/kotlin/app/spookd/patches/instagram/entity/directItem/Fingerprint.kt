@@ -18,43 +18,8 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val DIRECT_ITEM_CLASS = "$ENTITY_CLASS/DirectItem;"
 
-// --- Extension getters whose placeholder strings are rewritten at patch time. ---
-internal object GetBaseClassNameExtension : Fingerprint(name = "getBaseClassName", definingClass = DIRECT_ITEM_CLASS)
-internal object GetItemIdExtension : Fingerprint(name = "getItemId", definingClass = DIRECT_ITEM_CLASS)
-internal object GetClientContextExtension : Fingerprint(name = "getClientContext", definingClass = DIRECT_ITEM_CLASS)
-internal object GetUserIdExtension : Fingerprint(name = "getUserId", definingClass = DIRECT_ITEM_CLASS)
-internal object GetTextExtension : Fingerprint(name = "getText", definingClass = DIRECT_ITEM_CLASS)
-internal object SetTextExtension : Fingerprint(name = "setText", definingClass = DIRECT_ITEM_CLASS)
-internal object GetTimestampRawExtension : Fingerprint(name = "getTimestampRaw", definingClass = DIRECT_ITEM_CLASS)
-internal object IsHideInThreadExtension : Fingerprint(name = "isHideInThread", definingClass = DIRECT_ITEM_CLASS)
-internal object IsSentByViewerExtension : Fingerprint(name = "isSentByViewer", definingClass = DIRECT_ITEM_CLASS)
-internal object SetHideInThreadExtension : Fingerprint(name = "setHideInThread", definingClass = DIRECT_ITEM_CLASS)
-internal object GetItemTypeExtension : Fingerprint(name = "getItemType", definingClass = DIRECT_ITEM_CLASS)
-internal object GetThreadKeyExtension : Fingerprint(name = "getThreadKey", definingClass = DIRECT_ITEM_CLASS)
-internal object GetThreadIdExtension : Fingerprint(name = "getThreadId", definingClass = DIRECT_ITEM_CLASS)
-
-// Media fields belong to the concrete item, while scalar fields belong to its base class.
-internal object GetMediaClassNameExtension : Fingerprint(name = "mediaClassName", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldMediaExtension : Fingerprint(name = "fieldMedia", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldMediaShareExtension : Fingerprint(name = "fieldMediaShare", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldRavenMediaExtension : Fingerprint(name = "fieldRavenMedia", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldClipExtension : Fingerprint(name = "fieldClip", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldClipMediaExtension : Fingerprint(name = "fieldClipMedia", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldReelExtension : Fingerprint(name = "fieldReel", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldReelMediaExtension : Fingerprint(name = "fieldReelMedia", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldVoiceExtension : Fingerprint(name = "fieldVoice", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldVoiceMediaExtension : Fingerprint(name = "fieldVoiceMedia", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldVisualExtension : Fingerprint(name = "fieldVisual", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldVisualMediaExtension : Fingerprint(name = "fieldVisualMedia", definingClass = DIRECT_ITEM_CLASS)
-// xma reshare: item List field + the permalink String field on each element (JSON key "target_url").
-internal object FieldXmaExtension : Fingerprint(name = "fieldXma", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldXmaLinkExtension : Fingerprint(name = "fieldXmaLink", definingClass = DIRECT_ITEM_CLASS)
-// Reactions, resolved by "Save deleted messages" only.
-internal object FieldReactionsExtension : Fingerprint(name = "fieldReactions", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldReactionLikesExtension : Fingerprint(name = "fieldReactionLikes", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldReactionEmojisExtension : Fingerprint(name = "fieldReactionEmojis", definingClass = DIRECT_ITEM_CLASS)
-internal object ReactionSenderMethodExtension : Fingerprint(name = "reactionSenderMethod", definingClass = DIRECT_ITEM_CLASS)
-internal object FieldReactionEmojiExtension : Fingerprint(name = "fieldReactionEmoji", definingClass = DIRECT_ITEM_CLASS)
+/** An extension getter or setter whose placeholder strings are rewritten at patch time. */
+internal fun directItemMethod(name: String) = Fingerprint(definingClass = DIRECT_ITEM_CLASS, name = name)
 
 internal object DirectItemJsonParserFingerprint : Fingerprint(
     name = "unsafeParseFromJson",

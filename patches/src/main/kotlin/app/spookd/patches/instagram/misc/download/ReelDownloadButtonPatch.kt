@@ -15,7 +15,9 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.PREF_DESCRIPTOR
+import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -27,7 +29,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
@@ -35,12 +36,10 @@ import app.morphe.patcher.util.getMutableMethod
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Field
 import com.android.tools.smali.dexlib2.iface.Method
@@ -48,7 +47,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.util.MethodUtil
 
 private const val REEL_DOWNLOAD_DESCRIPTOR = "$DOWNLOAD_DESCRIPTOR/ReelDownload;"
@@ -136,7 +134,7 @@ private fun injectReelDownloadButton() {
     val composerType = render.parameterTypes.single().toString()
 
     val userSessionField =
-        requireOne("UserSession field of $componentType", componentClass.fieldsOfType(USER_SESSION_DESCRIPTOR))
+        requireOne("UserSession field of $componentType", componentClass.fieldsOfType(USER_SESSION_CLASS))
     val tintField =
         requireOne("ColorFilter field of $componentType", componentClass.fieldsOfType(COLOR_FILTER_DESCRIPTOR))
     val mediaPath = reelMediaPath(componentClass)
@@ -524,18 +522,8 @@ private fun invokeOriginal(instruction: Instruction, method: MethodReference): S
 private fun MethodReference.sameSignatureAs(other: MethodReference): Boolean =
     MethodUtil.methodSignaturesMatch(this, other)
 
-private fun bridge(name: String, registers: Int, body: String) {
-    val original = Fingerprint(definingClass = REEL_DOWNLOAD_DESCRIPTOR, name = name).method
-    val replacement = ImmutableMethod(
-        original.definingClass, original.name, original.parameters, original.returnType,
-        original.accessFlags, original.annotations, original.hiddenApiRestrictions,
-        MutableMethodImplementation(registers),
-    ).toMutable().apply { addInstructions(0, body.trimIndent()) }
-    mutableClassDefBy(original.definingClass).methods.apply {
-        remove(original)
-        add(replacement)
-    }
-}
+private fun bridge(name: String, registers: Int, body: String) =
+    Fingerprint(definingClass = REEL_DOWNLOAD_DESCRIPTOR, name = name).method.replaceBody(registers, body)
 
 /**
  * True when the setter [reference] stores its value under the view property named [propertyName]: the

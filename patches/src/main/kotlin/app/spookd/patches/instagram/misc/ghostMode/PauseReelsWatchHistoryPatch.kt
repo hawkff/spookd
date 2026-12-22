@@ -11,12 +11,10 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 
 private object ReelsSeenRequestFingerprint : Fingerprint(
@@ -48,16 +46,7 @@ val pauseReelsWatchHistoryPatch = patch(name = "Pause Reels watch history") {
         // Blocking only the upload would let paused views be sent after resuming.
         listOf(RecordSeenReelFingerprint.method, RecordReelProgressFingerprint.method).forEach { method ->
             check(parameterRegisterStart(method) > 0) { "No local register in ${method.name}" }
-            method.addInstructions(
-                0,
-                """
-                $PREF_CALL_DESCRIPTOR->pauseReelsWatchHistory()Z
-                move-result v0
-                if-eqz v0, :record
-                return-void
-                """.trimIndent(),
-                ExternalLabel("record", method.getInstruction(0)),
-            )
+            method.returnVoidIf("$PREF_CALL_DESCRIPTOR->pauseReelsWatchHistory()Z", "v0", "record")
         }
         enableSettings("pauseReelsWatchHistory")
     }

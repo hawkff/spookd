@@ -14,17 +14,20 @@ import app.spookd.patches.instagram.entity.videoData.videoDataEntity
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.changeString
 import app.crimera.utils.classNameToExtension
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 internal val mediaUrlPatch = patch {
     dependsOn(decoderEntity, videoDataEntity)
     execute {
-        IsVideoExtensionFingerprint.changeFirstString(mediaVideoGetter.name)
-        GetImageVariantsExtensionFingerprint.changeString(
+        extensionMethod("isVideo").changeFirstString(mediaVideoGetter.name)
+        extensionMethod("getImageVariants").changeString(
             "methodName",
             ImageInfoCandidatesMapperFingerprint.instructionMatches.first().methodReference.name,
         )
-        GetMessageAudioUrlExtensionFingerprint.changeString(
+        extensionMethod("getMessageAudioUrl").changeString(
             "BAj",
             AudioIntfMapperFingerprint.instructionMatches.last().methodReference.name,
         )
@@ -37,42 +40,44 @@ val mediaDataEntity =
     ) {
         dependsOn(mediaUrlPatch, userDataEntity, originalSoundDataIntfEntity, trackDataIntfEntity)
         execute {
-            GetHelperClassExtensionFingerprint.changeFirstString(classNameToExtension(GetOriginalSoundDataIntfFromMediaFingerprint.originalClassDef.type))
+            extensionMethod("getHelperClass").changeFirstString(
+                classNameToExtension(GetOriginalSoundDataIntfFromMediaFingerprint.originalClassDef.type),
+            )
 
             // Extracting get original sound info data using media and user session.
-            GetOriginalSoundDataIntfExtensionFingerprint.changeFirstString(
+            extensionMethod("getOriginalSoundDataIntf").changeFirstString(
                 GetOriginalSoundDataIntfFromMediaFingerprint.originalMethod.name,
             )
 
             // Extracting get user data using media and user session.
-            GetUserDataWithUserSessionExtensionFingerprint.changeFirstString(
+            extensionMethod("getUserDataWithUserSession").changeFirstString(
                 GetUserDataFromMediaFingerprint.originalMethod.name,
             )
 
-            GetAdditionalImageCandidatesExtensionFingerprint.changeString(
+            extensionMethod("getAdditionalImageCandidates").changeString(
                 "additionalMethod",
                 ImageInfoAdditionalCandidatesMapperFingerprint.instructionMatches[0].methodReference.name,
             )
-            GetAdditionalImageCandidatesExtensionFingerprint.changeString(
+            extensionMethod("getAdditionalImageCandidates").changeString(
                 "firstFrameMethod",
                 AdditionalImageCandidatesMapperFingerprint.instructionMatches[0].methodReference.name,
             )
-            GetAdditionalImageCandidatesExtensionFingerprint.changeString(
+            extensionMethod("getAdditionalImageCandidates").changeString(
                 "igtvFrameMethod",
                 AdditionalImageCandidatesMapperFingerprint.instructionMatches[2].methodReference.name,
             )
-            GetAdditionalImageCandidatesExtensionFingerprint.changeString(
+            extensionMethod("getAdditionalImageCandidates").changeString(
                 "smartFrameMethod",
                 AdditionalImageCandidatesMapperFingerprint.instructionMatches[4].methodReference.name,
             )
 
-            GetMediaPkIdExtensionFingerprint.changeFirstString(
+            extensionMethod("getMediaPkId").changeFirstString(
                 FanClubContentPreviewInteractorImplFingerprint.instructionMatches.last().methodReference.name,
             )
 
             listOf("clips", "music").forEach { kind ->
                 val metadata = metadataFieldFingerprint("${kind}_metadata").instructionMatches.first().fieldReference
-                GetTrackDataIntfExtensionFingerprint.changeString(
+                extensionMethod("getTrackDataIntf").changeString(
                     if (kind == "clips") "clipsMusicInfo" else "musicInfo",
                     musicInfoGetterFingerprint(metadata.type).originalMethod.name,
                 )

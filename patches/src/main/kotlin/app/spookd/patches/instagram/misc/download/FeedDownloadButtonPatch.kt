@@ -19,6 +19,7 @@ import app.spookd.patches.instagram.misc.extension.sharedExtensionPatch
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
+import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.crimera.utils.changeString
 import app.crimera.utils.classNameToExtension
@@ -45,14 +46,13 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 internal const val INTEGER_DESCRIPTOR = "Ljava/lang/Integer;"
-internal const val USER_SESSION_DESCRIPTOR = "Lcom/instagram/common/session/UserSession;"
 internal const val DOWNLOAD_UTILS_DESCRIPTOR = "$DOWNLOAD_DESCRIPTOR/DownloadUtils;"
 
 private const val VIEW_DESCRIPTOR = "Landroid/view/View;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val ADD_FEED_DOWNLOAD_BUTTON =
     "$DOWNLOAD_UTILS_DESCRIPTOR->addFeedDownloadButton" +
-        "(Landroid/view/View;Ljava/lang/Object;$USER_SESSION_DESCRIPTOR$OBJECT_DESCRIPTOR)V"
+        "(Landroid/view/View;Ljava/lang/Object;$USER_SESSION_CLASS$OBJECT_DESCRIPTOR)V"
 
 /** The UFI renderer selector is only overridden for the main feed module. */
 private const val MAIN_FEED_MODULE = "feed_timeline"
@@ -181,7 +181,7 @@ private fun hookFeedRowBinder(): String {
     val bind = feedUfiBindFingerprint(holderType, stateType).method
     val sessionField = requireOne(
         "UserSession field of ${bind.definingClass}",
-        classDefBy(bind.definingClass).fields.filter { it.type == USER_SESSION_DESCRIPTOR },
+        classDefBy(bind.definingClass).fields.filter { it.type == USER_SESSION_CLASS },
     )
 
     val holderRegister = bind.parameterRegister(holderType)
