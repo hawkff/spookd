@@ -56,7 +56,7 @@ import app.morphe.extension.instagram.patches.instants.InstantsDownloadHook;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 29, manifest = Config.NONE, shadows = {
-        InstantPublicCaptureTest.LegacyDocumentsQueryShadow.class, InstantPublicCaptureTest.CurrentContextShadow.class})
+        InstantPublicCaptureTest.LegacyDocumentsQueryShadow.class})
 public final class InstantPublicCaptureTest {
     private static final String AUTHORITY = "instants.capture.test";
     private static final int TIMEOUT_SECONDS = 30;
@@ -396,15 +396,6 @@ public final class InstantPublicCaptureTest {
             boolean finished = done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             assertTrue("Capture finished: " + failures, finished);
             assertFalse(callbackLocks.contains(true));
-        }
-    }
-
-    @Implements(value = PikoUtils.class, isInAndroidSdk = false)
-    public static final class CurrentContextShadow {
-        // Each test grants access on its current application, not an earlier cached application.
-        @Implementation
-        protected static Context getContext() {
-            return RuntimeEnvironment.getApplication();
         }
     }
 

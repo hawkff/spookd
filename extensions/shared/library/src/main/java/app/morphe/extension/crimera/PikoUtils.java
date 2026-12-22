@@ -21,17 +21,16 @@ import app.morphe.extension.shared.Logger;
 
 @SuppressWarnings("unused")
 public class PikoUtils {
-    private static final Context ctx = Utils.getContext();
-
+    // Read each time: a failure logged here before the app context is set would otherwise cache null for good.
     public static Context getContext() {
-        return ctx;
+        return Utils.getContext();
     }
 
     // Credits to Morphe:
     // https://github.com/MorpheApp/morphe-patches/blob/d6a88edcfba71f9b630314c4c8b56347a10c8b2a/extensions/youtube/src/main/java/app/morphe/extension/youtube/settings/preference/ExternalDownloaderPreference.java#L128-L138
     public static boolean isAppInstalledAndEnabled(String packageName) {
         try {
-            return ctx.getPackageManager().getApplicationInfo(packageName, 0).enabled;
+            return getContext().getPackageManager().getApplicationInfo(packageName, 0).enabled;
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
@@ -40,7 +39,7 @@ public class PikoUtils {
     public static void launchIntent(Intent intent){
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            ctx.startActivity(intent);
+            getContext().startActivity(intent);
          } catch (Exception e) {
             Logger.printException(() -> "launchIntent failure", e);
             logger(e);
@@ -58,7 +57,7 @@ public class PikoUtils {
     public static void openUrl(String url, boolean currentPackageName) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         if(currentPackageName){
-             intent.setPackage(ctx.getPackageName());
+             intent.setPackage(getContext().getPackageName());
         }
         launchIntent(intent);
 
