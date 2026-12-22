@@ -255,7 +255,8 @@ public final class ActionButton {
     /** Returns whether the menu is up; when it is not, what it paused is resumed. */
     private static boolean show(Surface surface, Context context, View anchor, UserSession session, Object media,
                                 int position, Object reel) {
-        Runnable resume = surface == Surface.STORY ? StoryButton.pauseCurrentViewer() : () -> {};
+        Runnable resume = surface == Surface.STORY ? StoryButton.pauseCurrentViewer()
+                : surface == Surface.REELS ? pauseReel(anchor) : () -> {};
         try {
             Activity activity = activity(anchor != null ? anchor.getContext() : context);
             if (activity == null) activity = activity(context);
@@ -280,6 +281,11 @@ public final class ActionButton {
             resume.run();
             return false;
         }
+    }
+
+    private static Runnable pauseReel(View anchor) {
+        DialogInterface.OnDismissListener resume = DownloadUtils.pauseForDownload(anchor);
+        return resume == null ? () -> {} : () -> resume.onDismiss(null);
     }
 
     private static final Object DIRECT_BUTTON_TAG = new Object();
