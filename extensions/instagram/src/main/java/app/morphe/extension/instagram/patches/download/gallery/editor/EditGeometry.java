@@ -3,7 +3,6 @@ package app.morphe.extension.instagram.patches.download.gallery.editor;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.DoubleFunction;
-import java.util.regex.Pattern;
 
 /**
  * Crop math of the photo editor, in the straightened frame: the origin is the image center, units
@@ -19,8 +18,6 @@ final class EditGeometry {
     static final int MOVE = LEFT | TOP | RIGHT | BOTTOM;
     // Rounding slack, in source pixels.
     private static final double SLACK = 1e-3;
-    private static final Pattern EXTENSION = Pattern.compile("\\.[A-Za-z0-9]{1,8}$");
-    private static final String EDITED = "_edited";
 
     private EditGeometry() {
     }
@@ -254,8 +251,7 @@ final class EditGeometry {
 
     /** The edit's name: the original's with {@code _edited} once, and the extension of what is saved. */
     static String editedName(String fileName, boolean png) {
-        String base = fileName == null || fileName.isEmpty() ? "photo" : EXTENSION.matcher(fileName).replaceFirst("");
-        if (!base.endsWith(EDITED)) base += EDITED;
-        return base + (png ? ".png" : ".jpg");
+        String original = fileName == null || fileName.isEmpty() ? "photo" : fileName;
+        return VideoTrim.derivedName(original, "_edited", png ? ".png" : ".jpg");
     }
 }

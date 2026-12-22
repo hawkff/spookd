@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -145,47 +146,43 @@ public final class GalleryStore {
 
     /** Whether a saved download is of media {@code mediaId}, whatever its name. */
     public synchronized boolean hasMedia(String mediaId) {
-        if (mediaId == null) return false;
-        recover();
-        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE media_id = ? LIMIT 1",
-                new String[]{mediaId})) {
-            return c.moveToFirst();
-        }
+        return mediaId != null && hasRow("media_id = ?", Collections.singletonList(mediaId));
     }
 
-    /** Durable capture deduplication, isolated by account and source. */
-    public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab) {
-        return hasCapture(accountId, mediaId, tab, null);
-    }
-
-    /** Import deduplication also keeps distinct kinds; an unknown account matches only unknown accounts. */
-    public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab, String kind) {
-        if (mediaId == null || mediaId.isEmpty()) return false;
+    /** Whether any row matches the condition {@code where} with {@code args}. */
+    private boolean hasRow(String where, List<String> args) {
         recover();
-        List<String> args = new ArrayList<>();
-        String accountWhere = accountId == null ? "account_id IS NULL" : "account_id = ?";
-        if (accountId != null) args.add(accountId);
-        args.add(mediaId);
-        args.add(tab.name().toLowerCase(Locale.ROOT));
-        if (kind != null) args.add(kind);
-        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE " + accountWhere
-                + " AND media_id = ? AND tab = ?" + (kind == null ? "" : " AND kind = ?") + " LIMIT 1",
+        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE " + where + " LIMIT 1",
                 args.toArray(new String[0]))) {
             return c.moveToFirst();
         }
     }
 
+    /** Durable capture deduplication, isolated by account, source and kind; an unknown account matches only itself. */
+    public synchronized boolean hasCapture(String accountId, String mediaId, GalleryTab tab, String kind) {
+        if (mediaId == null || mediaId.isEmpty()) return false;
+        List<String> args = new ArrayList<>();
+        return hasRow(captureWhere(accountId, mediaId, tab, kind, args), args);
+    }
+
+    /** The condition of a capture's identity, adding its arguments to {@code args}. */
+    private static String captureWhere(String accountId, String mediaId, GalleryTab tab, String kind,
+                                       List<String> args) {
+        if (accountId != null) args.add(accountId);
+        args.add(mediaId);
+        args.add(tab.name().toLowerCase(Locale.ROOT));
+        args.add(kind);
+        return (accountId == null ? "account_id IS NULL" : "account_id = ?")
+                + " AND media_id = ? AND tab = ? AND kind = ?";
+    }
+
     /** Called under the publication lock: restored variants match only the same identity and bytes. */
     private boolean hasCaptureContent(GalleryItem item, long size, String hash) {
         List<String> args = new ArrayList<>();
-        String accountWhere = item.accountId == null ? "account_id IS NULL" : "account_id = ?";
-        if (item.accountId != null) args.add(item.accountId);
-        args.add(item.mediaId);
-        args.add(item.tab.name().toLowerCase(Locale.ROOT));
-        args.add(item.kind);
+        String where = captureWhere(item.accountId, item.mediaId, item.tab, item.kind, args);
         args.add(String.valueOf(size));
-        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE " + accountWhere
-                + " AND media_id = ? AND tab = ? AND kind = ? AND size_bytes = ?", args.toArray(new String[0]))) {
+        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE " + where + " AND size_bytes = ?",
+                args.toArray(new String[0]))) {
             while (c.moveToNext()) {
                 try (InputStream in = new FileInputStream(new File(dir, c.getString(0)))) {
                     if (hash.equals(GalleryArchive.hash(in))) return true;
@@ -219,22 +216,8 @@ public final class GalleryStore {
 
     /** Whether a saved download is of media {@code mediaId} and of {@code kind}: a video's audio and cover share its id. */
     synchronized boolean hasMedia(String mediaId, String kind) {
-        if (mediaId == null || kind == null) return false;
-        recover();
-        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE media_id = ? AND kind = ? LIMIT 1",
-                new String[]{mediaId, kind})) {
-            return c.moveToFirst();
-        }
-    }
-
-    /**
-     * Makes a finished part a gallery item and returns its id. With {@code overwrite} the part
-     * and its metadata replace the newest item of the same subfolder and name, if any, keeping its
-     * id; otherwise it is a new item. On throw the part is deleted and existing items are intact.
-     */
-    public long publish(File part, GalleryItem item, String subFolder, String fileName,
-                        boolean overwrite) throws IOException {
-        return publish(part, item, subFolder, fileName, overwrite ? Conflict.OVERWRITE : Conflict.RENAME);
+        return mediaId != null && kind != null
+                && hasRow("media_id = ? AND kind = ?", Arrays.asList(mediaId, kind));
     }
 
     /** The clear epoch a download reads when it starts and hands back to {@link #publish}. */
@@ -242,7 +225,12 @@ public final class GalleryStore {
         return clearEpoch;
     }
 
-    /** {@link #publish} that with SKIP deletes the part and returns -1 when the name is taken, checked under the store's lock. */
+    /**
+     * Makes a finished part a gallery item and returns its id. With OVERWRITE the part and its metadata replace the
+     * newest item of the same subfolder and name, if any, keeping its id; with SKIP a taken name, checked under the
+     * store's lock, deletes the part and returns -1; otherwise it is a new item. On throw the part is deleted and
+     * existing items are intact.
+     */
     public long publish(File part, GalleryItem item, String subFolder, String fileName,
                         Conflict conflict) throws IOException {
         return publish(part, item, subFolder, fileName, conflict, null);
@@ -404,12 +392,8 @@ public final class GalleryStore {
 
     /** Whether any saved download is from {@code source}. */
     public synchronized boolean has(String source) {
-        recover();
         List<String> args = new ArrayList<>();
-        try (Cursor c = db.rawQuery("SELECT 1 FROM gallery_items WHERE 1" + sourceWhere(source, args) + " LIMIT 1",
-                args.toArray(new String[0]))) {
-            return c.moveToFirst();
-        }
+        return hasRow("1" + sourceWhere(source, args), args);
     }
 
     /** Stars or unstars a download, or with {@code vault} a stored DM item; a deleted download loses its star. */
@@ -437,17 +421,21 @@ public final class GalleryStore {
     }
 
     private boolean delete(long id, boolean explicit) {
-        String[] args = {String.valueOf(id)};
-        String file;
-        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE id = ?", args)) {
-            if (!c.moveToFirst()) return false;
-            file = c.getString(0);
-        }
+        String file = fileOf(id);
+        if (file == null) return false;
         if (explicit) captureEpoch.incrementAndGet();
-        db.delete("gallery_items", "id = ?", args);
+        db.delete("gallery_items", "id = ?", new String[]{String.valueOf(id)});
         new File(dir, file).delete();
         thumb(file).delete();
         return true;
+    }
+
+    /** The stored file name of item {@code id}, or null when it is gone. */
+    private String fileOf(long id) {
+        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE id = ?",
+                new String[]{String.valueOf(id)})) {
+            return c.moveToFirst() ? c.getString(0) : null;
+        }
     }
 
     /**
@@ -504,11 +492,7 @@ public final class GalleryStore {
 
     /** {@link #delete(long)} only while {@code seen} is still the item's file, so an item overwritten meanwhile stays. */
     public synchronized boolean delete(long id, File seen) {
-        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE id = ?",
-                new String[]{String.valueOf(id)})) {
-            if (!c.moveToFirst() || !seen.getName().equals(c.getString(0))) return false;
-        }
-        return delete(id);
+        return seen.getName().equals(fileOf(id)) && delete(id);
     }
 
     /**
@@ -517,10 +501,7 @@ public final class GalleryStore {
      * false, writing nothing, when the item is gone or was replaced.
      */
     public synchronized boolean writeThumb(long id, File file, Predicate<OutputStream> write) throws IOException {
-        try (Cursor c = db.rawQuery("SELECT file FROM gallery_items WHERE id = ?",
-                new String[]{String.valueOf(id)})) {
-            if (!c.moveToFirst() || !file.getName().equals(c.getString(0)) || !file.isFile()) return false;
-        }
+        if (!file.getName().equals(fileOf(id)) || !file.isFile()) return false;
         if (!thumbDir.isDirectory() && !thumbDir.mkdirs()) return false;
         File thumb = thumb(file.getName());
         boolean written = false;
@@ -626,7 +607,8 @@ public final class GalleryStore {
         return PART.equals(ext) ? "" : ext;
     }
 
-    private static Long durationMs(File file) {
+    /** Null when the length cannot be read. Background thread. */
+    public static Long durationMs(File file) {
         MediaMetadataRetriever retriever = new MediaMetadataRetriever();
         try {
             retriever.setDataSource(file.getAbsolutePath());
@@ -635,10 +617,7 @@ public final class GalleryStore {
         } catch (Exception e) {
             return null;
         } finally {
-            try {
-                retriever.release();
-            } catch (Exception ignored) {
-            }
+            Gallery.release(retriever);
         }
     }
 }

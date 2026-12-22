@@ -4,10 +4,8 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Application;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
@@ -15,9 +13,7 @@ import android.text.format.DateUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.BaseAdapter;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
@@ -28,8 +24,6 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import app.morphe.extension.instagram.ui.InstagramUi;
-import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.dm.vault.PlainMedia;
 import app.morphe.extension.instagram.patches.dm.vault.VaultViewer;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -47,35 +41,12 @@ public final class DownloadHistoryActivity {
     private DownloadHistoryActivity() {
     }
 
-    /**
-     * Main thread, from the launch dispatch. Fails closed like the private gallery: below Android 11
-     * or without a secure screen lock only the screen-lock notice shows; otherwise one credential
-     * prompt, and cancelling it closes the screen.
-     */
+    /** Main thread, from the launch dispatch. */
     public static void open(Activity activity) {
-        try {
-            activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            Screen screen = new Screen(activity);
-            if (!Gallery.canOpen(activity)) {
-                screen.setup(false);
-                return;
-            }
-            InboxLock.confirmViewerWithCredential(activity, () -> {
-                try {
-                    if (!activity.isFinishing() && !activity.isDestroyed()) screen.setup(true);
-                } catch (Exception e) {
-                    Logger.printException(() -> "DownloadHistoryActivity setup failed", e);
-                    activity.finish();
-                }
-            });
-        } catch (Exception e) {
-            Logger.printException(() -> "DownloadHistoryActivity.open failed", e);
-            activity.finish();
-        }
+        GalleryScreen.open(activity, Screen::new);
     }
 
-    private static final class Screen {
-        private final Activity activity;
+    private static final class Screen extends GalleryScreen {
         private final Handler ui = new Handler(Looper.getMainLooper());
         private final Runnable refresh = this::reload;
         private final AtomicBoolean changePosted = new AtomicBoolean();
@@ -89,6 +60,7 @@ public final class DownloadHistoryActivity {
                 });
             }
         };
+        // Only after the credential was confirmed; the screen-lock notice reads no history.
         private boolean unlocked;
         private final Adapter adapter = new Adapter();
         private List<DownloadHistory.Entry> entries = new ArrayList<>();
@@ -102,129 +74,60 @@ public final class DownloadHistoryActivity {
         private boolean closed;
 
         Screen(Activity activity) {
-            this.activity = activity;
+            super(activity);
         }
 
-        /** {@code unlocked}: the credential was confirmed, so the history shows; otherwise only the screen-lock notice. */
-        void setup(boolean unlocked) {
-            this.unlocked = unlocked;
-            LinearLayout root = new LinearLayout(activity);
-            root.setOrientation(LinearLayout.VERTICAL);
-            root.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            InstagramPreferenceStyle.applySystemBarStyle(activity);
+        @Override
+        String title() {
+            return str("spookd_download_history");
+        }
 
-            LinearLayout toolbar = new LinearLayout(activity);
-            toolbar.setBaselineAligned(false);
-            toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            ImageView back = new ImageView(activity);
-            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
-            back.setOnClickListener(v -> activity.finish());
-            back.setContentDescription(str("spookd_back"));
-            TextView title = new TextView(activity);
-            title.setText(str("spookd_download_history"));
-            title.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            InstagramPreferenceStyle.applyToolbarLayout(activity, toolbar, back, title);
-            TextView clear = new TextView(activity);
-            clear.setText(str("spookd_download_history_clear"));
-            SpookdType.apply(clear, SpookdType.BODY);
-            clear.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            clear.setPadding(dp(12), dp(8), dp(4), dp(8));
-            clear.setMinHeight(dp(SpookdType.MIN_TOUCH));
-            clear.setGravity(Gravity.CENTER_VERTICAL);
-            clear.setOnClickListener(v -> confirmClear());
-            clear.setVisibility(unlocked ? View.VISIBLE : View.GONE);
-            filter = new TextView(activity);
-            filter.setText(str("spookd_gallery_filter"));
-            SpookdType.apply(filter, SpookdType.BODY);
-            filter.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            filter.setPadding(dp(12), dp(8), dp(4), dp(8));
-            filter.setMinHeight(dp(SpookdType.MIN_TOUCH));
-            filter.setGravity(Gravity.CENTER_VERTICAL);
-            filter.setOnClickListener(v -> chooseFilter());
-            filter.setVisibility(unlocked ? View.VISIBLE : View.GONE);
-            toolbar.addView(back);
-            toolbar.addView(title);
-            toolbar.addView(filter);
-            toolbar.addView(clear);
-            root.addView(toolbar);
+        @Override
+        void showNotice() {
+            super.showNotice();
+            watchLifecycle();
+        }
 
-            empty = new TextView(activity);
-            empty.setText(str(unlocked ? "spookd_download_history_empty" : "spookd_vault_needs_screen_lock"));
-            empty.setTextColor(InstagramPreferenceStyle.secondaryTextColor());
-            SpookdType.apply(empty, SpookdType.BODY);
-            empty.setGravity(Gravity.CENTER);
-            empty.setPadding(dp(24), dp(24), dp(24), dp(24));
-            empty.setVisibility(unlocked ? View.GONE : View.VISIBLE);
-            root.addView(empty, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        @Override
+        void setup() {
+            unlocked = true;
+            filter = action(str("spookd_gallery_filter"), v -> chooseFilter());
+            LinearLayout root = buildRoot(filter, action(str("spookd_download_history_clear"), v -> confirmClear()));
+            empty = message(str("spookd_download_history_empty"));
+            empty.setVisibility(View.GONE);
+            root.addView(empty, filling());
             list = new ListView(activity);
             list.setAdapter(adapter);
             list.setOnItemClickListener((parent, view, position, id) -> openSaved(entries.get(position)));
-            list.setVisibility(unlocked ? View.VISIBLE : View.GONE);
-            root.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-
-            root.setOnApplyWindowInsetsListener((v, insets) -> {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-                return insets;
-            });
-            if (activity instanceof androidx.activity.ComponentActivity) {
-                try {
-                    ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback(
-                            (androidx.lifecycle.LifecycleOwner) activity,
-                            new androidx.activity.OnBackPressedCallback(true) {
-                                @Override
-                                public void handleOnBackPressed() {
-                                    activity.finish();
-                                }
-                            });
-                } catch (Throwable ignored) {
-                }
-            }
-            activity.setContentView(root);
+            root.addView(list, filling());
             watchLifecycle();
-            if (unlocked) {
-                DownloadHistory.setListener(onChange);
-                reload();
-            }
+            DownloadHistory.setListener(onChange);
+            reload();
         }
 
-        /** Leaving the app or the screen ends it, as the private gallery does; a rotation keeps it. */
-        private void watchLifecycle() {
-            Application app = activity.getApplication();
-            app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-                @Override public void onActivityCreated(Activity a, Bundle b) {}
-                @Override public void onActivityStarted(Activity a) {}
-                @Override
-                public void onActivityResumed(Activity a) {
-                    if (a != activity || !unlocked || closed) return;
-                    DownloadHistory.setListener(onChange);
-                    reload();
-                }
-
-                @Override
-                public void onActivityPaused(Activity a) {
-                    if (a == activity) DownloadHistory.removeListener(onChange);
-                }
-
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-
-                @Override
-                public void onActivityStopped(Activity a) {
-                    if (a != activity || a.isChangingConfigurations()) return;
-                    close();
-                    a.finish();
-                }
-
-                @Override
-                public void onActivityDestroyed(Activity a) {
-                    if (a != activity) return;
-                    app.unregisterActivityLifecycleCallbacks(this);
-                    close();
-                }
-            });
+        private TextView action(String label, View.OnClickListener click) {
+            TextView view = text(label, SpookdType.BODY, InstagramPreferenceStyle.primaryTextColor());
+            view.setPadding(dp(12), dp(8), dp(4), dp(8));
+            view.setMinHeight(dp(SpookdType.MIN_TOUCH));
+            view.setGravity(Gravity.CENTER_VERTICAL);
+            view.setOnClickListener(click);
+            return view;
         }
 
-        private void close() {
+        @Override
+        void onResumed() {
+            if (!unlocked || closed) return;
+            DownloadHistory.setListener(onChange);
+            reload();
+        }
+
+        @Override
+        void onPaused() {
+            DownloadHistory.removeListener(onChange);
+        }
+
+        @Override
+        void close() {
             VaultViewer.close(activity);
             DownloadHistory.removeListener(onChange);
             closed = true;
@@ -343,11 +246,6 @@ public final class DownloadHistoryActivity {
             adapter.notifyDataSetChanged();
         }
 
-        private void cancel(DownloadHistory.Entry entry) {
-            DownloadHistory.cancel(entry.id);
-            adapter.notifyDataSetChanged();
-        }
-
         private static String status(DownloadHistory.Entry entry) {
             if (DownloadHistory.DOWNLOADING.equals(entry.status)) return str("spookd_download_history_downloading");
             if (DownloadHistory.CANCELLED.equals(entry.status)) return str("spookd_download_history_cancelled");
@@ -356,10 +254,6 @@ public final class DownloadHistoryActivity {
             }
             return entry.error == null ? str("spookd_download_history_interrupted")
                     : str("spookd_download_history_failed", entry.error);
-        }
-
-        private int dp(int value) {
-            return (int) (value * activity.getResources().getDisplayMetrics().density);
         }
 
         private final class Adapter extends BaseAdapter {
@@ -388,10 +282,13 @@ public final class DownloadHistoryActivity {
 
         /** Owner and details, Cancel while it downloads, and Retry while a failed or cancelled download can run again. */
         private final class RowView extends LinearLayout {
-            private final TextView name = new TextView(activity);
-            private final TextView details = new TextView(activity);
-            private final TextView file = new TextView(activity);
-            private final TextView actionButton = new TextView(activity);
+            private final TextView name = text(null, SpookdType.BODY, InstagramPreferenceStyle.primaryTextColor());
+            private final TextView details =
+                    text(null, SpookdType.SECONDARY, InstagramPreferenceStyle.secondaryTextColor());
+            private final TextView file =
+                    text(null, SpookdType.SECONDARY, InstagramPreferenceStyle.secondaryTextColor());
+            private final TextView actionButton =
+                    text(null, SpookdType.LABEL, InstagramPreferenceStyle.primaryTextColor());
 
             RowView() {
                 super(activity);
@@ -401,24 +298,16 @@ public final class DownloadHistoryActivity {
                         dp(SpookdType.SPACE_S), dp(SpookdType.SPACE_M));
                 LinearLayout texts = new LinearLayout(activity);
                 texts.setOrientation(VERTICAL);
-                SpookdType.apply(name, SpookdType.BODY);
-                name.setTextColor(InstagramPreferenceStyle.primaryTextColor());
                 name.setSingleLine(true);
                 name.setEllipsize(TextUtils.TruncateAt.END);
-                SpookdType.apply(details, SpookdType.SECONDARY);
-                details.setTextColor(InstagramPreferenceStyle.secondaryTextColor());
                 details.setMaxLines(3);
                 details.setEllipsize(TextUtils.TruncateAt.END);
-                SpookdType.apply(file, SpookdType.SECONDARY);
-                file.setTextColor(InstagramPreferenceStyle.secondaryTextColor());
                 file.setSingleLine(true);
                 file.setEllipsize(TextUtils.TruncateAt.MIDDLE);
                 texts.addView(name);
                 texts.addView(details);
                 texts.addView(file);
-                addView(texts, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
-                SpookdType.apply(actionButton, SpookdType.LABEL);
-                actionButton.setTextColor(InstagramPreferenceStyle.primaryTextColor());
+                addView(texts, weighted());
                 actionButton.setPadding(dp(12), dp(8), dp(8), dp(8));
                 actionButton.setMinHeight(dp(SpookdType.MIN_TOUCH));
                 actionButton.setGravity(Gravity.CENTER_VERTICAL);
@@ -445,8 +334,12 @@ public final class DownloadHistoryActivity {
                 actionButton.setText(str(canCancel ? "spookd_cancel" : "spookd_download_history_retry"));
                 actionButton.setVisibility(canCancel || canRetry ? View.VISIBLE : View.GONE);
                 actionButton.setOnClickListener(v -> {
-                    if (canCancel) cancel(entry);
-                    else retry(entry);
+                    if (canCancel) {
+                        DownloadHistory.cancel(entry.id);
+                        adapter.notifyDataSetChanged();
+                    } else {
+                        retry(entry);
+                    }
                 });
             }
         }

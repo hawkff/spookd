@@ -112,7 +112,7 @@ public final class DownloadHistoryTest {
 
     @Test
     public void trackedRequestSavedToTheGalleryPointsAtItsItem() throws Exception {
-        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", false);
+        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", GalleryStore.Conflict.RENAME);
         DownloadHistory.Row row = DownloadHistory.track(new DownloadRequest("https://cdn.example/a.jpg", null, "a.jpg"), POST);
         row.started();
         row.savedToGallery(galleryFile(galleryId), galleryId);
@@ -129,19 +129,19 @@ public final class DownloadHistoryTest {
         Runnable listener = () -> heard[0]++;
         DownloadHistory.setListener(listener);
 
-        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg");
+        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
         history.failed(id, "IOException");
         history.restart(id);
-        history.saved(id, "a.jpg", null, "content://a");
+        history.saved(id, "a.jpg", null, null, "content://a", null);
         history.clear();
         assertEquals(5, heard[0]);
 
         DownloadHistory.removeListener(() -> { });
-        history.start(GalleryItem.PHOTO, "alice", "b.jpg");
+        history.start(GalleryItem.PHOTO, "alice", "b.jpg", null, null);
         assertEquals(6, heard[0]);
 
         DownloadHistory.removeListener(listener);
-        history.start(GalleryItem.PHOTO, "alice", "c.jpg");
+        history.start(GalleryItem.PHOTO, "alice", "c.jpg", null, null);
         assertEquals(6, heard[0]);
     }
 
@@ -151,7 +151,7 @@ public final class DownloadHistoryTest {
         row.started();
         List<Boolean> retryableWhenHeard = new ArrayList<>();
         DownloadHistory.setListener(() -> {
-            DownloadHistory.Entry entry = history.list().get(0);
+            DownloadHistory.Entry entry = history.list(null, null).get(0);
             if (DownloadHistory.FAILED.equals(entry.status)) retryableWhenHeard.add(DownloadHistory.canRetry(entry.id, NOW));
         });
 
@@ -196,7 +196,7 @@ public final class DownloadHistoryTest {
         // Each run is cancelled from the history while it reads, as a tap on Cancel would.
         List<Boolean> cancellableWhileRunning = Collections.synchronizedList(new ArrayList<>());
         request.localFile = () -> {
-            long running = history.list().get(0).id;
+            long running = history.list(null, null).get(0).id;
             cancellableWhileRunning.add(DownloadHistory.canCancel(running));
             DownloadHistory.cancel(running);
             return new java.io.ByteArrayInputStream("bytes".getBytes(StandardCharsets.UTF_8));
@@ -282,7 +282,7 @@ public final class DownloadHistoryTest {
     }
 
     private void awaitEnded(int runs, List<Boolean> started) throws InterruptedException {
-        while (started.size() < runs || DownloadHistory.DOWNLOADING.equals(history.list().get(0).status)) {
+        while (started.size() < runs || DownloadHistory.DOWNLOADING.equals(history.list(null, null).get(0).status)) {
             Thread.sleep(20);
         }
     }
@@ -304,7 +304,7 @@ public final class DownloadHistoryTest {
         assertTrue(DownloadHistory.claim(new DownloadRequest("https://cdn.example/c.jpg", null, "c.jpg")));
 
         row.started();
-        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", false);
+        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", GalleryStore.Conflict.RENAME);
         row.savedToGallery(galleryFile(galleryId), galleryId);
         row.ended(true, null, null);
 
@@ -349,7 +349,7 @@ public final class DownloadHistoryTest {
         request.fileName = "renamed.jpg";
         row.ended(true, Uri.parse("content://tree/document/a"), null);
         history.failed(history.start(GalleryItem.PHOTO, "alice", "b.jpg", "22", null), "IOException");
-        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", GalleryStore.Conflict.RENAME);
         history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId,
                 galleryFile(galleryId), null, null);
         history.saved(history.start(GalleryItem.PHOTO, "alice", "c.jpg", "22", null), "c.jpg", null, null,
@@ -376,7 +376,7 @@ public final class DownloadHistoryTest {
     public void aCopyLaterOverwrittenByOtherMediaNoLongerCountsWhicheverRowStartedFirst() throws Exception {
         long older = history.start(GalleryItem.PHOTO, "alice", "same.jpg", "44", null);
         long newer = history.start(GalleryItem.PHOTO, "alice", "same.jpg", "22", null);
-        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", GalleryStore.Conflict.RENAME);
         history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId,
                 galleryFile(galleryId), null, null);
 
@@ -385,7 +385,7 @@ public final class DownloadHistoryTest {
         history.saved(older, "same.jpg", null, null, "content://tree/document/same", state(6));
         // The gallery item is overwritten in place by other media.
         GalleryItem other = new GalleryItem(GalleryTab.POSTS, GalleryItem.PHOTO, "alice", "11", "44", null, "33", null);
-        assertEquals(galleryId, gallery.publish(part(), other, "alice", "g.jpg", true));
+        assertEquals(galleryId, gallery.publish(part(), other, "alice", "g.jpg", GalleryStore.Conflict.OVERWRITE));
 
         assertTrue(history.savedCopies("22", GalleryItem.PHOTO, null).isEmpty());
         assertEquals("content://tree/document/same", history.savedCopies("44", GalleryItem.PHOTO, null).get(0).document);
@@ -396,11 +396,11 @@ public final class DownloadHistoryTest {
         // 720 publishes, then 1080 overwrites the same item, but their records arrive in the reverse order.
         File low = part();
         String lowFile = GalleryStore.itemFile(low, "a.jpg");
-        long galleryId = gallery.publish(low, POST, "alice", "a.jpg", true);
+        long galleryId = gallery.publish(low, POST, "alice", "a.jpg", GalleryStore.Conflict.OVERWRITE);
         assertEquals(lowFile, galleryFile(galleryId));
         File high = part();
         String highFile = GalleryStore.itemFile(high, "a.jpg");
-        assertEquals(galleryId, gallery.publish(high, POST, "alice", "a.jpg", true));
+        assertEquals(galleryId, gallery.publish(high, POST, "alice", "a.jpg", GalleryStore.Conflict.OVERWRITE));
         long highRow = history.start(GalleryItem.PHOTO, "alice", "a.jpg", "22", "1080");
         long lowRow = history.start(GalleryItem.PHOTO, "alice", "a.jpg", "22", "720");
 
@@ -417,7 +417,7 @@ public final class DownloadHistoryTest {
         DownloadHistory.track(request, POST);
         assertNull(DownloadHistory.savedBefore(request));
 
-        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", false);
+        long galleryId = gallery.publish(part(), POST, "alice", "g.jpg", GalleryStore.Conflict.RENAME);
         history.saved(history.start(GalleryItem.PHOTO, "alice", "g.jpg", "22", null), "g.jpg", galleryId,
                 galleryFile(galleryId), null, null);
         DownloadHistory.Saved saved = DownloadHistory.savedBefore(request);
@@ -444,7 +444,7 @@ public final class DownloadHistoryTest {
 
         row.alreadyDownloading();
 
-        assertTrue(history.list().isEmpty());
+        assertTrue(history.list(null, null).isEmpty());
     }
 
     @Test
@@ -514,7 +514,7 @@ public final class DownloadHistoryTest {
 
     @Test
     public void startAddsADownloadingRowWithOwnerKindAndTime() {
-        long id = history.start(GalleryItem.VIDEO, "alice", "alice_1.mp4");
+        long id = history.start(GalleryItem.VIDEO, "alice", "alice_1.mp4", null, null);
 
         DownloadHistory.Entry entry = only();
         assertEquals(id, entry.id);
@@ -531,10 +531,10 @@ public final class DownloadHistoryTest {
 
     @Test
     public void savedToTheGalleryOpensItsCurrentFileUntilTheItemIsDeleted() throws Exception {
-        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", false);
-        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg");
+        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", GalleryStore.Conflict.RENAME);
+        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
 
-        history.saved(id, "a.jpg", galleryId, null);
+        history.saved(id, "a.jpg", galleryId, null, null, null);
 
         DownloadHistory.Entry entry = only();
         assertEquals(DownloadHistory.SAVED, entry.status);
@@ -550,9 +550,9 @@ public final class DownloadHistoryTest {
 
     @Test
     public void savedToTheFolderKeepsTheDocumentAndTheNameItGot() {
-        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg");
+        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
 
-        history.saved(id, "a (1).jpg", null, "content://tree/document/a");
+        history.saved(id, "a (1).jpg", null, null, "content://tree/document/a", null);
 
         DownloadHistory.Entry entry = only();
         assertEquals(DownloadHistory.SAVED, entry.status);
@@ -564,7 +564,7 @@ public final class DownloadHistoryTest {
 
     @Test
     public void failedKeepsItsReasonAndRestartClearsIt() {
-        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg");
+        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
 
         history.failed(id, "IOException: broken");
         assertEquals(DownloadHistory.FAILED, only().status);
@@ -581,11 +581,11 @@ public final class DownloadHistoryTest {
         long first = 0;
         long last = 0;
         for (int i = 0; i < 105; i++) {
-            last = history.start(GalleryItem.PHOTO, "alice", i + ".jpg");
+            last = history.start(GalleryItem.PHOTO, "alice", i + ".jpg", null, null);
             if (i == 0) first = last;
         }
 
-        List<DownloadHistory.Entry> entries = history.list();
+        List<DownloadHistory.Entry> entries = history.list(null, null);
         assertEquals(100, entries.size());
         assertEquals(last, entries.get(0).id);
         assertEquals(first + 5, entries.get(entries.size() - 1).id);
@@ -594,32 +594,32 @@ public final class DownloadHistoryTest {
     @Test
     public void aLoweredSizeDropsTheOldestRowsAtOnceAndARaisedOneKeepsMore() {
         long last = 0;
-        for (int i = 0; i < 10; i++) last = history.start(GalleryItem.PHOTO, "alice", i + ".jpg");
+        for (int i = 0; i < 10; i++) last = history.start(GalleryItem.PHOTO, "alice", i + ".jpg", null, null);
         int[] heard = {0};
         DownloadHistory.setListener(() -> heard[0]++);
 
         history.trim(4);
 
-        List<DownloadHistory.Entry> entries = history.list();
+        List<DownloadHistory.Entry> entries = history.list(null, null);
         assertEquals(4, entries.size());
         assertEquals(last, entries.get(0).id);
         assertEquals(last - 3, entries.get(3).id);
         assertEquals(1, heard[0]);
 
         limit[0] = 6;
-        for (int i = 0; i < 3; i++) history.start(GalleryItem.PHOTO, "alice", "more" + i + ".jpg");
+        for (int i = 0; i < 3; i++) history.start(GalleryItem.PHOTO, "alice", "more" + i + ".jpg", null, null);
         assertEquals(6, history.count());
     }
 
     @Test
     public void listFiltersByStatusAndKind() {
-        long failedPhoto = history.start(GalleryItem.PHOTO, "alice", "a.jpg");
+        long failedPhoto = history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
         history.failed(failedPhoto, "IOException");
-        long savedVideo = history.start(GalleryItem.VIDEO, "alice", "b.mp4");
-        history.saved(savedVideo, "b.mp4", null, "content://b");
-        long savedAudio = history.start(GalleryItem.AUDIO, "alice", "c.m4a");
-        history.saved(savedAudio, "c.m4a", null, "content://c");
-        history.start(GalleryItem.VIDEO, "alice", "d.mp4");
+        long savedVideo = history.start(GalleryItem.VIDEO, "alice", "b.mp4", null, null);
+        history.saved(savedVideo, "b.mp4", null, null, "content://b", null);
+        long savedAudio = history.start(GalleryItem.AUDIO, "alice", "c.m4a", null, null);
+        history.saved(savedAudio, "c.m4a", null, null, "content://c", null);
+        history.start(GalleryItem.VIDEO, "alice", "d.mp4", null, null);
 
         assertEquals(4, history.list(null, null).size());
         assertEquals(Collections.singletonList(failedPhoto), ids(history.list(DownloadHistory.FAILED, null)));
@@ -639,23 +639,25 @@ public final class DownloadHistoryTest {
     @Test
     public void theSizeIsKeptBetweenOneRowAndTheLargestChoice() {
         limit[0] = 0;
-        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg");
+        long id = history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
         assertEquals(id, only().id);
 
         limit[0] = Integer.MAX_VALUE;
-        for (int i = 0; i < DownloadHistory.MAX_LIMIT + 2; i++) history.start(GalleryItem.PHOTO, "alice", i + ".jpg");
+        for (int i = 0; i < DownloadHistory.MAX_LIMIT + 2; i++) {
+            history.start(GalleryItem.PHOTO, "alice", i + ".jpg", null, null);
+        }
         assertEquals(DownloadHistory.MAX_LIMIT, history.count());
     }
 
     @Test
     public void anotherProcessFindsDownloadingRowsFailedWithoutAReason() {
-        long running = history.start(GalleryItem.PHOTO, "alice", "a.jpg");
-        long saved = history.start(GalleryItem.PHOTO, "alice", "b.jpg");
-        history.saved(saved, "b.jpg", null, "content://b");
+        long running = history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
+        long saved = history.start(GalleryItem.PHOTO, "alice", "b.jpg", null, null);
+        history.saved(saved, "b.jpg", null, null, "content://b", null);
 
         history = new DownloadHistory(db, dir, () -> clock[0], () -> limit[0]);
 
-        for (DownloadHistory.Entry entry : history.list()) {
+        for (DownloadHistory.Entry entry : history.list(null, null)) {
             if (entry.id == running) {
                 assertEquals(DownloadHistory.FAILED, entry.status);
                 assertNull(entry.error);
@@ -667,13 +669,14 @@ public final class DownloadHistoryTest {
 
     @Test
     public void clearDeletesEveryRowButNoGalleryItem() throws Exception {
-        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", false);
-        history.saved(history.start(GalleryItem.PHOTO, "alice", "a.jpg"), "a.jpg", galleryId, null);
-        history.start(GalleryItem.PHOTO, "bob", "b.jpg");
+        long galleryId = gallery.publish(part(), POST, "alice", "a.jpg", GalleryStore.Conflict.RENAME);
+        history.saved(history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null), "a.jpg", galleryId, null, null,
+                null);
+        history.start(GalleryItem.PHOTO, "bob", "b.jpg", null, null);
 
         history.clear();
 
-        assertTrue(history.list().isEmpty());
+        assertTrue(history.list(null, null).isEmpty());
         assertEquals(1, gallery.list(GalleryTab.POSTS).size());
     }
 
@@ -709,7 +712,7 @@ public final class DownloadHistoryTest {
 
         assertEquals(1, DatabaseUtils.longForQuery(db, "SELECT COUNT(*) FROM gallery_items", null));
         history = new DownloadHistory(db, dir, () -> clock[0], () -> limit[0]);
-        history.start(GalleryItem.PHOTO, "alice", "a.jpg");
+        history.start(GalleryItem.PHOTO, "alice", "a.jpg", null, null);
         assertEquals(1, DatabaseUtils.longForQuery(db, "SELECT COUNT(*) FROM download_history", null));
         db.execSQL("INSERT INTO gallery_favorites (vault, item_id) VALUES (0, 1)");
         db.execSQL("DELETE FROM gallery_items");
@@ -726,7 +729,7 @@ public final class DownloadHistoryTest {
     }
 
     private DownloadHistory.Entry only() {
-        List<DownloadHistory.Entry> entries = history.list();
+        List<DownloadHistory.Entry> entries = history.list(null, null);
         assertEquals(1, entries.size());
         return entries.get(0);
     }

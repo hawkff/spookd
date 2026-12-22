@@ -254,7 +254,7 @@ public final class InstantPublicCaptureTest {
         DownloadHistory.Row history = DownloadHistory.track(request, new GalleryItem(GalleryTab.INSTANTS,
                 GalleryItem.PHOTO, "alice", "11", "101", null, "33", null));
         history.ended(false, null, new IOException("offline"));
-        long id = testHistory.list().get(0).id;
+        long id = testHistory.list(null, null).get(0).id;
         Result result = new Result(1);
         request.tracker = new DownloadRequest.Tracker() {
             @Override public void started() { history.started(); result.started(); }

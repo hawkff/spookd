@@ -7,7 +7,6 @@ import android.app.Fragment;
 import android.app.FragmentManager;
 import android.content.Context;
 import android.content.Intent;
-import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -24,6 +23,7 @@ import java.util.List;
 
 import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
+import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
@@ -205,7 +205,8 @@ public final class StickerGalleryPicker {
                 failed("read " + uri, null);
                 return;
             }
-            int length = video ? durationMs(file) : 0;
+            Long durationMs = video ? GalleryStore.durationMs(file) : Long.valueOf(0);
+            int length = durationMs == null ? 0 : (int) Math.min(Integer.MAX_VALUE, durationMs);
             if (video && length <= 0) {
                 failed("read the length of " + file, null);
                 return;
@@ -254,24 +255,6 @@ public final class StickerGalleryPicker {
         long now = System.currentTimeMillis();
         return constructor.newInstance(Uri.fromFile(file), file.getAbsolutePath(), 0, video ? 3 : 1, 0,
                 durationMs, now / 1000, now);
-    }
-
-    /** Background thread; 0 when the length cannot be read. */
-    private static int durationMs(File video) {
-        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
-        try {
-            retriever.setDataSource(video.getPath());
-            String value = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-            return value == null ? 0 : (int) Math.min(Integer.MAX_VALUE, Long.parseLong(value.trim()));
-        } catch (RuntimeException e) {
-            Logger.printInfo(() -> "StickerGalleryPicker: cannot read " + video, e);
-            return 0;
-        } finally {
-            try {
-                retriever.release();
-            } catch (Exception ignored) {
-            }
-        }
     }
 
     /** Any thread; {@code t} may be null for a refused pick. */
