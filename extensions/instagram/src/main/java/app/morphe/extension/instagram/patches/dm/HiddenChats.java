@@ -544,7 +544,8 @@ public final class HiddenChats {
             Field[] path = ownerPaths.get(owner.getClass());
             if (path == null) {
                 path = pathTo(owner, UserSession.class);
-                ownerPaths.put(owner.getClass(), path);
+                // Only a found path is kept, so a miss is searched again on the next badge update.
+                if (path != NO_PATH) ownerPaths.put(owner.getClass(), path);
             }
             Object value = owner;
             if (path != NO_PATH) for (Field field : path) value = value == null ? null : field.get(value);
