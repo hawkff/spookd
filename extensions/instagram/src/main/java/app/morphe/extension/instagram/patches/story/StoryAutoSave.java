@@ -21,7 +21,6 @@ import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.entity.MediaData;
-import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
 import app.morphe.extension.instagram.settings.Settings;
@@ -155,14 +154,12 @@ public final class StoryAutoSave {
     /** The story menu item, on the main thread: lists the story owner, or unlists them when listed. */
     public static void toggleStoryOwner(UserSession session, Object media, DialogInterface.OnDismissListener onDismiss) {
         try {
-            UserData owner = new MediaData(media, session).getUserData();
-            String userId = owner.getUserId();
-            String username = owner.getUsername();
-            if (userId != null && username != null && !userId.equals(session.getUserId())) {
-                boolean added = StoryUserList.AUTO_SAVE.add(userId, username);
-                if (!added) StoryUserList.AUTO_SAVE.remove(userId);
+            String[] owner = StoryUserList.listableOwner(session, media);
+            if (owner != null) {
+                boolean added = StoryUserList.AUTO_SAVE.add(owner[0], owner[1]);
+                if (!added) StoryUserList.AUTO_SAVE.remove(owner[0]);
                 Utils.showToastShort(str(added ? "spookd_story_auto_save_added" : "spookd_story_auto_save_removed",
-                        username));
+                        owner[1]));
             }
         } catch (Exception e) {
             Logger.printException(() -> "Failed to change the story auto-save list", e);

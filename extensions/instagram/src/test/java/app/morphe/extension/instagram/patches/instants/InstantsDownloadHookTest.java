@@ -171,7 +171,7 @@ public final class InstantsDownloadHookTest {
         SpookdInstantsDb db = SpookdInstantsDb.getInstance(RuntimeEnvironment.getApplication());
         db.clearAll();
         db.insertOrIgnore("101", "alice", "11", "https://example.com/expired.jpg", null, false, 5000L, "abc");
-        assertTrue(db.has("101"));
+        assertEquals("101", db.getAll().get(0)[0]);
         assertEquals("https://example.com/expired.jpg", db.getAll().get(0)[2]);
         db.clearAll();
     }

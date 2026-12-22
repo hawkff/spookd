@@ -12,6 +12,7 @@ import android.util.LruCache;
 import android.widget.ImageView;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -28,7 +29,7 @@ import java.util.concurrent.Executors;
 import app.morphe.extension.shared.Utils;
 
 /** Loads small profile pictures for the deleted messages list off the main thread, cached in memory. */
-final class AvatarLoader implements AutoCloseable {
+public final class AvatarLoader implements AutoCloseable {
     private static final int MAX_BYTES = 1024 * 1024;
     private static final int TARGET_PX = 160;
     // Shared by every screen, so reopening the list shows known pictures at once.
@@ -75,25 +76,33 @@ final class AvatarLoader implements AutoCloseable {
         });
     }
 
-    private static Bitmap fetch(String url) {
-        HttpURLConnection connection = null;
+    /** The bytes at {@code url}, or null when the server refuses them or they are more than {@code maxBytes}. */
+    public static byte[] download(String url, int maxBytes) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(8000);
-            connection.setReadTimeout(10000);
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(15_000);
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK
-                    || connection.getContentLengthLong() > MAX_BYTES) return null;
-            byte[] data;
+                    || connection.getContentLengthLong() > maxBytes) return null;
             try (InputStream input = connection.getInputStream();
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[8192];
                 int length;
                 while ((length = input.read(buffer)) != -1) {
-                    if (output.size() + length > MAX_BYTES) return null;
+                    if (output.size() > maxBytes - length) return null;
                     output.write(buffer, 0, length);
                 }
-                data = output.toByteArray();
+                return output.toByteArray();
             }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static Bitmap fetch(String url) {
+        try {
+            byte[] data = download(url, MAX_BYTES);
+            if (data == null) return null;
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(data, 0, data.length, options);
@@ -106,8 +115,6 @@ final class AvatarLoader implements AutoCloseable {
             return BitmapFactory.decodeByteArray(data, 0, data.length, options);
         } catch (Exception ignored) {
             return null;
-        } finally {
-            if (connection != null) connection.disconnect();
         }
     }
 

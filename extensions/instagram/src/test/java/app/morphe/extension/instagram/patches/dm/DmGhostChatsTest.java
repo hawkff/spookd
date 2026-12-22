@@ -51,11 +51,11 @@ public class DmGhostChatsTest {
     @Test
     public void theMenuEntryLeavesPinRecipientsItsButtonsNextToANativeOne() {
         // Pin recipients borrows DETAILS or REPLAY_VISUAL_MESSAGE; with one of them native it needs the other.
-        assertEquals("THREAD_LEVEL_DEBUG", DmGhostChats.freeButton(new HashSet<>(Arrays.asList("DETAILS"))));
-        assertEquals("THREAD_LEVEL_DEBUG", DmGhostChats.freeButton(new HashSet<>(Arrays.asList("REPLAY_VISUAL_MESSAGE"))));
+        assertEquals("THREAD_LEVEL_DEBUG", ChatMenuEntry.freeButton(new HashSet<>(Arrays.asList("DETAILS")), DmGhostChats.MENU_BUTTONS));
+        assertEquals("THREAD_LEVEL_DEBUG", ChatMenuEntry.freeButton(new HashSet<>(Arrays.asList("REPLAY_VISUAL_MESSAGE")), DmGhostChats.MENU_BUTTONS));
         // With the debug entry already listed (debug mode), the entry falls back to a free borrowed one.
         assertEquals("REPLAY_VISUAL_MESSAGE",
-                DmGhostChats.freeButton(new HashSet<>(Arrays.asList("THREAD_LEVEL_DEBUG", "DETAILS"))));
-        assertNull(DmGhostChats.freeButton(new HashSet<>(Arrays.asList(DmGhostChats.MENU_BUTTONS))));
+                ChatMenuEntry.freeButton(new HashSet<>(Arrays.asList("THREAD_LEVEL_DEBUG", "DETAILS")), DmGhostChats.MENU_BUTTONS));
+        assertNull(ChatMenuEntry.freeButton(new HashSet<>(Arrays.asList(DmGhostChats.MENU_BUTTONS)), DmGhostChats.MENU_BUTTONS));
     }
 }

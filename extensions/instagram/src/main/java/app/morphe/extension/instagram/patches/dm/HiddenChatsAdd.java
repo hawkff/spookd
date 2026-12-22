@@ -10,9 +10,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.text.InputType;
-import android.widget.EditText;
-import android.widget.FrameLayout;
 
 import java.util.Locale;
 
@@ -31,31 +28,8 @@ public final class HiddenChatsAdd {
     /** Main thread, from the Hidden chats settings: asks for an @username and hides that person's chat once it is seen. */
     public static void show(Context context) {
         try {
-            Context dialogContext = InstagramPreferenceStyle.dialogContext(context);
-            int padding = InstagramPreferenceStyle.dp(context, 20);
-            FrameLayout form = new FrameLayout(dialogContext);
-            form.setPadding(padding, padding / 2, padding, 0);
-            EditText input = new EditText(dialogContext);
-            input.setSingleLine(true);
-            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-            input.setHint(str("spookd_hidden_chats_add_hint"));
-            form.addView(input);
-
-            AlertDialog dialog = new AlertDialog.Builder(dialogContext)
-                    .setTitle(str("spookd_hidden_chats_add"))
-                    .setView(form)
-                    .setNegativeButton(str("spookd_cancel"), null)
-                    .setPositiveButton(str("spookd_add_by_link_add"), null)
-                    .create();
-            // Set after show so an entry that cannot be added keeps the dialog open.
-            dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                try {
-                    if (add(context, input.getText())) dialog.dismiss();
-                } catch (Throwable t) {
-                    Logger.printException(() -> "HiddenChatsAdd.add failed", t);
-                }
-            }));
-            dialog.show();
+            StoryUserList.personDialog(context, "spookd_hidden_chats_add", "spookd_hidden_chats_add_hint", null,
+                    text -> add(context, text)).show();
         } catch (Throwable t) {
             Logger.printException(() -> "HiddenChatsAdd.show failed", t);
         }

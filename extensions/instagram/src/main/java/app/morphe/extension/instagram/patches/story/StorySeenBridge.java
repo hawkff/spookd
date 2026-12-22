@@ -58,18 +58,11 @@ public final class StorySeenBridge {
 
     public static boolean isAvailable(Object session, Object item, Object reel, Object source) {
         try {
-            return storyKey(session, item) != null && isAvailableForDisplay(
-                    source,
-                    isSelfNative(session, reel),
-                    isSupportedNative(item, reel, null)
-            );
+            return isSupportedSource(source) && storyKey(session, item) != null
+                    && !isSelfNative(session, reel) && isSupportedNative(item, reel, null);
         } catch (Throwable ignored) {
             return false;
         }
-    }
-
-    static boolean isAvailableForDisplay(Object source, boolean self, boolean supportedStory) {
-        return isSupportedSource(source) && !self && supportedStory;
     }
 
     public static SeenState state(Object session, Object item) {
@@ -81,7 +74,7 @@ public final class StorySeenBridge {
             if (StorySeenState.contains(storyKey)) {
                 return SeenState.MARKED;
             }
-            return StorySeenRequestScope.isPending(storyKey)
+            return StorySeenRequestScope.REGISTRY.isPending(storyKey)
                     ? SeenState.PENDING
                     : SeenState.UNMARKED;
         } catch (Throwable ignored) {
@@ -112,7 +105,7 @@ public final class StorySeenBridge {
                     keys.add(key);
                 }
             }
-            StorySeenRequestScope.observe(request, keys);
+            StorySeenRequestScope.REGISTRY.observe(request, keys);
         } catch (Throwable ignored) {
             // Observing normal viewing must never interrupt Instagram's request.
         }
@@ -148,7 +141,7 @@ public final class StorySeenBridge {
             if (storyKey == null) {
                 return false;
             }
-            if (StorySeenState.contains(storyKey) || StorySeenRequestScope.isPending(storyKey)) {
+            if (StorySeenState.contains(storyKey) || StorySeenRequestScope.REGISTRY.isPending(storyKey)) {
                 return true;
             }
             if (isSelfNative(session, reel) || !isSupportedNative(item, reel, null)) {
@@ -169,15 +162,9 @@ public final class StorySeenBridge {
         }
     }
 
-    static boolean hasStableStoryId(String storyId) {
-        return storyId != null && !storyId.isEmpty();
-    }
-
     static StorySeenKey storyKey(Object session, String storyId) {
-        if (!(session instanceof UserSession) || !hasStableStoryId(storyId)) {
-            return null;
-        }
-        return StorySeenKey.from(((UserSession) session).getUserId(), storyId);
+        return session instanceof UserSession
+                ? StorySeenKey.from(((UserSession) session).getUserId(), storyId) : null;
     }
 
     static StorySeenKey storyKey(Object session, Object item) {
@@ -225,14 +212,14 @@ public final class StorySeenBridge {
         } catch (Throwable ignored) {
             return false;
         }
-        if (request == null || !StorySeenRequestScope.register(request, storyKey, listener)) {
+        if (request == null || !StorySeenRequestScope.REGISTRY.register(request, storyKey, listener)) {
             return false;
         }
 
         try {
             operations.scheduleRequest(session, request);
         } catch (Throwable ignored) {
-            StorySeenRequestScope.unregister(request);
+            StorySeenRequestScope.REGISTRY.unregister(request);
             return false;
         }
 

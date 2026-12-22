@@ -13,7 +13,12 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class SpookdMessageDb extends SQLiteOpenHelper {
 
@@ -111,22 +116,22 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
             statements.add("ALTER TABLE " + TABLE + " ADD COLUMN client_context TEXT");
             statements.add("UPDATE " + TABLE + " SET server_id = message_id "
                     + "WHERE message_id GLOB '[0-9]*' AND message_id NOT GLOB '*[^0-9]*'");
-            java.util.Collections.addAll(statements, identityIndexStatements());
+            Collections.addAll(statements, identityIndexStatements());
         }
         if (oldVersion < 5) {
-            java.util.Collections.addAll(statements, savedMediaStatements());
+            Collections.addAll(statements, savedMediaStatements());
         }
         if (oldVersion < 6) {
             statements.add(SAVED_MEDIA_VIEW_MODE);
         }
         if (oldVersion < 7) {
-            java.util.Collections.addAll(statements, reactionStatements());
+            Collections.addAll(statements, reactionStatements());
         }
         if (oldVersion < 8) {
             statements.add(USER_DIRECTORY_PIC_URL);
         }
         if (oldVersion < 9) {
-            java.util.Collections.addAll(statements, deletedLogIndexStatements());
+            Collections.addAll(statements, deletedLogIndexStatements());
         }
         return statements.toArray(new String[0]);
     }
@@ -165,19 +170,13 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
         );
         db.execSQL("CREATE INDEX idx_thread_id ON " + TABLE + "(thread_id)");
         db.execSQL("CREATE INDEX idx_is_deleted ON " + TABLE + "(is_deleted)");
-        createIdentityIndexes(db);
+        execAll(db, identityIndexStatements());
         createDirTable(db);
-        for (String statement : savedMediaStatements()) {
-            db.execSQL(statement);
-        }
+        execAll(db, savedMediaStatements());
         db.execSQL(SAVED_MEDIA_VIEW_MODE);
-        for (String statement : reactionStatements()) {
-            db.execSQL(statement);
-        }
+        execAll(db, reactionStatements());
         db.execSQL(USER_DIRECTORY_PIC_URL);
-        for (String statement : deletedLogIndexStatements()) {
-            db.execSQL(statement);
-        }
+        execAll(db, deletedLogIndexStatements());
     }
 
     private void createDirTable(SQLiteDatabase db) {
@@ -189,18 +188,14 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
         );
     }
 
-    private void createIdentityIndexes(SQLiteDatabase db) {
-        for (String statement : identityIndexStatements()) {
-            db.execSQL(statement);
-        }
+    private static void execAll(SQLiteDatabase db, String[] statements) {
+        for (String statement : statements) db.execSQL(statement);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) createDirTable(db);
-        for (String statement : upgradeStatements(oldVersion)) {
-            db.execSQL(statement);
-        }
+        execAll(db, upgradeStatements(oldVersion));
     }
 
     /** Insert or enrich a captured message using exact Instagram identifiers. */
@@ -244,17 +239,8 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
             // existing row (from a concurrent insert or an earlier partial capture) can be missing
             // fields this call has.
             if (!freshInsert) {
-                fillIfEmpty(db, messageId, "server_id", normalizedServer);
-                fillIfEmpty(db, messageId, "client_context", normalizedClient);
-                fillIfEmpty(db, messageId, "thread_id", threadId);
-                fillIfEmpty(db, messageId, "sender_id", senderId);
-                fillIfEmpty(db, messageId, "sender_username", senderUsername);
-                fillIfEmpty(db, messageId, "message_type", type);
-                if (content != null && content.startsWith("http")) {
-                    upgradeContentToUrl(db, messageId, content);
-                } else {
-                    fillIfEmpty(db, messageId, "content", content);
-                }
+                fillMissing(db, messageId, normalizedServer, normalizedClient, threadId,
+                        senderId, senderUsername, type, content);
             }
             db.setTransactionSuccessful();
             return messageId;
@@ -372,17 +358,8 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
         released.putNull("client_context");
         db.update(TABLE, released, "message_id = ?", new String[]{secondaryId});
 
-        fillIfEmpty(db, primaryId, "server_id", secondaryServer);
-        fillIfEmpty(db, primaryId, "client_context", secondaryClient);
-        fillIfEmpty(db, primaryId, "thread_id", threadId);
-        fillIfEmpty(db, primaryId, "sender_id", senderId);
-        fillIfEmpty(db, primaryId, "sender_username", senderUsername);
-        fillIfEmpty(db, primaryId, "message_type", messageType);
-        if (content != null && content.startsWith("http")) {
-            upgradeContentToUrl(db, primaryId, content);
-        } else {
-            fillIfEmpty(db, primaryId, "content", content);
-        }
+        fillMissing(db, primaryId, secondaryServer, secondaryClient, threadId,
+                senderId, senderUsername, messageType, content);
         if (deleted) {
             ContentValues values = new ContentValues();
             values.put("is_deleted", 1);
@@ -397,6 +374,23 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
         reparented.put("message_id", primaryId);
         db.update("message_reactions", reparented, "message_id = ?", new String[]{secondaryId});
         db.delete(TABLE, "message_id = ?", new String[]{secondaryId});
+    }
+
+    /** Fills what the stored row lacks from another capture of the same message. */
+    private void fillMissing(SQLiteDatabase db, String messageId, String serverId, String clientContext,
+                             String threadId, String senderId, String senderUsername, String type,
+                             String content) {
+        fillIfEmpty(db, messageId, "server_id", serverId);
+        fillIfEmpty(db, messageId, "client_context", clientContext);
+        fillIfEmpty(db, messageId, "thread_id", threadId);
+        fillIfEmpty(db, messageId, "sender_id", senderId);
+        fillIfEmpty(db, messageId, "sender_username", senderUsername);
+        fillIfEmpty(db, messageId, "message_type", type);
+        if (content != null && content.startsWith("http")) {
+            upgradeContentToUrl(db, messageId, content);
+        } else {
+            fillIfEmpty(db, messageId, "content", content);
+        }
     }
 
     /** Overwrite stored content with a media url when the stored value isn't already an http link.
@@ -459,8 +453,8 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
     }
 
     /** sender_id to stored picture link, for every sender that has one. */
-    public java.util.Map<String, String> getPictureUrls() {
-        java.util.Map<String, String> out = new java.util.HashMap<>();
+    public Map<String, String> getPictureUrls() {
+        Map<String, String> out = new HashMap<>();
         Cursor c = getReadableDatabase().query(DIR_TABLE, new String[]{"sender_id", "pic_url"},
                 "pic_url IS NOT NULL AND pic_url != ''", null, null, null, null);
         while (c.moveToNext()) out.put(c.getString(0), c.getString(1));
@@ -471,13 +465,20 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
     /** Look up a previously-resolved username for a sender_id, or null. */
     public String getUsername(String senderId) {
         if (senderId == null || senderId.isEmpty()) return null;
-        SQLiteDatabase db = getReadableDatabase();
-        Cursor c = db.query(DIR_TABLE, new String[]{"username"},
-                "sender_id = ?", new String[]{senderId}, null, null, null);
-        String result = null;
-        if (c.moveToFirst()) result = c.getString(0);
-        c.close();
-        return (result != null && !result.isEmpty()) ? result : null;
+        return firstNonEmpty(DIR_TABLE, "username", "sender_id = ?", senderId);
+    }
+
+    /** One text column of the first matching row, or null when there is no row or the text is empty. */
+    private String firstNonEmpty(String table, String column, String where, String... args) {
+        try (Cursor c = getReadableDatabase().query(
+                table, new String[]{column}, where, args, null, null, null, "1")) {
+            String value = c.moveToFirst() ? c.getString(0) : null;
+            return value != null && !value.isEmpty() ? value : null;
+        }
+    }
+
+    private String messageColumn(String messageId, String column) {
+        return messageId == null ? null : firstNonEmpty(TABLE, column, "message_id = ?", messageId);
     }
 
     /** Permanently remove saved messages from the vault as one atomic operation. */
@@ -508,7 +509,7 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
      */
     public int syncReactions(String messageId, List<String[]> current, String viewerId, long now) {
         if (messageId == null || current == null) return 0;
-        java.util.Set<String> present = new java.util.HashSet<>();
+        Set<String> present = new HashSet<>();
         for (String[] reaction : current) present.add(reaction[0] + '\u0000' + reaction[1]);
         int marked = 0;
         SQLiteDatabase db = getWritableDatabase();
@@ -598,76 +599,36 @@ public class SpookdMessageDb extends SQLiteOpenHelper {
 
     /** Returns the best available sender name for a notification. */
     public String getSenderDisplay(String messageId) {
-        if (messageId == null) return null;
-        Cursor cursor = getReadableDatabase().query(
-                TABLE, new String[]{"sender_username", "sender_id"},
-                "message_id = ?", new String[]{messageId}, null, null, null);
-        String username = null;
-        String senderId = null;
-        if (cursor.moveToFirst()) {
-            username = cursor.getString(0);
-            senderId = cursor.getString(1);
-        }
-        cursor.close();
-        if (username != null && !username.isEmpty()) return username;
-        if (senderId == null || senderId.isEmpty()) return null;
-        String directoryUsername = getUsername(senderId);
-        return directoryUsername;
+        String username = messageColumn(messageId, "sender_username");
+        return username != null ? username : getUsername(messageColumn(messageId, "sender_id"));
     }
 
     /** Returns the stored message type, or null when it is unknown. */
     public String getMessageType(String messageId) {
-        if (messageId == null) return null;
-        Cursor cursor = getReadableDatabase().query(
-                TABLE, new String[]{"message_type"},
-                "message_id = ?", new String[]{messageId}, null, null, null);
-        String type = cursor.moveToFirst() ? cursor.getString(0) : null;
-        cursor.close();
-        return type != null && !type.isEmpty() && !"unknown".equals(type) ? type : null;
+        String type = messageColumn(messageId, "message_type");
+        return "unknown".equals(type) ? null : type;
     }
 
     /** sender_id stored for a message, or null. */
     public String getSenderId(String messageId) {
-        if (messageId == null) return null;
-        Cursor c = getReadableDatabase().query(TABLE, new String[]{"sender_id"},
-                "message_id = ?", new String[]{messageId}, null, null, null);
-        String r = c.moveToFirst() ? c.getString(0) : null;
-        c.close();
-        return (r != null && !r.isEmpty()) ? r : null;
+        return messageColumn(messageId, "sender_id");
     }
 
     /** thread_id stored for a message, or null. */
     public String getThreadId(String messageId) {
-        if (messageId == null) return null;
-        Cursor c = getReadableDatabase().query(TABLE, new String[]{"thread_id"},
-                "message_id = ?", new String[]{messageId}, null, null, null);
-        String r = c.moveToFirst() ? c.getString(0) : null;
-        c.close();
-        return (r != null && !r.isEmpty()) ? r : null;
+        return messageColumn(messageId, "thread_id");
     }
 
     /** A previously stored username for this sender in this thread, or null. */
     public String getThreadUsername(String threadId, String senderId) {
         if (threadId == null || threadId.isEmpty()
                 || senderId == null || senderId.isEmpty()) return null;
-        Cursor c = getReadableDatabase().query(TABLE, new String[]{"sender_username"},
-                "thread_id = ? AND sender_id = ?"
-                        + " AND sender_username IS NOT NULL AND sender_username != ''",
-                new String[]{threadId, senderId}, null, null, null, "1");
-        String r = c.moveToFirst() ? c.getString(0) : null;
-        c.close();
-        return (r != null && !r.isEmpty()) ? r : null;
+        return firstNonEmpty(TABLE, "sender_username", "thread_id = ? AND sender_id = ?"
+                + " AND sender_username IS NOT NULL AND sender_username != ''", threadId, senderId);
     }
 
     public String getStoredContent(String messageId) {
-        if (messageId == null) return null;
-        SQLiteDatabase db = getReadableDatabase();
-        Cursor c = db.query(TABLE, new String[]{"content"}, "message_id = ?",
-                new String[]{messageId}, null, null, null);
-        String result = null;
-        if (c.moveToFirst()) result = c.getString(0);
-        c.close();
-        return (result != null && !result.isEmpty()) ? result : null;
+        return messageColumn(messageId, "content");
     }
 
     private static final String HAS_CONTENT =

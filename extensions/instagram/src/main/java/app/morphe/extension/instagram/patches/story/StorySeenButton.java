@@ -75,11 +75,7 @@ public final class StorySeenButton {
             Object source,
             Object root) {
         if (nothingToShowOrClear()) return;
-        captureCurrentStory(
-                new CapturedStory(session, item, reel, source),
-                root instanceof View ? (View) root : null,
-                false
-        );
+        captureCurrentStory(new CapturedStory(session, item, reel, source), root, false);
     }
 
     public static void captureCurrentStoryFromHeader(
@@ -89,11 +85,7 @@ public final class StorySeenButton {
             Object source,
             Object root) {
         if (nothingToShowOrClear()) return;
-        captureCurrentStory(
-                new CapturedStory(session, item, reel, source),
-                root instanceof View ? (View) root : null,
-                true
-        );
+        captureCurrentStory(new CapturedStory(session, item, reel, source), root, true);
     }
 
     // With the setting off, binding only ever hides an eye button, and none exists before one is shown.
@@ -138,10 +130,8 @@ public final class StorySeenButton {
         return boundItem == null && queuedItem == null;
     }
 
-    private static void captureCurrentStory(
-            CapturedStory story,
-            View root,
-            boolean headerBinding) {
+    private static void captureCurrentStory(CapturedStory story, Object rootView, boolean headerBinding) {
+        View root = rootView instanceof View ? (View) rootView : null;
         final long generation;
         final View staleAnchor;
         synchronized (StorySeenButton.class) {
@@ -164,10 +154,8 @@ public final class StorySeenButton {
                 return;
             }
             View retainedTransitionAnchor = transitionAnchor.get();
-            staleAnchor = selectTransitionAnchor(
-                    retainedTransitionAnchor,
-                    staleBoundAnchorFor(story.item, headerBinding)
-            );
+            staleAnchor = retainedTransitionAnchor != null ? retainedTransitionAnchor
+                    : staleBoundAnchorFor(story.item, headerBinding);
             if (staleAnchor != null) {
                 transitionAnchor = new WeakReference<>(staleAnchor);
             }
@@ -193,11 +181,11 @@ public final class StorySeenButton {
             CapturedStory story,
             View root,
             View staleAnchor) {
-        if (!isLatestCapture(generation, CAPTURE_GENERATION.get())) {
+        if (!isLatestCapture(generation)) {
             return;
         }
         cancelPendingBindingThrough(generation);
-        if (!isLatestCapture(generation, CAPTURE_GENERATION.get())) {
+        if (!isLatestCapture(generation)) {
             return;
         }
         StorySeenButtonView.deactivate(staleAnchor);
@@ -205,26 +193,9 @@ public final class StorySeenButton {
         View bound = null;
         boolean deferred = false;
         try {
-            View toolbar = StorySeenButtonView.findActionRow(root);
-            if (root != null) {
-                if (toolbar == null) {
-                    deferred = deferBinding(
-                            generation,
-                            story,
-                            root
-                    );
-                } else {
-                    bound = bind(toolbar, story);
-                    if (bound == null) {
-                        deferred = deferBinding(
-                                generation,
-                                story,
-                                root
-                        );
-                    }
-                }
-            } else {
-                bound = bind(toolbar, story);
+            bound = bind(StorySeenButtonView.findActionRow(root), story);
+            if (bound == null && root != null) {
+                deferred = deferBinding(generation, story, root);
             }
         } catch (Throwable throwable) {
             Logger.printException(() -> "Failed to locate the story action row", throwable);
@@ -241,7 +212,7 @@ public final class StorySeenButton {
             View root) {
         StorySeenBindingRetry retry = new StorySeenBindingRetry(
                 StorySeenButtonView.frameHost(root),
-                () -> isLatestCapture(generation, CAPTURE_GENERATION.get()),
+                () -> isLatestCapture(generation),
                 () -> attemptDeferredBinding(
                         generation,
                         story,
@@ -257,7 +228,7 @@ public final class StorySeenButton {
                 DEFERRED_BINDING_TIMEOUT_MILLIS
         );
         synchronized (StorySeenButton.class) {
-            if (!isLatestCapture(generation, CAPTURE_GENERATION.get())
+            if (!isLatestCapture(generation)
                     || queuedItem != story.item) {
                 return false;
             }
@@ -275,11 +246,7 @@ public final class StorySeenButton {
             long generation,
             CapturedStory story,
             View root) {
-        View toolbar = StorySeenButtonView.findActionRow(root);
-        if (toolbar == null) {
-            return false;
-        }
-        View bound = bind(toolbar, story);
+        View bound = bind(StorySeenButtonView.findActionRow(root), story);
         if (bound == null) {
             return false;
         }
@@ -319,8 +286,8 @@ public final class StorySeenButton {
         }
     }
 
-    static boolean isLatestCapture(long captureGeneration, long latestGeneration) {
-        return captureGeneration == latestGeneration;
+    private static boolean isLatestCapture(long captureGeneration) {
+        return captureGeneration == CAPTURE_GENERATION.get();
     }
 
     static boolean shouldScheduleCapture(
@@ -336,19 +303,14 @@ public final class StorySeenButton {
     }
 
     private static synchronized void finishCapture(long generation, Object item, View anchor) {
-        if (!isLatestCapture(generation, CAPTURE_GENERATION.get()) || queuedItem != item) {
+        if (!isLatestCapture(generation) || queuedItem != item) {
             return;
         }
         queuedItem = null;
         queuedRoot = new WeakReference<>(null);
         transitionAnchor = new WeakReference<>(null);
-        if (anchor != null) {
-            boundItem = item;
-            boundAnchor = new WeakReference<>(anchor);
-        } else {
-            boundItem = null;
-            boundAnchor = new WeakReference<>(null);
-        }
+        boundItem = anchor != null ? item : null;
+        boundAnchor = new WeakReference<>(anchor);
     }
 
     private static View bind(
@@ -367,21 +329,9 @@ public final class StorySeenButton {
                     story.reel,
                     story.source
             );
-            boolean display = shouldDisplay(
-                    anonymousStories,
-                    toolbarVisible,
-                    available
-            );
-            if (!display) {
-                boolean retryBinding = shouldRetryBinding(
-                        anonymousStories,
-                        toolbarVisible,
-                        available
-                );
-                StorySeenButtonView.setUnavailable(
-                        toolbar,
-                        !retryBinding
-                );
+            if (!anonymousStories || !toolbarVisible || !available) {
+                boolean retryBinding = anonymousStories && available;
+                StorySeenButtonView.setUnavailable(toolbar, !retryBinding);
                 return retryBinding ? null : toolbar;
             }
 
@@ -405,15 +355,9 @@ public final class StorySeenButton {
                     story.session,
                     story.item
             );
-            boolean enabled = StorySeenButtonView.showState(button, seenState);
-            if (enabled) {
-                button.setOnClickListener(
-                        view -> markCurrentStory(bindingState));
-            } else {
-                button.setOnClickListener(null);
-                if (seenState == StorySeenBridge.SeenState.PENDING) {
-                    refreshAfterTimeout(button, bindingState);
-                }
+            showState(button, bindingState, seenState);
+            if (seenState == StorySeenBridge.SeenState.PENDING) {
+                refreshAfterTimeout(button, bindingState);
             }
             return toolbar;
         } catch (Throwable throwable) {
@@ -423,31 +367,8 @@ public final class StorySeenButton {
         }
     }
 
-    static <T> T selectTransitionAnchor(T retainedAnchor, T newCandidate) {
-        return retainedAnchor != null ? retainedAnchor : newCandidate;
-    }
-
-    static boolean shouldDisplay(boolean anonymousStories, boolean toolbarVisible, boolean supportedStory) {
-        return anonymousStories && toolbarVisible && supportedStory;
-    }
-
-    static boolean isCurrentBinding(Object expected, Object current) {
-        return expected != null && expected == current;
-    }
-
-    static boolean shouldRetryBinding(
-            boolean anonymousStories,
-            boolean toolbarVisible,
-            boolean supportedStory) {
-        return anonymousStories && !toolbarVisible && supportedStory;
-    }
-
-    static boolean shouldInvalidateBoundStory(Object selectedItem, Object previousItem) {
-        return previousItem != null && selectedItem != previousItem;
-    }
-
     private static View staleBoundAnchorFor(Object selectedItem, boolean headerBinding) {
-        if (!headerBinding && !shouldInvalidateBoundStory(selectedItem, boundItem)) {
+        if (!headerBinding && (boundItem == null || selectedItem == boundItem)) {
             return null;
         }
         return boundAnchor.get();
@@ -455,7 +376,7 @@ public final class StorySeenButton {
 
     private static void markCurrentStory(BindingState bindingState) {
         ImageView button = bindingState.button.get();
-        if (button == null || !isCurrentBinding(bindingState, currentBinding(button))) {
+        if (button == null || currentBinding(button) != bindingState) {
             return;
         }
         CapturedStory story = bindingState.story;
@@ -525,20 +446,21 @@ public final class StorySeenButton {
             return;
         }
         button.post(() -> {
-            if (!isCurrentBinding(bindingState, currentBinding(button))) {
+            if (currentBinding(button) != bindingState) {
                 return;
             }
             StorySeenBridge.SeenState currentState = state == StorySeenBridge.SeenState.UNMARKED
                     && StorySeenState.contains(bindingState.storyKey)
                     ? StorySeenBridge.SeenState.MARKED
                     : state;
-            boolean enabled = StorySeenButtonView.showState(button, currentState);
-            if (enabled) {
-                button.setOnClickListener(view -> markCurrentStory(bindingState));
-            } else {
-                button.setOnClickListener(null);
-            }
+            showState(button, bindingState, currentState);
         });
+    }
+
+    /** Shows the state; only a story that can still be marked takes taps. */
+    private static void showState(ImageView button, BindingState bindingState, StorySeenBridge.SeenState state) {
+        boolean enabled = StorySeenButtonView.showState(button, state);
+        button.setOnClickListener(enabled ? view -> markCurrentStory(bindingState) : null);
     }
 
     private static void refreshAfterTimeout(ImageView button, BindingState bindingState) {
@@ -550,7 +472,7 @@ public final class StorySeenButton {
 
     private static void refreshExpiredPendingBinding(BindingState bindingState) {
         ImageView button = bindingState.button.get();
-        if (button == null || !isCurrentBinding(bindingState, currentBinding(button))) {
+        if (button == null || currentBinding(button) != bindingState) {
             return;
         }
         CapturedStory story = bindingState.story;

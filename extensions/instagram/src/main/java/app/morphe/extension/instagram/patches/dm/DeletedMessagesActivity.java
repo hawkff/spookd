@@ -10,18 +10,15 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.content.res.TypedArray;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
-import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.util.SparseBooleanArray;
 import android.util.StateSet;
@@ -29,19 +26,14 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.AbsListView;
 import android.widget.BaseAdapter;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.os.Build;
-import android.window.OnBackInvokedDispatcher;
-import androidx.annotation.RequiresApi;
 
 import com.instagram.common.session.UserSession;
 
@@ -111,12 +103,15 @@ public final class DeletedMessagesActivity {
             View row = list.getChildAt(childIndex);
             SelectionCheck selectionView = row.findViewWithTag("selection");
             if (selectionView == null) continue;
-            boolean checked = list.isItemChecked(position);
-            selectionView.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
-            selectionView.setChecked(checked);
-            row.setPadding(selectionMode ? Dim.dp8 : Dim.dp16, Dim.dp12, Dim.dp16, Dim.dp12);
-            row.setActivated(checked);
+            showRowSelection(row, selectionView, selectionMode, list.isItemChecked(position));
         }
+    }
+
+    private static void showRowSelection(View row, SelectionCheck check, boolean selectionMode, boolean checked) {
+        check.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
+        check.setChecked(checked);
+        row.setPadding(selectionMode ? Dim.dp8 : Dim.dp16, Dim.dp12, Dim.dp16, Dim.dp12);
+        row.setActivated(checked);
     }
 
     private static String guessExtension(String url, String type) {
@@ -147,42 +142,11 @@ public final class DeletedMessagesActivity {
                 || path.contains("/p/") || path.contains("/tv/"));
     }
 
-    private static boolean isExpiredMediaUrl(String url) {
-        try {
-            int i = url.indexOf("oe=");
-            if (i < 1 || (url.charAt(i - 1) != '?' && url.charAt(i - 1) != '&')) return false;
-            int end = i + 3;
-            while (end < url.length() && Character.digit(url.charAt(end), 16) >= 0) end++;
-            if (end == i + 3) return false;
-            return Long.parseLong(url.substring(i + 3, end), 16) * 1000L < System.currentTimeMillis();
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     private static String mediaLabel(String type, String url) {
         if (type == null) return "[" + str("spookd_media_unknown") + "]";
-        // Instagram uses these item types for both photos and videos, including saved rows.
-        if (("media".equals(type) || "raven_media".equals(type) || "visual_media".equals(type))
-                && isVideo(url, type)) {
-            type = "video";
-        }
-        String label;
-        switch (type) {
-            case "media":
-            case "image":          label = str("spookd_media_photo"); break;
-            case "video":          label = str("spookd_media_video"); break;
-            case "voice_media":
-            case "audio":          label = str("spookd_media_voice"); break;
-            case "animated_media": label = str("spookd_media_gif"); break;
-            case "reel_share":     label = str("spookd_media_reel"); break;
-            case "story_share":    label = str("spookd_media_story"); break;
-            case "media_share":    label = str("spookd_media_post"); break;
-            case "clip":
-            case "xma_clip":       label = str("spookd_media_reel"); break;
-            default:               return "[" + type + "]";
-        }
-        return "[" + label + "]";
+        String name = "clip".equals(type) || "xma_clip".equals(type) ? str("spookd_media_reel")
+                : SavedMessagesHook.mediaName(type, url);
+        return "[" + (name != null ? name : type) + "]";
     }
 
     public static void setupOnActivity(Activity activity) {
@@ -192,13 +156,8 @@ public final class DeletedMessagesActivity {
         }
         controller.setup();
         if (activity.getApplication() != null) {
-            activity.getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
-                @Override public void onActivityCreated(Activity a, Bundle b) {}
-                @Override public void onActivityStarted(Activity a) {}
-                @Override public void onActivityResumed(Activity a) {}
-                @Override public void onActivityPaused(Activity a) {}
+            activity.getApplication().registerActivityLifecycleCallbacks(new ActivityCallbacks() {
                 @Override public void onActivityStopped(Activity a) { if (a == activity) VaultViewer.close(a); }
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
                 @Override
                 public void onActivityDestroyed(Activity a) {
                     if (a == activity) {
@@ -265,7 +224,7 @@ public final class DeletedMessagesActivity {
         return updated;
     }
 
-    private static class Controller {
+    private static class Controller implements SelectionToolbar.Screen {
         private final Activity activity;
         private List<String[]> messages;
         private Map<String, String> storedModes = Collections.emptyMap();
@@ -280,15 +239,8 @@ public final class DeletedMessagesActivity {
         private ListView messageList;
         private MessageAdapter adapter;
         private SimpleDateFormat timestampFormatter;
-        private View backAction;
-        private TextView toolbarTitle;
-        private View selectAllAction;
-        private SelectionCheck selectAllCheck;
-        private TextView selectAllLabel;
-        private TextView cancelSelectionAction;
-        private Button deleteAction;
+        private SelectionToolbar toolbar;
         private boolean selectionMode;
-        private boolean selectionToolbarVisible;
         private final DeletedLogLoads loads = new DeletedLogLoads();
         private View pendingEmpty;
 
@@ -309,58 +261,7 @@ public final class DeletedMessagesActivity {
             root.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
             InstagramPreferenceStyle.applySystemBarStyle(activity);
 
-            LinearLayout toolbar = new LinearLayout(activity);
-            toolbar.setBaselineAligned(false);
-            toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-
-            ImageView back = new ImageView(activity);
-            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
-            back.setOnClickListener(v -> handleBack());
-            backAction = back;
-
-            toolbarTitle = new TextView(activity);
-            toolbarTitle.setText(str("spookd_all_deleted_messages"));
-            toolbarTitle.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            InstagramPreferenceStyle.applyToolbarLayout(
-                    activity, toolbar, back, toolbarTitle);
-
-            LinearLayout selectAll = new LinearLayout(activity);
-            selectAll.setOrientation(LinearLayout.VERTICAL);
-            selectAll.setGravity(Gravity.CENTER);
-            selectAll.setMinimumWidth(Dim.dp48);
-            selectAll.setMinimumHeight(Dim.dp48);
-            selectAll.setVisibility(View.GONE);
-            selectAll.setContentDescription(str("spookd_all"));
-
-            selectAllCheck = new SelectionCheck(
-                    InstagramPreferenceStyle.dialogContext(activity), selectionControlDrawable());
-            selectAll.addView(selectAllCheck, new LinearLayout.LayoutParams(
-                    Dim.dp48, Dim.dp48));
-
-            selectAllLabel = new TextView(activity);
-            selectAllLabel.setText(str("spookd_all"));
-            SpookdType.apply(selectAllLabel, SpookdType.CAPTION);
-            selectAllLabel.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            selectAllLabel.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            labelParams.topMargin = -InstagramPreferenceStyle.dp(activity, 10);
-            selectAll.addView(selectAllLabel, labelParams);
-            selectAll.setOnClickListener(v -> toggleAll());
-            bindSelectionAccessibility(selectAll, selectAllCheck);
-            selectAllAction = selectAll;
-
-            TextView cancelSelection = new TextView(activity);
-            cancelSelection.setText(str("spookd_cancel"));
-            SpookdType.apply(cancelSelection, SpookdType.BODY);
-            cancelSelection.setTextColor(InstagramPreferenceStyle.primaryTextColor());
-            cancelSelection.setGravity(Gravity.CENTER);
-            cancelSelection.setMinWidth(Dim.dp48);
-            cancelSelection.setPadding(Dim.dp8, 0, Dim.dp8, 0);
-            cancelSelection.setVisibility(View.GONE);
-            cancelSelection.setOnClickListener(v -> cancelSelection());
-            cancelSelectionAction = cancelSelection;
-
+            toolbar = new SelectionToolbar(activity, str("spookd_all_deleted_messages"), 8, this);
             ImageView more = new ImageView(activity);
             InstagramUi.setThemedIcon(more, "instagram_more_vertical_outline_24");
             more.setScaleType(ImageView.ScaleType.CENTER);
@@ -368,14 +269,8 @@ public final class DeletedMessagesActivity {
             more.setOnClickListener(v -> showMoreOptions());
             moreAction = more;
 
-            toolbar.addView(back);
-            toolbar.addView(selectAll, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-            toolbar.addView(toolbarTitle);
-            toolbar.addView(cancelSelection, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, Dim.dp48));
-            toolbar.addView(more, new LinearLayout.LayoutParams(Dim.dp48, Dim.dp48));
-            root.addView(toolbar);
+            toolbar.view.addView(more, new LinearLayout.LayoutParams(Dim.dp48, Dim.dp48));
+            root.addView(toolbar.view);
 
             FrameLayout content = new FrameLayout(activity);
             TextView empty = new TextView(activity);
@@ -435,28 +330,7 @@ public final class DeletedMessagesActivity {
             root.addView(content, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
-            deleteAction = new Button(activity);
-            deleteAction.setText(str("spookd_delete"));
-            SpookdType.apply(deleteAction, SpookdType.LABEL);
-            deleteAction.setAllCaps(false);
-            deleteAction.setTextColor(InstagramUi.getThemedColor("igds_color_error_or_destructive"));
-            deleteAction.setBackgroundTintList(null);
-            GradientDrawable deleteBackground = new GradientDrawable();
-            deleteBackground.setColor(InstagramPreferenceStyle.pressedBackgroundColor());
-            deleteBackground.setCornerRadius(Dim.dp24);
-            deleteAction.setBackground(new RippleDrawable(ColorStateList.valueOf(
-                    InstagramPreferenceStyle.secondaryTextColor() & 0x00ffffff | 0x24000000),
-                    deleteBackground, null));
-            deleteAction.setStateListAnimator(null);
-            deleteAction.setElevation(0);
-            deleteAction.setMinHeight(Dim.dp48);
-            deleteAction.setMinimumHeight(Dim.dp48);
-            deleteAction.setVisibility(View.GONE);
-            deleteAction.setOnClickListener(v -> confirmDeleteSelected());
-            LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            deleteParams.setMargins(Dim.dp16, Dim.dp8, Dim.dp16, Dim.dp12);
-            root.addView(deleteAction, deleteParams);
+            root.addView(toolbar.delete);
             // After every control exists, since a load updates them.
             loadMessages(null, empty);
 
@@ -478,27 +352,7 @@ public final class DeletedMessagesActivity {
                 return false;
             });
 
-            boolean backRegistered = false;
-            if (activity instanceof androidx.activity.ComponentActivity) {
-                try {
-                    ((androidx.activity.ComponentActivity) activity).getOnBackPressedDispatcher().addCallback(
-                            (androidx.lifecycle.LifecycleOwner) activity,
-                            new androidx.activity.OnBackPressedCallback(true) {
-                                @Override
-                                public void handleOnBackPressed() {
-                                    handleBack();
-                                }
-                            }
-                    );
-                    backRegistered = true;
-                } catch (Throwable ignored) {
-                }
-            }
-
-            if (!backRegistered && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Api33BackHelper.register(activity, this::handleBack);
-            }
-
+            toolbar.registerBack();
             activity.setContentView(root);
         }
 
@@ -621,19 +475,13 @@ public final class DeletedMessagesActivity {
             return (mark != null ? str(mark) + "  ·  " : "") + str("spookd_media_saved");
         }
 
-        boolean isSelecting() {
+        @Override
+        public boolean isSelecting() {
             return selectionMode;
         }
 
-        void handleBack() {
-            if (isSelecting()) {
-                cancelSelection();
-            } else {
-                activity.finish();
-            }
-        }
-
-        void cancelSelection() {
+        @Override
+        public void cancelSelection() {
             selectionMode = false;
             wholeLogSelected = false;
             messageList.clearChoices();
@@ -642,7 +490,8 @@ public final class DeletedMessagesActivity {
         }
 
         /** Selects the whole log, rows not loaded yet included, or clears the selection. */
-        private void toggleAll() {
+        @Override
+        public void toggleAll() {
             boolean allSelected = wholeLogSelected
                     || (!hasMore && areAllSelected(messageList.getCheckedItemCount(), messages.size()));
             boolean checked = !allSelected && !messages.isEmpty();
@@ -654,57 +503,20 @@ public final class DeletedMessagesActivity {
         }
 
         private void updateSelectionUi() {
-            if (deleteAction == null) return;
             int checkedCount = messageList.getCheckedItemCount();
             // Unchecking a row ends a whole-log selection.
             if (wholeLogSelected && checkedCount < messages.size()) wholeLogSelected = false;
-            boolean selecting = isSelecting();
-            boolean hasSelection = checkedCount > 0;
-            if (selectionToolbarVisible != selecting) {
-                applySelectionToolbarLayout(selecting);
-                selectionToolbarVisible = selecting;
-            }
-            toolbarTitle.setText(!selecting ? str("spookd_all_deleted_messages")
-                    : wholeLogSelected && hasMore ? str("spookd_whole_log_selected")
-                    : String.format(Locale.getDefault(), str("spookd_selected_count"), checkedCount));
-            backAction.setVisibility(selecting ? View.GONE : View.VISIBLE);
-            selectAllAction.setVisibility(selecting ? View.VISIBLE : View.GONE);
-            // Checked only when the whole log is selected, not just the loaded pages.
-            selectAllCheck.setChecked(wholeLogSelected
-                    || (!hasMore && areAllSelected(checkedCount, messages.size())));
-            cancelSelectionAction.setVisibility(selecting ? View.VISIBLE : View.GONE);
-            moreAction.setVisibility(selecting ? View.GONE : View.VISIBLE);
-            deleteAction.setVisibility(selecting ? View.VISIBLE : View.GONE);
-            deleteAction.setEnabled(hasSelection && !loads.isBusy());
-            deleteAction.setAlpha(hasSelection && !loads.isBusy() ? 1f : 0.5f);
-            refreshVisibleSelectionRows(messageList, selecting);
+            toolbar.update(wholeLogSelected && hasMore ? str("spookd_whole_log_selected")
+                            : String.format(Locale.getDefault(), str("spookd_selected_count"), checkedCount),
+                    // Checked only when the whole log is selected, not just the loaded pages.
+                    wholeLogSelected || (!hasMore && areAllSelected(checkedCount, messages.size())),
+                    checkedCount > 0 && !loads.isBusy());
+            moreAction.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
+            refreshVisibleSelectionRows(messageList, selectionMode);
         }
 
-        private void applySelectionToolbarLayout(boolean selecting) {
-            LinearLayout toolbar = (LinearLayout) toolbarTitle.getParent();
-            if (!selecting) {
-                toolbar.setMinimumHeight(0);
-                InstagramPreferenceStyle.applyToolbarLayout(
-                        activity, toolbar, (ImageView) backAction, toolbarTitle);
-                return;
-            }
-
-            toolbar.setGravity(Gravity.TOP);
-            // Keeps the 48dp actions centered where the normal toolbar centers its row.
-            toolbar.setPadding(Dim.dp8, Dim.dp4, Dim.dp16, 0);
-            toolbar.setMinimumHeight(InstagramPreferenceStyle.dp(activity, SpookdType.TOOLBAR_HEIGHT));
-            toolbar.getLayoutParams().height = LinearLayout.LayoutParams.WRAP_CONTENT;
-            toolbar.requestLayout();
-            LinearLayout.LayoutParams titleParams =
-                    (LinearLayout.LayoutParams) toolbarTitle.getLayoutParams();
-            titleParams.height = Dim.dp48;
-            titleParams.gravity = Gravity.TOP;
-            titleParams.leftMargin = InstagramPreferenceStyle.dp(activity, 10);
-            toolbarTitle.setGravity(Gravity.CENTER_VERTICAL);
-            toolbarTitle.setLayoutParams(titleParams);
-        }
-
-        private void confirmDeleteSelected() {
+        @Override
+        public void confirmDeleteSelected() {
             if (wholeLogSelected) {
                 confirmDeleteWholeLog();
                 return;
@@ -718,14 +530,10 @@ public final class DeletedMessagesActivity {
 
             String prompt = String.format(Locale.getDefault(),
                     str("spookd_delete_selected_confirm"), selectedIds.size());
-            new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
-                    .setMessage(prompt)
-                    .setPositiveButton(str("spookd_delete"), (dialog, which) -> {
-                        loadMessages(selectedIds, null);
-                        updateSelectionUi();
-                    })
-                    .setNegativeButton(str("spookd_cancel"), null)
-                    .show();
+            SelectionToolbar.confirmDelete(activity, prompt, () -> {
+                loadMessages(selectedIds, null);
+                updateSelectionUi();
+            });
         }
 
         /**
@@ -751,25 +559,21 @@ public final class DeletedMessagesActivity {
                                 ? "spookd_delete_log_failed" : "spookd_delete_log_nothing"));
                         return;
                     }
-                    new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
-                            .setMessage(String.format(Locale.getDefault(),
-                                    str("spookd_delete_whole_log_confirm"), result.size()))
-                            .setPositiveButton(str("spookd_delete"), (dialog, which) -> {
-                                // Serial with the reload below, so the reload sees the rows gone.
-                                sDbJobs.execute(() -> {
-                                    try {
-                                        SavedMessagesHook.deleteDeletedLogEntries(result);
-                                    } catch (Exception e) {
-                                        Logger.printException(() -> "deleteWholeLog: ", e);
-                                        Utils.runOnMainThread(() ->
-                                                Utils.showToastShort(str("spookd_delete_log_failed")));
-                                    }
-                                });
-                                loadMessages(null, null);
-                                updateSelectionUi();
-                            })
-                            .setNegativeButton(str("spookd_cancel"), null)
-                            .show();
+                    String prompt = String.format(Locale.getDefault(),
+                            str("spookd_delete_whole_log_confirm"), result.size());
+                    SelectionToolbar.confirmDelete(activity, prompt, () -> {
+                        // Serial with the reload below, so the reload sees the rows gone.
+                        sDbJobs.execute(() -> {
+                            try {
+                                SavedMessagesHook.deleteDeletedLogEntries(result);
+                            } catch (Exception e) {
+                                Logger.printException(() -> "deleteWholeLog: ", e);
+                                Utils.runOnMainThread(() -> Utils.showToastShort(str("spookd_delete_log_failed")));
+                            }
+                        });
+                        loadMessages(null, null);
+                        updateSelectionUi();
+                    });
                 });
             });
         }
@@ -906,28 +710,6 @@ public final class DeletedMessagesActivity {
             return new RippleDrawable(ColorStateList.valueOf(highlight), content, null);
         }
 
-        private Drawable selectionControlDrawable() {
-            TypedArray attributes = InstagramPreferenceStyle.dialogContext(activity)
-                    .obtainStyledAttributes(new int[]{android.R.attr.listChoiceIndicatorMultiple});
-            try {
-                return attributes.getDrawable(0);
-            } finally {
-                attributes.recycle();
-            }
-        }
-
-        private void bindSelectionAccessibility(View view, SelectionCheck check) {
-            view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-                @Override
-                public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                    super.onInitializeAccessibilityNodeInfo(host, info);
-                    if (selectionMode) info.setClassName("android.widget.CheckBox");
-                    info.setCheckable(selectionMode);
-                    info.setChecked(selectionMode && check.isChecked());
-                }
-            });
-        }
-
         private class MessageAdapter extends BaseAdapter {
             @Override public int getCount() { return messages.size(); }
             @Override public Object getItem(int pos) { return messages.get(pos); }
@@ -946,8 +728,7 @@ public final class DeletedMessagesActivity {
                     row.setGravity(Gravity.CENTER_VERTICAL);
                     row.setBackground(messageRowBackground());
 
-                    selectionView = new SelectionCheck(
-                            InstagramPreferenceStyle.dialogContext(activity), selectionControlDrawable());
+                    selectionView = SelectionToolbar.newCheck(activity);
                     selectionView.setTag("selection");
                     LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(
                             Dim.dp48, Dim.dp48);
@@ -1025,33 +806,16 @@ public final class DeletedMessagesActivity {
                             str("spookd_removed_reaction"), msg[7], message));
                 } else if (isMediaUrl) {
                     contentView.setText(mediaLabel(type, content) + "  ·  " + (saved != null ? saved
-                            : str(isExpiredMediaUrl(content) ? "spookd_media_expired" : "spookd_tap_to_view")));
+                            : str(MediaUrls.isExpired(content) ? "spookd_media_expired" : "spookd_tap_to_view")));
                 } else {
                     String text = content != null && !content.isEmpty() ? content
                             : (type != null ? "[" + type + "]" : str("spookd_media_deleted_generic"));
                     contentView.setText(saved != null ? text + "  ·  " + saved : text);
                 }
                 metaView.setText(timestampFormatter.format(new Date(timestamp)));
-                boolean checked = messageList.isItemChecked(position);
-                selectionView.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
-                selectionView.setChecked(checked);
-                row.setPadding(selectionMode ? Dim.dp8 : Dim.dp16, Dim.dp12, Dim.dp16, Dim.dp12);
-                row.setActivated(checked);
+                showRowSelection(row, selectionView, selectionMode, messageList.isItemChecked(position));
 
                 return row;
-            }
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private static class Api33BackHelper {
-        static void register(Activity activity, Runnable onBack) {
-            try {
-                activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                        OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                        onBack::run
-                );
-            } catch (Throwable ignored) {
             }
         }
     }
