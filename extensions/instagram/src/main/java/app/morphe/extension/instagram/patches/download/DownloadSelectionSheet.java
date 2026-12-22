@@ -11,7 +11,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.app.Activity;
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.ContextWrapper;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -41,6 +40,7 @@ import java.util.Set;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.ImageData;
 import app.morphe.extension.instagram.entity.MediaData;
+import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.instagram.utils.InstaUtils;
@@ -59,7 +59,8 @@ final class DownloadSelectionSheet {
     private final SheetBottomDialog.SlideDialog dialog;
 
     static void show(Context context, DownloadMediaGroup media, DialogInterface.OnDismissListener onDismiss) throws Exception {
-        Activity activity = findActivity(context);
+        Activity activity = HomeLongPress.findActivity(context);
+        if (activity == null) activity = Utils.getActivity();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             throw new IllegalStateException("No activity available for media selection");
         }
@@ -363,16 +364,6 @@ final class DownloadSelectionSheet {
         if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true)) {
             view.setBackgroundResource(value.resourceId);
         }
-    }
-
-    private static Activity findActivity(Context context) {
-        while (context instanceof ContextWrapper) {
-            if (context instanceof Activity) return (Activity) context;
-            Context base = ((ContextWrapper) context).getBaseContext();
-            if (base == context) break;
-            context = base;
-        }
-        return Utils.getActivity();
     }
 
     private static List<String> thumbnailUrls(MediaData item, int targetSize) {

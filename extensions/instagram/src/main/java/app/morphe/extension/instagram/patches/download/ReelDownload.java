@@ -112,25 +112,22 @@ public final class ReelDownload {
         Copy copy = CURRENT.get();
         if (copy == null) return original;
         Context context = copy.context;
-        if (copy.action) {
-            if (context == null) throw new IllegalStateException("Reel action button has no context");
-            Drawable drawable = ActionButton.icon(context);
-            drawable.setColorFilter(copy.tint != null ? copy.tint : themeTint(context));
-            return drawable;
-        }
+        if (context == null) throw new IllegalStateException("Reel button has no context");
+        Drawable drawable = copy.action ? ActionButton.icon(context) : downloadIcon(context);
+        drawable.setColorFilter(copy.tint != null ? copy.tint : themeTint(context));
+        return drawable;
+    }
+
+    private static Drawable downloadIcon(Context context) {
         if (downloadIconId == 0) {
             downloadIconId = ResourceUtils.getIdentifier(context, ResourceType.DRAWABLE, DRAWABLE_DOWNLOAD_ICON);
         }
-        // A missing context fails the same way as a missing drawable.
-        if (downloadIconId == 0 || context == null) throw new IllegalStateException("Missing drawable " + DRAWABLE_DOWNLOAD_ICON);
-        Drawable drawable = context.getDrawable(downloadIconId).mutate();
-        drawable.setColorFilter(copy.tint != null ? copy.tint : themeTint(copy.context));
-        return drawable;
+        if (downloadIconId == 0) throw new IllegalStateException("Missing drawable " + DRAWABLE_DOWNLOAD_ICON);
+        return context.getDrawable(downloadIconId).mutate();
     }
 
     /** The color the real save icon falls back to, resolved from the theme of the context it renders in. */
     private static ColorFilter themeTint(Context context) {
-        if (context == null) throw new IllegalStateException("Reel download icon has no themed context");
         int attrId = ResourceUtils.getAttrIdentifier(ICON_TINT_ATTRIBUTE);
         TypedValue value = new TypedValue();
         if (attrId == 0 || !context.getTheme().resolveAttribute(attrId, value, true)) {

@@ -61,8 +61,7 @@ public class HandleCommentButton {
                 if (copyMedia) list.add(CopyMediaButton.A00);
             }
             if (Pref.commentCopyButton()) {
-                UserData userData = commentData.getCommentUserData();
-                String username = userData != null ? userData.getUsername() : null;
+                String username = username(commentData);
                 if (username != null && !username.isEmpty()) {
                     list.add(CopyUsernameButton.A00);
                 }
@@ -70,6 +69,11 @@ public class HandleCommentButton {
         } catch (Exception e) {
             PikoUtils.logger(e);
         }
+    }
+
+    private static String username(CommentData commentData) throws Exception {
+        UserData userData = commentData.getCommentUserData();
+        return userData != null ? userData.getUsername() : null;
     }
 
     // return true = Spookd button clicked no need to check Instagram's buttons.
@@ -91,9 +95,7 @@ public class HandleCommentButton {
                 return true;
 
             } else if (button.equals(CopyUsernameButton.A00)) {
-                CommentData commentData = new CommentData(commentObject);
-                UserData userData = commentData.getCommentUserData();
-                String username = userData != null ? userData.getUsername() : null;
+                String username = username(new CommentData(commentObject));
                 if (username != null && !username.isEmpty()) {
                     InstaUtils.setClipboard(username);
                     PikoUtils.toast(str("spookd_copied"));
@@ -103,10 +105,7 @@ public class HandleCommentButton {
                 return true;
 
             } else if (button.equals(DebugButton.A00)) {
-                CommentData commentData = new CommentData(commentObject);
-
-                Context context = (Context) Utils.getActivity();
-                ObjectBrowser.browseObject(context,commentData);
+                ObjectBrowser.browseObject(Utils.getActivity(), new CommentData(commentObject));
                 return true;
 
             } else if (button.equals(CopyMediaButton.A00)) {
@@ -114,25 +113,18 @@ public class HandleCommentButton {
                 return true;
 
             } else if (button.equals(SaveMediaButton.A00)) {
-                    CommentData commentData = new CommentData(commentObject);
-
-                    Context context = Utils.getContext();
-                    if (commentData.hasGifMedia()) {
-                        String gifUrl = commentData.getGifUrl();
-                        String fileName = commentData.getGifDownloadName();
-                        DownloadUtils.downloadMediaUrl(context, gifUrl, Constants.DEFAULT_GIF_FOLDER, fileName);
-                    } else if (commentData.hasImageMedia()) {
-                        MediaData imageData = commentData.getImageMedia();
-                        UserData userData = commentData.getCommentUserData();
-
-                        String userName = (userData != null) ? userData.getUsername() : "comment_"+LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
-                        String fileName = userName + "_" + imageData.getDownloadFilename(MediaType.ANY);
-
-                        String subFolder = DownloadUtils.getSubfolderName(userName);
-
-                        DownloadUtils.downloadCommentMedia(context, imageData, subFolder, fileName);
-                    }
-                
+                CommentData commentData = new CommentData(commentObject);
+                Context context = Utils.getContext();
+                if (commentData.hasGifMedia()) {
+                    DownloadUtils.downloadMediaUrl(context, commentData.getGifUrl(), Constants.DEFAULT_GIF_FOLDER,
+                            commentData.getGifDownloadName());
+                } else if (commentData.hasImageMedia()) {
+                    MediaData imageData = commentData.getImageMedia();
+                    String userName = commentData.getCommentUserData() != null ? username(commentData)
+                            : "comment_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+                    DownloadUtils.downloadCommentMedia(context, imageData, DownloadUtils.getSubfolderName(userName),
+                            userName + "_" + imageData.getDownloadFilename(MediaType.ANY));
+                }
                 return true;
             }
 

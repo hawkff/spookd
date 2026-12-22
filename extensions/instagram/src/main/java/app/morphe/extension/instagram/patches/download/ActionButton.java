@@ -10,7 +10,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.DialogInterface;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -28,8 +27,9 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -39,6 +39,7 @@ import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.entity.AudioMediaInterface;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.UserData;
+import app.morphe.extension.instagram.patches.HomeLongPress;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.PlaybackSpeed;
 import app.morphe.extension.instagram.patches.StoryPlayback;
@@ -171,58 +172,42 @@ public final class ActionButton {
             this.onClose = onClose;
             this.post = new MediaData(mediaObject, session);
             this.position = Math.max(0, position);
-            try {
-                item = post.getMediaAt(this.position);
-                video = item.isVideo();
-            } catch (Exception | LinkageError e) {
-                Logger.printException(() -> "Action button: no current item", e);
+            item = read("current item", null, () -> post.getMediaAt(this.position));
+            video = item != null && read("item type", false, item::isVideo);
+            group = read("carousel", null, () -> surface == Surface.STORY
+                    ? DownloadMediaGroup.stories(post, reel, session)
+                    : surface == Surface.DM ? DownloadMediaGroup.carousel(post).from(PostType.DM)
+                    : DownloadMediaGroup.carousel(post));
+            if (group != null) groupSize = read("carousel size", 1, group::size);
+            UserData owner = read("owner", null, post::getUserData);
+            if (owner != null) {
+                username = read("owner name", null, owner::getUsername);
+                ownStory = surface == Surface.STORY && session != null && read("owner id", false,
+                        () -> session.getUserId() != null && session.getUserId().equals(owner.getUserId()));
             }
-            try {
-                group = surface == Surface.STORY ? DownloadMediaGroup.stories(post, reel, session)
-                        : surface == Surface.DM ? DownloadMediaGroup.carousel(post).from(PostType.DM)
-                        : DownloadMediaGroup.carousel(post);
-                groupSize = group.size();
-            } catch (Exception | LinkageError e) {
-                Logger.printException(() -> "Action button: no carousel", e);
-            }
-            try {
-                UserData owner = post.getUserData();
-                username = owner == null ? null : owner.getUsername();
-                ownStory = surface == Surface.STORY && owner != null && session != null
-                        && session.getUserId() != null && session.getUserId().equals(owner.getUserId());
-            } catch (Exception | LinkageError e) {
-                Logger.printException(() -> "Action button: no owner", e);
-            }
-            try {
-                caption = post.getDescriptionText();
-            } catch (Exception | LinkageError e) {
-                Logger.printException(() -> "Action button: no caption", e);
-            }
-            try {
-                takenAtSeconds = post.getTakenAtSeconds();
-            } catch (Exception | LinkageError e) {
-                Logger.printException(() -> "Action button: no time", e);
-            }
+            caption = read("caption", null, post::getDescriptionText);
+            takenAtSeconds = read("time", null, post::getTakenAtSeconds);
             if (item != null) {
                 qualities = !DownloadUtils.menuResolutions(item, MediaType.IMAGE).isEmpty()
                         || (video && !DownloadUtils.menuResolutions(item, MediaType.VIDEO).isEmpty());
             }
-            try {
-                MediaData owner = DownloadUtils.audioOwner(post, item);
-                audio = owner == null ? null : owner.getAudioMedia();
-                audioId = audio == null ? null : audio.getAudioId();
-            } catch (Exception | LinkageError e) {
-                Logger.printException(() -> "Action button: no audio", e);
-            }
+            MediaData audioOwner = DownloadUtils.audioOwner(post, item);
+            if (audioOwner != null) audio = read("audio", null, audioOwner::getAudioMedia);
+            if (audio != null) audioId = read("audio id", null, audio::getAudioId);
             // A Reel or video without readable audio info still has its own audio track.
             videoAudio = audio == null && DownloadUtils.dashAudioUrl(item) != null;
             if (surface == Surface.STORY) {
-                try {
-                    HashSet<UserData> people = new MediaData(mediaObject).getMentionSet();
-                    mentions = people != null && !people.isEmpty();
-                } catch (Exception | LinkageError e) {
-                    Logger.printException(() -> "Action button: no story mentions", e);
-                }
+                Set<UserData> people = read("story mentions", null, () -> new MediaData(mediaObject).getMentionSet());
+                mentions = people != null && !people.isEmpty();
+            }
+        }
+
+        private static <T> T read(String what, T fallback, Callable<T> source) {
+            try {
+                return source.call();
+            } catch (Exception | LinkageError e) {
+                Logger.printException(() -> "Action button: no " + what, e);
+                return fallback;
             }
         }
 
@@ -257,9 +242,10 @@ public final class ActionButton {
         Runnable resume = surface == Surface.STORY ? StoryButton.pauseCurrentViewer()
                 : surface == Surface.REELS ? pauseReel(anchor) : () -> {};
         try {
-            Activity activity = activity(anchor != null ? anchor.getContext() : context);
-            if (activity == null) activity = activity(context);
-            if (activity == null) activity = anchor == null ? null : activityAbove(anchor);
+            // Above the anchor last: only the story toolbar has no activity behind its own context.
+            Activity activity = anchor == null ? null : HomeLongPress.findActivity(anchor.getContext());
+            if (activity == null) activity = HomeLongPress.findActivity(context);
+            if (activity == null && anchor != null) activity = activityAbove(anchor);
             if (activity == null || media == null) throw new IllegalStateException("Action button has no screen or media");
             Target target = new Target(surface, activity, session, media, position, reel, resume);
             List<ActionMenuConfig.Shown> sections = ActionMenuConfig.parse(Pref.actionButtonActions())
@@ -580,22 +566,12 @@ public final class ActionButton {
         }
     }
 
-    // The story toolbar uses an application context wrapper; its ancestors carry the hosting Activity.
-    private static Activity activityAbove(View view) {
+    /** The activity behind {@code view} or its nearest ancestor that has one, or null. */
+    static Activity activityAbove(View view) {
         for (View current = view; current != null; ) {
-            Activity activity = activity(current.getContext());
+            Activity activity = HomeLongPress.findActivity(current.getContext());
             if (activity != null) return activity;
             current = current.getParent() instanceof View ? (View) current.getParent() : null;
-        }
-        return null;
-    }
-
-    private static Activity activity(Context context) {
-        while (context instanceof ContextWrapper) {
-            if (context instanceof Activity) return (Activity) context;
-            Context base = ((ContextWrapper) context).getBaseContext();
-            if (base == context) break;
-            context = base;
         }
         return null;
     }

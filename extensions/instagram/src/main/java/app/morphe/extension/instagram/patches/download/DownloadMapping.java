@@ -14,8 +14,6 @@ import androidx.fragment.app.Fragment;
 import java.io.File;
 
 import android.content.Context;
-import android.app.Dialog;
-import android.content.DialogInterface;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.crimera.PikoUtils;
@@ -33,33 +31,22 @@ public class DownloadMapping {
 
         dialog.setNegativeButton(str("spookd_cancel"),null);
 
-        dialog.setPositiveButton(str("spookd_download_id_mapping"), new DialogInterface.OnClickListener() {
-            public final void onClick(DialogInterface dialogInterface, int i) {
-                DownloadMapping.downloadMapping();
-            }
-        });
-
+        dialog.setPositiveButton(str("spookd_download_id_mapping"), (d, which) -> downloadMapping());
 
         dialog.setTitle(str("spookd_missing_mapping_file"));
         dialog.setMessage(str("spookd_missing_mapping_file_desc"));
         dialog.setCancelable(false);
         dialog.setCanceledOnTouchOutside(false);
 
-        Dialog dlg = dialog.getDialog();
-        dlg.show();
+        dialog.getDialog().show();
     }
 
     private static boolean isMappingFileExists() {
         try {
-            File mappingFile = new File(DownloadMapping.mappingsPath);
-            if (mappingFile != null && mappingFile.exists() && mappingFile.isFile()) {
-                long fileSizeInBytes = mappingFile.length();
-                long limitInBytes = 10 * 1024; // 10 KB
-
-                // Sometimes the app creates a dummy mappings file.
-                // So checking the file size.
-                return fileSizeInBytes > limitInBytes;
-            }
+            File mappingFile = new File(mappingsPath);
+            // Sometimes the app creates a dummy mappings file.
+            // So checking the file size.
+            return mappingFile.isFile() && mappingFile.length() > 10 * 1024; // 10 KB
         } catch (Exception e) {
             PikoUtils.logger(e);
             PikoUtils.toast(e.getMessage());
@@ -70,9 +57,8 @@ public class DownloadMapping {
 
     public static void checkMappings(Fragment fragment) {
         try {
-            if (!DownloadMapping.isMappingFileExists()) {
-                Context context = fragment.requireContext();
-                DownloadMapping.getMappingsDialogBox(context);
+            if (!isMappingFileExists()) {
+                getMappingsDialogBox(fragment.requireContext());
             }
         } catch (Exception e) {
             PikoUtils.logger(e);
@@ -80,11 +66,8 @@ public class DownloadMapping {
     }
 
     public static void downloadMapping() {
-        String host = Constants.SPOOKD_MAPPINGS_PATH;
-        String appVersionName = Utils.getAppVersionName();
-        String mappings_filename = appVersionName + ".json";
-        File destinationFile = new File(DownloadMapping.mappingsPath);
-        InstaUtils.downloadFile(host, mappings_filename, destinationFile, ()->InstaUtils.restartApp(context));
+        InstaUtils.downloadFile(Constants.SPOOKD_MAPPINGS_PATH, Utils.getAppVersionName() + ".json",
+                new File(mappingsPath), () -> InstaUtils.restartApp(context));
     }
 
 }
