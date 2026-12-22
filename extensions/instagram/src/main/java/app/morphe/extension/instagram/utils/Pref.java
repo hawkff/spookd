@@ -162,11 +162,15 @@ public class Pref {
         return SettingsStatus.markAsReadAfterReply && !SafeStartup.featuresOff() ? actions : Collections.emptySet();
     }
 
+    /** The settings file, or null before the app has a context. */
+    private static SharedPreferences storedSettings() {
+        Context context = Utils.getContext();
+        return context == null ? null : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+    }
+
     private static Set<String> loadMarkSeenOn() {
         Set<String> actions = SharedPref.getSetPref(Settings.MARK_SEEN_ON);
-        Context context = Utils.getContext();
-        var preferences = context == null ? null
-                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences preferences = storedSettings();
         if (preferences == null || preferences.contains(Settings.MARK_SEEN_ON.key)) return actions;
         actions = migratedMarkSeenOn(SharedPref.getBooleanPref(Settings.MARK_AS_READ_AFTER_REPLY));
         if (!actions.isEmpty()) SharedPref.setSetPref(Settings.MARK_SEEN_ON.key, actions);
@@ -312,8 +316,7 @@ public class Pref {
     }
 
     // Read before every draw of an open comment box, so it is cached.
-    private static final Cached<Boolean> HIDE_COMMENT_GIFTS_BUTTON =
-            new Cached<>(() -> on(Settings.HIDE_COMMENT_GIFTS_BUTTON), Settings.HIDE_COMMENT_GIFTS_BUTTON.key);
+    private static final Cached<Boolean> HIDE_COMMENT_GIFTS_BUTTON = cachedSwitch(Settings.HIDE_COMMENT_GIFTS_BUTTON);
 
     public static boolean hideCommentGiftsButton() {
         return SettingsStatus.hideCommentGiftsButton && HIDE_COMMENT_GIFTS_BUTTON.get();
@@ -347,8 +350,7 @@ public class Pref {
         return on(Settings.FEED_LONG_PRESS_PREVIEW) && SettingsStatus.feedLongPressPreview;
     }
 
-    private static final Cached<Boolean> HIDE_RECENT_SEARCHES =
-            new Cached<>(() -> on(Settings.HIDE_RECENT_SEARCHES), Settings.HIDE_RECENT_SEARCHES.key);
+    private static final Cached<Boolean> HIDE_RECENT_SEARCHES = cachedSwitch(Settings.HIDE_RECENT_SEARCHES);
 
     public static boolean hideRecentSearches() {
         return SettingsStatus.hideRecentSearches && HIDE_RECENT_SEARCHES.get();
@@ -374,8 +376,7 @@ public class Pref {
         return on(Settings.SQUARE_EXPLORE_GRID) && SettingsStatus.squareExploreGrid;
     }
 
-    private static final Cached<Boolean> HIDE_REELS_COMMENT_BAR =
-            new Cached<>(() -> on(Settings.HIDE_REELS_COMMENT_BAR), Settings.HIDE_REELS_COMMENT_BAR.key);
+    private static final Cached<Boolean> HIDE_REELS_COMMENT_BAR = cachedSwitch(Settings.HIDE_REELS_COMMENT_BAR);
 
     public static boolean hideReelsCommentBar() {
         return SettingsStatus.hideReelsCommentBar && HIDE_REELS_COMMENT_BAR.get();
@@ -385,8 +386,7 @@ public class Pref {
         return on(Settings.HIDE_CHAT_BLEND_BUTTON) && SettingsStatus.hideChatBlendButton;
     }
 
-    private static final Cached<Boolean> HIDE_INBOX_INSTANTS =
-            new Cached<>(() -> on(Settings.HIDE_INBOX_INSTANTS), Settings.HIDE_INBOX_INSTANTS.key);
+    private static final Cached<Boolean> HIDE_INBOX_INSTANTS = cachedSwitch(Settings.HIDE_INBOX_INSTANTS);
 
     public static boolean hideInboxInstants() {
         return SettingsStatus.hideInboxInstants && HIDE_INBOX_INSTANTS.get();
@@ -416,30 +416,26 @@ public class Pref {
         return SettingsStatus.instantsUpload && on(Settings.SEND_MEDIA_AS_INSTANTS);
     }
 
-    private static final Cached<Boolean> FAKE_LOCATION =
-            new Cached<>(() -> on(Settings.FAKE_LOCATION), Settings.FAKE_LOCATION.key);
+    private static final Cached<Boolean> FAKE_LOCATION = cachedSwitch(Settings.FAKE_LOCATION);
 
     /** Read for every location Instagram builds or requests, on any thread. */
     public static boolean fakeLocation() {
         return SettingsStatus.fakeLocation && FAKE_LOCATION.get();
     }
 
-    private static final Cached<Boolean> HIDE_REELS_TAB_HEADER =
-            new Cached<>(() -> on(Settings.HIDE_REELS_TAB_HEADER), Settings.HIDE_REELS_TAB_HEADER.key);
+    private static final Cached<Boolean> HIDE_REELS_TAB_HEADER = cachedSwitch(Settings.HIDE_REELS_TAB_HEADER);
 
     public static boolean hideReelsTabHeader() {
         return SettingsStatus.hideReelsTabHeader && HIDE_REELS_TAB_HEADER.get();
     }
 
-    private static final Cached<Boolean> DISABLE_APP_HAPTICS =
-            new Cached<>(() -> on(Settings.DISABLE_APP_HAPTICS), Settings.DISABLE_APP_HAPTICS.key);
+    private static final Cached<Boolean> DISABLE_APP_HAPTICS = cachedSwitch(Settings.DISABLE_APP_HAPTICS);
 
     public static boolean disableAppHaptics() {
         return SettingsStatus.disableAppHaptics && DISABLE_APP_HAPTICS.get();
     }
 
-    private static final Cached<Boolean> TRACK_VISITED_PROFILES =
-            new Cached<>(() -> on(Settings.TRACK_VISITED_PROFILES), Settings.TRACK_VISITED_PROFILES.key);
+    private static final Cached<Boolean> TRACK_VISITED_PROFILES = cachedSwitch(Settings.TRACK_VISITED_PROFILES);
 
     /** Read on every profile header bind. */
     public static boolean trackVisitedProfiles() {
@@ -456,15 +452,13 @@ public class Pref {
         }
     }
 
-    private static final Cached<Boolean> EXACT_LAST_ACTIVE =
-            new Cached<>(() -> on(Settings.EXACT_LAST_ACTIVE), Settings.EXACT_LAST_ACTIVE.key);
+    private static final Cached<Boolean> EXACT_LAST_ACTIVE = cachedSwitch(Settings.EXACT_LAST_ACTIVE);
 
     public static boolean exactLastActive() {
         return SettingsStatus.exactLastActive && EXACT_LAST_ACTIVE.get();
     }
 
-    private static final Cached<Boolean> SEARCH_STORY_VIEWERS =
-            new Cached<>(() -> on(Settings.SEARCH_STORY_VIEWERS), Settings.SEARCH_STORY_VIEWERS.key);
+    private static final Cached<Boolean> SEARCH_STORY_VIEWERS = cachedSwitch(Settings.SEARCH_STORY_VIEWERS);
 
     /** Read on every rebuild of a story's viewer list. */
     public static boolean searchStoryViewers() {
@@ -492,24 +486,22 @@ public class Pref {
                 ? value(Settings.PRESENCE_REFRESH_MINUTES) : Settings.PRESENCE_REFRESH_MINUTES.defaultValue;
     }
 
-    private static final Cached<Boolean> HOLD_SEND_COPY_LINK =
-            new Cached<>(() -> on(Settings.HOLD_SEND_COPY_LINK), Settings.HOLD_SEND_COPY_LINK.key);
+    private static final Cached<Boolean> HOLD_SEND_COPY_LINK = cachedSwitch(Settings.HOLD_SEND_COPY_LINK);
 
     public static boolean holdSendCopyLink() {
         return SettingsStatus.holdSendCopyLink && HOLD_SEND_COPY_LINK.get();
     }
 
-    private static final Cached<Boolean> STOP_VISUAL_MESSAGE_AUTO_ADVANCE = new Cached<>(
-            () -> Boolean.TRUE.equals(on(Settings.STOP_VISUAL_MESSAGE_AUTO_ADVANCE)),
-            Settings.STOP_VISUAL_MESSAGE_AUTO_ADVANCE.key);
+    private static final Cached<Boolean> STOP_VISUAL_MESSAGE_AUTO_ADVANCE =
+            cachedSwitch(Settings.STOP_VISUAL_MESSAGE_AUTO_ADVANCE);
 
     /** Called on the main thread when the DM visual message viewer would move on by itself. */
     public static boolean stopVisualMessageAutoAdvance() {
         return SettingsStatus.stopVisualMessageAutoAdvance && STOP_VISUAL_MESSAGE_AUTO_ADVANCE.get();
     }
 
-    private static final Cached<Boolean> MARK_VISUAL_MESSAGES_SEEN_MANUALLY = new Cached<>(
-            () -> on(Settings.MARK_VISUAL_MESSAGES_SEEN_MANUALLY), Settings.MARK_VISUAL_MESSAGES_SEEN_MANUALLY.key);
+    private static final Cached<Boolean> MARK_VISUAL_MESSAGES_SEEN_MANUALLY =
+            cachedSwitch(Settings.MARK_VISUAL_MESSAGES_SEEN_MANUALLY);
 
     /** Called on the main thread each time the DM visual message viewer shows an item. */
     public static boolean markVisualMessagesSeenManually() {
@@ -541,6 +533,11 @@ public class Pref {
      */
     public static boolean on(BooleanSetting setting) {
         return !SafeStartup.featuresOff() && SharedPref.getBooleanPref(setting);
+    }
+
+    /** {@link #on} kept until the setting changes, for hooks that read it on every render or touch. */
+    private static Cached<Boolean> cachedSwitch(BooleanSetting setting) {
+        return new Cached<>(() -> on(setting), setting.key);
     }
 
     /** {@link #on} for text settings: the declared default while features are off. */
@@ -795,8 +792,7 @@ public class Pref {
         return on(Settings.PROFILE_SAVED_TAB) && SettingsStatus.profileSavedTab;
     }
 
-    private static final Cached<Boolean> HIDE_PROFILE_GRID_REELS =
-            new Cached<>(() -> on(Settings.HIDE_PROFILE_GRID_REELS), Settings.HIDE_PROFILE_GRID_REELS.key);
+    private static final Cached<Boolean> HIDE_PROFILE_GRID_REELS = cachedSwitch(Settings.HIDE_PROFILE_GRID_REELS);
 
     /** Read for every post each time Instagram filters a profile grid. */
     public static boolean hideProfileGridReels() {
@@ -869,9 +865,7 @@ public class Pref {
 
     private static Set<String> loadConfirmDmActionsOn() {
         Set<String> actions = SharedPref.getSetPref(Settings.CONFIRM_DM_ACTIONS_ON);
-        Context context = Utils.getContext();
-        var preferences = context == null ? null
-                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences preferences = storedSettings();
         if (preferences == null || preferences.contains(Settings.CONFIRM_DM_ACTIONS_ON.key)) return actions;
         actions = migratedConfirmDmActionsOn(SharedPref.getBooleanPref(Settings.CONFIRM_DM_ACTIONS));
         if (!actions.isEmpty()) SharedPref.setSetPref(Settings.CONFIRM_DM_ACTIONS_ON.key, actions);
@@ -1133,8 +1127,7 @@ public class Pref {
         return on(Settings.COMMENT_COPY_BUTTON) && SettingsStatus.copyCommentButton;
     }
 
-    private static final Cached<Boolean> COPY_TEXT_ON_LONG_PRESS =
-            new Cached<>(() -> on(Settings.COPY_TEXT_ON_LONG_PRESS), Settings.COPY_TEXT_ON_LONG_PRESS.key);
+    private static final Cached<Boolean> COPY_TEXT_ON_LONG_PRESS = cachedSwitch(Settings.COPY_TEXT_ON_LONG_PRESS);
 
     /** Read on every touch down on Instagram's text layout views. */
     public static boolean copyTextOnLongPress() {
@@ -1246,9 +1239,7 @@ public class Pref {
 
     private static Set<String> loadAndMigrateActionBarButtons(StringSetting setting, boolean home) {
         Set<String> buttons = SharedPref.getSetPref(setting);
-        Context context = Utils.getContext();
-        var preferences = context == null ? null
-                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences preferences = storedSettings();
         String migratedKey = setting.key + ACTION_BAR_MIGRATED_SUFFIX;
         if (preferences != null && preferences.getBoolean(migratedKey, false)) return buttons;
 
@@ -1287,9 +1278,7 @@ public class Pref {
 
     private static synchronized Set<String> loadChatActionsWithCallDefaults() {
         Set<String> actions = SharedPref.getSetPref(Settings.ACTION_BAR_CHAT);
-        Context context = Utils.getContext();
-        var preferences = context == null ? null
-                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences preferences = storedSettings();
         String initializedKey = CHAT_CALL_ICONS_INITIALIZED_KEY;
         if (preferences != null && preferences.getBoolean(initializedKey, false)) return actions;
 
@@ -1354,8 +1343,7 @@ public class Pref {
         }
     }
 
-    private static final Cached<Boolean> PIN_RECIPIENTS =
-            new Cached<>(() -> on(Settings.PIN_RECIPIENTS), Settings.PIN_RECIPIENTS.key);
+    private static final Cached<Boolean> PIN_RECIPIENTS = cachedSwitch(Settings.PIN_RECIPIENTS);
 
     public static boolean pinRecipients() {
         return SettingsStatus.pinRecipients && PIN_RECIPIENTS.get();
