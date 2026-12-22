@@ -31,16 +31,15 @@ import android.widget.LinearLayout;
 import android.widget.ListAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import androidx.annotation.RequiresApi;
 
-import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.List;
 import java.util.HashMap;
 import java.util.WeakHashMap;
-import java.util.function.Supplier;
 
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.constants.Constants;
@@ -127,13 +126,7 @@ public final class SettingsActivity {
 
     public static boolean handleBackPressed(Activity activity) {
         Controller controller = getController(activity);
-        if (controller != null && controller.exitSearchIfActive()) {
-            return true;
-        }
-        if (controller != null && controller.rootSettings && SettingsRestart.promptRestartIfPending(activity)) {
-            return true;
-        }
-        return false;
+        return controller != null && controller.handleBack();
     }
 
     public static class Controller {
@@ -156,9 +149,8 @@ public final class SettingsActivity {
         private String restoredSearchQuery = "";
         private boolean restoredSearchMode;
         private boolean rootSettings;
-        private Object searchBackDispatcher;
+        // An OnBackInvokedCallback, which exists from Android 13.
         private Object searchBackCallback;
-        private boolean searchBackCallbackRegistered;
 
         public Controller(Activity activity) {
             this.activity = activity;
@@ -200,7 +192,7 @@ public final class SettingsActivity {
             fragmentName = requestedFragmentName == null
                     ? Constants.SPOOKD_FRAGMENT_SETTINGS
                     : requestedFragmentName;
-            createLayout(displayTitle, rootSettings);
+            createLayout(displayTitle);
 
             if (activity instanceof androidx.activity.ComponentActivity) {
                 try {
@@ -209,12 +201,7 @@ public final class SettingsActivity {
                             new androidx.activity.OnBackPressedCallback(true) {
                                 @Override
                                 public void handleOnBackPressed() {
-                                    if (exitSearchIfActive()) {
-                                        return;
-                                    }
-                                    if (rootSettings && SettingsRestart.promptRestartIfPending(activity)) {
-                                        return;
-                                    }
+                                    if (handleBack()) return;
                                     remove();
                                     activity.finish();
                                 }
@@ -223,15 +210,12 @@ public final class SettingsActivity {
                 } catch (Throwable ignored) {
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Api33BackHelper.register(activity, () -> {
-                    if (exitSearchIfActive()) {
-                        return;
-                    }
-                    if (rootSettings && SettingsRestart.promptRestartIfPending(activity)) {
-                        return;
-                    }
-                    activity.finish();
-                });
+                try {
+                    Api33BackHelper.register(activity, () -> {
+                        if (!handleBack()) activity.finish();
+                    });
+                } catch (Throwable ignored) {
+                }
             }
 
             SettingsFragment fragment = null;
@@ -270,7 +254,7 @@ public final class SettingsActivity {
         }
 
         @SuppressLint("ResourceType")
-        private void createLayout(String displayTitle, boolean isRootSettings) {
+        private void createLayout(String displayTitle) {
             root = new FrameLayout(activity);
             root.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
 
@@ -367,17 +351,8 @@ public final class SettingsActivity {
                     InstagramPreferenceStyle.dp(activity, SpookdType.SPACE_L),
                     0
             );
-            backButton.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    if (exitSearchIfActive()) {
-                        return;
-                    }
-                    if (isRootSettings && SettingsRestart.promptRestartIfPending(activity)) {
-                        return;
-                    }
-                    activity.finish();
-                }
+            backButton.setOnClickListener(view -> {
+                if (!handleBack()) activity.finish();
             });
             FrameLayout.LayoutParams overlayBackParams = new FrameLayout.LayoutParams(
                     iconSize,
@@ -555,7 +530,13 @@ public final class SettingsActivity {
             }
         }
 
-        public boolean exitSearchIfActive() {
+        /** Leaves the search or offers a pending restart; false when Back should close the screen. */
+        private boolean handleBack() {
+            return exitSearchIfActive()
+                    || (rootSettings && SettingsRestart.promptRestartIfPending(activity));
+        }
+
+        private boolean exitSearchIfActive() {
             if (searchController == null
                     || searchController.state() == null
                     || !searchController.state().searchMode) {
@@ -566,85 +547,28 @@ public final class SettingsActivity {
         }
 
         private void registerSearchBackCallback() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
-                    || searchBackCallbackRegistered) {
-                return;
-            }
-
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || searchBackCallback != null) return;
             try {
-                Class<?> callbackClass = Class.forName("android.window.OnBackInvokedCallback");
-                Class<?> dispatcherClass = Class.forName("android.window.OnBackInvokedDispatcher");
-                Object dispatcher = Activity.class
-                        .getMethod("getOnBackInvokedDispatcher")
-                        .invoke(activity);
-                Object callback = Proxy.newProxyInstance(
-                        SettingsActivity.class.getClassLoader(),
-                        new Class<?>[]{callbackClass},
-                        (proxy, method, args) -> {
-                            String methodName = method.getName();
-                            int parameterCount = method.getParameterTypes().length;
-                            if ("hashCode".equals(methodName) && parameterCount == 0) {
-                                return System.identityHashCode(proxy);
-                            }
-                            if ("equals".equals(methodName) && parameterCount == 1) {
-                                return proxy == (args == null ? null : args[0]);
-                            }
-                            if ("toString".equals(methodName) && parameterCount == 0) {
-                                return "SpookdInstagramSettingsSearchBackCallback";
-                            }
-                            if ("onBackInvoked".equals(methodName)) {
-                                exitSearchIfActive();
-                            }
-                            return null;
-                        }
-                );
-                int priorityDefault = dispatcherClass
-                        .getField("PRIORITY_DEFAULT")
-                        .getInt(null);
-                dispatcher.getClass()
-                        .getMethod("registerOnBackInvokedCallback", int.class, callbackClass)
-                        .invoke(dispatcher, priorityDefault, callback);
-                searchBackDispatcher = dispatcher;
-                searchBackCallback = callback;
-                searchBackCallbackRegistered = true;
+                searchBackCallback = Api33BackHelper.register(activity, this::exitSearchIfActive);
             } catch (Throwable throwable) {
                 Logger.printException(
                         () -> "Instagram settings search back callback registration failed",
                         throwable
                 );
-                searchBackDispatcher = null;
-                searchBackCallback = null;
-                searchBackCallbackRegistered = false;
             }
         }
 
         private void unregisterSearchBackCallback() {
-            if (!searchBackCallbackRegistered || searchBackCallback == null) {
-                return;
-            }
-
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || searchBackCallback == null) return;
             try {
-                Class<?> callbackClass = Class.forName("android.window.OnBackInvokedCallback");
-                Object dispatcher = searchBackDispatcher;
-                if (dispatcher == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    dispatcher = Activity.class
-                            .getMethod("getOnBackInvokedDispatcher")
-                            .invoke(activity);
-                }
-                if (dispatcher != null) {
-                    dispatcher.getClass()
-                            .getMethod("unregisterOnBackInvokedCallback", callbackClass)
-                            .invoke(dispatcher, searchBackCallback);
-                }
+                Api33BackHelper.unregister(activity, searchBackCallback);
             } catch (Throwable throwable) {
                 Logger.printException(
                         () -> "Instagram settings search back callback unregistration failed",
                         throwable
                 );
             }
-            searchBackDispatcher = null;
             searchBackCallback = null;
-            searchBackCallbackRegistered = false;
         }
 
         public void onDestroy() {
@@ -769,31 +693,16 @@ public final class SettingsActivity {
             }
         }
 
-        private void refreshPreferenceSummary(
-                String key,
-                Supplier<CharSequence> summaryProvider
-        ) {
-            Preference preference = findPreference(key);
-            if (preference != null) {
-                preference.setSummary(summaryProvider.get());
-            }
-        }
-
         @Override
         public void onResume() {
             super.onResume();
             preferenceManager.getSharedPreferences()
                     .registerOnSharedPreferenceChangeListener(dependencyListener);
             helper.updateDependencies(getPreferenceScreen());
-            refreshPreferenceSummary(
-                    "spookd_download_set_path",
-                    StorageUtils::getCustomPathForDisplay
-            );
-            Preference preference = findPreference(Settings.AMOLED_THEME.key);
-            if (preference instanceof SwitchPref) {
-                SwitchPref amoledPreference = (SwitchPref) preference;
-                amoledPreference.setChecked(MaterialYouTheme.isAmoledEnabled());
-            }
+            Preference downloadPath = findPreference("spookd_download_set_path");
+            if (downloadPath != null) downloadPath.setSummary(StorageUtils.getCustomPathForDisplay());
+            Preference amoled = findPreference(Settings.AMOLED_THEME.key);
+            if (amoled instanceof SwitchPref) ((SwitchPref) amoled).setChecked(MaterialYouTheme.isAmoledEnabled());
         }
 
         @Override
@@ -822,7 +731,6 @@ public final class SettingsActivity {
 
             context = getActivity();
             preferenceManager = getPreferenceManager();
-            preferenceManager.setSharedPreferencesName(Constants.SHARED_PREF_NAME);
 
             if (getArguments() != null) {
                 fragmentName = getArguments().getString(
@@ -953,20 +861,10 @@ public final class SettingsActivity {
                 return;
             }
 
-            listView.post(new Runnable() {
-                @Override
-                public void run() {
-                    ListAdapter adapter = listView.getAdapter();
-                    int position = findPreferencePosition(adapter, preferenceKey);
-                    if (position < 0) {
-                        return;
-                    }
-
-                    listView.setSelectionFromTop(
-                            position,
-                            InstagramPreferenceStyle.dp(context, 16)
-                    );
-                }
+            listView.post(() -> {
+                int position = findPreferencePosition(listView.getAdapter(), preferenceKey);
+                if (position < 0) return;
+                listView.setSelectionFromTop(position, InstagramPreferenceStyle.dp(context, 16));
             });
         }
 
@@ -978,40 +876,24 @@ public final class SettingsActivity {
                 return -1;
             }
             for (int position = 0; position < adapter.getCount(); position++) {
-                if (isTargetPreference(adapter, position, preferenceKey)) {
-                    return position;
-                }
+                Object item = adapter.getItem(position);
+                if (item instanceof Preference && preferenceKey.equals(((Preference) item).getKey())) return position;
             }
             return -1;
-        }
-
-        private static boolean isTargetPreference(
-                ListAdapter adapter,
-                int position,
-                String preferenceKey
-        ) {
-            if (adapter == null || position < 0 || position >= adapter.getCount()) {
-                return false;
-            }
-            Object item = adapter.getItem(position);
-            if (!(item instanceof Preference)) {
-                return false;
-            }
-            String itemKey = ((Preference) item).getKey();
-            return preferenceKey.equals(itemKey);
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private static class Api33BackHelper {
-        static void register(Activity activity, Runnable onBack) {
-            try {
-                activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                        OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                        onBack::run
-                );
-            } catch (Throwable ignored) {
-            }
+        static Object register(Activity activity, Runnable onBack) {
+            OnBackInvokedCallback callback = onBack::run;
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            return callback;
+        }
+
+        static void unregister(Activity activity, Object callback) {
+            activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((OnBackInvokedCallback) callback);
         }
     }
 }
