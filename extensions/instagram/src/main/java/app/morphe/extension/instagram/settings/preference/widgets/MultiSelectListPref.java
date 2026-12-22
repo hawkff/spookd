@@ -33,7 +33,7 @@ import java.util.Set;
 
 
 public class MultiSelectListPref extends MultiSelectListPreference {
-    private static PreferenceHelper helper;
+    private final PreferenceHelper helper;
     private ActionBarButton[] nativeButtons;
 
     public MultiSelectListPref(Context context) {
