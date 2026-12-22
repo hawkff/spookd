@@ -9,8 +9,6 @@ package app.morphe.extension.instagram.settings.preference.widgets;
 
 import android.content.Context;
 import android.preference.SwitchPreference;
-import android.preference.Preference;
-import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CompoundButton;
@@ -28,30 +26,7 @@ public class SwitchPref extends SwitchPreference {
     public SwitchPref(Context context) {
         super(context);
         helper = new PreferenceHelper(context);
-        init();
-    }
-
-    public SwitchPref(Context context, AttributeSet attrs) {
-        super(context, attrs);
-        helper = new PreferenceHelper(context);
-        init();
-    }
-
-    public SwitchPref(Context context, AttributeSet attrs, int defStyleAttr) {
-
-        super(context, attrs, defStyleAttr);
-        helper = new PreferenceHelper(context);
-        init();
-    }
-
-    private void init() {
-        // Set the OnPreferenceChangeListener
-        setOnPreferenceChangeListener(new OnPreferenceChangeListener() {
-            @Override
-            public boolean onPreferenceChange(Preference preference, Object newValue) {
-                return helper.setValue(preference,newValue);
-            }
-        });
+        setOnPreferenceChangeListener(helper::setValue);
     }
 
     public void setSwitchInteractionEnabled(boolean enabled) {

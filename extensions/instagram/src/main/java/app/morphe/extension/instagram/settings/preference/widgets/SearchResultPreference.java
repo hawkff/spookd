@@ -25,16 +25,9 @@ public final class SearchResultPreference extends Preference {
         this.result = result;
         setTitle(result.title);
         setSummary(result.summary);
-        setOnPreferenceClickListener(new OnPreferenceClickListener() {
-            @Override
-            public boolean onPreferenceClick(Preference preference) {
-                ActivityHook.startSpookdActivity(
-                        SearchResultPreference.this.result.fragmentName,
-                        SearchResultPreference.this.result.parentTitle,
-                        SearchResultPreference.this.result.preferenceKey
-                );
-                return true;
-            }
+        setOnPreferenceClickListener(preference -> {
+            ActivityHook.startSpookdActivity(result.fragmentName, result.parentTitle, result.preferenceKey);
+            return true;
         });
     }
 

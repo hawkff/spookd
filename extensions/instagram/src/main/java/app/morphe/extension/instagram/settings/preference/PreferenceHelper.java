@@ -193,7 +193,7 @@ public class PreferenceHelper {
 
     public Preference editTextNumPreference(String title, String summary, StringSetting setting) {
         EditTextPref preference = editTextPreference(title, summary, setting);
-        preference.setNumericOnly(true);
+        preference.setNumericOnly();
         return preference;
     }
 
