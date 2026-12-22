@@ -15,6 +15,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
@@ -32,6 +33,8 @@ import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import app.morphe.extension.instagram.db.SpookdMessageDb;
 import app.morphe.extension.shared.Utils;
@@ -53,7 +56,7 @@ public class SaveDeletedMessagesTest {
     }
 
     @Test
-    public void opensVoiceMessagesWithTheDefaultAudioPlayerEvenForMp4Urls() {
+    public void opensVoiceMessagesWithTheDefaultAudioPlayerEvenForMp4Urls() throws Exception {
         String url = "https://example.invalid/voice.mp4?token=a%2Fb";
         String id = db.upsertMessage("123", null, "thread", "42", "sender", url, "voice_media", 100L);
         assertTrue(db.markDeleted(id));
@@ -63,6 +66,10 @@ public class SaveDeletedMessagesTest {
             Activity activity = host.get();
             DeletedMessagesActivity.setupOnActivity(activity);
             host.start().resume();
+            // The rows load on the database thread and reach the list on the main thread.
+            ExecutorService jobs = ReflectionHelpers.getStaticField(DeletedMessagesActivity.class, "sDbJobs");
+            jobs.submit(() -> {}).get(10, TimeUnit.SECONDS);
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
             ListView messages = findMessageList(activity.findViewById(android.R.id.content));
             assertNotNull(messages);
             assertTrue(messages.performItemClick(null, 0, 0));
