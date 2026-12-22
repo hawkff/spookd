@@ -116,7 +116,7 @@ public class ScreenBuilder {
         } else if (Constants.SPOOKD_FRAGMENT_FILTER_CONTENT.equals(fragmentName)) {
             filterContentSection();
         } else if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
-            RecommendedFlagsScreen.build(context, screen, fragmentName, false, RecommendedFlags.getFlags(false));
+            RecommendedFlagsScreen.build(context, screen, fragmentName, false, RecommendedFlags.getSnapshot(false));
         } else if (Constants.SPOOKD_FRAGMENT_FOCUS_LOCK.equals(fragmentName)) {
             buildFocusLockSection();
         } else if (Constants.SPOOKD_FRAGMENT_INSTANTS.equals(fragmentName)) {
@@ -130,9 +130,9 @@ public class ScreenBuilder {
         }
     }
 
-    public void buildFragmentForSearch(String fragmentName, List<Flag> flags) {
+    public void buildFragmentForSearch(String fragmentName, RecommendedFlags.Snapshot snapshot) {
         if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
-            RecommendedFlagsScreen.build(context, screen, fragmentName, true, flags);
+            RecommendedFlagsScreen.build(context, screen, fragmentName, true, snapshot);
         } else {
             buildFragment(fragmentName);
         }

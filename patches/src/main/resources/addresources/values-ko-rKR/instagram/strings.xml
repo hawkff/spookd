@@ -589,4 +589,7 @@
     <string name="spookd_apply">적용</string>
     <string name="spookd_copy_media_comment_desc">게시물 및 릴스 댓글에서 이미지와 GIF를 복사할 수 있는 버튼을 추가합니다</string>
     <string name="spookd_navigation_saved_shortcut_label">저장됨</string>
+    <string name="spookd_action_bar_button_saved_icon">저장된 아이콘</string>
+    <string name="spookd_rec_flag_68327_1_name" formatted="false">"스토리에 닫기 버튼 표시"</string>
+    <string name="spookd_rec_flag_68327_1_desc" formatted="false">"이 플래그를 비활성화하면 오른쪽 상단 모서리에서 X를 숨길 수 있습니다"</string>
 </resources>

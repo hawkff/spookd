@@ -656,4 +656,7 @@
     <string name="spookd_back">戻る</string>
     <string name="spookd_select">選択</string>
     <string name="spookd_apply">適用</string>
+    <string name="spookd_action_bar_button_saved_icon">保存済み</string>
+    <string name="spookd_rec_flag_68327_1_name" formatted="false">"ストーリーに閉じるボタンを表示"</string>
+    <string name="spookd_rec_flag_68327_1_desc" formatted="false">"無効にすると右上隅のXを非表示にします"</string>
 </resources>

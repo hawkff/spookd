@@ -447,9 +447,9 @@ public final class SettingsActivity {
                 SettingsFragment fragment,
                 PreferenceScreen rootScreen
         ) {
-            List<Flag> flags = RecommendedFlags.getFlags(false);
+            RecommendedFlags.Snapshot snapshot = RecommendedFlags.getSnapshot(false);
             if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
-                return fragment.indexFlags(flags);
+                return fragment.indexFlags(snapshot.flags);
             }
             final PreferenceManager preferenceManager = fragment.getPreferenceManager();
             final Context context = fragment.getActivity();
@@ -469,7 +469,7 @@ public final class SettingsActivity {
                                 PreferenceScreen screen =
                                         preferenceManager.createPreferenceScreen(context);
                                 new ScreenBuilder(context, screen, new PreferenceHelper(context))
-                                        .buildFragmentForSearch(fragmentName, flags);
+                                        .buildFragmentForSearch(fragmentName, snapshot);
                                 return screen;
                             } finally {
                                 preferenceManager.setSharedPreferencesName(
@@ -503,9 +503,9 @@ public final class SettingsActivity {
             }
             if (rootFragment != null && searchController != null) {
                 if (Constants.SPOOKD_FRAGMENT_REC_FLAGS.equals(fragmentName) && !searchController.state().searchMode) {
-                    List<Flag> flags = RecommendedFlags.getFlags(false);
-                    searchController.replaceIndex(rootFragment.indexFlags(flags));
-                    RecommendedFlagsScreen.updateCategories(activity, rootFragment.getPreferenceScreen(), false, flags);
+                    RecommendedFlags.Snapshot snapshot = RecommendedFlags.getSnapshot(false);
+                    searchController.replaceIndex(rootFragment.indexFlags(snapshot.flags));
+                    RecommendedFlagsScreen.updateCategories(activity, rootFragment.getPreferenceScreen(), false, snapshot);
                     return;
                 }
                 rootFragment.runPreservingScrollPosition(() -> {
@@ -722,7 +722,8 @@ public final class SettingsActivity {
                 refreshFlagsScreen();
             } else if (Constants.SPOOKD_FRAGMENT_REC_FLAGS.equals(fragmentName)
                     && controller.searchController != null && !controller.searchController.state().searchMode) {
-                RecommendedFlagsScreen.updateCategories(context, getPreferenceScreen(), false, RecommendedFlags.getFlags(false));
+                RecommendedFlagsScreen.updateCategories(
+                        context, getPreferenceScreen(), false, RecommendedFlags.getSnapshot(false));
             }
         };
 

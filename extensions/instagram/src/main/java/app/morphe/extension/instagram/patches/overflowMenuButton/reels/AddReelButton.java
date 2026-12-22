@@ -18,7 +18,8 @@ import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.patches.PlaybackSpeed;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
-import app.morphe.extension.instagram.patches.feed.MoreOptionsOnPostPatch;
+import app.morphe.extension.instagram.patches.download.ReelDownload;
+import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
@@ -42,14 +43,16 @@ public class AddReelButton {
     }
 
     public static void includeCustomReelOverflowButtons(Context context, Object helperObject,
-                                                        Object mediaObject, int currentMediaIndex) {
+                                                        Object mediaObject, int currentMediaIndex, Object viewer) {
         if (Pref.spookdDebug()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_DEBUG_ICON, str("spookd_debug"),
                     view -> ObjectBrowser.browseObject(context, new MediaData(mediaObject)));
         }
+
         if (Pref.enableDownload()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_DOWNLOAD_ICON, str("spookd_download_options"),
-                    view -> DownloadUtils.showDownloadOptions(context, null, mediaObject, currentMediaIndex));
+                    view -> DownloadUtils.showDownloadOptions(context, null, mediaObject, currentMediaIndex,
+                            ReelDownload.pauseForDialog(viewer)));
         }
         if (Pref.downloadWithExternalDownloader()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_DOWNLOAD_ICON, str("spookd_download_with_external_downloader"),
@@ -57,7 +60,8 @@ public class AddReelButton {
         }
         if (Pref.moreOptionsOnPost()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_BULB_ICON, str("spookd_more_options"),
-                    view -> MoreOptionsOnPostPatch.postMoreOptions(context, null, mediaObject, currentMediaIndex));
+                    view -> MoreOptionsPatch.reelMoreOptions(context, mediaObject, currentMediaIndex,
+                            ReelDownload.pauseForDialog(viewer)));
         }
         if (SettingsStatus.defaultPlaybackSpeed && !SafeStartup.featuresOff()) {
             addReelButton(context, helperObject, "instagram_clock_dotted_outline_24", str("spookd_speed_and_seek"),

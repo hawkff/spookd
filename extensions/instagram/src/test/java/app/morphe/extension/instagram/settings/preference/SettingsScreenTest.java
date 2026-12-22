@@ -40,6 +40,7 @@ import java.util.Set;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
+import app.morphe.extension.instagram.patches.story.StoryButton;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsSearchIndex;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -177,6 +178,26 @@ public class SettingsScreenTest {
         SettingsStatus.disableFeedAutoRefresh = false;
         assertFalse(Pref.disableFeedAutoRefresh());
         assertNull(open(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE).findPreference(key));
+    }
+
+    @Test
+    public void storyMenuFollowsTheMoreOptionsSwitchWithoutDownloadOrMentionPatches() {
+        String label = str("spookd_more_options");
+        assertFalse(StoryButton.addButtons(new ArrayList<>()).contains(label));
+
+        SettingsStatus.moreOptionsOnPost();
+        PreferenceScreen posts = open(Constants.SPOOKD_FRAGMENT_LINKS);
+        Preference toggle = posts.findPreference(Settings.ENABLE_MORE_OPTIONS_ON_POST.key);
+        assertNotNull(toggle);
+        assertTrue(StoryButton.addButtons(new ArrayList<>()).contains(label));
+
+        // The row sits under a section header.
+        int position = 0;
+        while (posts.getRootAdapter().getItem(position) != toggle) position++;
+        posts.onItemClick(null, null, position, 0);
+        assertFalse(StoryButton.addButtons(new ArrayList<>()).contains(label));
+        posts.onItemClick(null, null, position, 0);
+        assertTrue(StoryButton.addButtons(new ArrayList<>()).contains(label));
     }
 
     @Test

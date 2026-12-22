@@ -663,4 +663,7 @@
     <string name="spookd_back">Назад</string>
     <string name="spookd_select">Вибрати</string>
     <string name="spookd_apply">Застосувати</string>
+    <string name="spookd_action_bar_button_saved_icon">Значок «Збережене»</string>
+    <string name="spookd_rec_flag_68327_1_name" formatted="false">"Показувати кнопку закриття в історіях"</string>
+    <string name="spookd_rec_flag_68327_1_desc" formatted="false">"Вимкніть, щоб приховати хрестик у верхньому правому куті"</string>
 </resources>
