@@ -32,10 +32,6 @@ public class DeveloperOptionsItem {
         this.paramId = this.getParamId(mobileConfigSpecifier);
     }
 
-    public DeveloperOptionsItem(long mobileConfigSpecifier) {
-        this(mobileConfigSpecifier, "", "");
-    }
-
     private static Class<?> getUniversalIdHelperClass() throws Exception {
         Class<?> cached = universalIdHelperClassCache;
         if (cached != null) return cached;

@@ -30,10 +30,10 @@ import app.morphe.extension.shared.Utils;
 
 public class HookFlags {
     private static Map<String, Boolean> BOOL_FLAGS = new HashMap<>();
-    private static volatile Map<String, Object> extendedFlags = java.util.Collections.emptyMap();
     // Overrides indexed by numeric id. Until load() publishes the booleans, checks still read BOOL_FLAGS.
     private static volatile FlagOverrides<Boolean> boolOverrides = null;
     private static volatile FlagOverrides<Long> longOverrides = new FlagOverrides<>(new HashMap<>());
+    private static volatile FlagOverrides<Object> extendedOverrides = new FlagOverrides<>(new HashMap<>());
     // 16384 slots (128 KB) for about 6,000 configs in this app version, so hot configs rarely share a slot.
     private static final FlagOverrides.UniversalIdCache universalIdCache = new FlagOverrides.UniversalIdCache(14);
     private static final LongToIntFunction universalIdLookup = DeveloperOptionsItem::getUniversalIdValue;
@@ -375,13 +375,14 @@ public class HookFlags {
     public static void load() {
         if (SafeStartup.featuresOff()) {
             hideSuggestedAccounts = false;
-            extendedFlags = java.util.Collections.emptyMap();
             // Empty overrides make every MobileConfig read return "no override" on the fast path.
             boolOverrides = new FlagOverrides<>(new HashMap<>());
             longOverrides = new FlagOverrides<>(new HashMap<>());
+            extendedOverrides = new FlagOverrides<>(new HashMap<>());
             return;
         }
         Map<String, Long> longFlags = new HashMap<>();
+        Map<String, Object> extendedFlags = new HashMap<>();
         Context context = Utils.getContext();
         if (context != null) {
             try {
@@ -395,16 +396,15 @@ public class HookFlags {
             applyFeatureFlags(context.getSharedPreferences(Constants.SPOOKD_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
             longFlags = loadLongFlags();
-            extendedFlags = java.util.Collections.emptyMap();
             if (SettingsStatus.recommendedFlags) {
-                Map<String, Object> extended = loadExtendedFlags(context);
+                extendedFlags = loadExtendedFlags(context);
                 // Skip parsing the catalog at startup when nothing was chosen.
-                if (!choices.isEmpty() || !longFlags.isEmpty() || !extended.isEmpty()) {
+                if (!choices.isEmpty() || !longFlags.isEmpty() || !extendedFlags.isEmpty()) {
                     // Filter expanded choices, leaving the saved group keys and other patches' overrides intact.
                     RecommendedFlags.Catalog catalog = RecommendedFlags.readCatalog(false);
                     catalog.filterOverrides(longFlags, Set.of());
-                    extended.keySet().retainAll(catalog.activeIds);
-                    extendedFlags = extended;
+                    // A typed value belongs to one field, never to every field of a group.
+                    extendedFlags.keySet().removeIf(id -> !id.contains("::") || !catalog.activeIds.contains(id));
                     // Caption taps also have legacy overrides outside the recommended catalog.
                     catalog.filterOverrides(choices, CAPTION_COMMENT_SHEET_FLAGS);
                     BOOL_FLAGS.putAll(choices);
@@ -413,12 +413,13 @@ public class HookFlags {
         }
         boolOverrides = new FlagOverrides<>(BOOL_FLAGS);
         longOverrides = new FlagOverrides<>(longFlags);
+        extendedOverrides = new FlagOverrides<>(extendedFlags);
     }
 
     private static Object extendedOverride(long specifier) {
-        Map<String, Object> overrides = extendedFlags;
+        FlagOverrides<Object> overrides = extendedOverrides;
         if (overrides.isEmpty()) return null;
-        return overrides.get(new DeveloperOptionsItem(specifier).getConfigId());
+        return overrides.get(universalIdCache.get(specifier, universalIdLookup), FlagOverrides.paramId(specifier));
     }
 
     public static Double handleDoubleFlags(long specifier) {

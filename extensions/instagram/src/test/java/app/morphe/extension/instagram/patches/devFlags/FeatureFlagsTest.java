@@ -202,6 +202,21 @@ public class FeatureFlagsTest {
     }
 
     @Test
+    public void typedChoiceSavedForAWholeGroupIsNotApplied() throws Exception {
+        String version = "458.0.0.58.163";
+        Host host = createHost(version);
+        installCatalog(host, catalog(version, "{\"code\":\"90917\"},{\"code\":\"141766::2\"}")
+                .getBytes(StandardCharsets.UTF_8));
+        host.getSharedPreferences(Constants.REC_FLAGS, 0).edit()
+                .putString("90917", "string:group").putString("141766::2", "string:field").commit();
+
+        loadSavedChoices();
+        assertNull(HookFlags.handleStringFlags(id(90917, 0)));
+        assertEquals("field", HookFlags.handleStringFlags(id(141766, 2)));
+        assertNull(HookFlags.handleStringFlags(id(141766, 1)));
+    }
+
+    @Test
     public void groupChoiceSkipsExcludedFieldsWithoutChangingOtherFieldsOrSavedKeys() throws Exception {
         Host host = createHost("458.0.0.58.163");
         String key = "125004::0,125004::2";
