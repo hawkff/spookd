@@ -7,7 +7,10 @@
 package app.spookd.patches.instagram.entity.originalSoundDataIntf
 
 import app.crimera.utils.changeFirstString
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val originalSoundDataIntfEntity =
     patch(
@@ -15,12 +18,12 @@ val originalSoundDataIntfEntity =
     ) {
         execute {
             OriginalSoundMapperFingerprint.instructionMatches.let {
-                GetAudioIdExtension.changeFirstString(it[1].methodReference.name)
-                GetAudioDashManifestExtension.changeFirstString(it[3].methodReference.name)
-                GetDurationExtension.changeFirstString(it[5].methodReference.name)
-                GetUserDataExtension.changeFirstString(OriginalSoundMapperFingerprint.userGetter.name)
-                GetAudioNameExtension.changeFirstString(it[10].methodReference.name)
-                GetAudioUrlExtension.changeFirstString(it[12].methodReference.name)
+                extensionMethod("getAudioId").changeFirstString(it[1].methodReference.name)
+                extensionMethod("getAudioDashManifest").changeFirstString(it[3].methodReference.name)
+                extensionMethod("getDurationMs").changeFirstString(it[5].methodReference.name)
+                extensionMethod("getUserData").changeFirstString(OriginalSoundMapperFingerprint.userGetter.name)
+                extensionMethod("getAudioName").changeFirstString(it[10].methodReference.name)
+                extensionMethod("getAudioUrl").changeFirstString(it[12].methodReference.name)
             }
         }
     }

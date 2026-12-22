@@ -14,11 +14,6 @@ import com.android.tools.smali.dexlib2.Opcode
 
 internal const val EXTENSION_CLASS_DESCRIPTOR = "$ENTITY_CLASS/MessageInfo;"
 
-internal object GetAudioMediaExtension : Fingerprint(
-    name = "getAudioMedia",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
 internal object StellaDirectMessagingServiceAudioRelatedFingerprint : Fingerprint(
     filters = listOf(
         string("prepare audio source link"),

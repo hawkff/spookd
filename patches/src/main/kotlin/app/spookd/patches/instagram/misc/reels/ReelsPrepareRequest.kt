@@ -8,6 +8,7 @@ package app.spookd.patches.instagram.misc.reels
 
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -80,7 +81,7 @@ internal fun markShortReelPrepare(
     require(prepare.parameterTypes[1].toString() == explicit.parameterTypes.single().toString() &&
         prepare.parameterTypes[2].toString() == stateType) { "Unexpected Reels prepare signature: $prepare, $explicit, $stop" }
     val configMark = addResumeStartField(configType)
-    val mark = addReelMethod(
+    val mark = addMethod(
         controller.definingClass, "spookdMarkReelPrepare",
         listOf(explicit.parameterTypes.single().toString(), stateType, configType), "V", registers = 6,
         instructions = """
@@ -137,7 +138,7 @@ internal fun markShortReelPrepare(
     }
     require(receiverMove.opcode == Opcode.MOVE_OBJECT_FROM16 &&
         receiverMove.registersUsed == listOf(ctorArgs[0], request) && ctorArgs[1] == ctorArgs[0] + 1)
-    val copy = addReelMethod(
+    val copy = addMethod(
         requestMark.definingClass, "spookdCopyReelStart", listOf(configType), "V", registers = 3,
         flags = AccessFlags.PUBLIC.value or AccessFlags.SYNTHETIC.value,
         instructions = """

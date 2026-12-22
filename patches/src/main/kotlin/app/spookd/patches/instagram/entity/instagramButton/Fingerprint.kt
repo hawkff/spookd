@@ -12,16 +12,6 @@ import app.morphe.patcher.Fingerprint
 internal const val EXTENSION_CLASS_DESCRIPTOR = "${Constants.ENTITY_CLASS}/InstagramButton;"
 internal const val IGDS_BUTTON_CLASS_DESCRIPTOR = "Lcom/instagram/igds/components/button/IgdsButton;"
 
-internal object SetStyleObjectExtensionFingerprint : Fingerprint(
-    name = "setStyleObject",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object SetStyleExtensionFingerprint : Fingerprint(
-    name = "setStyle",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
 internal object IgdsButtonSetStyleFingerprint : Fingerprint(
     definingClass = IGDS_BUTTON_CLASS_DESCRIPTOR,
     name = "setStyle",

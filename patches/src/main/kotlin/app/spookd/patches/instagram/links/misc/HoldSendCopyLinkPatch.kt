@@ -17,11 +17,11 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
@@ -57,12 +57,8 @@ private fun shareButtonListenersFingerprint(stateType: String) = Fingerprint(
     ),
 )
 
-private fun replaceExtensionBody(name: String, smali: String) {
-    Fingerprint(definingClass = EXTENSION_CLASS, name = name).method.apply {
-        removeInstructions(0, instructions.size)
-        addInstructions(0, smali.trimIndent())
-    }
-}
+private fun replaceExtensionBody(name: String, smali: String) =
+    Fingerprint(definingClass = EXTENSION_CLASS, name = name).method.replaceBody(smali)
 
 @Suppress("unused")
 val holdSendCopyLinkPatch =

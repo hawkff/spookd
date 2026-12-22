@@ -7,10 +7,9 @@
 package app.spookd.patches.instagram.misc.comment
 
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 // Thanks to MyInsta.
@@ -27,17 +26,10 @@ val commentButtonClickCheckPatch =
                 val arrayListRegister = it.instructionMatches[1].getInstruction<OneRegisterInstruction>().registerA
                 val freeRegister = it.instructionMatches.last().getInstruction<OneRegisterInstruction>().registerA
 
-                it.method.addInstructions(
-                    arrayListIndex + 1,
-                    """
+                it.method.returnVoidIf("""
                     move-object/from16 v$freeRegister, p1
                     invoke-static {v$freeRegister, v$arrayListRegister},${HANDLE_COMMENT_BUTTON_EXTENSION_CLASS}->checkOnCommentButtonClick(Ljava/lang/Object;Ljava/util/List;)Z
-                    move-result v$freeRegister
-                    if-eqz v$freeRegister, :spookd
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd", it.method.getInstruction(arrayListIndex + 1)),
-                )
+                """, "v$freeRegister", "spookd", index = arrayListIndex + 1)
             }
         }
     }

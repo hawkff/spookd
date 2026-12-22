@@ -14,14 +14,7 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.Opcode
 
-private const val DIRECT_ITEM_WRAPPERS_CLASS = "$ENTITY_CLASS/DirectItemWrappers;"
-
-// --- Extension getters whose placeholder strings are rewritten at patch time. ---
-internal object ItemClassNameExtension : Fingerprint(name = "itemClassName", definingClass = DIRECT_ITEM_WRAPPERS_CLASS)
-internal object VisualFieldsExtension : Fingerprint(name = "visualFields", definingClass = DIRECT_ITEM_WRAPPERS_CLASS)
-internal object VoiceFieldsExtension : Fingerprint(name = "voiceFields", definingClass = DIRECT_ITEM_WRAPPERS_CLASS)
-internal object VisualModeFieldExtension : Fingerprint(name = "visualModeField", definingClass = DIRECT_ITEM_WRAPPERS_CLASS)
-internal object VoiceModeFieldExtension : Fingerprint(name = "voiceModeField", definingClass = DIRECT_ITEM_WRAPPERS_CLASS)
+internal const val DIRECT_ITEM_WRAPPERS_CLASS = "$ENTITY_CLASS/DirectItemWrappers;"
 
 /** Index in [wrapperSerializerFingerprint] of the String field written under "view_mode". */
 internal const val VIEW_MODE_FIELD_FILTER = 4

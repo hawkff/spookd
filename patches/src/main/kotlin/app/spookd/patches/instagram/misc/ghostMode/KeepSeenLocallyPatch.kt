@@ -10,6 +10,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -19,7 +20,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -102,15 +102,9 @@ val keepSeenLocallyPatch = patch(
             )
 
             val keptRegister = getFreeRegisterProvider(index = queueIndex, numberOfFreeRegistersNeeded = 1).getFreeRegister()
-            addInstructions(
-                queueIndex,
-                """
-                invoke-static {v$sessionRegister, v$receiptRegister}, $KEEP_SEEN_LOCALLY_CLASS->keptLocally(${USER_SESSION_CLASS}Ljava/lang/Object;)Z
-                move-result v$keptRegister
-                if-eqz v$keptRegister, :spookd_queue_receipt
-                return-void
-                """.trimIndent(),
-                ExternalLabel("spookd_queue_receipt", getInstruction(queueIndex)),
+            returnVoidIf(
+                "invoke-static {v$sessionRegister, v$receiptRegister}, $KEEP_SEEN_LOCALLY_CLASS->keptLocally(${USER_SESSION_CLASS}Ljava/lang/Object;)Z",
+                "v$keptRegister", "spookd_queue_receipt", index = queueIndex,
             )
         }
         enableSettings("keepSeenLocally")

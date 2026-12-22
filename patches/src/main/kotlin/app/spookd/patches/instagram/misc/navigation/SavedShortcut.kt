@@ -9,6 +9,8 @@ package app.spookd.patches.instagram.misc.navigation
 import app.spookd.patches.instagram.utils.Constants.FRAGMENT_ACTIVITY
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.replaceBody
+import app.spookd.patches.instagram.utils.requirePublic
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -17,18 +19,14 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getMutableMethod
 import app.morphe.patcher.util.p0Register
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 
 private const val SAVED_EXTENSION = "$PATCHES_DESCRIPTOR/navigation/SavedShortcut;"
 private const val VIEW_GROUP = "Landroid/view/ViewGroup;"
@@ -127,25 +125,9 @@ private fun hookTabMigration(mainActivity: String) {
     )
 }
 
-private fun requirePublic(member: String, accessFlags: Int) {
-    if (!AccessFlags.PUBLIC.isSet(accessFlags)) throw PatchException("$member is not public")
-}
-
 /** Replaces the extension stub [name] with [smali], run with [registers] registers (locals, then parameters). */
-private fun replaceBridge(name: String, registers: Int, smali: String) {
-    val stub = Fingerprint(definingClass = SAVED_EXTENSION, name = name).method
-    val bridge = MutableMethod(
-        ImmutableMethod(
-            stub.definingClass, stub.name, stub.parameters, stub.returnType,
-            stub.accessFlags, stub.annotations, stub.hiddenApiRestrictions,
-            ImmutableMethodImplementation(registers, emptyList(), emptyList(), emptyList()),
-        ),
-    ).apply { addInstructions(0, smali) }
-    mutableClassDefBy(SAVED_EXTENSION).methods.apply {
-        remove(stub)
-        add(bridge)
-    }
-}
+private fun replaceBridge(name: String, registers: Int, smali: String) =
+    Fingerprint(definingClass = SAVED_EXTENSION, name = name).method.replaceBody(registers, smali)
 
 internal fun installSavedShortcut() {
     val layoutCall = CreateTabButtonsFingerprint.match().instructionMatches.single().methodReference

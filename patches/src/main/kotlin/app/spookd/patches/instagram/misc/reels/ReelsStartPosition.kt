@@ -8,6 +8,7 @@ package app.spookd.patches.instagram.misc.reels
 
 import app.spookd.patches.instagram.misc.overflowMenuButton.reels.ClipsItemStateToStringFingerprint
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.spookd.patches.instagram.utils.addMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
@@ -107,7 +108,7 @@ internal fun patchReelsStartPosition(): ReelStartPosition {
     val hasItemStart = defaults[0].methodReference
     val itemId = defaults[4].methodReference
 
-    val explicit = addReelMethod(
+    val explicit = addMethod(
         match.method.definingClass, "spookdHasExplicitReelStart", listOf(itemType), "Z", registers = 4,
         flags = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value,
         instructions = """

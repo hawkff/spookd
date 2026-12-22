@@ -9,10 +9,8 @@ package app.spookd.patches.instagram.misc.dm
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.smali.ExternalLabel
 
 // Only the manual read action needs the message cursor carried by this parameter.
 internal var chatMenuThreadInfoParameter: Int? = null
@@ -33,9 +31,7 @@ internal val chatMenuActionPatch = patch {
                 val button = parameters.indices.single { parameters[it].type == buttonType } + 1
                 val key = parameters.indices.single { parameters[it].type == keyType } + 1
                 val threadInfo = chatMenuThreadInfoParameter?.let { "move-object/from16 v4, p$it" } ?: "const/4 v4, 0x0"
-                addInstructions(
-                    0,
-                    """
+                returnVoidIf("""
                     move-object/from16 v0, p0
                     iget-object v1, v0, $context
                     iget-object v2, v0, $session
@@ -43,12 +39,7 @@ internal val chatMenuActionPatch = patch {
                     $threadInfo
                     move-object/from16 v5, p$key
                     invoke-static/range {v1 .. v5}, $PATCHES_DESCRIPTOR/dm/ChatMenu;->onButton(${contextType}${USER_SESSION_CLASS}Ljava/lang/Object;Ljava/lang/Object;$keyType)Z
-                    move-result v0
-                    if-eqz v0, :original
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("original", getInstruction(0)),
-                )
+                """, "v0", "original")
             }
         }
     }

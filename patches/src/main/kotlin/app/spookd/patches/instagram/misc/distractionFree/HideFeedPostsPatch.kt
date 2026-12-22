@@ -10,6 +10,7 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
@@ -91,16 +92,7 @@ private fun MutableMethod.stopHiddenFeedLoading() {
         throw PatchException("Could not resolve a home feed loading scratch register")
     }
     val scratch = registers[0]
-    addInstructions(
-        0,
-        """
-        $PREF_CALL_DESCRIPTOR->hideFeedPosts()Z
-        move-result v$scratch
-        if-eqz v$scratch, :spookd_loading_original
-        return-void
-        """.trimIndent(),
-        ExternalLabel("spookd_loading_original", first),
-    )
+    returnVoidIf("$PREF_CALL_DESCRIPTOR->hideFeedPosts()Z", "v$scratch", "spookd_loading_original")
 }
 
 @Suppress("unused")

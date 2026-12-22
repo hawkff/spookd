@@ -10,24 +10,20 @@ import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
 import app.spookd.patches.instagram.misc.dm.saveDeletedMessages.UserCacheIdMapFingerprint
 import app.spookd.patches.instagram.misc.dm.saveDeletedMessages.userCacheInstanceFingerprint
-import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
+import app.spookd.patches.instagram.misc.settings.hookCurrentSession
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
-import app.morphe.util.findInstructionIndicesReversedOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/story/StoryUserList;"
@@ -76,16 +72,7 @@ val addByLinkPatch =
                 """.trimIndent(),
             )
 
-            SetCurrentUserSessionFingerprint.method.apply {
-                val returnIndex = findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT).singleOrNull()
-                    ?: throw PatchException("Expected a single return in the current session method")
-                val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
-                addInstruction(
-                    returnIndex,
-                    "invoke-static/range { v$register .. v$register }, " +
-                        "$EXTENSION_CLASS->onCurrentSession($USER_SESSION_CLASS)V",
-                )
-            }
+            hookCurrentSession(EXTENSION_CLASS)
 
             enableSettings("addByLink")
         }

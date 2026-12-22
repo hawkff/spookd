@@ -14,8 +14,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
 
-private const val STRING = "Ljava/lang/String;"
-
 // Sends a quick reaction from the story reply bar; the fifth argument is the emoji.
 private object StoryQuickReactionFingerprint : Fingerprint(
     returnType = "V",

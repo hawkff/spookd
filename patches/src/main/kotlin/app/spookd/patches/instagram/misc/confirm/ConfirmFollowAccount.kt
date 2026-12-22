@@ -17,8 +17,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val STRING = "Ljava/lang/String;"
-
 /**
  * At the start of the follow button's bind (this method), reports the account id its helper was just
  * bound to: the helper's bind stores that id first and then calls this method. False when not found.

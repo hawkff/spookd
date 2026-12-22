@@ -15,9 +15,12 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.enableSettings
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.classNameToExtension
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = DIRECT_ITEM_WRAPPERS_CLASS, name = name)
 
 @Suppress("unused")
 val mediaVaultPatch =
@@ -37,13 +40,13 @@ val mediaVaultPatch =
             if (voiceField.definingClass != itemClass) {
                 throw PatchException("Wrapper fields are declared on $itemClass and ${voiceField.definingClass}")
             }
-            ItemClassNameExtension.changeFirstString(classNameToExtension(itemClass))
+            extensionMethod("itemClassName").changeFirstString(classNameToExtension(itemClass))
 
             // Every item field of a wrapper type, so message_item_dict is covered along with visual_media.
             val itemFields = classDefBy(itemClass).fields
             listOf(
-                Triple(visualField.type, VisualFieldsExtension, VisualModeFieldExtension),
-                Triple(voiceField.type, VoiceFieldsExtension, VoiceModeFieldExtension),
+                Triple(visualField.type, extensionMethod("visualFields"), extensionMethod("visualModeField")),
+                Triple(voiceField.type, extensionMethod("voiceFields"), extensionMethod("voiceModeField")),
             ).forEach { (wrapperType, fieldsExtension, modeExtension) ->
                 fieldsExtension.changeFirstString(
                     itemFields.filter { it.type == wrapperType }.joinToString(",") { it.name },

@@ -15,13 +15,14 @@ import app.spookd.patches.instagram.misc.stories.handleStoryButtonPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.parameterList
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -79,8 +80,6 @@ private fun storySoundFingerprint(owner: String) = Fingerprint(
 
 private class StoryPlayerApi(val position: String, val duration: String, val seek: String)
 
-private fun Method.parameterList() = parameterTypes.map(CharSequence::toString)
-
 private fun Method.code() = implementation?.instructions?.toList().orEmpty()
 
 // The relative seek adds an offset to the position getter's source; the absolute seek is clamped by the duration field.
@@ -110,10 +109,7 @@ private fun storyPlayerApi(player: String, api: Set<String>): StoryPlayerApi? {
 }
 
 private fun replaceStoryStub(name: String, smali: String) =
-    Fingerprint(definingClass = STORY_PLAYBACK_CLASS, name = name).method.apply {
-        removeInstructions(0, instructions.size)
-        addInstructions(0, smali)
-    }
+    Fingerprint(definingClass = STORY_PLAYBACK_CLASS, name = name).method.replaceBody(smali)
 
 // Wires the panel's player calls to Instagram's story player interface.
 private fun hookStoryPlayer(playerField: FieldReference, players: List<String>) {

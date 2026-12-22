@@ -10,7 +10,7 @@ import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.spookd.patches.instagram.entity.userdata.userDataEntity
 import app.spookd.patches.instagram.misc.distractionFree.RECENT_SEARCH_DATA_SOURCE
 import app.spookd.patches.instagram.misc.distractionFree.RecentSearchResultsFingerprint
-import app.spookd.patches.instagram.misc.settings.SetCurrentUserSessionFingerprint
+import app.spookd.patches.instagram.misc.settings.hookCurrentSession
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -19,7 +19,6 @@ import app.spookd.patches.instagram.utils.enableSettings
 import app.crimera.utils.changeString
 import app.crimera.utils.classNameToExtension
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -30,7 +29,6 @@ import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.util.findInstructionIndicesReversedOrThrow
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -59,6 +57,44 @@ internal fun MutableMethod.passReturnedValues(owner: Int, call: String): Int {
         hooked++
     }
     return hooked
+}
+
+/** Lets menuLabels of [extensionClass] add its label to the ones the inbox chat menu shows. */
+internal fun hookChatMenuLabels(extensionClass: String) {
+    MenuButtonsLabelsFingerprint.method.apply {
+        val list = p0Register + parameters.indexOfFirst { it.type == "Ljava/util/List;" }
+        if (passReturnedValues(list, "$extensionClass->menuLabels(Ljava/util/List;[Ljava/lang/String;)[Ljava/lang/String;") == 0) {
+            throw PatchException("Chat menu labels have no return to hook")
+        }
+    }
+}
+
+/** Offers each press in the inbox chat menu to onMenuButton of [extensionClass], which returns true to handle it. */
+internal fun hookChatMenuPress(extensionClass: String, continueLabel: String) {
+    val buttonEnum = MenuButtonsEnumFingerprint.classDef.type
+    MenuButtonActionFingerprint.apply {
+        val session = classDef.fields.first { it.type == USER_SESSION_CLASS }
+        method.apply {
+            val button = parameters.indexOfFirst { it.type == buttonEnum } + 1
+            val key = parameters.indexOfFirst { it.type == "Lcom/instagram/model/direct/DirectThreadKey;" } + 1
+            if (button < 1 || key < 1) throw PatchException("Chat menu press has no button or chat key")
+            // Registers are fixed because the code goes first and nothing is live yet.
+            addInstructions(
+                0,
+                """
+                move-object/from16 v0, p0
+                iget-object v1, v0, $session
+                move-object/from16 v2, p$button
+                move-object/from16 v3, p$key
+                invoke-static {v1, v2, v3}, $extensionClass->onMenuButton(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
+                move-result v0
+                if-eqz v0, :$continueLabel
+                return-void
+                """.trimIndent(),
+                ExternalLabel(continueLabel, getInstruction(0)),
+            )
+        }
+    }
 }
 
 @Suppress("unused")
@@ -93,37 +129,8 @@ val pinRecipientsPatch =
                 )
             }
 
-            MenuButtonsLabelsFingerprint.method.apply {
-                val list = p0Register + parameters.indexOfFirst { it.type == "Ljava/util/List;" }
-                if (passReturnedValues(list, "$PINNED_RECIPIENTS_CLASS->menuLabels(Ljava/util/List;[Ljava/lang/String;)[Ljava/lang/String;") == 0) {
-                    throw PatchException("Chat menu labels have no return to hook")
-                }
-            }
-
-            val buttonEnum = MenuButtonsEnumFingerprint.classDef.type
-            MenuButtonActionFingerprint.apply {
-                val session = classDef.fields.first { it.type == USER_SESSION_CLASS }
-                method.apply {
-                    val button = parameters.indexOfFirst { it.type == buttonEnum } + 1
-                    val key = parameters.indexOfFirst { it.type == "Lcom/instagram/model/direct/DirectThreadKey;" } + 1
-                    if (button < 1 || key < 1) throw PatchException("Chat menu press has no button or chat key")
-                    // Registers are fixed because the code goes first and nothing is live yet.
-                    addInstructions(
-                        0,
-                        """
-                        move-object/from16 v0, p0
-                        iget-object v1, v0, $session
-                        move-object/from16 v2, p$button
-                        move-object/from16 v3, p$key
-                        invoke-static {v1, v2, v3}, $PINNED_RECIPIENTS_CLASS->onMenuButton(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
-                        move-result v0
-                        if-eqz v0, :spookd_pin_menu
-                        return-void
-                        """.trimIndent(),
-                        ExternalLabel("spookd_pin_menu", getInstruction(0)),
-                    )
-                }
-            }
+            hookChatMenuLabels(PINNED_RECIPIENTS_CLASS)
+            hookChatMenuPress(PINNED_RECIPIENTS_CLASS, "spookd_pin_menu")
 
             // The first list is the recipients the sheet suggests; the query tells a search apart.
             val query = ShareSheetQueryFingerprint.instructionMatches.first().instruction.getReference<FieldReference>()!!
@@ -172,16 +179,7 @@ val pinRecipientsPatch =
             }
 
             // Kept entries are dropped when another account becomes current; optional, they also expire on their own.
-            SetCurrentUserSessionFingerprint.matchOrNull()?.method?.apply {
-                val returnIndex = findInstructionIndicesReversedOrThrow(Opcode.RETURN_OBJECT).singleOrNull()
-                    ?: return@apply
-                val register = getInstruction<OneRegisterInstruction>(returnIndex).registerA
-                addInstruction(
-                    returnIndex,
-                    "invoke-static/range { v$register .. v$register }, " +
-                        "$PINNED_RECIPIENTS_CLASS->onCurrentSession($USER_SESSION_CLASS)V",
-                )
-            }
+            hookCurrentSession(PINNED_RECIPIENTS_CLASS)
 
             enableSettings("pinRecipients")
         }

@@ -14,44 +14,26 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.registersUsed
-import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val BOXED_INT = "Ljava/lang/Integer;"
 private const val BOXED_DOUBLE = "Ljava/lang/Double;"
 private const val OBJECT = "Ljava/lang/Object;"
-
-internal fun addReelMethod(
-    owner: String, name: String, parameters: List<String>, returnType: String,
-    registers: Int, flags: Int = AccessFlags.PRIVATE.value or AccessFlags.SYNTHETIC.value,
-    instructions: String,
-) = ImmutableMethod(
-    owner, name, parameters.map { ImmutableMethodParameter(it, null, null) }, returnType,
-    flags, emptySet(), emptySet(), MutableMethodImplementation(registers),
-).toMutable().apply {
-    addInstructions(0, instructions)
-    mutableClassDefBy(owner).methods.add(this)
-}
 
 internal object ReelPlayerPrepare : Fingerprint(
     returnType = "Z", filters = listOf(string("ClipsVideoPlayer.prepareVideo autoPlayEnabled=")),
@@ -147,7 +129,7 @@ private fun rememberScrolledOutPosition(start: ReelStartPosition, reader: ReelSt
     val type = itemClass.instanceFields.single { it.type == organic.type }
     val media = itemClass.instanceFields.single { it.type == MEDIA_CLASS_NAME }
     val mediaValue = modelValueFingerprint(MEDIA_CLASS_NAME).originalMethod
-    val eligible = addReelMethod(
+    val eligible = addMethod(
         pause.method.definingClass, "spookdIsResumeVideo", listOf(itemClass.type), "Z", registers = 4,
         instructions = """
             $PREF_CALL_DESCRIPTOR->resumeReelsAfterScrolling()Z
@@ -166,7 +148,7 @@ private fun rememberScrolledOutPosition(start: ReelStartPosition, reader: ReelSt
             return v0
         """,
     )
-    val stop = addReelMethod(
+    val stop = addMethod(
         pause.method.definingClass, "spookdScrolledOutPosition",
         listOf(matches[1].methodReference.definingClass, itemClass.type, BOXED_INT), BOXED_INT, registers = 11,
         instructions = """

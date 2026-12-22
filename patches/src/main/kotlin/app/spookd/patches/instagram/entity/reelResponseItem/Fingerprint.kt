@@ -29,18 +29,3 @@ internal object ReelTypeEnumInitFingerprint : Fingerprint(
     strings =
         listOf("UNSET_OR_UNRECOGNIZED_ENUM_VALUE", "ads_reel", "ar_effect_preview", "archive_day_media_reel"),
 )
-
-internal object GetReelTypeExtensionFingerprint : Fingerprint(
-    name = "getReelType",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetUserDataExtensionFingerprint : Fingerprint(
-    name = "getUserData",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetMediaCountExtensionFingerprint : Fingerprint(
-    name = "getMediaCount",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)

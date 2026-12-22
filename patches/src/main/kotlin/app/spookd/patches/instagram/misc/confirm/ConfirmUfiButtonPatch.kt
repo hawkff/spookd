@@ -38,8 +38,6 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableField
 
 // The feed repost button and the story heart share this view class, but not a listener.
 private const val UFI_BUTTON = "Lcom/instagram/ui/widget/bouncyufibutton/IgBouncyUfiButtonImageView;"
-private const val VIEW = "Landroid/view/View;"
-private const val CLICK_LISTENER = "Landroid/view/View\$OnClickListener;"
 private const val STORY_HEART = "LX/01V7;"
 private const val STORY_HEART_CLICK = "LX/0S4W;"
 private const val STORY_HEART_PRESENTER = "LX/0KBp;"
@@ -47,7 +45,6 @@ private const val STORY_PRESENTER_BASE = "LX/0KPn;"
 private const val STORY_VIEW_MODEL = "LX/024o;"
 private const val STORY_ITEM_MODEL = "LX/0JZN;"
 private const val REEL_ITEM = "Lcom/instagram/model/reels/ReelItem;"
-private const val OBJECT = "Ljava/lang/Object;"
 
 private fun hookStoryLikeClick(): Boolean {
     // The concrete component registers case 4 on toolbar_like_button, not the sponsored stub.

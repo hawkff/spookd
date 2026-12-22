@@ -11,7 +11,10 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.addMethod
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.spookd.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -23,18 +26,14 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val INTEGER = "Ljava/lang/Integer;"
 private const val KEEP_FEED = "spookdShouldKeepFeed"
@@ -95,19 +94,13 @@ private fun addFeedContentCheck(fragment: String) {
         parameters = listOf("Ljava/lang/Object;"),
         returnType = media.originalMethod.returnType,
     ).originalMethod
-    val owner = mutableClassDefBy(fragment)
-    if (!AccessFlags.PUBLIC.isSet(post.accessFlags) || owner.methods.any { it.name == KEEP_FEED }) {
+    if (!AccessFlags.PUBLIC.isSet(post.accessFlags) || classDefBy(fragment).methods.any { it.name == KEEP_FEED }) {
         throw PatchException("Cannot add home feed content check")
     }
-    val check = MutableMethod(
-        ImmutableMethod(
-            fragment, KEEP_FEED, emptyList(), "Z", AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
-            emptySet(), emptySet(), MutableMethodImplementation(5),
-        ),
-    )
-    check.addInstructions(
-        0,
-        """
+    addMethod(
+        fragment, KEEP_FEED, emptyList(), "Z", registers = 5,
+        flags = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+        instructions = """
         $PREF_CALL_DESCRIPTOR->disableFeedAutoRefresh()Z
         move-result v0
         if-eqz v0, :load
@@ -131,9 +124,8 @@ private fun addFeedContentCheck(fragment: String) {
         :load
         const/4 v0, 0x0
         return v0
-        """.trimIndent(),
+        """,
     )
-    owner.methods.add(check)
 }
 
 private fun preventWarmStartRefresh(fragment: String) {
@@ -274,21 +266,14 @@ private fun preventBackgroundRefresh(fragment: String) {
     if (controller in scratch..scratch + 1 || scratch >= 15) {
         throw PatchException("Unexpected background refresh registers")
     }
-    alarm.method.addInstructions(
-        time.index,
-        """
+    alarm.method.returnVoidIf("""
         iget-object v$scratch, v$controller, $scope
         iget-object v$scratch, v$scratch, $screen
         instance-of v${scratch + 1}, v$scratch, $fragment
         if-eqz v${scratch + 1}, :original
         check-cast v$scratch, $fragment
         invoke-virtual {v$scratch}, $fragment->$KEEP_FEED()Z
-        move-result v$scratch
-        if-eqz v$scratch, :original
-        return-void
-        """.trimIndent(),
-        ExternalLabel("original", alarm.method.getInstruction(time.index)),
-    )
+    """, "v$scratch", "original", index = time.index)
 }
 
 private fun preventAwayScroll(fragment: String) {
@@ -298,17 +283,7 @@ private fun preventAwayScroll(fragment: String) {
         returnType = "Z",
         filters = listOf(string("no_scroll_target"), string("getNextItemStartIndexAfterMostVisibleItem")),
     ).method
-    scroll.addInstructions(
-        0,
-        """
-        invoke-virtual/range {p2 .. p2}, $fragment->$KEEP_FEED()Z
-        move-result v0
-        if-eqz v0, :original
-        const/4 v0, 0x0
-        return v0
-        """.trimIndent(),
-        ExternalLabel("original", scroll.getInstruction(0)),
-    )
+    scroll.returnZeroIf("invoke-virtual/range {p2 .. p2}, $fragment->$KEEP_FEED()Z", "v0", "original")
 }
 
 // Back, the logo and a second tap on Home can all request AUTO_REFRESH. Bypass only the two

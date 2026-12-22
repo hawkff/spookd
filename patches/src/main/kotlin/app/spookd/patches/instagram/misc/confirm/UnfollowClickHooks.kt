@@ -18,6 +18,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.spookd.patches.instagram.misc.download.reserveFreeRegisters
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.returnVoidIf
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
@@ -33,8 +34,6 @@ private const val MODEL = "LX/06Ya;"
 private const val STATUS = "LX/05lR;"
 private const val PRIVACY = "LX/02df;"
 private const val RELATIONSHIP = "LX/0Kdc;"
-private const val STRING = "Ljava/lang/String;"
-private const val OBJECT = "Ljava/lang/Object;"
 private const val UNFOLLOW_CLICK = "$PATCHES_DESCRIPTOR/confirm/UnfollowClick;"
 private const val STOCK_ACTION = "$BUTTON->A03(LX/03E8;$USER_SESSION_CLASS$BUTTON$MODEL)V"
 private const val NATIVE_RELATIONSHIP = "$BUTTON->A00($STATUS$USER_SESSION_CLASS$MODEL)$RELATIONSHIP"
@@ -137,16 +136,13 @@ internal fun installUnfollowClickHooks() {
         val (array, tail, kind) = click.reserveFreeRegisters(site, 3, 15, reserved)
         if (click.implementation!!.registerCount != 26) throw PatchException("Unfollow gate changed the native frame")
         val readTail = if (route < 3) "iget-object v$tail, v0, $BUTTON->${tails[route]}" else "const/4 v$tail, 0x0"
-        click.addInstructions(site, """
+        click.returnVoidIf("""
             filled-new-array {$args}, [Ljava/lang/Object;
             move-result-object v$array
             $readTail
             const/4 v$kind, ${route + 1}
             invoke-static {v$array, v$tail, v$kind}, $UNFOLLOW_CLICK->hold([Ljava/lang/Object;${OBJECT}I)Z
-            move-result v$tail
-            if-eqz v$tail, :stock
-            return-void
-        """.trimIndent(), ExternalLabel("stock", click.getInstruction(site)))
+        """, "v$tail", "stock", index = site)
     }
     if (nativeTargets.any { (branch, target) -> click.getInstruction(branch.target.location.index) !== target }) {
         throw PatchException("Unfollow gate moved a native branch target")

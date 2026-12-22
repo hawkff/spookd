@@ -12,6 +12,7 @@ import app.spookd.patches.instagram.misc.download.storyViewerItemList
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
@@ -218,9 +219,7 @@ val handleStoryButtonPatch =
                     }
 
                     // Pack the eight arguments into v0..v7 for invoke-range and keep the menu instance in v8.
-                    addInstructions(
-                        0,
-                        """
+                    returnVoidIf("""
                         move-object/from16 v0, p$characterSequenceParameterIndex
                         move-object/from16 v8, p$selfClassParameterIndex
                         iget-object v1, v8, $appActivityField
@@ -241,12 +240,7 @@ val handleStoryButtonPatch =
                         return-void
                         :other_buttons
                         invoke-static {v0,v1,v3}, $STORY_BUTTON_EXTENSION_CLASS->storyButtonAction($charSequence Landroid/content/Context;Ljava/lang/Object;)Z
-                        move-result v0
-                        if-eqz v0, :spookd
-                        return-void
-                        """.trimIndent(),
-                        ExternalLabel("spookd", getInstruction(0)),
-                    )
+                    """, "v0", "spookd")
                 }
             }
         }

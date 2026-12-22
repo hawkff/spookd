@@ -9,8 +9,11 @@ package app.spookd.patches.instagram.entity.reelResponseItem
 import app.spookd.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.spookd.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.utils.changeFirstString
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val reelResponseItemEntity =
     patch(
@@ -24,10 +27,10 @@ val reelResponseItemEntity =
                 it.parameterTypes.isEmpty() && it.returnType == returnType
             }.name
 
-            GetReelTypeExtensionFingerprint.changeFirstString(getter(ReelTypeEnumInitFingerprint.originalClassDef.type))
-            GetUserDataExtensionFingerprint.changeFirstString(getter(USER_MODEL_CLASS_NAME))
+            extensionMethod("getReelType").changeFirstString(getter(ReelTypeEnumInitFingerprint.originalClassDef.type))
+            extensionMethod("getUserData").changeFirstString(getter(USER_MODEL_CLASS_NAME))
 
-            GetMediaCountExtensionFingerprint.changeFirstString(
+            extensionMethod("getMediaCount").changeFirstString(
                 ReelMediaCountFingerprint.originalMethod.name,
             )
         }

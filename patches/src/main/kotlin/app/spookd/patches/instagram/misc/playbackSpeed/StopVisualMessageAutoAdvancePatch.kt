@@ -10,14 +10,12 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.p0Register
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 
 private const val VISUAL_MESSAGE_VIEWER = "Linstagram/features/direct/visual/internal/DirectVisualMessageViewerController;"
@@ -44,17 +42,10 @@ val stopVisualMessageAutoAdvancePatch =
                 if (!AccessFlags.STATIC.isSet(accessFlags) || p0Register < 1) {
                     throw PatchException("Unexpected visual message advance method")
                 }
-                addInstructions(
-                    0,
-                    """
+                returnVoidIf("""
                     if-nez p1, :spookd_advance
                     $PREF_CALL_DESCRIPTOR->stopVisualMessageAutoAdvance()Z
-                    move-result v0
-                    if-eqz v0, :spookd_advance
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("spookd_advance", getInstruction(0)),
-                )
+                """, "v0", "spookd_advance")
             }
 
             enableSettings("stopVisualMessageAutoAdvance")

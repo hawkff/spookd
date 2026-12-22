@@ -12,6 +12,7 @@ import app.spookd.patches.instagram.entity.decoder.decoderEntity
 import app.spookd.patches.instagram.misc.comment.copyComment.CopyTextChatButtonToStringFingerprint
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.changeStringAt
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
@@ -21,6 +22,8 @@ import kotlin.properties.Delegates
 
 var CHAT_CONTEXT_BUTTON_SUPER_CLASS: String by Delegates.notNull()
     private set
+
+private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 
 val commentDataEntity =
     patch(
@@ -33,7 +36,7 @@ val commentDataEntity =
 
             CommentShareClickFingerprint.let {
                 val textField = it.method.getInstruction(it.instructionMatches.last().index - 1).getReference<FieldReference>()!!
-                GetTextExtension.changeFirstString(textField.name)
+                extensionMethod("getText").changeFirstString(textField.name)
             }
 
             val commentObject = RandomGetCommentObjectMediaFingerprint.originalMethod.returnType
@@ -42,17 +45,23 @@ val commentDataEntity =
             val gifFields = CommentGifFieldsFingerprint.instructionMatches
             val commentGifObject = gifFields.first().fieldReference.definingClass
             gifFields.let {
-                GetGifCreatorNameMediaExtension.changeFirstString(it[6].fieldReference.name)
-                GetWebpUrlMediaExtension.changeFirstString(it[4].fieldReference.name)
-                GetGifUrlMediaExtension.changeFirstString(it[3].fieldReference.name)
-                GetGifTagMediaExtension.changeFirstString(it[0].fieldReference.name)
+                extensionMethod("getGifCreatorName").changeFirstString(it[6].fieldReference.name)
+                extensionMethod("getWebpUrl").changeFirstString(it[4].fieldReference.name)
+                extensionMethod("getGifUrl").changeFirstString(it[3].fieldReference.name)
+                extensionMethod("getGifTag").changeFirstString(it[0].fieldReference.name)
             }
 
             val commentObjectFields = classDefBy(commentObject).fields
-            GetImageMediaExtension.changeFirstString(commentObjectFields.single { it.type == commentMediaHelperClass }.name)
-            GetGifMediaExtension.changeFirstString(commentObjectFields.single { it.type == commentGifObject }.name)
-            GetCommentUserDataExtension.changeFirstString(commentObjectFields.single { it.type == USER_MODEL_CLASS_NAME }.name)
-            GetImageMediaExtension.changeStringAt(
+            extensionMethod("getImageMedia").changeFirstString(
+                commentObjectFields.single { it.type == commentMediaHelperClass }.name,
+            )
+            extensionMethod("getGifMedia").changeFirstString(
+                commentObjectFields.single { it.type == commentGifObject }.name,
+            )
+            extensionMethod("getCommentUserData").changeFirstString(
+                commentObjectFields.single { it.type == USER_MODEL_CLASS_NAME }.name,
+            )
+            extensionMethod("getImageMedia").changeStringAt(
                 1,
                 classDefBy(commentMediaHelperClass).fields.single { it.type == MEDIA_CLASS_NAME }.name,
             )

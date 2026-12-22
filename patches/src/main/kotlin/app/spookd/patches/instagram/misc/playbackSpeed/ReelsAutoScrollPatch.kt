@@ -13,15 +13,13 @@ import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.spookd.patches.instagram.utils.addFlags
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.p0Register
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 
 // Instagram's final check whether Reels auto-scroll is available: the 83371::0 flag or a server text setting.
@@ -46,17 +44,7 @@ val reelsAutoScrollPatch =
             addFlags("reelsAutoScrollFlags")
             ReelsAutoScrollAvailableFingerprint.method.apply {
                 if (p0Register < 1) throw PatchException("Unexpected Reels auto-scroll check")
-                addInstructions(
-                    0,
-                    """
-                    $PREF_CALL_DESCRIPTOR->reelsAutoScrollOff()Z
-                    move-result v0
-                    if-eqz v0, :spookd_auto_scroll
-                    const/4 v0, 0x0
-                    return v0
-                    """.trimIndent(),
-                    ExternalLabel("spookd_auto_scroll", getInstruction(0)),
-                )
+                returnZeroIf("$PREF_CALL_DESCRIPTOR->reelsAutoScrollOff()Z", "v0", "spookd_auto_scroll")
             }
             enableSettings("reelsAutoScroll")
         }

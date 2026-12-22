@@ -14,16 +14,6 @@ import com.android.tools.smali.dexlib2.Opcode
 internal const val EXTENSION_CLASS_DESCRIPTOR = "${Constants.ENTITY_CLASS}/TrackDataIntf;"
 internal const val IMMUTABLE_PANDO_AUDIO_FILTER_INFO_CLASS_DESCRIPTOR = "Lcom/instagram/api/schemas/ImmutablePandoAudioFilterInfo;"
 
-internal object GetTrackDataExtension : Fingerprint(
-    name = "getTrackData",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
-internal object GetMappingsExtension : Fingerprint(
-    name = "getMappings",
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-)
-
 internal object TrackDataFromMusicInfoMethodFingerprint : Fingerprint(
     definingClass = "Lcom/instagram/api/schemas/MusicInfo;",
     returnType = "Lcom/instagram/api/schemas/TrackData;",

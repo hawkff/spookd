@@ -29,7 +29,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val STRING = "Ljava/lang/String;"
 private const val COMMENT_LIST = "Lcom/instagram/comments/mvvm/data/MediaCommentListRepository;"
 
 // Likes or unlikes a comment: (current reaction, post, comment id, String, Z). The state change runs later in a coroutine.

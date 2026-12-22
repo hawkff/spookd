@@ -11,6 +11,7 @@ import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
 import app.spookd.patches.instagram.utils.hideFeedUfiStates
+import app.spookd.patches.instagram.utils.returnZeroIf
 import app.spookd.patches.instagram.utils.storyBindingFingerprint
 import app.spookd.patches.instagram.utils.storyComponentType
 import app.morphe.patcher.Fingerprint
@@ -54,17 +55,7 @@ val hideShareButtonPatch = patch(
             ),
         ).method
         // Instagram's false result selects the hidden state for both the button and count.
-        reels.addInstructions(
-            0,
-            """
-            $PREF_CALL_DESCRIPTOR->hideReelShareButton()Z
-            move-result t0
-            if-eqz t0, :original
-            const/4 t0, 0x0
-            return t0
-            """.trimIndent(),
-            ExternalLabel("original", reels.getInstruction(0)),
-        )
+        reels.returnZeroIf("$PREF_CALL_DESCRIPTOR->hideReelShareButton()Z", "t0", "original")
         val storyComponent = storyComponentType("StoryReshareButtonViewComponent")
         // The component has separate button and label visibility gates, shared by
         // both layouts. Leave its independent layout-selection boolean untouched.

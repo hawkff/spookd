@@ -10,24 +10,21 @@ import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.INSTANTS_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
+import app.spookd.patches.instagram.utils.replaceBody
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val INSTANTS_UPLOAD_DESCRIPTOR = "$INSTANTS_DESCRIPTOR/upload/InstantsUpload;"
 private const val CAPTURED_FRAME_CLASS =
@@ -60,18 +57,8 @@ internal object InstantsVideoRecordedFingerprint : Fingerprint(
 
 private fun uploadStub(name: String) = Fingerprint(definingClass = INSTANTS_UPLOAD_DESCRIPTOR, name = name)
 
-private fun replaceUploadStub(name: String, registers: Int, body: String) {
-    val original = uploadStub(name).method
-    val replacement = ImmutableMethod(
-        original.definingClass, original.name, original.parameters, original.returnType,
-        original.accessFlags, original.annotations, original.hiddenApiRestrictions,
-        MutableMethodImplementation(registers),
-    ).toMutable().apply { addInstructions(0, body.trimIndent()) }
-    mutableClassDefBy(INSTANTS_UPLOAD_DESCRIPTOR).methods.apply {
-        remove(original)
-        add(replacement)
-    }
-}
+private fun replaceUploadStub(name: String, registers: Int, body: String) =
+    uploadStub(name).method.replaceBody(registers, body)
 
 @Suppress("unused")
 val sendMediaAsInstantsPatch =

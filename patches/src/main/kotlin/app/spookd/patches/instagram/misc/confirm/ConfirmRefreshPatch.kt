@@ -26,7 +26,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private const val STRING = "Ljava/lang/String;"
 private const val FUNCTION0 = "Lkotlin/jvm/functions/Function0;"
 
 // Reels' refresh; true means a pull to refresh. When refreshes come too fast it only stops its spinner.

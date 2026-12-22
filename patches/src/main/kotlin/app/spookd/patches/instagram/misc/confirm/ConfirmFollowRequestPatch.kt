@@ -12,6 +12,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.spookd.patches.instagram.misc.settings.settingsPatch
@@ -26,8 +27,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 
 internal const val FOLLOW_REQUEST_CONFIRM = "$PATCHES_DESCRIPTOR/confirm/FollowRequestConfirm;"
-private const val OBJECT = "Ljava/lang/Object;"
-private const val STRING = "Ljava/lang/String;"
 private const val UTIL = "Lcom/instagram/user/follow/ConfirmFollowerUtil;"
 private const val ACTIVITY = "Lcom/instagram/newsfeed/fragment/NewsfeedYouComposeFragment;"
 private const val CALLBACK = "LX/0lim;"
@@ -49,6 +48,15 @@ val confirmFollowRequestPatch = patch(
         enableSettings("confirmFollowRequest")
     }
 }
+
+/** Returns Unit before the instruction at [index], named [continueLabel], unless [check] gives true in [register]. */
+internal fun MutableMethod.returnUnitUnless(index: Int, register: String, continueLabel: String, check: String) =
+    addInstructions(index, check.trimIndent() + "\n" + """
+        move-result $register
+        if-nez $register, :$continueLabel
+        sget-object $register, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
+        return-object $register
+    """.trimIndent(), ExternalLabel(continueLabel, getInstruction(index)))
 
 private fun installFollowRequestDispatchHooks() {
     val helper = mutableClassDefBy(FOLLOW_REQUEST_CONFIRM)
@@ -357,13 +365,9 @@ private fun installFollowRequestDispatchHooks() {
         callbackBody.first().registersUsed != listOf(callbackP0 + 1) ||
         (callbackBody.first() as? ReferenceInstruction)?.reference.toString() != callback.definingClass
     ) throw PatchException("Unexpected follow request callback registers")
-    callback.addInstructions(userCast + 1, """
+    callback.returnUnitUnless(userCast + 1, "v0", "native", """
         invoke-static {p1, p0}, $FOLLOW_REQUEST_CONFIRM->allowCallback($OBJECT$OBJECT)Z
-        move-result v0
-        if-nez v0, :native
-        sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v0
-    """.trimIndent(), ExternalLabel("native", callback.getInstruction(userCast + 1)))
+    """)
 
     bridge("callbackModelTarget", 3, """
         check-cast p0, LX/07v9;
@@ -394,14 +398,9 @@ private fun installFollowRequestDispatchHooks() {
         modelBody[requester + 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
         (modelBody[requester + 1] as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA != 4
     ) throw PatchException("Unexpected model callback requester registers")
-    modelCallback.addInstructions(requester + 2, """
+    modelCallback.returnUnitUnless(requester + 2, "v0", "model_callback", """
         invoke-static {p0, v1, v9, v4}, $FOLLOW_REQUEST_CONFIRM->allowModelCallback(${OBJECT.repeat(4)})Z
-        move-result v0
-        if-nez v0, :model_callback
-        sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v0
-    """.trimIndent(),
-        ExternalLabel("model_callback", modelCallback.getInstruction(requester + 2)))
+    """)
 
     val nativeReview = mutableClassDefBy("LX/0Slx;").methods.single { it.name == "invokeSuspend" }
     val nativeAccept = nativeReview.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
@@ -444,13 +443,9 @@ private fun installFollowRequestDispatchHooks() {
     if (eventBody[acceptEvent].registersUsed != listOf(10) || eventBody[eventOwner].registersUsed != listOf(8) ||
         (eventBody[eventOwner] as ReferenceInstruction).reference.toString() != requestUseCase
     ) throw PatchException("Unexpected Requests Accept event owner")
-    eventDelivery.addInstructions(eventOwner + 1, """
+    eventDelivery.returnUnitUnless(eventOwner + 1, "v2", "accept_event", """
         invoke-static {v8, v10}, $FOLLOW_REQUEST_CONFIRM->allowUseCaseEvent($OBJECT$OBJECT)Z
-        move-result v2
-        if-nez v2, :accept_event
-        sget-object v2, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v2
-    """.trimIndent(), ExternalLabel("accept_event", eventDelivery.getInstruction(eventOwner + 1)))
+    """)
 
     val useCase = mutableClassDefBy(requestUseCase)
         .methods.single { it.name == "A00" }
@@ -458,13 +453,9 @@ private fun installFollowRequestDispatchHooks() {
         (instruction as? ReferenceInstruction)?.reference.toString() ==
             "$UTIL->A06(Landroid/content/Context;$USER_SESSION_CLASS${CALLBACK}LX/0Wc9;LX/0LhE;Lkotlin/jvm/functions/Function3;Z)$OBJECT"
     }?.index ?: throw PatchException("Missing list follow request coroutine handoff")
-    useCase.addInstructions(useCaseCall, """
+    useCase.returnUnitUnless(useCaseCall, "v0", "continue_accept", """
         invoke-static {v7, p2, v9, v8}, $FOLLOW_REQUEST_CONFIRM->bindServiceTarget($OBJECT$STRING$OBJECT$OBJECT)Z
-        move-result v0
-        if-nez v0, :continue_accept
-        sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v0
-    """.trimIndent(), ExternalLabel("continue_accept", useCase.getInstruction(useCaseCall)))
+    """)
 
     bridge("modelTarget", 1, """
         check-cast p0, LX/07vU;
@@ -473,38 +464,26 @@ private fun installFollowRequestDispatchHooks() {
         return-object v0
     """)
     val delete = mutableClassDefBy(requestUseCase).methods.single { it.name == "A01" }
-    delete.addInstructions(0, """
+    delete.returnUnitUnless(0, "v0", "delete_start", """
         invoke-static {p0, p1, p2, p3}, $FOLLOW_REQUEST_CONFIRM->allowDeleteStart($OBJECT$STRING${OBJECT}Z)Z
-        move-result v0
-        if-nez v0, :delete_start
-        sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v0
-    """.trimIndent(), ExternalLabel("delete_start", delete.getInstruction(0)))
+    """)
     val dataSource = "Lcom/instagram/newsfeed/followrequests/data/FollowRequestsActionDataSource;"
     val deleteHandoff = delete.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() ==
             "$dataSource->A01(LX/0RgZ;LX/0LhE;Lkotlin/jvm/functions/Function0;Z)$OBJECT"
     }?.index ?: throw PatchException("Missing list delete handoff")
-    delete.addInstructions(deleteHandoff, """
+    delete.returnUnitUnless(deleteHandoff, "v1", "delete_handoff", """
         invoke-static {p0, p1, v2, p2, v0}, $FOLLOW_REQUEST_CONFIRM->bindDeleteModel($OBJECT$STRING$OBJECT$OBJECT$OBJECT)Z
-        move-result v1
-        if-nez v1, :delete_handoff
-        sget-object v1, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v1
-    """.trimIndent(), ExternalLabel("delete_handoff", delete.getInstruction(deleteHandoff)))
+    """)
     val deleteCoroutine = mutableClassDefBy(dataSource).methods.single { it.name == "A01" }
     val deleteSend = deleteCoroutine.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() ==
             "LX/05MC;->A0E($STRING${STRING}LX/0LhE;)$OBJECT"
     }?.index ?: throw PatchException("Missing list delete dispatch")
-    deleteCoroutine.addInstructions(deleteSend, """
+    deleteCoroutine.returnUnitUnless(deleteSend, "p2", "delete_send", """
         iget-object p2, v3, LX/05MC;->A02:$USER_SESSION_CLASS
         invoke-static {p3, p2, v1, p1}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
-        move-result p2
-        if-nez p2, :delete_send
-        sget-object p2, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object p2
-    """.trimIndent(), ExternalLabel("delete_send", deleteCoroutine.getInstruction(deleteSend)))
+    """)
     val legacyDelete = mutableClassDefBy("LX/0J58;").methods.single { it.name == "invokeSuspend" }
     val legacyDeleteBody = legacyDelete.implementation!!.instructions
     val legacySend = legacyDeleteBody.indices.singleOrNull { index ->
@@ -515,27 +494,19 @@ private fun installFollowRequestDispatchHooks() {
         legacyDeleteBody[index].opcode == Opcode.CHECK_CAST && legacyDeleteBody[index].registersUsed == listOf(6) &&
             (legacyDeleteBody[index] as? ReferenceInstruction)?.reference.toString() == USER
     } ?: throw PatchException("Expected one legacy list delete requester")
-    legacyDelete.addInstructions(legacySend, """
+    legacyDelete.returnUnitUnless(legacySend, "v10", "legacy_delete_send", """
         iget-object v8, v3, LX/05MC;->A02:$USER_SESSION_CLASS
         const/4 v9, 0x0
         invoke-static {v0, v8, v2, v9}, $FOLLOW_REQUEST_CONFIRM->allowDeleteService($OBJECT$OBJECT$STRING$OBJECT)Z
-        move-result v10
-        if-nez v10, :legacy_delete_send
-        sget-object v10, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v10
-    """.trimIndent(), ExternalLabel("legacy_delete_send", legacyDelete.getInstruction(legacySend)))
-    legacyDelete.addInstructions(legacyUser + 1, """
+    """)
+    legacyDelete.returnUnitUnless(legacyUser + 1, "v10", "legacy_delete_start", """
         iget-object v8, v0, LX/0J58;->A02:$OBJECT
         check-cast v8, LX/0IrV;
         iget-object v8, v8, LX/0IrV;->A02:$USER_SESSION_CLASS
         invoke-virtual {v6}, $USER->A09()$STRING
         move-result-object v9
         invoke-static {v0, v8, v9}, $FOLLOW_REQUEST_CONFIRM->startDelete($OBJECT$OBJECT$STRING)Z
-        move-result v10
-        if-nez v10, :legacy_delete_start
-        sget-object v10, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v10
-    """.trimIndent(), ExternalLabel("legacy_delete_start", legacyDelete.getInstruction(legacyUser + 1)))
+    """)
 
     bridge("dispatchLegacyDelete", 0, """
         check-cast p0, $USER
@@ -549,29 +520,21 @@ private fun installFollowRequestDispatchHooks() {
     val preflight = acceptCoroutine.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() == "$CALLBACK->FKW(${STRING}LX/0LhE;)$OBJECT"
     }?.index ?: throw PatchException("Missing follow request preflight callback")
-    acceptCoroutine.addInstructions(preflight, """
+    acceptCoroutine.returnUnitUnless(preflight, "v3", "preflight", """
         invoke-static {v5}, $FOLLOW_REQUEST_CONFIRM->shouldCheckAccept($OBJECT)Z
         move-result v3
         if-eqz v3, :preflight
         invoke-static {v13}, LX/07vU;->A0A(LX/07vU;)$STRING
         move-result-object v3
         invoke-static {v4, v3, v5}, $FOLLOW_REQUEST_CONFIRM->startAccept($OBJECT$STRING$OBJECT)Z
-        move-result v3
-        if-nez v3, :preflight
-        sget-object v3, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v3
-    """.trimIndent(), ExternalLabel("preflight", acceptCoroutine.getInstruction(preflight)))
+    """)
     val service = acceptCoroutine.implementation!!.instructions.withIndex().singleOrNull { (_, instruction) ->
         (instruction as? ReferenceInstruction)?.reference.toString() ==
             "LX/05MC;->A0D(Ljava/lang/Boolean;Ljava/lang/Boolean;${STRING}LX/0LhE;)$OBJECT"
     }?.index ?: throw PatchException("Expected one follow request accept service")
-    acceptCoroutine.addInstructions(service, """
+    acceptCoroutine.returnUnitUnless(service, "v14", "send", """
         invoke-static {v4, v3, v5}, $FOLLOW_REQUEST_CONFIRM->allowService($OBJECT$STRING$OBJECT)Z
-        move-result v14
-        if-nez v14, :send
-        sget-object v14, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
-        return-object v14
-    """.trimIndent(), ExternalLabel("send", acceptCoroutine.getInstruction(service)))
+    """)
 }
 
 private fun installBloksMissCallbackCast() {

@@ -14,8 +14,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.AccessFlags
 
-private const val STRING = "Ljava/lang/String;"
-
 // The chat voice controller's static send of a finished recording, which logs "audio_clips_send".
 private object VoiceRecordingSendFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
