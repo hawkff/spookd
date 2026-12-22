@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 
 import java.util.Map;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.function.LongToIntFunction;
 
@@ -48,6 +49,10 @@ public class HookFlags {
     private static final String REMOVE_INBOX_SUGGESTIONS = "80010::0"; // ig4a_direct_remove_suggestions::should_remove_suggestions
     private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
     private static volatile boolean hideSuggestedAccounts;
+
+    private static final Set<String> CAPTION_COMMENT_SHEET_FLAGS = Set.of(
+            "103882::0", // ig_android_feed_caption_post_tap::show_caption_sheet
+            "99585::1"); // ig4a_reels_caption_learn_more::is_enabled_for_organic
 
     // Older catalogs also grouped the search layout and styling flags with the visibility flag.
     private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
@@ -217,7 +222,6 @@ public class HookFlags {
             BOOL_FLAGS.put("110316::11", false);
             BOOL_FLAGS.put("119736::6", false);
             BOOL_FLAGS.put("121836::0", false);
-            if (!RecommendedFlags.unavailableFlags().contains("122162::2")) BOOL_FLAGS.put("122162::2", false);
             BOOL_FLAGS.put("122162::3", false);
             BOOL_FLAGS.put("128853::13", false);
             BOOL_FLAGS.put("145349::1", false);
@@ -382,6 +386,11 @@ public class HookFlags {
 
     static void applyFeatureFlags(SharedPreferences settings, Map<String, Boolean> previous,
                                   Map<String, Boolean> overrides, boolean hideSuggestedAccounts) {
+        if (Pref.hasCustomActionBarButtons(Pref.inboxActionBarButtons())) {
+            // The legacy inbox skips the IgdsActionBar that hosts the extra buttons.
+            overrides.put("77074::0", true); // igd_android_inbox_action_bar_rewrite::is_enabled
+        }
+
         if (Pref.openReelsOnFollowing()) {
             // Without sticky mode the dropdown drops For You. Inline switching keeps both feeds in the tab.
             overrides.put("100761::3", true); // enable_reels_sticky_following_subtab
@@ -415,15 +424,26 @@ public class HookFlags {
                 || "suggested_accounts_to_follow".equals(category));
     }
 
-    static Map<String, Long> loadLongFlags(boolean hideSuggestedAccounts) {
+    static Map<String, Long> loadLongFlags() {
         Map<String, Long> flags = SettingsStatus.recommendedFlags ? FlagsSharedPref.getAllLong() : new HashMap<>();
-        if (hideSuggestedAccounts && !RecommendedFlags.unavailableFlags().contains(INBOX_SUGGESTIONS_DELAY)) {
-            // Older catalogs used this delay to suppress inbox suggestion requests.
-            flags.put(INBOX_SUGGESTIONS_DELAY, 9_000_000_000L);
-        } else {
-            flags.remove(INBOX_SUGGESTIONS_DELAY);
-        }
+        // Ignore the removed inbox delay left in older backups.
+        flags.remove(INBOX_SUGGESTIONS_DELAY);
         return flags;
+    }
+
+    private static Map<String, Object> loadExtendedFlags(Context context) {
+        return FlagsSharedPref.extendedOverrides(
+                context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll());
+    }
+
+    static Set<String> savedCatalogIds() {
+        Set<String> ids = new HashSet<>(FlagsSharedPref.getAll().keySet());
+        // These overrides are handled independently of the downloaded catalog.
+        ids.removeIf(HookFlags::ownsCatalogEntry);
+        ids.removeAll(CAPTION_COMMENT_SHEET_FLAGS);
+        ids.addAll(loadLongFlags().keySet());
+        ids.addAll(loadExtendedFlags(Utils.getContext()).keySet());
+        return ids;
     }
 
     public static void load() {
@@ -447,12 +467,21 @@ public class HookFlags {
                     && Pref.disableDiscoverPeople();
             applyFeatureFlags(context.getSharedPreferences(Constants.SPOOKD_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
-            LONG_FLAGS = loadLongFlags(hideSuggestedAccounts);
-            extendedFlags = SettingsStatus.recommendedFlags
-                    ? FlagsSharedPref.extendedOverrides(context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll())
-                    : java.util.Collections.emptyMap();
+            LONG_FLAGS = loadLongFlags();
+            extendedFlags = java.util.Collections.emptyMap();
             if (SettingsStatus.recommendedFlags) {
-                BOOL_FLAGS.putAll(choices);
+                Map<String, Object> extended = loadExtendedFlags(context);
+                // Skip parsing the catalog at startup when nothing was chosen.
+                if (!choices.isEmpty() || !LONG_FLAGS.isEmpty() || !extended.isEmpty()) {
+                    // Filter expanded choices, leaving the saved group keys and other patches' overrides intact.
+                    RecommendedFlags.Catalog catalog = RecommendedFlags.readCatalog(false);
+                    catalog.filterOverrides(LONG_FLAGS, Set.of());
+                    extended.keySet().retainAll(catalog.activeIds);
+                    extendedFlags = extended;
+                    // Caption taps also have legacy overrides outside the recommended catalog.
+                    catalog.filterOverrides(choices, CAPTION_COMMENT_SHEET_FLAGS);
+                    BOOL_FLAGS.putAll(choices);
+                }
             }
         }
         boolOverrides = new FlagOverrides<>(BOOL_FLAGS);

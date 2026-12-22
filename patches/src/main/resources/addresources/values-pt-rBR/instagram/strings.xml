@@ -663,4 +663,7 @@
     <string name="spookd_back">Voltar</string>
     <string name="spookd_select">Selecione</string>
     <string name="spookd_apply">Aplicar</string>
+    <string name="spookd_action_bar_button_saved_icon">Ícone salvo</string>
+    <string name="spookd_rec_flag_68327_1_name" formatted="false">"Mostrar o botão de fechar nos Stories"</string>
+    <string name="spookd_rec_flag_68327_1_desc" formatted="false">"Desative para ocultar o X no canto superior direito"</string>
 </resources>

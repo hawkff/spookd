@@ -1215,7 +1215,29 @@ public class Pref {
     // Loaded even while features are off, so the one-time migration still runs before the editor reads the key.
     public static Set<String> mainFeedActionBarButtons() {
         Set<String> buttons = MAIN_FEED_ACTION_BAR_BUTTONS.get();
-        return SafeStartup.featuresOff() ? STOCK_MAIN_FEED_BUTTONS : buttons;
+        return SafeStartup.featuresOff() ? STOCK_MAIN_FEED_BUTTONS : availableActionBarButtons(buttons);
+    }
+
+    public static Set<String> inboxActionBarButtons() {
+        return SafeStartup.featuresOff() ? new HashSet<>()
+                : availableActionBarButtons(SharedPref.getSetPref(Settings.ACTION_BAR_INBOX));
+    }
+
+    public static boolean hasCustomActionBarButtons(Set<String> buttons) {
+        return buttons.contains(Constants.AB_SETTINGS_ICON)
+                || buttons.contains(Constants.AB_SAVED_ICON)
+                || (buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.ghostSection());
+    }
+
+    private static Set<String> availableActionBarButtons(Set<String> buttons) {
+        if (SettingsStatus.hideNavigationButtons || !buttons.contains(Constants.AB_SAVED_ICON)) {
+            return buttons;
+        }
+
+        // Keep the stored choice without forcing a different header when the navigation patch is absent.
+        Set<String> available = new HashSet<>(buttons);
+        available.remove(Constants.AB_SAVED_ICON);
+        return available;
     }
 
     public static Set<String> userProfileActionBarButtons() {
@@ -1289,10 +1311,6 @@ public class Pref {
 
     public static boolean showChatVideoCallButton(boolean available) {
         return available && chatActionsWithCallDefaults().contains(Constants.AB_VIDEO_CALL_ICON);
-    }
-
-    public static Set<String> inboxActionBarButtons() {
-        return SafeStartup.featuresOff() ? new HashSet<>() : SharedPref.getSetPref(Settings.ACTION_BAR_INBOX);
     }
 
     public static Set<String> filterStoryByType() {

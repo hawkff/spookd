@@ -56,8 +56,6 @@ import app.morphe.extension.instagram.patches.download.gallery.GalleryTab;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryStore;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.instagram.utils.InstaUtils;
-import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.entity.Entity;
@@ -75,15 +73,17 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
-import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.crimera.ObjectBrowser;
+import app.morphe.extension.instagram.patches.story.StoryButton;
 import app.morphe.extension.crimera.legacydownloader.DownloadMetadata;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.MediaType;
 import app.morphe.extension.crimera.PikoUtils;
 
 import com.instagram.common.session.UserSession;
+
+import instagram.features.stories.fragment.ReelViewerFragment;
 
 public class DownloadUtils {
 
@@ -183,14 +183,8 @@ public class DownloadUtils {
         options.add(str("spookd_download_current_media"));
         if (isCurrentMediaVideo) options.add(str("spookd_download_as_image"));
         if (currentMediaHasAudio) options.add(str("spookd_download_audio"));
-        options.add(str("spookd_copy_media_link"));
         if (!images.isEmpty()) options.add(str("spookd_image_variants"));
-        if (isCurrentMediaVideo) {
-            if (!videos.isEmpty()) options.add(str("spookd_video_variants"));
-            options.add(str("spookd_open_video_externally"));
-        } else {
-            options.add(str("spookd_open_image_externally"));
-        }
+        if (!videos.isEmpty()) options.add(str("spookd_video_variants"));
 
         if (group.size() > 1) {
             options.add(str("spookd_select_media_download"));
@@ -204,7 +198,6 @@ public class DownloadUtils {
             @Override
             public void onClick(DialogInterface d, int which) {
                 try {
-                    // Doing like this because options are dynamic.
                     String selectedOption = options.get(which);
 
                     if (selectedOption.equals(str("spookd_download_current_media"))) {
@@ -212,13 +205,6 @@ public class DownloadUtils {
 
                     } else if (selectedOption.equals(str("spookd_download_as_image"))) {
                         downloadMedia(context, mediaInfo, position, filenameIndex, MediaType.IMAGE, hint);
-
-                    } else if (selectedOption.equals(str("spookd_copy_media_link"))) {
-                        InstaUtils.setClipboard(MediaUrls.forViewing(currentMediaData.getMediaLink()));
-                        Utils.showToastShort(str("spookd_copied_media_link"));
-
-                    } else if (selectedOption.equals(str("spookd_open_video_externally")) || selectedOption.equals(str("spookd_open_image_externally"))) {
-                        ActivityHook.handleUrlIntent(isCurrentMediaVideo, currentMediaData.getMediaLink());
 
                     } else if (selectedOption.equals(str("spookd_select_media_download"))) {
                         DownloadSelectionSheet.show(context, group, onDismiss);
@@ -262,16 +248,21 @@ public class DownloadUtils {
     }
 
 
-    public static void downloadPost(Context context,  UserSession userSession, Object mediaObject, int position) {
+    public static void downloadPost(Context context, UserSession userSession, Object mediaObject, int position) {
+        downloadPost(context, userSession, mediaObject, position, null, false);
+    }
+
+    static void downloadPost(Context context, UserSession userSession, Object mediaObject, int position,
+                             View reelButton, boolean longPress) {
         try {
-            position = position < 1 ? 0 : position;
+            position = Math.max(0, position);
             MediaData mediaInfo = new MediaData(mediaObject, userSession);
-            if (directDownloadEnabled()) {
+            if (!longPress && directDownloadEnabled()) {
                 downloadMedia(context, mediaInfo, position, MediaType.ANY);
             } else {
-                downloadDialogBox(context, mediaInfo, position, DownloadMediaGroup.carousel(mediaInfo), null);
+                downloadAllOrShowOptions(context, mediaInfo, position, DownloadMediaGroup.carousel(mediaInfo),
+                        reelButton, longPress);
             }
-
         } catch (Exception e) {
             PikoUtils.logger(e);
             Logger.printException(() -> "Error at downloadPost", e);
@@ -294,13 +285,7 @@ public class DownloadUtils {
     }
 
     static boolean onPostDownloadLongClick(Context context, UserSession session, Object mediaObject, int position) {
-        try {
-            MediaData post = new MediaData(mediaObject, session);
-            downloadAllOrShowOptions(context, post, Math.max(0, position), DownloadMediaGroup.carousel(post));
-        } catch (Exception e) {
-            Logger.printException(() -> "Error on download button long press", e);
-            Utils.showToastShort(str("spookd_download_failed_media"));
-        }
+        downloadPost(context, session, mediaObject, position, null, true);
         return true;
     }
 
@@ -339,12 +324,35 @@ public class DownloadUtils {
         downloadSelectedMedia(context, group, indexes);
     }
 
-    private static void downloadAllOrShowOptions(Context context, MediaData current, int position, DownloadMediaGroup group) throws Exception {
-        if (group.size() > 1) {
+    private static void downloadAllOrShowOptions(Context context, MediaData current, int position,
+                                                DownloadMediaGroup group, View button, boolean longPress) throws Exception {
+        if (longPress && group.size() > 1) {
             downloadAllMedia(context, group);
-        } else {
-            downloadDialogBox(context, current, position, group, null);
+            return;
         }
+
+        DialogInterface.OnDismissListener resume = pauseForDownload(button);
+        try {
+            downloadDialogBox(context, current, position, group, resume);
+        } catch (Exception e) {
+            if (resume != null) resume.onDismiss(null);
+            throw e;
+        }
+    }
+
+    static DialogInterface.OnDismissListener pauseForDownload(View button) {
+        if (button == null) return null;
+        int tag = ResourceUtils.getIdentifier(button.getContext(), ResourceType.ID, "fragment_container_view_tag");
+        if (tag == 0) return null;
+        // AndroidX tags the fragment's root view. Only pause the viewer containing this button.
+        for (View view = button; view != null; ) {
+            Object fragment = view.getTag(tag);
+            if (fragment instanceof ReelViewerFragment) return StoryButton.pauseForDialog(fragment, null);
+            if (fragment != null) return ReelDownload.pauseForDialog(fragment);
+            ViewParent parent = view.getParent();
+            view = parent instanceof View ? (View) parent : null;
+        }
+        return null;
     }
 
     static void downloadSelectedMedia(Context context, DownloadMediaGroup group, List<Integer> indexes) throws Exception {
@@ -1111,12 +1119,8 @@ public class DownloadUtils {
                 downloadMedia(activity, current, 0, filenameIndex, MediaType.ANY, PostType.STORY);
                 return;
             }
-            DownloadMediaGroup group = DownloadMediaGroup.stories(current, reel, userSession);
-            if (longPress) {
-                downloadAllOrShowOptions(activity, current, 0, group);
-            } else {
-                downloadDialogBox(activity, current, 0, group, null);
-            }
+            downloadAllOrShowOptions(activity, current, 0, DownloadMediaGroup.stories(current, reel, userSession),
+                    anchor, longPress);
         } catch (Exception e) {
             Logger.printException(() -> "Error at story download", e);
             Utils.showToastShort(str("spookd_download_failed_media"));

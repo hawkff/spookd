@@ -25,6 +25,7 @@ import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.patches.StoryPlayback;
+import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 import app.morphe.extension.crimera.ObjectBrowser;
 
 import com.instagram.common.session.UserSession;
@@ -75,6 +76,9 @@ public class StoryButton {
         if(StoryPlayback.showMenuItem()){
             buttonList.add(str("spookd_speed_and_seek"));
         }
+        if (Pref.moreOptionsOnPost()) {
+            buttonList.add(str("spookd_more_options"));
+        }
 
         return buttonList;
     }
@@ -84,7 +88,8 @@ public class StoryButton {
                                             DialogInterface.OnDismissListener onDismiss, Object fragment, String moduleName) {
         boolean mentions = buttonText.equals(str("spookd_view_story_mentions")) || buttonText.toString().equals(mentionsLabel);
         boolean download = buttonText.equals(str("spookd_download_options")) || buttonText.equals(str("spookd_category_download_media"));
-        if (!mentions && !download) {
+        boolean moreOptions = buttonText.equals(str("spookd_more_options")) && Pref.moreOptionsOnPost();
+        if (!mentions && !download && !moreOptions) {
             if (buttonText.toString().equals(str("spookd_copy_story_link"))) {
                 StoryLink.copy(session, mediaObject, reel, onDismiss);
                 return true;
@@ -98,19 +103,11 @@ public class StoryButton {
             return false;
         }
 
-        DialogInterface.OnDismissListener close = onDismiss;
-        if (fragment instanceof ReelViewerFragment) {
-            ReelViewerFragment viewer = (ReelViewerFragment) fragment;
-            viewer.spookdStoryDialogOpen = true;
-            pauseViewer(viewer, "context_switch");
-            close = dialog -> {
-                viewer.spookdStoryDialogOpen = false;
-                if (onDismiss != null) onDismiss.onDismiss(dialog);
-                else resumeViewer(viewer, "resume", false);
-            };
-        }
+        DialogInterface.OnDismissListener close = pauseForDialog(fragment, onDismiss);
         if (mentions) {
             ViewStoryMentionsPatch.viewMentions(activity, session, mediaObject, moduleName, close);
+        } else if (moreOptions) {
+            MoreOptionsPatch.storyMoreOptions(activity, session, mediaObject, close);
         } else {
             DownloadUtils.showStoryDownloadOptions(activity, session, mediaObject, reel, close);
         }
@@ -191,6 +188,20 @@ public class StoryButton {
             } catch (Throwable t) {
                 Logger.printException(() -> "Could not resume the story", t);
             }
+        };
+    }
+
+    /** Pauses the story viewer for a dialog. The returned listener resumes it, or runs {@code onDismiss} instead. */
+    public static DialogInterface.OnDismissListener pauseForDialog(
+            Object fragment, DialogInterface.OnDismissListener onDismiss) {
+        if (!(fragment instanceof ReelViewerFragment)) return onDismiss;
+        Runnable resume = pause((ReelViewerFragment) fragment, viewer -> pauseViewer(viewer, "context_switch"),
+                viewer -> {
+                    if (onDismiss == null) resumeViewer(viewer, "resume", false);
+                });
+        return dialog -> {
+            resume.run();
+            if (onDismiss != null) onDismiss.onDismiss(dialog);
         };
     }
 

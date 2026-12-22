@@ -593,4 +593,5 @@
     <string name="spookd_back">Geri</string>
     <string name="spookd_select">Seç</string>
     <string name="spookd_apply">Uygula</string>
+    <string name="spookd_action_bar_button_saved_icon">Kaydedilenler simgesi</string>
 </resources>

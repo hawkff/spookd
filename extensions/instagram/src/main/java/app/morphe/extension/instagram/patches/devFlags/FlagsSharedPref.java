@@ -80,8 +80,6 @@ public class FlagsSharedPref extends BaseSharedPref {
         } catch (Exception e) {
             PikoUtils.logger(e);
         }
-        // Keep v3 group keys intact for backups. Only filter their expanded overrides.
-        outFlags.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return outFlags;
     }
 
@@ -102,7 +100,6 @@ public class FlagsSharedPref extends BaseSharedPref {
                 }
             }
         }
-        overrides.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return overrides;
     }
 
@@ -131,7 +128,6 @@ public class FlagsSharedPref extends BaseSharedPref {
         } catch (Exception e) {
             PikoUtils.logger(e);
         }
-        outFlags.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return outFlags;
     }
 }
