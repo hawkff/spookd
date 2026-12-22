@@ -12,11 +12,14 @@ import java.util.HashMap;
 import app.morphe.extension.crimera.PikoUtils;
 
 public class UserFriendshipStatus extends Entity {
+    // Repeats Entity.obj because the Debug object browser lists only the fields a class declares itself.
+    private final Object obj;
     private static Class<?> helperClass;
     private static Class<?> friendshipStatusClass;
 
     public UserFriendshipStatus(Object obj) {
         super(obj);
+        this.obj = obj;
     }
 
     public Map<String, Boolean> getMappings(){

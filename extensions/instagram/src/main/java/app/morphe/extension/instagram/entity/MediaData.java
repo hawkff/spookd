@@ -29,6 +29,8 @@ import com.instagram.api.schemas.MusicInfo;
 import com.instagram.common.session.UserSession;
 
 public class MediaData extends Entity {
+    // Repeats Entity.obj because the Debug object browser lists only the fields a class declares itself.
+    private final Object obj;
     /** Picture sizes within this fraction of each other differ only by rounding. */
     public static final double ROUNDING_TOLERANCE = 0.02;
     private static final Pattern FRAME_RATE = Pattern.compile("frameRate=\"(\\d+)(?:/(\\d+))?\"");
@@ -36,11 +38,13 @@ public class MediaData extends Entity {
 
     public MediaData(Object obj) {
         super(obj);
+        this.obj = obj;
         this.userSession = null;
     }
 
     public MediaData(Object obj, UserSession userSession) {
         super(obj);
+        this.obj = obj;
         this.userSession = userSession;
     }
 

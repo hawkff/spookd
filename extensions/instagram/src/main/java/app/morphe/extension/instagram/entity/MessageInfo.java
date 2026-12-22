@@ -9,8 +9,12 @@ package app.morphe.extension.instagram.entity;
 
 
 public class MessageInfo extends Entity {
+    // Repeats Entity.obj because the Debug object browser lists only the fields a class declares itself.
+    private final Object obj;
+
     public MessageInfo(Object obj) {
         super(obj);
+        this.obj = obj;
     }
 
     private Entity messageDataInfo() throws Exception{

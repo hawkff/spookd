@@ -9,8 +9,12 @@ package app.morphe.extension.instagram.entity;
 
 
 public class CommentData extends Entity implements GifMediaInterface {
+    // Repeats Entity.obj because the Debug object browser lists only the fields a class declares itself.
+    private final Object obj;
+
     public CommentData(Object obj) {
         super(obj);
+        this.obj = obj;
     }
 
     public boolean hasText() throws Exception {
