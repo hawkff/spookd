@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified by piko: package and imports changed.
+// Modified by piko: package and imports changed, unused members removed.
 
 package app.morphe.extension.instagram.theme.mcu;
 
@@ -42,7 +42,6 @@ public final class ViewingConditions {
   private final double n;
   private final double[] rgbD;
   private final double fl;
-  private final double flRoot;
   private final double z;
 
   public double getAw() {
@@ -75,10 +74,6 @@ public final class ViewingConditions {
 
   double getFl() {
     return fl;
-  }
-
-  public double getFlRoot() {
-    return flRoot;
   }
 
   double getZ() {
@@ -156,7 +151,7 @@ public final class ViewingConditions {
         };
 
     double aw = ((2.0 * rgbA[0]) + rgbA[1] + (0.05 * rgbA[2])) * nbb;
-    return new ViewingConditions(n, aw, nbb, ncb, c, nc, rgbD, fl, Math.pow(fl, 0.25), z);
+    return new ViewingConditions(n, aw, nbb, ncb, c, nc, rgbD, fl, z);
   }
 
   /**
@@ -188,7 +183,6 @@ public final class ViewingConditions {
       double nc,
       double[] rgbD,
       double fl,
-      double flRoot,
       double z) {
     this.n = n;
     this.aw = aw;
@@ -198,7 +192,6 @@ public final class ViewingConditions {
     this.nc = nc;
     this.rgbD = rgbD;
     this.fl = fl;
-    this.flRoot = flRoot;
     this.z = z;
   }
 }

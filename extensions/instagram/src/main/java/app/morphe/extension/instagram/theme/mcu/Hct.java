@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-// Modified by piko: package and imports changed.
+// Modified by piko: package and imports changed, unused members removed.
 
 package app.morphe.extension.instagram.theme.mcu;
 
@@ -40,7 +40,6 @@ package app.morphe.extension.instagram.theme.mcu;
 public final class Hct {
   private double hue;
   private double chroma;
-  private double tone;
   private int argb;
 
   /**
@@ -83,17 +82,6 @@ public final class Hct {
     return argb;
   }
 
-  @Override
-  public String toString() {
-    return "HCT("
-        + (int) Math.round(hue)
-        + ", "
-        + (int) Math.round(chroma)
-        + ", "
-        + (int) Math.round(tone)
-        + ")";
-  }
-
   public static boolean isYellow(double hue) {
     return hue >= 105 && hue < 125;
   }
@@ -103,6 +91,5 @@ public final class Hct {
     Cam16 cam = Cam16.fromInt(argb);
     hue = cam.getHue();
     chroma = cam.getChroma();
-    this.tone = ColorUtils.lstarFromArgb(argb);
   }
 }
