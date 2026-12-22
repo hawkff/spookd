@@ -9,8 +9,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Application;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -40,19 +38,11 @@ public final class CapturedAccountAction {
             return;
         }
         if (open) return;
-        Activity activity = Utils.getActivity();
-        if (anchor != null) {
-            android.content.Context context = anchor.getContext();
-            while (context instanceof android.content.ContextWrapper && !(context instanceof Activity)) {
-                context = ((android.content.ContextWrapper) context).getBaseContext();
-            }
-            if (context instanceof Activity) activity = (Activity) context;
-        }
-        if (activity == null || activity.isFinishing() || target == null || target.isEmpty()) {
+        Activity host = ActionConfirm.activityOf(anchor == null ? null : anchor.getContext());
+        if (host == null || host.isFinishing() || target == null || target.isEmpty()) {
             notDone();
             return;
         }
-        final Activity host = activity;
         boolean[] live = {true};
         try {
             if (currentSession() != session || !current.getAsBoolean()) {
@@ -77,28 +67,15 @@ public final class CapturedAccountAction {
                             notDone();
                         }
                     }).create();
-            Application.ActivityLifecycleCallbacks lifecycle = new Application.ActivityLifecycleCallbacks() {
-                @Override public void onActivityPaused(Activity paused) { if (paused == host) dialog.dismiss(); }
-                @Override public void onActivityCreated(Activity a, Bundle b) {}
-                @Override public void onActivityStarted(Activity a) {}
-                @Override public void onActivityResumed(Activity a) {}
-                @Override public void onActivityStopped(Activity a) {}
-                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-                @Override public void onActivityDestroyed(Activity a) {}
-            };
-            host.getApplication().registerActivityLifecycleCallbacks(lifecycle);
-            dialog.setOnDismissListener(shown -> {
+            Runnable closed = () -> {
                 live[0] = false;
                 open = false;
-                host.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
-            });
+            };
             open = true;
             try {
-                dialog.show();
+                ActionConfirm.showUntilPaused(host, dialog, closed);
             } catch (RuntimeException e) {
-                open = false;
-                live[0] = false;
-                host.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
+                closed.run();
                 throw e;
             }
         } catch (Throwable t) {

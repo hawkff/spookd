@@ -4,7 +4,6 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Application;
 import android.app.Dialog;
 import android.app.Fragment;
 import android.app.FragmentManager;
@@ -34,6 +33,7 @@ import java.util.List;
 import java.util.UUID;
 
 import app.morphe.extension.instagram.patches.confirm.ActionConfirm;
+import app.morphe.extension.instagram.patches.dm.ActivityCallbacks;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
 import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryItem;
@@ -554,7 +554,7 @@ public final class VoiceUpload {
      * The dialogs of one pick, closed when their screen stops: private items and the preview never stay
      * open after leaving Instagram, where the lock engages again. Main thread.
      */
-    private static final class Session implements Application.ActivityLifecycleCallbacks {
+    private static final class Session extends ActivityCallbacks {
         private final Activity host;
         private final List<Dialog> dialogs = new ArrayList<>();
         // Set once the screen stopped; a step that comes back later shows nothing.
@@ -596,26 +596,6 @@ public final class VoiceUpload {
         @Override
         public void onActivityDestroyed(Activity activity) {
             close(activity);
-        }
-
-        @Override
-        public void onActivityCreated(Activity activity, Bundle state) {
-        }
-
-        @Override
-        public void onActivityStarted(Activity activity) {
-        }
-
-        @Override
-        public void onActivityResumed(Activity activity) {
-        }
-
-        @Override
-        public void onActivityPaused(Activity activity) {
-        }
-
-        @Override
-        public void onActivitySaveInstanceState(Activity activity, Bundle state) {
         }
     }
 

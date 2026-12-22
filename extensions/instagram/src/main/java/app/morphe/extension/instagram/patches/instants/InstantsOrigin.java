@@ -7,16 +7,15 @@
 package app.morphe.extension.instagram.patches.instants;
 
 import android.app.Activity;
-import android.app.Application;
-import android.os.Bundle;
 
+import app.morphe.extension.instagram.patches.dm.ActivityCallbacks;
 import app.morphe.extension.shared.Utils;
 
 /**
  * The screen an Instant send started on, watched until its question is shown, so a send whose screen
  * was left meanwhile is dropped instead of going out unasked.
  */
-final class InstantsOrigin implements Application.ActivityLifecycleCallbacks {
+final class InstantsOrigin extends ActivityCallbacks {
     private final Activity activity;
     private volatile boolean paused;
 
@@ -46,29 +45,5 @@ final class InstantsOrigin implements Application.ActivityLifecycleCallbacks {
     @Override
     public void onActivityPaused(Activity pausedActivity) {
         if (pausedActivity == activity) paused = true;
-    }
-
-    @Override
-    public void onActivityCreated(Activity created, Bundle state) {
-    }
-
-    @Override
-    public void onActivityStarted(Activity started) {
-    }
-
-    @Override
-    public void onActivityResumed(Activity resumed) {
-    }
-
-    @Override
-    public void onActivityStopped(Activity stopped) {
-    }
-
-    @Override
-    public void onActivitySaveInstanceState(Activity saved, Bundle state) {
-    }
-
-    @Override
-    public void onActivityDestroyed(Activity destroyed) {
     }
 }
