@@ -29,7 +29,11 @@ public final class BrowserUpdates extends ActivityCallbacks implements Runnable 
     private static final long RECHECK = TimeUnit.MINUTES.toMillis(15);
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Context app;
-    private volatile int started;
+    private int started;
+    private volatile boolean visible;
+    private final Runnable finishStop = () -> {
+        if (started == 0) stop();
+    };
     private volatile int generation;
     private volatile long retryAfter;
 
@@ -47,14 +51,25 @@ public final class BrowserUpdates extends ActivityCallbacks implements Runnable 
     }
 
     @Override public void onActivityStarted(Activity activity) {
-        if (++started == 1) timer.postDelayed(this, START_DELAY);
+        if (++started != 1) return;
+        timer.removeCallbacks(finishStop);
+        if (!visible) {
+            visible = true;
+            timer.postDelayed(this, START_DELAY);
+        }
     }
 
     @Override public void onActivityStopped(Activity activity) {
-        if (started > 0 && --started == 0) {
-            generation++;
-            timer.removeCallbacks(this);
-        }
+        if (started == 0 || --started != 0) return;
+        // A rotation stops the old activity just before its replacement starts.
+        if (activity != null && activity.isChangingConfigurations()) timer.postDelayed(finishStop, 2000);
+        else stop();
+    }
+
+    private void stop() {
+        visible = false;
+        generation++;
+        timer.removeCallbacks(this);
     }
 
     static boolean due(long updated, long now) {
@@ -68,7 +83,7 @@ public final class BrowserUpdates extends ActivityCallbacks implements Runnable 
     }
 
     boolean permitted(int foreground, Network network) {
-        if (generation != foreground || started == 0 || !SettingsStatus.browserFilter
+        if (generation != foreground || !visible || !SettingsStatus.browserFilter
                 || !Pref.on(Settings.BROWSER_FILTER) || !Pref.on(Settings.BROWSER_AUTO_UPDATE)) return false;
         ConnectivityManager manager = app.getSystemService(ConnectivityManager.class);
         // Inspect only the active network. Never route around a VPN to reach Wi-Fi.
@@ -77,13 +92,18 @@ public final class BrowserUpdates extends ActivityCallbacks implements Runnable 
     }
 
     @Override public void run() {
-        if (started == 0) return;
+        if (!visible) return;
+        if (started == 0) {
+            timer.postDelayed(this, START_DELAY);
+            return;
+        }
         timer.postDelayed(this, RECHECK);
         if (SystemClock.elapsedRealtime() < retryAfter) return;
         int foreground = generation;
-        Utils.runOnBackgroundThread(() -> {
+        BrowserLists.updates.execute(() -> {
             try {
-                if (!Pref.on(Settings.BROWSER_FILTER) || !Pref.on(Settings.BROWSER_AUTO_UPDATE)) return;
+                if (foreground != generation || !visible || !Pref.on(Settings.BROWSER_FILTER)
+                        || !Pref.on(Settings.BROWSER_AUTO_UPDATE)) return;
                 ConnectivityManager manager = app.getSystemService(ConnectivityManager.class);
                 if (manager == null) return;
                 Network network = manager.getActiveNetwork();

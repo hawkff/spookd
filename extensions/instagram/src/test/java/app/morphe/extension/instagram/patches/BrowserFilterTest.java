@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
@@ -23,6 +24,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -37,6 +39,9 @@ import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -163,6 +168,12 @@ public class BrowserFilterTest {
         try {
             assertTrue(updates.permitted(0, active));
             assertFalse(updates.permitted(0, null));
+            Activity rotating = Robolectric.buildActivity(Activity.class).create().get();
+            ReflectionHelpers.setField(rotating, "mChangingConfigurations", true);
+            updates.onActivityStopped(rotating);
+            assertTrue(updates.permitted(0, active));
+            updates.onActivityStarted(null);
+            assertTrue(updates.permitted(0, active));
             SharedPref.setBooleanPref(Settings.BROWSER_AUTO_UPDATE.key, false);
             assertFalse(updates.permitted(0, active));
             SharedPref.setBooleanPref(Settings.BROWSER_AUTO_UPDATE.key, true);
@@ -202,6 +213,42 @@ public class BrowserFilterTest {
         assertTrue(combined.lastUpdated() >= now);
         assertEquals(204, BrowserFilter.intercept(request("https://sub.other.example", false)).getStatusCode());
         BrowserLists.refreshDue(context, System.currentTimeMillis(), () -> true, fail);
+    }
+
+    @Test
+    public void manualSelectionRunsAfterAnAutomaticRefresh() throws Exception {
+        File pro = existingPro();
+        CountDownLatch downloading = new CountDownLatch(1);
+        CountDownLatch resume = new CountDownLatch(1);
+        FutureTask<Void> automatic = new FutureTask<>(() -> {
+            BrowserLists.refreshDue(context, pro.lastModified() + BrowserUpdates.DAY, () -> true,
+                    (list, output, current) -> {
+                        downloading.countDown();
+                        try {
+                            assertTrue(resume.await(10, TimeUnit.SECONDS));
+                        } catch (InterruptedException e) {
+                            throw new IOException(e);
+                        }
+                        compile("# Entries: 1\nnew.example\n", output);
+                    });
+            return null;
+        });
+        BrowserLists.updates.execute(automatic);
+        FutureTask<Void> manual = new FutureTask<>(() -> {
+            BrowserLists.update(context, EnumSet.of(BrowserLists.LIGHT), "one", false,
+                    (list, output) -> { throw new AssertionError("Unexpected download"); });
+            return null;
+        });
+        try {
+            assertTrue(downloading.await(10, TimeUnit.SECONDS));
+            BrowserLists.updates.execute(manual);
+        } finally {
+            resume.countDown();
+        }
+        automatic.get(10, TimeUnit.SECONDS);
+        manual.get(10, TimeUnit.SECONDS);
+        assertEquals("light", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+        assertTrue(BrowserDomains.open(pro).matches("new.example"));
     }
 
     @Test

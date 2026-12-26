@@ -22,7 +22,10 @@ import java.text.NumberFormat;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Executor;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
@@ -43,7 +46,8 @@ public enum BrowserLists {
     OISD_SMALL("OISD Small", "oisd-small"),
     OISD_BIG("OISD Big", "oisd-big");
 
-    private static final AtomicBoolean updating = new AtomicBoolean();
+    // Manual selections queue behind an active refresh. Release the worker when idle.
+    static final Executor updates = new ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
     private static WeakReference<Preference> displayed = new WeakReference<>(null);
     private final String label;
     private final String id;
@@ -135,19 +139,14 @@ public enum BrowserLists {
             Utils.showToastShort(str("spookd_browser_lists_empty"));
             return;
         }
-        if (!updating.compareAndSet(false, true)) {
-            Utils.showToastShort(str("spookd_browser_updating"));
-            return;
-        }
         Context context = Utils.getContext();
-        Utils.runOnBackgroundThread(() -> {
+        EnumSet<BrowserLists> selected = lists.clone();
+        updates.execute(() -> {
             try {
-                update(context, lists, owner, refresh, (list, output) -> list.download(output, null, null));
+                update(context, selected, owner, refresh, (list, output) -> list.download(output, null, null));
                 Utils.showToastShort(str("spookd_browser_lists_applied"));
             } catch (IOException | RuntimeException e) {
                 Utils.showToastShort(str("spookd_browser_lists_failed"));
-            } finally {
-                updating.set(false);
             }
         });
     }
@@ -162,29 +161,24 @@ public enum BrowserLists {
 
     static void refreshDue(Context context, long now, BooleanSupplier permitted, AutomaticDownloader downloader)
             throws IOException {
-        if (!updating.compareAndSet(false, true)) return;
+        SharedPreferences live = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+        String owner;
+        String saved;
+        synchronized (AccountSettings.class) {
+            owner = live.getString(AccountSettings.OWNER_KEY, "");
+            if (!AccountSettings.isLiveOwner(live, owner)) return;
+            saved = SharedPref.getStringPref(Settings.BROWSER_LISTS);
+        }
+        EnumSet<BrowserLists> due = selected(saved);
+        due.removeIf(list -> !BrowserUpdates.due(list.file(context).lastModified(), now));
+        if (due.isEmpty()) return;
+        BooleanSupplier current = () -> permitted.getAsBoolean() && AccountSettings.isLiveOwner(live, owner)
+                && saved.equals(SharedPref.getStringPref(Settings.BROWSER_LISTS));
         try {
-            SharedPreferences live = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
-            String owner;
-            String saved;
-            synchronized (AccountSettings.class) {
-                owner = live.getString(AccountSettings.OWNER_KEY, "");
-                if (!AccountSettings.isLiveOwner(live, owner)) return;
-                saved = SharedPref.getStringPref(Settings.BROWSER_LISTS);
-            }
-            EnumSet<BrowserLists> due = selected(saved);
-            due.removeIf(list -> !BrowserUpdates.due(list.file(context).lastModified(), now));
-            if (due.isEmpty()) return;
-            BooleanSupplier current = () -> permitted.getAsBoolean() && AccountSettings.isLiveOwner(live, owner)
-                    && saved.equals(SharedPref.getStringPref(Settings.BROWSER_LISTS));
-            try {
-                update(context, due, owner, true, (list, file) -> downloader.download(list, file, current), current);
-            } catch (IOException failure) {
-                // Leaving the app, changing networks or switching accounts isn't a failed download.
-                if (current.getAsBoolean()) throw failure;
-            }
-        } finally {
-            updating.set(false);
+            update(context, due, owner, true, (list, file) -> downloader.download(list, file, current), current);
+        } catch (IOException failure) {
+            // Leaving the app, changing networks or switching accounts isn't a failed download.
+            if (current.getAsBoolean()) throw failure;
         }
     }
 
