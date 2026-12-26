@@ -30,7 +30,9 @@ public final class BrowserFilter {
 
     private static volatile BrowserFilter active;
     private final String selected;
-    private final List<BrowserDomains> lists = new ArrayList<>();
+    private volatile List<BrowserDomains> lists = new ArrayList<>();
+    private int count;
+    private long lastUpdated;
 
     private BrowserFilter(Context context, String selected) throws IOException {
         this.selected = selected;
@@ -43,6 +45,7 @@ public final class BrowserFilter {
             }
             try {
                 lists.add(BrowserDomains.open(file));
+                lastUpdated = Math.max(lastUpdated, file.lastModified());
             } catch (IOException missing) {
                 // A restored selection may refer to a list this phone hasn't downloaded.
                 if (list == BrowserLists.LIGHT) needLight = true;
@@ -65,10 +68,45 @@ public final class BrowserFilter {
         active = null;
     }
 
-    // WebView runs shouldInterceptRequest on worker threads. Never fetch lists here.
+    static BrowserFilter current() throws IOException {
+        String selected = selection.get();
+        BrowserFilter filter = active;
+        return filter != null && filter.selected.equals(selected) ? filter : load(Utils.getContext(), selected);
+    }
+
+    // Serve the original lists immediately while the worker builds a single index.
     private static synchronized BrowserFilter load(Context context, String selected) throws IOException {
-        if (active == null || !active.selected.equals(selected)) active = new BrowserFilter(context, selected);
+        if (active == null || !active.selected.equals(selected)) {
+            BrowserFilter next = new BrowserFilter(context, selected);
+            active = next;
+            if (next.lists.size() > 1) {
+                Utils.runOnBackgroundThread(() -> {
+                    try {
+                        if (next == active) next.uniqueCount();
+                    } catch (IOException | RuntimeException ignored) {
+                        // The original lists still work if there is no space for an index.
+                    }
+                });
+            }
+        }
         return active;
+    }
+
+    synchronized int uniqueCount() throws IOException {
+        if (count == 0) {
+            BrowserDomains merged = BrowserDomains.merge(lists, Utils.getContext().getCacheDir());
+            lists = Collections.singletonList(merged);
+            count = merged.count();
+        }
+        return count;
+    }
+
+    long lastUpdated() {
+        return lastUpdated;
+    }
+
+    boolean isCurrent() {
+        return this == active && selected.equals(selection.get());
     }
 
     public static WebResourceResponse intercept(WebResourceRequest request) {
@@ -77,10 +115,7 @@ public final class BrowserFilter {
                     || SafeStartup.featuresOff() || !enabled.get()) return null;
             String host = host(request.getUrl());
             if (host == null) return null;
-            String selected = selection.get();
-            BrowserFilter filter = active;
-            if (filter == null || !filter.selected.equals(selected)) filter = load(Utils.getContext(), selected);
-            for (BrowserDomains domains : filter.lists) {
+            for (BrowserDomains domains : current().lists) {
                 if (domains.matches(host)) {
                     return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content",
                             Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(new byte[0]));

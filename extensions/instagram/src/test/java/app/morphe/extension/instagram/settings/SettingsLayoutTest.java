@@ -134,6 +134,8 @@ public class SettingsLayoutTest {
         String links = Constants.SPOOKD_FRAGMENT_LINKS;
         assertNull(open(host, home).findPreference(Settings.STRIP_UPLOAD_METADATA.key));
         assertNull(open(host, links).findPreference(Settings.BROWSER_FILTER.key));
+        assertNull(open(host, links).findPreference(Settings.BROWSER_AUTO_UPDATE.key));
+        assertNull(open(host, links).findPreference(Settings.BROWSER_WIFI_ONLY.key));
 
         SettingsStatus.browserFilter = true;
         SettingsStatus.stripUploadMetadata = true;
@@ -145,6 +147,12 @@ public class SettingsLayoutTest {
         SwitchPref filter = (SwitchPref) browser.findPreference(Settings.BROWSER_FILTER.key);
         assertTrue(filter.isChecked());
         assertFoundOn(index, filter.getTitle().toString(), filter.getKey(), links);
+        SwitchPref auto = (SwitchPref) browser.findPreference(Settings.BROWSER_AUTO_UPDATE.key);
+        SwitchPref wifi = (SwitchPref) browser.findPreference(Settings.BROWSER_WIFI_ONLY.key);
+        assertTrue(auto.isChecked());
+        assertTrue(wifi.isChecked());
+        assertFoundOn(index, auto.getTitle().toString(), auto.getKey(), links);
+        assertFoundOn(index, wifi.getTitle().toString(), wifi.getKey(), links);
         Preference lists = browser.findPreference("spookd_browser_lists");
         assertFoundOn(index, lists.getTitle().toString(), lists.getKey(), links);
     }

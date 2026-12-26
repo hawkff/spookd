@@ -5,22 +5,32 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.PriorityQueue;
 
 /** Sorted ASCII hosts, one per line. A browser request doesn't build a set of every domain. */
 final class BrowserDomains {
     static final int MAX_BYTES = 10 * 1024 * 1024;
     private static final int MAX_ENTRIES = 500_000;
     private final ByteBuffer hosts;
+    private final int uniqueCount;
 
     BrowserDomains(ByteBuffer hosts) throws IOException {
+        this(hosts, 0);
+    }
+
+    private BrowserDomains(ByteBuffer hosts, int uniqueCount) throws IOException {
         if (hosts.limit() == 0 || hosts.get(hosts.limit() - 1) != '\n') throw new IOException("Incomplete list");
         this.hosts = hosts;
+        this.uniqueCount = uniqueCount;
     }
 
     static BrowserDomains open(File file) throws IOException {
@@ -29,6 +39,93 @@ final class BrowserDomains {
             if (channel.size() == 0 || channel.size() > MAX_BYTES) throw new IOException("Invalid list size");
             return new BrowserDomains(channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()));
         }
+    }
+
+    /** Two reusable line views keep duplicate detection local to each sorted source. */
+    private static final class Cursor {
+        private final ByteBuffer hosts;
+        private ByteBuffer line, previous;
+        private boolean duplicates;
+
+        Cursor(ByteBuffer hosts) {
+            this.hosts = hosts;
+            line = hosts.duplicate();
+            previous = hosts.duplicate();
+            line.limit(0);
+        }
+
+        boolean advance() {
+            while (line.limit() < hosts.limit()) {
+                ByteBuffer swap = previous;
+                previous = line;
+                line = swap;
+                int start = previous.limit(), end = start;
+                while (hosts.get(end) != '\n') end++;
+                line.limit(end + 1);
+                line.position(start);
+                if (!line.equals(previous)) return true;
+                duplicates = true;
+            }
+            return false;
+        }
+
+        int count() {
+            int count = 0;
+            while (advance()) count++;
+            return count;
+        }
+    }
+
+    int count() {
+        return uniqueCount != 0 ? uniqueCount : new Cursor(hosts).count();
+    }
+
+    static BrowserDomains merge(List<BrowserDomains> lists, File cacheDir) throws IOException {
+        if (lists.isEmpty()) throw new IOException("No domain lists");
+        if (lists.size() == 1) {
+            BrowserDomains only = lists.get(0);
+            if (only.uniqueCount != 0) return only;
+            Cursor cursor = new Cursor(only.hosts);
+            int count = cursor.count();
+            if (!cursor.duplicates) return new BrowserDomains(only.hosts, count);
+        }
+
+        PriorityQueue<Cursor> queue = new PriorityQueue<>(Comparator.comparing(cursor -> cursor.line));
+        for (BrowserDomains list : lists) {
+            Cursor cursor = new Cursor(list.hosts);
+            if (cursor.advance()) queue.add(cursor);
+        }
+        File temp = File.createTempFile("spookd-browser-", ".index", cacheDir);
+        try (RandomAccessFile file = new RandomAccessFile(temp, "rw")) {
+            FileChannel channel = file.getChannel();
+            ByteBuffer output = ByteBuffer.allocate(64 * 1024);
+            int count = 0;
+            while (!queue.isEmpty()) {
+                Cursor cursor = queue.remove();
+                ByteBuffer line = cursor.line;
+                // Equal heads are adjacent. Write only the last copy.
+                if (queue.isEmpty() || !line.equals(queue.peek().line)) {
+                    if (line.remaining() > output.capacity()) throw new IOException("Line too long");
+                    if (line.remaining() > output.remaining()) flush(channel, output);
+                    line.mark();
+                    output.put(line);
+                    line.reset();
+                    count++;
+                }
+                if (cursor.advance()) queue.add(cursor);
+            }
+            flush(channel, output);
+            return new BrowserDomains(channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()), count);
+        } finally {
+            // Android keeps the mapping alive after unlinking its file.
+            Files.deleteIfExists(temp.toPath());
+        }
+    }
+
+    private static void flush(FileChannel channel, ByteBuffer output) throws IOException {
+        output.flip();
+        while (output.hasRemaining()) channel.write(output);
+        output.clear();
     }
 
     /** The caller supplies the normalized host, never the URL, port or query. */

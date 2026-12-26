@@ -8,6 +8,7 @@ package app.morphe.extension.instagram.settings;
 
 import android.os.Build;
 
+import app.morphe.extension.instagram.patches.BrowserUpdates;
 import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.uploads.UploadMetadata;
@@ -277,6 +278,7 @@ public class SettingsStatus {
         if (fakeLocation) FakePlaces.preload();
         if (copyMediaCommentButton) CopyMediaImage.cleanupOnStartup();
         if (stripUploadMetadata) UploadMetadata.cleanupOnStartup();
+        if (browserFilter) BrowserUpdates.install();
         // Registering the callback here avoids an extra Instagram startup hook.
         if (hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
     }
