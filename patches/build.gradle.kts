@@ -6,8 +6,9 @@ group = "crimera"
 
 val smaliRevision = libs.versions.smali.get()
 configurations.configureEach {
-    // Older libraries request the GitHub Packages group, which would bundle a second Patcher in the MPP.
+    // Piko and morphe-bytecode still request the old coordinates. Use only the Maven Central copies.
     exclude(group = "app.morphe", module = "morphe-patcher")
+    exclude(group = "app.morphe", module = "morphe-patches-library")
 
     // Gradle orders smali's commit hashes as versions, so older transitive revisions can win.
     resolutionStrategy.eachDependency {
@@ -30,16 +31,17 @@ patches {
 dependencies {
     // Patch code runs inside Morphe Manager. The Gummy Bears signature describes that
     // runtime: Android 29 plus D8 backports.
-    add("signature", "com.toasttab.android:gummy-bears-api-29:0.15.0@signature")
+    add("signature", "com.toasttab.android:gummy-bears-api-29:0.17.0@signature")
 
-    compileOnly("com.github.REAndroid:ARSCLib:a28c6fb2a7")
+    // Compile the theme encoder against the revision provided by Morphe Patcher.
+    compileOnly("com.github.MorpheApp:ARSCLib:07bc67108b")
 
     // Used by JsonGenerator.
     implementation(libs.gson)
 
     implementation(libs.morphe.patches.library)
 
-    // Typed Dalvik emission (https://github.com/crimera/morphe-bytecode).
+    // Typed Dalvik emission (https://github.com/piko-org/morphe-bytecode).
     implementation("crimera:morphe-bytecode:0.1.5")
 
     // Settings DSL and registry injection shared with the other piko patch sets.

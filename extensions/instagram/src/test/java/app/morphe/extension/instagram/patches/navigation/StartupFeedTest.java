@@ -3,6 +3,7 @@ package app.morphe.extension.instagram.patches.navigation;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -87,7 +88,7 @@ public class StartupFeedTest {
             NavigationBarPatch.Config config = NavigationBarPatch.loadConfig();
             assertEquals(choice, config.startup().key());
             assertEquals(NavigationBarPatch.defaultConfig().order().size(), config.order().size());
-            assertEquals(choice, NavigationBarPatch.loadConfig().startup().key());
+            assertSame(config, NavigationBarPatch.loadConfig());
         }
 
         Pref.setNavigationTabs("v2|home:0,messages:1|favorites");

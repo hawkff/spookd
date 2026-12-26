@@ -45,6 +45,11 @@ public final class InstantsDownloadHook {
         return db.clearAll() && files;
     }
 
+    static boolean canCapture(String id) {
+        // Instagram gives tutorial samples a new ID each time, so deduplication misses them.
+        return id != null && !id.isEmpty() && !id.startsWith("instantssample-");
+    }
+
     static synchronized boolean claim(String key) {
         return key != null && pending.size() < MAX_PENDING && pending.add(key);
     }
@@ -65,7 +70,7 @@ public final class InstantsDownloadHook {
             if (!savingEnabledForAccount(account)) return;
             MediaData data = new MediaData(media, session);
             String id = data.getMediaPkId();
-            if (account == null || account.isEmpty() || id == null || id.isEmpty()) return;
+            if (!canCapture(id)) return;
             key = account + ":" + id;
             if (!claim(key)) return;
             UserData sender = null;

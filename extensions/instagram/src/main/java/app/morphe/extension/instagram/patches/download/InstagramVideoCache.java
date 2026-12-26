@@ -9,7 +9,6 @@ import android.net.Uri;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.StructStat;
-import android.util.LruCache;
 
 import java.io.EOFException;
 import java.io.File;
@@ -18,48 +17,56 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NavigableSet;
 
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest.DashIndex;
+import app.morphe.extension.instagram.utils.MediaUrls;
 
 public final class InstagramVideoCache {
     private static final class Entry {
-        final WeakReference<Object> manager;
         final String key;
+        final WeakReference<Object> manager;
+        /** Null once the key has named two files, because it cannot tell them apart. */
+        final String fileId;
 
-        Entry(Object manager, String key) {
-            this.manager = new WeakReference<>(manager);
+        Entry(String key, Object manager, String fileId) {
             this.key = key;
+            this.manager = new WeakReference<>(manager);
+            this.fileId = fileId;
         }
     }
 
     // A URL alone cannot reproduce the key: the player also supplies the track and video identifiers.
-    private static final LruCache<String, Entry> observed = new LruCache<>(512);
-
-    private static final LruCache<String, String> keyOwners = new LruCache<>(512);
+    // One file can have several keys, as a song in two posts does, and be complete under only one of them.
+    private static final Map<String, Entry> entries = new LinkedHashMap<String, Entry>(512, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, InstagramVideoCache.Entry> eldest) {
+            return size() > 512;
+        }
+    };
 
     public static synchronized void remember(Object manager, Uri uri, String key) {
         if (manager != null && uri != null && key != null) {
-            String url = mediaUrl(uri);
-            if (url == null) return;
-            String previous = keyOwners.get(key);
-            if (previous == null) keyOwners.put(key, url);
-            else if (!url.equals(previous)) {
-                // A shared key cannot identify the selected rendition unambiguously.
-                keyOwners.put(key, "");
-                observed.remove(previous);
-                observed.remove(url);
-                return;
+            String fileId = fileId(uri);
+            if (fileId == null) return;
+            Entry entry = entries.get(key);
+            if (entry != null) {
+                if (entry.fileId == null) return;
+                if (!fileId.equals(entry.fileId)) fileId = null;
+                else if (entry.manager.get() == manager) return;
             }
-            Entry entry = observed.get(url);
-            if (entry == null || entry.manager.get() != manager || !entry.key.equals(key)) {
-                observed.put(url, new Entry(manager, key));
-            }
+            entries.put(key, new Entry(key, manager, fileId));
         }
     }
 
-    private static String mediaUrl(Uri uri) {
+    /**
+     * Instagram re-signs CDN URLs, but their encoded paths stay stable. Decoding would turn %2F into a path separator.
+     * Other URLs can identify the file in the query, as DM media_fallback links do with entity_id.
+     */
+    private static String fileId(Uri uri) {
         // The player builds its cache key from the remote URI when opening its loopback proxy.
         if ("127.0.0.1".equals(uri.getHost())) {
             if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
@@ -70,37 +77,59 @@ public final class InstagramVideoCache {
             uri = Uri.parse(remote);
             if ("127.0.0.1".equals(uri.getHost())) return null;
         }
-        return "https".equals(uri.getScheme()) && uri.getHost() != null
-                && !uri.getHost().isEmpty() && uri.getUserInfo() == null ? uri.toString() : null;
+
+        String host = uri.getHost();
+        if (!"https".equals(uri.getScheme()) || host == null
+                || host.isEmpty() || uri.getUserInfo() != null) return null;
+        String path = uri.getEncodedPath();
+        // A CDN endpoint without a file name can select different media by query.
+        return MediaUrls.isCdn(host) && path != null && !path.isEmpty() && !path.endsWith("/")
+                ? path : uri.toString();
     }
 
     public static synchronized void clear() {
-        observed.evictAll();
-        keyOwners.evictAll();
+        entries.clear();
     }
 
-    private static synchronized Entry entryFor(String url) {
-        Entry entry = observed.get(url);
-        return entry != null && url.equals(keyOwners.get(entry.key)) ? entry : null;
+    private static synchronized boolean isCurrent(Entry entry) {
+        return entries.get(entry.key) == entry;
     }
 
-    static InputStream open(String url) throws IOException {
+    static InputStream open(String url) {
         return openTrack(url, null);
     }
 
-    static InputStream openTrack(String url, DashIndex index) throws IOException {
-        Entry entry = entryFor(url);
-        Object manager = entry == null ? null : entry.manager.get();
+    static InputStream openTrack(String url, DashIndex index) {
+        if (url == null) return null;
+        String fileId = fileId(Uri.parse(url));
+        if (fileId == null) return null;
+        // Copy only matches. The player can update the index while we inspect files on disk.
+        List<Entry> matches = new ArrayList<>();
+        synchronized (InstagramVideoCache.class) {
+            for (Entry entry : entries.values()) {
+                if (fileId.equals(entry.fileId)) matches.add(entry);
+            }
+        }
+        for (Entry entry : matches) {
+            InputStream copy = openCompleteCopy(entry, index);
+            if (copy != null) return copy;
+        }
+        return null;
+    }
+
+    private static InputStream openCompleteCopy(Entry entry, DashIndex index) {
+        String key = entry.key;
+        Object manager = entry.manager.get();
         if (manager == null) return null;
         try {
             Object cache = manager.getClass().getField("videoCacheField").get(manager);
             if (cache == null) return null;
             Class<?> type = cache.getClass();
-            long total = (Long) type.getMethod("videoContentLengthMethod", String.class).invoke(cache, entry.key);
+            long total = (Long) type.getMethod("videoContentLengthMethod", String.class).invoke(cache, key);
             if (total <= 0 && index == null) return null;
 
             NavigableSet<?> spans = (NavigableSet<?>) type.getMethod("videoSpansMethod", String.class)
-                    .invoke(cache, entry.key);
+                    .invoke(cache, key);
             List<Part> parts = new ArrayList<>();
             long covered = 0;
             for (Object span : spans) {
@@ -116,7 +145,7 @@ public final class InstagramVideoCache {
                 covered += length;
             }
             if (total <= 0) {
-                try (InputStream prefix = new SpanStream(url, entry, parts, covered)) {
+                try (InputStream prefix = new SpanStream(entry, parts, covered)) {
                     total = DashSegmentIndex.mediaEnd(prefix, covered, index.indexStart, index.indexEnd,
                             index.durationUs, index.audioRepresentation && parts.size() == spans.size());
                 }
@@ -124,9 +153,9 @@ public final class InstagramVideoCache {
             } else if (covered != total || parts.size() != spans.size()) {
                 return null;
             }
-            if (entryFor(url) != entry) return null;
-            return new SpanStream(url, entry, parts, total);
-        } catch (ReflectiveOperationException | ErrnoException | RuntimeException ignored) {
+            if (!isCurrent(entry)) return null;
+            return new SpanStream(entry, parts, total);
+        } catch (ReflectiveOperationException | ErrnoException | IOException | RuntimeException ignored) {
             return null;
         }
     }
@@ -142,7 +171,6 @@ public final class InstagramVideoCache {
     }
 
     private static final class SpanStream extends InputStream {
-        private final String url;
         private final Entry entry;
         private final List<Part> parts;
         private int next;
@@ -151,9 +179,8 @@ public final class InstagramVideoCache {
         private long bytesLeft;
         private boolean closed;
 
-        SpanStream(String url, Entry entry, List<Part> parts, long limit) {
+        SpanStream(Entry entry, List<Part> parts, long limit) {
             this.bytesLeft = limit;
-            this.url = url;
             this.entry = entry;
             this.parts = parts;
         }
@@ -168,7 +195,7 @@ public final class InstagramVideoCache {
                     current.close();
                     current = null;
                 }
-                if (entryFor(url) != entry) throw new IOException("Video cache key changed");
+                if (!isCurrent(entry)) throw new IOException("Video cache key changed");
                 if (next == parts.size()) return -1;
                 Part part = parts.get(next++);
                 current = new FileInputStream(part.file);

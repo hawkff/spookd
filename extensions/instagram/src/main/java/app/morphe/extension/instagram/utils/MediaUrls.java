@@ -53,6 +53,12 @@ public final class MediaUrls {
         return without(url, parameter -> parameter.startsWith("se="));
     }
 
+    public static boolean isCdn(String host) {
+        host = host.toLowerCase(Locale.ROOT);
+        // Instagram serves media from either domain, depending on region.
+        return host.equals("cdninstagram.com") || host.endsWith(".cdninstagram.com") || host.endsWith(".fbcdn.net");
+    }
+
     private static String without(String url, Predicate<String> parameter) {
         if (url == null) return null;
         Uri uri = Uri.parse(url);
@@ -60,10 +66,7 @@ public final class MediaUrls {
         String host = uri.getHost();
         if (!("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme))
                 || host == null) return url;
-        host = host.toLowerCase(Locale.ROOT);
-        // Instagram serves media from either domain, depending on region.
-        if (!host.equals("cdninstagram.com") && !host.endsWith(".cdninstagram.com")
-                && !host.endsWith(".fbcdn.net")) return url;
+        if (!isCdn(host)) return url;
         String query = uri.getEncodedQuery();
         if (query == null) return url;
         List<String> parameters = new ArrayList<>();

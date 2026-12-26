@@ -22,7 +22,10 @@ import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.UserData;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.ResourceType;
+import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.patches.StoryPlayback;
 import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
@@ -83,10 +86,28 @@ public class StoryButton {
         return buttonList;
     }
 
+    private static boolean isMentions(String label) {
+        return label.equals(mentionsLabel) || label.equals(str("spookd_view_story_mentions"));
+    }
+
+    public static int storyButtonIcon(String label) {
+        String icon;
+        if (isMentions(label)) {
+            icon = InstagramUi.DRAWABLE_STORY_MENTION_ICON;
+        } else if (label.equals(str("spookd_download_options"))) {
+            icon = InstagramUi.DRAWABLE_DOWNLOAD_ICON;
+        } else if (label.equals(str("spookd_more_options"))) {
+            icon = InstagramUi.DRAWABLE_MORE_OPTIONS_ICON;
+        } else {
+            return 0;
+        }
+        return ResourceUtils.getIdentifier(ResourceType.DRAWABLE, icon);
+    }
+
     public static boolean storyDialogAction(CharSequence buttonText, Activity activity, UserSession session,
                                             Object mediaObject, Object reel,
                                             DialogInterface.OnDismissListener onDismiss, Object fragment, String moduleName) {
-        boolean mentions = buttonText.equals(str("spookd_view_story_mentions")) || buttonText.toString().equals(mentionsLabel);
+        boolean mentions = isMentions(buttonText.toString());
         boolean download = buttonText.equals(str("spookd_download_options")) || buttonText.equals(str("spookd_category_download_media"));
         boolean moreOptions = buttonText.equals(str("spookd_more_options")) && Pref.moreOptionsOnPost();
         if (!mentions && !download && !moreOptions) {
