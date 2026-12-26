@@ -56,6 +56,9 @@ tasks {
             into("instagram/recommended_flags")
         }
         from(rootProject.file("NOTICE"))
+        from(rootProject.files("LICENSE", "NOTICE")) {
+            into("instagram/browser")
+        }
         from(rootProject.file("extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/LICENSE")) {
             into("licenses/material-color-utilities")
         }

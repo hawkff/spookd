@@ -128,6 +128,28 @@ public class SettingsLayoutTest {
     }
 
     @Test
+    public void browserAndUploadProtectionAreIndependentOfOtherPrivacyPatches() {
+        Host host = createHost();
+        String home = Constants.SPOOKD_FRAGMENT_SETTINGS;
+        String links = Constants.SPOOKD_FRAGMENT_LINKS;
+        assertNull(open(host, home).findPreference(Settings.STRIP_UPLOAD_METADATA.key));
+        assertNull(open(host, links).findPreference(Settings.BROWSER_FILTER.key));
+
+        SettingsStatus.browserFilter = true;
+        SettingsStatus.stripUploadMetadata = true;
+        SettingsSearchIndex index = index(host);
+        SwitchPref uploads = (SwitchPref) open(host, home).findPreference(Settings.STRIP_UPLOAD_METADATA.key);
+        assertTrue(uploads.isChecked());
+        assertFoundOn(index, uploads.getTitle().toString(), uploads.getKey(), home);
+        PreferenceScreen browser = open(host, links);
+        SwitchPref filter = (SwitchPref) browser.findPreference(Settings.BROWSER_FILTER.key);
+        assertTrue(filter.isChecked());
+        assertFoundOn(index, filter.getTitle().toString(), filter.getKey(), links);
+        Preference lists = browser.findPreference("spookd_browser_lists");
+        assertFoundOn(index, lists.getTitle().toString(), lists.getKey(), links);
+    }
+
+    @Test
     public void movedRowsAreFoundOnTheirNewScreens() {
         SettingsStatus.reelsPlayerOptions = true;
         SettingsStatus.keepOtherAudio = true;

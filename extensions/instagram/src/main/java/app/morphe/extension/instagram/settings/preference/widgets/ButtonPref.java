@@ -163,6 +163,7 @@ public class ButtonPref extends Preference {
                 || key.equals("spookd_export_experiment_list")
                 || key.equals("spookd_export_experiment_mappings")
                 || key.equals("spookd_download_id_mapping")
+                || key.equals("spookd_browser_lists")
                 || key.equals("spookd_rec_flags_refresh_file")
                 || key.equals("spookd_view_saved_instants")
                 || key.equals("spookd_private_gallery")

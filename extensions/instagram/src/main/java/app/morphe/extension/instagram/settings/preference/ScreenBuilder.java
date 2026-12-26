@@ -32,6 +32,7 @@ import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
 
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.patches.BrowserLists;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.analyzer.AutoRefresh;
 import app.morphe.extension.instagram.patches.analyzer.ProfileAnalyzer;
@@ -530,6 +531,10 @@ public class ScreenBuilder {
         if (!(SettingsStatus.linksSection())) return;
 
         addSwitch(SettingsStatus.openLinksExternally, "spookd_open_links_externally", Settings.OPEN_LINKS_EXTERNALLY);
+        if (SettingsStatus.browserFilter) {
+            addSwitch("spookd_browser_filter", Settings.BROWSER_FILTER);
+            addPreference(clickRow("spookd_browser_lists", BrowserLists::show));
+        }
         addTitleOnlySwitch(SettingsStatus.sanitizeShareLinks, "spookd_sanitize_share_links",
                 Settings.SANITIZE_SHARE_LINKS);
         if (SettingsStatus.customSharingDomain) {
@@ -1498,6 +1503,7 @@ public class ScreenBuilder {
     public void buildSettingsPage() {
         section(str("spookd_home_privacy"));
         addSwitch(SettingsStatus.limitTracking, "spookd_limit_tracking", Settings.LIMIT_TRACKING);
+        addSwitch(SettingsStatus.stripUploadMetadata, "spookd_strip_upload_metadata", Settings.STRIP_UPLOAD_METADATA);
         addCategoryRow(SettingsStatus.ghostSection(), "spookd_category_ghost", Constants.SPOOKD_FRAGMENT_GHOST);
         addCategoryRow(SettingsStatus.dmSection(), "spookd_category_dm", Constants.SPOOKD_FRAGMENT_DM);
         addCategoryRow(SettingsStatus.instantsSection(), "spookd_instants_title", Constants.SPOOKD_FRAGMENT_INSTANTS);

@@ -132,6 +132,8 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     inputs.files(generateRecommendedFlags).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rootProject.file("patches/src/main/resources/instagram/browser/light.txt.gz"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(rootProject.file("patches/src/main/kotlin/app/spookd/patches/instagram/utils/Constants.kt"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(rootProject.fileTree("docs/mappings") { include("*.json") })

@@ -5,6 +5,9 @@
     <string name="spookd_home_privacy">Privacy</string>
     <string name="spookd_limit_tracking">Limit tracking</string>
     <string name="spookd_limit_tracking_desc">Limits ad ID lookups and logging of installed apps, SIM carrier, in-app links and Story metadata. Instagram can still record activity on its servers. Restart to apply.</string>
+    <string name="spookd_strip_upload_metadata">Strip upload metadata</string>
+    <string name="spookd_strip_upload_metadata_desc">Removes location, device and date tags on supported JPEG, PNG, MP4 and MOV uploads. Stops the upload if cleaning fails. Excludes streamed video, other uploaders and places you tag.</string>
+    <string name="spookd_upload_clean_failed">Upload stopped. Could not safely remove metadata from this file.</string>
     <string name="spookd_home_feed">Feed and content</string>
     <string name="spookd_home_media">Media</string>
     <string name="spookd_home_interface">Interface</string>
@@ -68,6 +71,15 @@
 
     <!-- Links Section -->
     <string name="spookd_category_links">Links</string>
+    <string name="spookd_browser_filter">Block ads and trackers in the in-app browser</string>
+    <string name="spookd_browser_filter_desc">Blocks embedded content from listed domains. Turn off Open links externally to use the in-app browser.</string>
+    <string name="spookd_browser_lists">Browser blocklists</string>
+    <string name="spookd_browser_lists_desc">HaGeZi Multi Light is included. Apply downloads missing lists from GitHub. Update refreshes the selected lists. Stricter lists may break some sites.</string>
+    <string name="spookd_browser_update">Update</string>
+    <string name="spookd_browser_lists_empty">Select at least one list or turn off blocking.</string>
+    <string name="spookd_browser_updating">Downloading blocklists…</string>
+    <string name="spookd_browser_lists_applied">Blocklists applied. Reload open pages to see changes.</string>
+    <string name="spookd_browser_lists_failed">Could not apply all lists. Check your connection and try again.</string>
     <string name="spookd_open_links_externally">Open links externally</string>
     <string name="spookd_open_links_externally_desc">Open links in external browser instead of in-app browser</string>
     <string name="spookd_sanitize_share_links">Sanitize share links</string>
