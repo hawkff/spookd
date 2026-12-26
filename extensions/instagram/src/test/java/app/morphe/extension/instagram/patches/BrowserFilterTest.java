@@ -10,6 +10,9 @@ import static org.junit.Assert.assertTrue;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -23,6 +26,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayInputStream;
@@ -128,6 +132,99 @@ public class BrowserFilterTest {
     }
 
     @Test
+    public void wifiOnlyRequiresConfirmedWifiEvenForVpnConnections() {
+        NetworkCapabilities caps = ShadowNetworkCapabilities.newInstance();
+        ShadowNetworkCapabilities network = org.robolectric.Shadows.shadowOf(caps);
+        assertFalse(BrowserUpdates.allowedNetwork(null, false));
+        network.addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+        assertFalse(BrowserUpdates.allowedNetwork(caps, true));
+        network.addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        assertTrue(BrowserUpdates.allowedNetwork(caps, true));
+        network.addTransportType(NetworkCapabilities.TRANSPORT_VPN);
+        assertTrue(BrowserUpdates.allowedNetwork(caps, true));
+        network.addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR);
+        assertFalse(BrowserUpdates.allowedNetwork(caps, true));
+        network.removeTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+        assertFalse(BrowserUpdates.allowedNetwork(caps, true));
+        assertTrue(BrowserUpdates.allowedNetwork(caps, false));
+    }
+
+    @Test
+    public void leavingInstagramCancelsTheCurrentRunEvenAfterReentry() {
+        ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+        NetworkCapabilities caps = ShadowNetworkCapabilities.newInstance();
+        org.robolectric.Shadows.shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_WIFI);
+        org.robolectric.Shadows.shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        Network active = manager.getActiveNetwork();
+        org.robolectric.Shadows.shadowOf(manager).setNetworkCapabilities(active, caps);
+        BrowserUpdates updates = new BrowserUpdates(context);
+        assertFalse(updates.permitted(0, active));
+        updates.onActivityStarted(null);
+        try {
+            assertTrue(updates.permitted(0, active));
+            assertFalse(updates.permitted(0, null));
+            SharedPref.setBooleanPref(Settings.BROWSER_AUTO_UPDATE.key, false);
+            assertFalse(updates.permitted(0, active));
+            SharedPref.setBooleanPref(Settings.BROWSER_AUTO_UPDATE.key, true);
+            updates.onActivityStopped(null);
+            assertFalse(updates.permitted(0, active));
+            updates.onActivityStarted(null);
+            assertFalse(updates.permitted(0, active));
+            assertTrue(updates.permitted(1, active));
+            SharedPref.setBooleanPref(Settings.BROWSER_FILTER.key, false);
+            assertFalse(updates.permitted(1, active));
+        } finally {
+            updates.onActivityStopped(null);
+        }
+    }
+
+    @Test
+    public void automaticRefreshOnlyDownloadsDueSelectionsAndCombinesOverlaps() throws Exception {
+        File pro = existingPro();
+        SharedPref.setStringPref(Settings.BROWSER_LISTS.key, "pro,oisd-small");
+        Pref.invalidateCaches();
+        long now = pro.lastModified();
+        assertFalse(BrowserUpdates.due(now, now + BrowserUpdates.DAY - 1));
+        assertTrue(BrowserUpdates.due(now, now + BrowserUpdates.DAY));
+        assertTrue(BrowserUpdates.due(now, now - 1));
+        assertTrue(BrowserUpdates.due(0, now));
+
+        BrowserLists.AutomaticDownloader fail = (list, output, current) -> { throw new AssertionError("Unexpected download"); };
+        BrowserLists.refreshDue(context, now, () -> false, fail);
+        assertFalse(BrowserLists.OISD_SMALL.file(context).exists());
+        BrowserLists.refreshDue(context, now, () -> true, (list, output, current) -> {
+            assertEquals(BrowserLists.OISD_SMALL, list);
+            compile("# Entries: 2\nold.example\nother.example\n", output);
+        });
+        assertEquals("pro,oisd-small", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+        BrowserFilter combined = BrowserFilter.current();
+        assertEquals(2, combined.uniqueCount());
+        assertTrue(combined.lastUpdated() >= now);
+        assertEquals(204, BrowserFilter.intercept(request("https://sub.other.example", false)).getStatusCode());
+        BrowserLists.refreshDue(context, System.currentTimeMillis(), () -> true, fail);
+    }
+
+    @Test
+    public void aCancelledRefreshNeverPublishesOrReplacesTheSelection() throws Exception {
+        File pro = existingPro();
+        long oldTime = pro.lastModified();
+        boolean[] foreground = {true};
+        BrowserLists.refreshDue(context, oldTime + BrowserUpdates.DAY, () -> foreground[0], (list, output, current) -> {
+            compile("# Entries: 1\nnew.example\n", output);
+            foreground[0] = false;
+        });
+        assertTrue(BrowserDomains.open(pro).matches("old.example"));
+        assertEquals(oldTime, pro.lastModified());
+        BrowserLists.refreshDue(context, oldTime + BrowserUpdates.DAY, () -> true, (list, output, current) -> {
+            compile("# Entries: 1\nnew.example\n", output);
+            SharedPref.setStringPref(Settings.BROWSER_LISTS.key, "light");
+            assertFalse(current.getAsBoolean());
+        });
+        assertTrue(BrowserDomains.open(pro).matches("old.example"));
+        assertEquals("light", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+    }
+
+    @Test
     public void laterDownloadFailureDiscardsTheWholeBatch() throws IOException {
         File pro = existingPro();
         assertThrows(IOException.class, () -> BrowserLists.update(context, BrowserLists.selected("pro,oisd-big"),
@@ -174,11 +271,14 @@ public class BrowserFilterTest {
     @Test
     public void publicationFailureRollsBackEarlierReplacements() throws IOException {
         File pro = existingPro();
+        assertTrue(pro.setLastModified(100000));
+        long before = pro.lastModified();
         assertTrue(BrowserLists.OISD_BIG.file(context).mkdir());
         assertThrows(IOException.class, () -> BrowserLists.update(context, BrowserLists.selected("pro,oisd-big"),
                 "one", true, (list, output) -> compile("# Entries: 1\nnew.example\n", output)));
         assertTrue(BrowserDomains.open(pro).matches("old.example"));
         assertEquals("pro", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+        assertEquals(before, pro.lastModified());
     }
 
     @Test

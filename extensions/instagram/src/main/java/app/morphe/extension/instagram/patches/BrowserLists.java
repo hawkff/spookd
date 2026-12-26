@@ -5,18 +5,25 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Network;
+import android.preference.Preference;
+import android.text.format.DateUtils;
 
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.text.NumberFormat;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
@@ -37,6 +44,7 @@ public enum BrowserLists {
     OISD_BIG("OISD Big", "oisd-big");
 
     private static final AtomicBoolean updating = new AtomicBoolean();
+    private static WeakReference<Preference> displayed = new WeakReference<>(null);
     private final String label;
     private final String id;
 
@@ -66,6 +74,37 @@ public enum BrowserLists {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** Bind only a visible row, not the copies made for the search index. */
+    public static void onRowDisplayed(Preference row) {
+        if (row == null) return;
+        row.setSummary(str("spookd_browser_lists_desc"));
+        displayed = new WeakReference<>(row);
+        refreshSummary();
+    }
+
+    private static void refreshSummary() {
+        WeakReference<Preference> target = displayed;
+        if (target.get() == null) return;
+        Utils.runOnBackgroundThread(() -> {
+            try {
+                BrowserFilter filter = BrowserFilter.current();
+                String count = NumberFormat.getIntegerInstance().format(filter.uniqueCount());
+                long time = filter.lastUpdated();
+                String updated = time == 0 ? str("spookd_browser_bundled")
+                        : str("spookd_browser_last_update", DateUtils.formatDateTime(Utils.getContext(), time,
+                                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH));
+                String summary = str("spookd_browser_domain_count", count) + "\n" + updated + "\n"
+                        + str("spookd_browser_lists_desc");
+                Utils.runOnMainThread(() -> {
+                    Preference row = target.get();
+                    if (row != null && target == displayed && filter.isCurrent()) row.setSummary(summary);
+                });
+            } catch (IOException | RuntimeException ignored) {
+                // Leave the instructions in place if the index is unavailable.
+            }
+        });
     }
 
     public static void show(Context context) {
@@ -103,7 +142,7 @@ public enum BrowserLists {
         Context context = Utils.getContext();
         Utils.runOnBackgroundThread(() -> {
             try {
-                update(context, lists, owner, refresh, BrowserLists::download);
+                update(context, lists, owner, refresh, (list, output) -> list.download(output, null, null));
                 Utils.showToastShort(str("spookd_browser_lists_applied"));
             } catch (IOException | RuntimeException e) {
                 Utils.showToastShort(str("spookd_browser_lists_failed"));
@@ -117,15 +156,53 @@ public enum BrowserLists {
         void download(BrowserLists list, File output) throws IOException;
     }
 
+    interface AutomaticDownloader {
+        void download(BrowserLists list, File output, BooleanSupplier current) throws IOException;
+    }
+
+    static void refreshDue(Context context, long now, BooleanSupplier permitted, AutomaticDownloader downloader)
+            throws IOException {
+        if (!updating.compareAndSet(false, true)) return;
+        try {
+            SharedPreferences live = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+            String owner;
+            String saved;
+            synchronized (AccountSettings.class) {
+                owner = live.getString(AccountSettings.OWNER_KEY, "");
+                if (!AccountSettings.isLiveOwner(live, owner)) return;
+                saved = SharedPref.getStringPref(Settings.BROWSER_LISTS);
+            }
+            EnumSet<BrowserLists> due = selected(saved);
+            due.removeIf(list -> !BrowserUpdates.due(list.file(context).lastModified(), now));
+            if (due.isEmpty()) return;
+            BooleanSupplier current = () -> permitted.getAsBoolean() && AccountSettings.isLiveOwner(live, owner)
+                    && saved.equals(SharedPref.getStringPref(Settings.BROWSER_LISTS));
+            try {
+                update(context, due, owner, true, (list, file) -> downloader.download(list, file, current), current);
+            } catch (IOException failure) {
+                // Leaving the app, changing networks or switching accounts isn't a failed download.
+                if (current.getAsBoolean()) throw failure;
+            }
+        } finally {
+            updating.set(false);
+        }
+    }
+
     static void update(Context context, EnumSet<BrowserLists> lists, String owner, boolean refresh,
                        Downloader downloader) throws IOException {
+        update(context, lists, owner, refresh, downloader, null);
+    }
+
+    private static void update(Context context, EnumSet<BrowserLists> lists, String owner, boolean refresh,
+                               Downloader downloader, BooleanSupplier automatic) throws IOException {
         Map<File, File> staged = new LinkedHashMap<>();
         Map<File, File> backups = new LinkedHashMap<>();
         try {
             StringBuilder ids = new StringBuilder();
             for (BrowserLists list : lists) {
                 if (refresh || !list.available(context)) {
-                    if (staged.isEmpty()) Utils.showToastShort(str("spookd_browser_updating"));
+                    if (automatic != null && !automatic.getAsBoolean()) return;
+                    if (automatic == null && staged.isEmpty()) Utils.showToastShort(str("spookd_browser_updating"));
                     File temp = File.createTempFile("spookd-browser-", ".part", context.getFilesDir());
                     staged.put(list.file(context), temp);
                     downloader.download(list, temp);
@@ -140,20 +217,25 @@ public enum BrowserLists {
                 File backup = File.createTempFile("spookd-browser-", ".old", context.getFilesDir());
                 backups.put(target, backup);
                 Files.copy(target.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                // The modification time is the last successful download, not the rollback time.
+                if (!backup.setLastModified(target.lastModified())) throw new IOException("Could not back up list date");
             }
             SharedPreferences live = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
             // A filter load must not map a mix of old and new lists during publication or rollback.
             synchronized (BrowserFilter.class) {
                 synchronized (AccountSettings.class) {
                     if (!AccountSettings.isLiveOwner(live, owner)) throw new IOException("Settings changed");
+                    if (automatic != null && !automatic.getAsBoolean()) return;
                     try {
-                        publish(staged, backups, live, ids.toString());
+                        // Only manual changes may write the selection. A daily refresh may cover a subset.
+                        publish(staged, backups, live, automatic == null ? ids.toString() : null);
                     } finally {
                         BrowserFilter.invalidate();
-                        Pref.invalidateCaches();
+                        if (automatic == null) Pref.invalidateCaches();
                     }
                 }
             }
+            Utils.runOnMainThread(BrowserLists::refreshSummary);
         } finally {
             for (File temp : staged.values()) temp.delete();
             for (File backup : backups.values()) backup.delete();
@@ -170,6 +252,7 @@ public enum BrowserLists {
                 replace(entry.getValue(), entry.getKey());
                 replaced++;
             }
+            if (ids == null) return;
             boolean saved = false;
             try {
                 saved = live.edit().putString(key, ids).commit();
@@ -198,12 +281,15 @@ public enum BrowserLists {
                 StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private void download(File output) throws IOException {
+    void download(File output, Network network, BooleanSupplier permitted) throws IOException {
         String path = id.startsWith("oisd-")
                 ? "sjhgvr/oisd/main/domainswild2_" + id.substring(5) + ".txt"
                 : "hagezi/dns-blocklists/main/wildcard/" + id + "-onlydomains.txt";
         URL url = new URL("https://raw.githubusercontent.com/" + path);
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        if (permitted != null && !permitted.getAsBoolean()) throw new IOException("Automatic download paused");
+        // Pin automatic traffic to the validated default network, even if the default changes before connect.
+        HttpURLConnection connection = (HttpURLConnection) (network == null
+                ? url.openConnection() : network.openConnection(url));
         connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(20000);
@@ -212,7 +298,18 @@ public enum BrowserLists {
         try {
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("List unavailable");
             try (InputStream input = connection.getInputStream()) {
-                BrowserDomains.compile(input, output);
+                BrowserDomains.compile(permitted == null ? input : new FilterInputStream(input) {
+                    private long nextCheck;
+
+                    @Override public int read(byte[] bytes, int off, int len) throws IOException {
+                        long now = android.os.SystemClock.elapsedRealtime();
+                        if (now >= nextCheck) {
+                            if (!permitted.getAsBoolean()) throw new IOException("Automatic download paused");
+                            nextCheck = now + 1000;
+                        }
+                        return super.read(bytes, off, len);
+                    }
+                }, output);
             }
         } finally {
             connection.disconnect();

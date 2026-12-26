@@ -44,6 +44,7 @@ import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
+import app.morphe.extension.instagram.patches.BrowserLists;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
 import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
 import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
@@ -625,6 +626,9 @@ public final class SettingsActivity {
         private final SharedPreferences.OnSharedPreferenceChangeListener dependencyListener =
                 (preferences, key) -> {
                     helper.updateDependencies(getPreferenceScreen());
+                    if (key == null || Settings.BROWSER_LISTS.key.equals(key) || AccountSettings.OWNER_KEY.equals(key)) {
+                        BrowserLists.onRowDisplayed(findPreference("spookd_browser_lists"));
+                    }
                     if (RecommendedFlagsScreen.isFlagsScreen(fragmentName) && listView != null) {
                         // Rebuild after the dialog has finished saving its preference value.
                         listView.removeCallbacks(this.refreshFlags);
@@ -696,6 +700,7 @@ public final class SettingsActivity {
             preferenceManager.getSharedPreferences()
                     .registerOnSharedPreferenceChangeListener(dependencyListener);
             helper.updateDependencies(getPreferenceScreen());
+            BrowserLists.onRowDisplayed(findPreference("spookd_browser_lists"));
             Preference downloadPath = findPreference("spookd_download_set_path");
             if (downloadPath != null) downloadPath.setSummary(StorageUtils.getCustomPathForDisplay());
             Preference amoled = findPreference(Settings.AMOLED_THEME.key);

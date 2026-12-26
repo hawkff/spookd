@@ -74,7 +74,14 @@
     <string name="spookd_browser_filter">Block ads and trackers in the in-app browser</string>
     <string name="spookd_browser_filter_desc">Blocks embedded content from listed domains. Turn off Open links externally to use the in-app browser.</string>
     <string name="spookd_browser_lists">Browser blocklists</string>
-    <string name="spookd_browser_lists_desc">HaGeZi Multi Light is included. Apply downloads missing lists from GitHub. Update refreshes the selected lists. Stricter lists may break some sites.</string>
+    <string name="spookd_browser_lists_desc">Apply downloads missing lists. Update refreshes the selected lists from GitHub. Stricter lists may break some sites.</string>
+    <string name="spookd_browser_auto_update">Update blocklists automatically</string>
+    <string name="spookd_browser_auto_update_desc">Refreshes selected lists from GitHub every 24 hours while Instagram is open.</string>
+    <string name="spookd_browser_wifi_only">Wi-Fi only</string>
+    <string name="spookd_browser_wifi_only_desc">Wait for Wi-Fi before automatic updates. Manual downloads can use mobile data.</string>
+    <string name="spookd_browser_domain_count">%1$s unique domains</string>
+    <string name="spookd_browser_last_update">Last updated: %1$s</string>
+    <string name="spookd_browser_bundled">Using bundled HaGeZi Multi Light</string>
     <string name="spookd_browser_update">Update</string>
     <string name="spookd_browser_lists_empty">Select at least one list or turn off blocking.</string>
     <string name="spookd_browser_updating">Downloading blocklists…</string>

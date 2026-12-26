@@ -40,6 +40,8 @@ public class Settings {
     public static final BooleanSetting STRIP_UPLOAD_METADATA = new BooleanSetting("strip_upload_metadata", true, NOT_REQUIRED);
     public static final BooleanSetting BROWSER_FILTER = new BooleanSetting("browser_filter", true, NOT_REQUIRED);
     public static final StringSetting BROWSER_LISTS = new StringSetting("browser_lists", "light", NOT_REQUIRED);
+    public static final BooleanSetting BROWSER_AUTO_UPDATE = new BooleanSetting("browser_auto_update", true, NOT_REQUIRED);
+    public static final BooleanSetting BROWSER_WIFI_ONLY = new BooleanSetting("browser_wifi_only", true, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_ADS = new BooleanSetting("disable_ads", true, REQUIRED);
     public static final BooleanSetting OPEN_LINKS_EXTERNALLY = new BooleanSetting("open_links_externally", true, NOT_REQUIRED);
     public static final BooleanSetting SANITIZE_SHARE_LINKS = new BooleanSetting("sanitize_share_links", true, NOT_REQUIRED);
@@ -334,6 +336,8 @@ public class Settings {
             LIMIT_TRACKING.key,
             STRIP_UPLOAD_METADATA.key,
             BROWSER_FILTER.key,
+            BROWSER_AUTO_UPDATE.key,
+            BROWSER_WIFI_ONLY.key,
             PIP_FOR_VIDEOS.key,
             GALLERY_PICKER.key,
             STORY_STICKER_VIDEOS.key,

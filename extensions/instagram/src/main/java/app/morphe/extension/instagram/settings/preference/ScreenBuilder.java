@@ -534,6 +534,11 @@ public class ScreenBuilder {
         if (SettingsStatus.browserFilter) {
             addSwitch("spookd_browser_filter", Settings.BROWSER_FILTER);
             addPreference(clickRow("spookd_browser_lists", BrowserLists::show));
+            addDependentSwitch("spookd_browser_auto_update", Settings.BROWSER_AUTO_UPDATE,
+                    str("spookd_browser_filter"), isOn(Settings.BROWSER_FILTER));
+            addDependentSwitch("spookd_browser_wifi_only", Settings.BROWSER_WIFI_ONLY,
+                    str("spookd_browser_auto_update"), () -> SharedPref.getBooleanPref(Settings.BROWSER_FILTER)
+                            && SharedPref.getBooleanPref(Settings.BROWSER_AUTO_UPDATE));
         }
         addTitleOnlySwitch(SettingsStatus.sanitizeShareLinks, "spookd_sanitize_share_links",
                 Settings.SANITIZE_SHARE_LINKS);
