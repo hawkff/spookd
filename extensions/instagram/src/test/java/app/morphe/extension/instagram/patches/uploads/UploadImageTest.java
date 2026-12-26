@@ -6,7 +6,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -14,14 +13,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.util.Arrays;
-import java.util.Random;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
-import javax.imageio.IIOImage;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -44,22 +37,7 @@ public class UploadImageTest {
 
     @Test
     public void progressiveJpegDropsCommentBetweenScansWithoutChangingStuffedBytes() throws IOException {
-        BufferedImage pixels = new BufferedImage(256, 256, BufferedImage.TYPE_INT_RGB);
-        Random noise = new Random(0);
-        for (int y = 0; y < pixels.getHeight(); y++) {
-            for (int x = 0; x < pixels.getWidth(); x++) pixels.setRGB(x, y, noise.nextInt());
-        }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
-        try (MemoryCacheImageOutputStream stream = new MemoryCacheImageOutputStream(out)) {
-            ImageWriteParam params = writer.getDefaultWriteParam();
-            params.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
-            writer.setOutput(stream);
-            writer.write(null, new IIOImage(pixels, null, null), params);
-        } finally {
-            writer.dispose();
-        }
-        byte[] image = out.toByteArray();
+        byte[] image = jpeg(true);
         int lastScan = new String(image, ISO_8859_1).lastIndexOf("\377\332");
         assertArrayEquals(image, clean(insert(image, lastScan, segment(0xfe, bytes("private"))), "jpg"));
     }
@@ -147,10 +125,29 @@ public class UploadImageTest {
         assertThrows(IOException.class, () -> clean(input, null));
     }
 
-    private static byte[] image(String format) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB), format, out);
-        return out.toByteArray();
+    static byte[] image(String format) throws IOException {
+        if (format.equals("jpg")) return jpeg(false);
+        byte[] header = ByteBuffer.allocate(13).putInt(1).putInt(1).put((byte) 8).put((byte) 2).array();
+        return insert(bytes("\211PNG\r\n\032\n"), 8, chunk("IHDR", header),
+                chunk("IDAT", compressed("", "\0\0\0\0")), chunk("IEND", new byte[0]));
+    }
+
+    private static byte[] jpeg(boolean progressive) {
+        byte[] quantization = new byte[65];
+        Arrays.fill(quantization, 1, 65, (byte) 1);
+        byte[] huffman = new byte[36];
+        huffman[1] = huffman[19] = 1;
+        huffman[18] = 0x10;
+        byte[] header = insert(bytes("\377\330"), 2, segment(0xdb, quantization),
+                segment(progressive ? 0xc2 : 0xc0, bytes("\10\0\1\0\1\1\1\21\0")), segment(0xc4, huffman));
+        if (!progressive) {
+            return insert(header, header.length, segment(0xda, bytes("\1\1\0\0\77\0")), bytes("\77\377\331"));
+        }
+        // Split a stuffed marker across the scan reader's buffer boundary.
+        byte[] scan = new byte[8193];
+        scan[8191] = (byte) 0xff;
+        return insert(header, header.length, segment(0xda, bytes("\1\1\0\0\0\0")), scan,
+                segment(0xda, bytes("\1\1\0\1\77\0")), bytes("\177\377\331"));
     }
 
     private static byte[] bytes(String text) {

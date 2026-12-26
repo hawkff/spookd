@@ -9,12 +9,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-
-import javax.imageio.ImageIO;
 
 public class UploadMetadataTest {
     @Rule public final TemporaryFolder temp = new TemporaryFolder();
@@ -23,8 +20,8 @@ public class UploadMetadataTest {
     public void retriesReuseOnlyIdenticalOutputAndCleanupLeavesTheOriginal() throws Exception {
         File source = temp.newFile("original");
         File cache = temp.newFolder();
-        ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB), "jpg", source);
-        byte[] bytes = Files.readAllBytes(source.toPath());
+        byte[] bytes = UploadImageTest.image("jpg");
+        Files.write(source.toPath(), bytes);
         File first = UploadMetadata.stage(source, cache);
         assertTrue(first.getName().endsWith(".jpg"));
         assertArrayEquals(bytes, Files.readAllBytes(first.toPath()));
