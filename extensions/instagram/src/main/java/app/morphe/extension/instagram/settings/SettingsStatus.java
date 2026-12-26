@@ -10,6 +10,7 @@ import android.os.Build;
 
 import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
+import app.morphe.extension.instagram.patches.uploads.UploadMetadata;
 import java.util.TreeMap;
 
 import app.morphe.extension.instagram.patches.location.FakePlaces;
@@ -22,6 +23,7 @@ public class SettingsStatus {
     public static boolean addSettings = false;
     public static boolean homeLongPressSettings = false;
     public static boolean limitTracking = false;
+    public static boolean stripUploadMetadata = false;
 
     //Ads section.
     public static boolean disableAds = false;
@@ -93,12 +95,13 @@ public class SettingsStatus {
 
     //Links section.
     public static boolean openLinksExternally = false;
+    public static boolean browserFilter = false;
     public static boolean sanitizeShareLinks = false;
     public static boolean customSharingDomain = false;
     public static boolean detectLinksInText = false;
     public static boolean holdSendCopyLink = false;
     public static boolean linksSection() {
-        return (openLinksExternally || sanitizeShareLinks || customSharingDomain || detectLinksInText || holdSendCopyLink);
+        return (openLinksExternally || browserFilter || sanitizeShareLinks || customSharingDomain || detectLinksInText || holdSendCopyLink);
     }
 
     //Distraction-Free section.
@@ -273,6 +276,7 @@ public class SettingsStatus {
     public static void load() {
         if (fakeLocation) FakePlaces.preload();
         if (copyMediaCommentButton) CopyMediaImage.cleanupOnStartup();
+        if (stripUploadMetadata) UploadMetadata.cleanupOnStartup();
         // Registering the callback here avoids an extra Instagram startup hook.
         if (hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
     }
@@ -289,6 +293,8 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_patch_home_long_press_settings"), SettingsStatus.homeLongPressSettings);
         FLAGS.put(str("spookd_disable_reels_scrolling"), SettingsStatus.disableReelsScrolling);
         FLAGS.put(str("spookd_limit_tracking"), SettingsStatus.limitTracking);
+        FLAGS.put(str("spookd_strip_upload_metadata"), SettingsStatus.stripUploadMetadata);
+        FLAGS.put(str("spookd_browser_filter"), SettingsStatus.browserFilter);
         FLAGS.put(str("spookd_disable_ads"),SettingsStatus.disableAds);
         FLAGS.put(str("spookd_hide_suggested_content"),SettingsStatus.hideSuggestedContent);
         FLAGS.put(str("spookd_hide_meta_ai"), SettingsStatus.hideMetaAi);
