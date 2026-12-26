@@ -214,6 +214,7 @@ public class BrowserFilterTest {
         BrowserLists.update(context, BrowserLists.selected("light,pro"), "one", false,
                 (list, output) -> { throw new AssertionError("Unexpected download"); });
         assertEquals("light,pro", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+        assertEquals(0, context.getFilesDir().list((dir, name) -> name.endsWith(".old")).length);
     }
 
     @Test

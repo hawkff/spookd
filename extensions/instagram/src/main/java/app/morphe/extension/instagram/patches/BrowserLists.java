@@ -120,6 +120,7 @@ public enum BrowserLists {
     static void update(Context context, EnumSet<BrowserLists> lists, String owner, boolean refresh,
                        Downloader downloader) throws IOException {
         Map<File, File> staged = new LinkedHashMap<>();
+        Map<File, File> backups = new LinkedHashMap<>();
         try {
             StringBuilder ids = new StringBuilder();
             for (BrowserLists list : lists) {
@@ -133,13 +134,20 @@ public enum BrowserLists {
                 if (ids.length() > 0) ids.append(',');
                 ids.append(list.id);
             }
+            // Android can deny hard links even inside the app's files directory. Copy before taking locks.
+            for (File target : staged.keySet()) {
+                if (!target.isFile()) continue;
+                File backup = File.createTempFile("spookd-browser-", ".old", context.getFilesDir());
+                backups.put(target, backup);
+                Files.copy(target.toPath(), backup.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
             SharedPreferences live = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
             // A filter load must not map a mix of old and new lists during publication or rollback.
             synchronized (BrowserFilter.class) {
                 synchronized (AccountSettings.class) {
                     if (!AccountSettings.isLiveOwner(live, owner)) throw new IOException("Settings changed");
                     try {
-                        publish(staged, live, ids.toString());
+                        publish(staged, backups, live, ids.toString());
                     } finally {
                         BrowserFilter.invalidate();
                         Pref.invalidateCaches();
@@ -148,22 +156,19 @@ public enum BrowserLists {
             }
         } finally {
             for (File temp : staged.values()) temp.delete();
+            for (File backup : backups.values()) backup.delete();
         }
     }
 
-    private static void publish(Map<File, File> staged, SharedPreferences live, String ids) throws IOException {
+    private static void publish(Map<File, File> staged, Map<File, File> backups,
+                                SharedPreferences live, String ids) throws IOException {
         String key = Settings.BROWSER_LISTS.key;
         String previous = live.getString(key, null);
-        Map<File, File> backups = new LinkedHashMap<>();
+        int replaced = 0;
         try {
             for (Map.Entry<File, File> entry : staged.entrySet()) {
-                File target = entry.getKey();
-                File temp = entry.getValue();
-                // Keep the old inode for rollback without copying or truncating a mapped file.
-                File backup = target.exists() ? new File(temp.getPath() + ".old") : null;
-                if (backup != null) Files.createLink(backup.toPath(), target.toPath());
-                backups.put(target, backup);
-                replace(temp, target);
+                replace(entry.getValue(), entry.getKey());
+                replaced++;
             }
             boolean saved = false;
             try {
@@ -174,22 +179,18 @@ public enum BrowserLists {
                 if (!saved) live.edit().putString(key, previous).commit();
             }
         } catch (IOException | RuntimeException failure) {
-            for (Map.Entry<File, File> entry : backups.entrySet()) {
+            for (File target : staged.keySet()) {
+                if (replaced-- == 0) break;
                 try {
-                    File backup = entry.getValue();
-                    if (backup == null) {
-                        Files.deleteIfExists(entry.getKey().toPath());
-                    } else {
-                        replace(backup, entry.getKey());
-                        backup.delete(); // Renaming two links to the same inode is a no-op.
-                    }
+                    File backup = backups.remove(target);
+                    if (backup == null) Files.deleteIfExists(target.toPath());
+                    else replace(backup, target);
                 } catch (IOException | RuntimeException rollback) {
                     failure.addSuppressed(rollback);
                 }
             }
             throw failure;
         }
-        for (File backup : backups.values()) if (backup != null) backup.delete();
     }
 
     private static void replace(File source, File target) throws IOException {
