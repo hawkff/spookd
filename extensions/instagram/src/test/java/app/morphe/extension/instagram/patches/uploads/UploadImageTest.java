@@ -36,6 +36,16 @@ public class UploadImageTest {
     }
 
     @Test
+    public void stripsInlineJfifThumbnailButKeepsTheDensity() throws IOException {
+        byte[] image = image("jpg");
+        byte[] jfif = bytes("JFIF\0\1\2\1\0\110\0\110");
+        byte[] original = segment(0xe0, jfif, bytes("\1\1rgb"));
+        byte[] expected = segment(0xe0, jfif, bytes("\0\0"));
+        assertArrayEquals(insert(image, 2, expected), clean(insert(image, 2, original), "jpg"));
+        reject(insert(image, 2, segment(0xe0, jfif, bytes("\1\2rgb"))));
+    }
+
+    @Test
     public void progressiveJpegDropsCommentBetweenScansWithoutChangingStuffedBytes() throws IOException {
         byte[] image = jpeg(true);
         int lastScan = new String(image, ISO_8859_1).lastIndexOf("\377\332");
@@ -69,7 +79,11 @@ public class UploadImageTest {
         byte[] image = image("png");
         byte[] text = chunk("zTXt", compressed("Comment\0\0", "private"));
         assertArrayEquals(image, clean(insert(image, 33, text), "png"));
-        byte[] signed = chunk("iTXt", compressed("XML:com.adobe.xmp\0\1\0\0\0", "dcterms:provenance"));
+        String large = "x".repeat(102400);
+        byte[] comment = chunk("zTXt", compressed("Comment\0\0", large));
+        assertArrayEquals(image, clean(insert(image, 33, comment), "png"));
+        reject(insert(image, 33, chunk("zTXt", compressed("Comment\0\0", "x".repeat(1048577)))));
+        byte[] signed = chunk("iTXt", compressed("XML:com.adobe.xmp\0\1\0\0\0", large + "dcterms:provenance"));
         reject(insert(image, 33, signed));
     }
 

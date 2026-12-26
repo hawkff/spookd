@@ -57,6 +57,17 @@ public final class UploadVideoTest {
     }
 
     @Test
+    public void wordsInTitlesAreNotBoxTypes() throws IOException {
+        File source = temp.newFile(), destination = temp.newFile();
+        byte[] title = bytes("My jumbo jet");
+        Files.write(source.toPath(), join(movie(false, false), box("udta", title)));
+        UploadVideo.clean(source, destination);
+        assertArrayEquals(join(movie(false, true), box("free", new byte[title.length])),
+                Files.readAllBytes(destination.toPath()));
+        reject(join(movie(false, false), box("meta", box("jumb", ints(0)))));
+    }
+
+    @Test
     public void rejectsUnknownFormatsFragmentationMetadataTracksAndProvenance() throws IOException {
         byte[] movie = movie(false, false);
         reject(change(movie, "isom", "heic"));

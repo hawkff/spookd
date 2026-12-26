@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.ISO_8859_1;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -12,6 +13,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
@@ -105,8 +107,15 @@ final class UploadImage {
             switch (marker) {
                 case 0xe0 -> {
                     String id = new String(data, 0, Math.min(5, size), ISO_8859_1);
-                    if (id.equals("JFXX\0")) keep = false;
-                    else require(id.equals("JFIF\0") && size == 14 && data[12] == 0 && data[13] == 0);
+                    if (id.equals("JFXX\0")) {
+                        keep = false;
+                    } else {
+                        require(id.equals("JFIF\0") && size >= 14);
+                        require(size == 14 + 3 * (data[12] & 255) * (data[13] & 255));
+                        // Keep density and aspect ratio, but discard the embedded thumbnail.
+                        if (size > 14) data = Arrays.copyOf(data, 14);
+                        data[12] = data[13] = 0;
+                    }
                 }
                 case 0xe1 -> {
                     keep = false;
@@ -157,7 +166,7 @@ final class UploadImage {
             }
             if (keep) {
                 out.writeShort(0xff00 | marker);
-                out.writeShort(size + 2);
+                out.writeShort(data.length + 2);
                 out.write(data);
             }
             marker = marker == 0xda ? copyScan(in, out, buffer) : nextMarker(in);
@@ -226,10 +235,15 @@ final class UploadImage {
         Inflater inflater = new Inflater();
         try {
             inflater.setInput(data, offset, data.length - offset);
-            int n = inflater.inflate(buffer);
-            require(inflater.finished() && inflater.getRemaining() == 0);
-            rejectProvenance(new String(buffer, 0, n, ISO_8859_1));
-            return n;
+            ByteArrayOutputStream decoded = new ByteArrayOutputStream();
+            while (!inflater.finished()) {
+                int n = inflater.inflate(buffer);
+                require((n > 0 || inflater.finished()) && n <= MAX_METADATA - decoded.size());
+                decoded.write(buffer, 0, n);
+            }
+            require(inflater.getRemaining() == 0);
+            rejectProvenance(decoded.toByteArray());
+            return decoded.size();
         } catch (DataFormatException e) {
             throw new IOException(e);
         } finally {

@@ -97,16 +97,30 @@ final class UploadVideo {
 
     // A manifest reference or out-of-line item can survive removing the enclosing tags.
     private void inspectTags(long end) throws IOException {
-        String tail = "";
+        String tail = "", rawTail = "";
         while (input.getFilePointer() < end) {
             int n = (int) Math.min(buffer.length, end - input.getFilePointer());
             input.readFully(buffer, 0, n);
-            String text = tail + new String(buffer, 0, n, StandardCharsets.ISO_8859_1)
-                    .replace("\0", "").toLowerCase(Locale.ROOT);
-            require(!text.contains("c2pa") && !text.contains("jumb") && !text.contains("provenance")
-                    && !text.contains("xmldsig") && !text.contains("iloc"));
+            String raw = new String(buffer, 0, n, StandardCharsets.ISO_8859_1);
+            String window = rawTail + raw;
+            long remaining = end - input.getFilePointer();
+            require(!hasBox(window, "jumb", remaining) && !hasBox(window, "iloc", remaining));
+            rawTail = window.substring(Math.max(0, window.length() - 7));
+            String text = tail + raw.replace("\0", "").toLowerCase(Locale.ROOT);
+            require(!text.contains("c2pa") && !text.contains("jumbf") && !text.contains("provenance")
+                    && !text.contains("xmldsig"));
             tail = text.substring(Math.max(0, text.length() - 10));
         }
+    }
+
+    // A four-character box type follows a binary size, not ordinary text in a title.
+    private static boolean hasBox(String bytes, String type, long remaining) {
+        for (int i = bytes.indexOf(type, 4); i >= 0; i = bytes.indexOf(type, i + 1)) {
+            long size = 0;
+            for (int j = i - 4; j < i; j++) size = (size << 8) | bytes.charAt(j);
+            if (size == 0 || size == 1 || size >= 8 && size <= remaining + bytes.length() - i + 4) return true;
+        }
+        return false;
     }
 
     private static Box one(List<Box> boxes, String... types) throws IOException {
