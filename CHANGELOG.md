@@ -1,3 +1,63 @@
+# [0.1.6](https://github.com/hawkff/spookd/compare/v0.1.5...v0.1.6) (2026-12-26)
+
+### Features
+
+* feat(privacy): limit ad ID lookups and logging of installed apps, SIM
+  carrier, in-app links and Story metadata. Limit tracking is on by default
+  in spookd settings → Privacy. Restart Instagram after changing it. Meta
+  can still record activity on its servers.
+* feat(uploads): remove location, device and date tags from copies of
+  supported JPEG, PNG, MP4 and MOV files. Strip upload metadata is on by
+  default in spookd settings → Privacy. If cleaning fails, the upload stops.
+  This works on two whole-file upload paths. It leaves originals, streamed
+  video, other upload paths and places you tag unchanged.
+* feat(browser): block requests to known ad and tracking domains in
+  embedded content. In spookd settings → Posts and links, Block ads and
+  trackers in the in-app browser is on by default. Turn off Open links
+  externally there to use Instagram's browser. The filter does not block
+  the page you choose to open.
+* feat(browser): choose lists in spookd settings → Posts and links → Browser
+  blocklists. HaGeZi Multi Light is the default. Select other HaGeZi lists,
+  OISD Small or OISD Big and tap Apply to download them. Each domain counts
+  once across all lists. Stricter lists can break parts of sites.
+* feat(browser): refresh selected lists from GitHub every 24 hours while
+  Instagram is open. Update blocklists automatically and Wi-Fi only are on
+  by default in spookd settings → Posts and links. Browser blocklists shows
+  the last successful update. Manual downloads can use mobile data.
+* feat(stories): find View story mentions, Download options and More options
+  by their icons in the ⋯ menu of a story. All three are on by default.
+  More options now uses the same icon on posts, Reels and stories.
+
+### Bug fixes
+
+* fix(reels): keep videos above the docked tab bar when Instagram opens on
+  a custom startup tab.
+* fix(messages): scroll smoothly with the Jump to oldest message icon in
+  both chat layouts. The jump no longer stops before the last page appears.
+* fix(downloads): reuse a complete cached video when Instagram renews its
+  link, even if another cached copy is incomplete.
+* fix(instants): skip tutorial samples when Save Instants is on.
+* fix(app): show the splash screen as soon as you tap a custom app icon,
+  without a sideways slide.
+* fix(privacy): keep blocked URLs out of debug logs.
+
+### Build and dependencies
+
+* build(app): sign the patch bundle with the spookd GPG key. The signature
+  is the .asc file. Patch Instagram 458.0.0.58.163 (arm64-v8a) again in
+  Morphe 2.12.0 or newer. Keep the same APK signing key to update in place.
+  For Instagram 456.0.0.53.78, use [v0.1.2][v012].
+* build(deps): update the [Morphe libraries][lib] to 2.4.1 and
+  [Media3][media] to 1.11.2. Match [ARSCLib][arsc] revision 07bc67108b
+  to Morphe Patcher 2.9.1.
+* build(deps): include [HaGeZi Multi Light][light] 2026.1226.1504.18 so
+  the browser can block listed domains before the first download.
+
+[lib]: https://github.com/MorpheApp/morphe-patches-library/archive/v2.4.1.tar.gz
+[media]: https://github.com/androidx/media/archive/1.11.2.tar.gz
+[arsc]: https://github.com/MorpheApp/ARSCLib/archive/07bc67108b.tar.gz
+[light]: https://github.com/hagezi/dns-blocklists/archive/d4e5583a4777.tar.gz
+
 # [0.1.5](https://github.com/hawkff/spookd/compare/v0.1.4...v0.1.5) (2026-12-22)
 
 ### Features

@@ -52,6 +52,15 @@ tab.
 - Lock the inbox behind your fingerprint, face or screen lock.
 - Move chats into a hidden inbox, and keep them out of the share sheet.
 - Show Instagram a saved place instead of your real location.
+- Limit ad ID lookups and some device and activity logging. Instagram can
+  still record activity on its servers.
+- Strip personal metadata from supported JPEG, PNG, MP4 and MOV uploads.
+  This covers two whole-file upload paths. It skips streamed video and
+  leaves your originals alone.
+- Block embedded ads and trackers in Instagram's browser. HaGeZi Multi
+  Light comes with the patches. You can add other HaGeZi and OISD lists.
+  By default, spookd refreshes selected lists daily on Wi-Fi while
+  Instagram is open.
 
 ### Messages
 
