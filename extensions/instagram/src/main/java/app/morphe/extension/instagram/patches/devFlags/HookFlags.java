@@ -7,9 +7,12 @@
 
 package app.morphe.extension.instagram.patches.devFlags;
 
+import static app.morphe.extension.instagram.patches.devFlags.FlagOverrides.packedKey;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,6 +24,7 @@ import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.instagram.settings.RestartPolicy;
@@ -350,25 +354,34 @@ public class HookFlags {
                 || "suggested_accounts_to_follow".equals(category));
     }
 
-    static Map<String, Long> loadLongFlags() {
-        Map<String, Long> flags = SettingsStatus.recommendedFlags ? FlagsSharedPref.getAllLong() : new HashMap<>();
+    private static Map<Long, Boolean> trackingOverrides() {
+        if (!SettingsStatus.limitTracking || !Pref.on(Settings.LIMIT_TRACKING)) return Collections.emptyMap();
+        Map<Long, Boolean> fields = new HashMap<>();
+        fields.put(packedKey(65384, 4), false); // Direct advertising ID lookup
+        fields.put(packedKey(54435, 14), false); // Check for installed apps on the top spend list
+        fields.put(packedKey(114284, 0), false); // Derived on-device app history
+        fields.put(packedKey(63855, 0), false); // SIM carrier logging
+        fields.put(packedKey(52554, 1), false); // In-app browser link history signals
+        fields.put(packedKey(63833, 0), false); // Story originality EXIF logging
+        fields.put(packedKey(63833, 1), false); // Story video metadata logging
+        return fields;
+    }
+
+    static Map<String, Long> loadLongFlags(Map<String, String> saved) {
+        Map<String, Long> flags = SettingsStatus.recommendedFlags ? FlagsSharedPref.longOverrides(saved) : new HashMap<>();
         // Ignore the removed inbox delay left in older backups.
         flags.remove(INBOX_SUGGESTIONS_DELAY);
         return flags;
     }
 
-    private static Map<String, Object> loadExtendedFlags(Context context) {
-        return FlagsSharedPref.extendedOverrides(
-                context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll());
-    }
-
     static Set<String> savedCatalogIds() {
-        Set<String> ids = new HashSet<>(FlagsSharedPref.getAll().keySet());
+        Map<String, String> saved = FlagsSharedPref.choices();
+        Set<String> ids = new HashSet<>(FlagsSharedPref.booleanOverrides(saved).keySet());
         // These overrides are handled independently of the downloaded catalog.
         ids.removeIf(HookFlags::ownsCatalogEntry);
         ids.removeAll(CAPTION_COMMENT_SHEET_FLAGS);
-        ids.addAll(loadLongFlags().keySet());
-        ids.addAll(loadExtendedFlags(Utils.getContext()).keySet());
+        ids.addAll(loadLongFlags(saved).keySet());
+        ids.addAll(FlagsSharedPref.extendedOverrides(saved).keySet());
         return ids;
     }
 
@@ -390,14 +403,15 @@ public class HookFlags {
             } catch (Exception e) {
                 Logger.printException(() -> "Could not finish restoring recommended flags", e);
             }
-            Map<String, Boolean> choices = FlagsSharedPref.getAll();
+            Map<String, String> saved = FlagsSharedPref.choices();
+            Map<String, Boolean> choices = FlagsSharedPref.booleanOverrides(saved);
             hideSuggestedAccounts = (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags)
                     && Pref.disableDiscoverPeople();
             applyFeatureFlags(context.getSharedPreferences(Constants.SPOOKD_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
-            longFlags = loadLongFlags();
             if (SettingsStatus.recommendedFlags) {
-                extendedFlags = loadExtendedFlags(context);
+                longFlags = loadLongFlags(saved);
+                extendedFlags = FlagsSharedPref.extendedOverrides(saved);
                 // Skip parsing the catalog at startup when nothing was chosen.
                 if (!choices.isEmpty() || !longFlags.isEmpty() || !extendedFlags.isEmpty()) {
                     // Filter expanded choices, leaving the saved group keys and other patches' overrides intact.
@@ -411,7 +425,7 @@ public class HookFlags {
                 }
             }
         }
-        boolOverrides = new FlagOverrides<>(BOOL_FLAGS);
+        boolOverrides = new FlagOverrides<>(BOOL_FLAGS, trackingOverrides());
         longOverrides = new FlagOverrides<>(longFlags);
         extendedOverrides = new FlagOverrides<>(extendedFlags);
     }

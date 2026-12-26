@@ -553,9 +553,54 @@ public class FeatureFlagsTest {
         FlagsSharedPref.setStringPref("111509::17", "25"); // ig_search_ta_nullstate_suggestions::android_max_recent_count
         SettingsStatus.recommendedFlags = true;
         assertTrue(HookFlags.ownsCatalogEntry("75196::8")); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
-        assertEquals(Map.of("111509::17", 25L), HookFlags.loadLongFlags()); // ig_search_ta_nullstate_suggestions::android_max_recent_count
+        Map<String, String> saved = FlagsSharedPref.choices();
+        assertEquals(Map.of("111509::17", 25L), HookFlags.loadLongFlags(saved)); // ig_search_ta_nullstate_suggestions::android_max_recent_count
         SettingsStatus.recommendedFlags = false;
-        assertTrue(HookFlags.loadLongFlags().isEmpty());
+        assertTrue(HookFlags.loadLongFlags(saved).isEmpty());
+    }
+
+    @Test
+    public void trackingLimitsAreScopedAndDoNotChangeSavedChoices() throws Exception {
+        Host host = createHost("458.0.0.58.163");
+        Boolean off = ReflectionHelpers.getStaticField(SafeStartup.class, "featuresOff");
+        ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", false);
+        ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", TestFlagIds.class);
+        try {
+            SettingsStatus.limitTracking = false;
+            SettingsStatus.recommendedFlags = false;
+            HookFlags.load();
+            assertNull(HookFlags.handleBoolFlags(id(65384, 4)));
+
+            SettingsStatus.limitTracking = true;
+            HookFlags.load();
+            for (long field : new long[]{id(65384, 4), id(54435, 14), id(114284, 0), id(63855, 0),
+                    id(52554, 1), id(63833, 0), id(63833, 1)}) {
+                assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(field));
+            }
+            assertNull(HookFlags.handleBoolFlags(id(52554, 3))); // Link history UI
+            assertNull(HookFlags.handleBoolFlags(id(114284, 3))); // Eligibility check
+
+            installCatalog(host, catalog("458.0.0.58.163", "{\"code\":\"52554\"}").getBytes(StandardCharsets.UTF_8));
+            FlagsSharedPref.setStringPref("52554", "enable");
+            loadSavedChoices();
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(id(52554, 1)));
+            assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(id(52554, 3)));
+
+            SharedPref.setBooleanPref(Settings.LIMIT_TRACKING.key, false);
+            HookFlags.load();
+            assertNull(HookFlags.handleBoolFlags(id(65384, 4)));
+            assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(id(52554, 1)));
+            assertEquals("enable", FlagsSharedPref.choices().get("52554"));
+
+            SharedPref.setBooleanPref(Settings.LIMIT_TRACKING.key, true);
+            ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", true);
+            HookFlags.load();
+            assertNull(HookFlags.handleBoolFlags(id(52554, 1)));
+        } finally {
+            SettingsStatus.limitTracking = false;
+            ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", off);
+            ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdMethodCache", null);
+        }
     }
 
     @Test

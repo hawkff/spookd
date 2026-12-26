@@ -21,6 +21,7 @@ public class SettingsStatus {
     public static boolean theme = false;
     public static boolean addSettings = false;
     public static boolean homeLongPressSettings = false;
+    public static boolean limitTracking = false;
 
     //Ads section.
     public static boolean disableAds = false;
@@ -287,6 +288,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_patch_settings"), SettingsStatus.addSettings);
         FLAGS.put(str("spookd_patch_home_long_press_settings"), SettingsStatus.homeLongPressSettings);
         FLAGS.put(str("spookd_disable_reels_scrolling"), SettingsStatus.disableReelsScrolling);
+        FLAGS.put(str("spookd_limit_tracking"), SettingsStatus.limitTracking);
         FLAGS.put(str("spookd_disable_ads"),SettingsStatus.disableAds);
         FLAGS.put(str("spookd_hide_suggested_content"),SettingsStatus.hideSuggestedContent);
         FLAGS.put(str("spookd_hide_meta_ai"), SettingsStatus.hideMetaAi);

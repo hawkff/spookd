@@ -21,6 +21,17 @@ private fun PatchDefinition.setFlags(addCalls: () -> Unit) {
 }
 
 @Suppress("unused")
+val limitTrackingPatch =
+    patch(
+        name = "Limit tracking",
+        description = "Limits ad ID lookups and logging of installed apps, SIM carrier, in-app links and Story metadata. " +
+            "Instagram can still record activity on its servers.",
+        default = true,
+    ) {
+        setFlags { enableSettings("limitTracking") }
+    }
+
+@Suppress("unused")
 val hideChatBlendButtonPatch =
     patch(
         name = "Hide Blend button in chats",

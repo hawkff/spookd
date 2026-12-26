@@ -41,7 +41,7 @@ public class FlagsSharedPref extends BaseSharedPref {
     }
 
     /** Every choice in the store, which holds all flag types as text. */
-    private static Map<String, String> choices() {
+    static Map<String, String> choices() {
         Map<String, String> choices = new LinkedHashMap<>();
         try {
             JSONObject flags = INSTANCE.all();
@@ -59,9 +59,8 @@ public class FlagsSharedPref extends BaseSharedPref {
         return choices;
     }
 
-    public static Map<String, Boolean> getAll() {
+    static Map<String, Boolean> booleanOverrides(Map<String, String> choices) {
         Map<String, Boolean> outFlags = new HashMap<>();
-        Map<String, String> choices = choices();
         choices.forEach((key, state) -> {
             if (key.contains(",")) return;
             // All flag types share this store, so only explicit enable and disable choices override booleans.
@@ -100,13 +99,14 @@ public class FlagsSharedPref extends BaseSharedPref {
         return overrides;
     }
 
-    public static Map<String, Long> getAllLong() {
+    static Map<String, Long> longOverrides(Map<String, String> choices) {
         Map<String, Long> outFlags = new HashMap<>();
-        choices().forEach((key, state) -> {
+        choices.forEach((key, state) -> {
+            if (state.isEmpty() || Character.isLetter(state.charAt(0))) return;
             try {
                 outFlags.put(key, Long.parseLong(state));
             } catch (NumberFormatException ignored) {
-                // Not a long override (empty, or a bool flag's own state) -- skip.
+                // Ignore malformed or out-of-range numbers.
             }
         });
         return outFlags;

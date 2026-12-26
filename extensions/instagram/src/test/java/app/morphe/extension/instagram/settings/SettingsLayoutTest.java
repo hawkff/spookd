@@ -114,6 +114,20 @@ public class SettingsLayoutTest {
     }
 
     @Test
+    public void trackingSwitchIsSearchableAndOnOnlyWhenPatched() {
+        Host host = createHost();
+        String key = Settings.LIMIT_TRACKING.key;
+        String home = Constants.SPOOKD_FRAGMENT_SETTINGS;
+        assertNull(open(host, home).findPreference(key));
+
+        SettingsStatus.limitTracking = true;
+        SwitchPref toggle = (SwitchPref) open(host, home).findPreference(key);
+        assertTrue(toggle.isChecked());
+        assertEquals(RestartPolicy.REQUIRED, SettingRegistry.restartPolicyFor(key));
+        assertFoundOn(index(host), toggle.getTitle().toString(), key, home);
+    }
+
+    @Test
     public void movedRowsAreFoundOnTheirNewScreens() {
         SettingsStatus.reelsPlayerOptions = true;
         SettingsStatus.keepOtherAudio = true;

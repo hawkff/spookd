@@ -50,46 +50,10 @@ public final class SettingsSearchIndex {
             return new SettingsSearchIndex(collectedResults);
         }
 
-        collectCategories(root, factory, collectedResults);
+        Result home = new Result(str("spookd_title_settings"), "", "",
+                Constants.SPOOKD_FRAGMENT_SETTINGS, null, null);
+        collectPreferences(root, home, factory, collectedResults);
         return new SettingsSearchIndex(collectedResults);
-    }
-
-    /** Indexes the screens behind the category rows of {@code group}, also inside its headed sections. */
-    private static void collectCategories(
-            PreferenceGroup group,
-            ScreenFactory factory,
-            List<IndexedResult> results
-    ) {
-        for (int index = 0; index < group.getPreferenceCount(); index++) {
-            Preference preference = group.getPreference(index);
-            if (preference instanceof PreferenceGroup) {
-                collectCategories((PreferenceGroup) preference, factory, results);
-                continue;
-            }
-            if (!(preference instanceof ButtonPref)) {
-                continue;
-            }
-
-            String fragmentName = preference.getKey();
-            String title = preferenceText(preference.getTitle());
-            if (!isFragmentKey(fragmentName) || isEmpty(title)) {
-                continue;
-            }
-
-            Result category = new Result(
-                    title,
-                    preferenceText(preference.getSummary()),
-                    "",
-                    fragmentName,
-                    null,
-                    ButtonPref.iconResourceNameForKey(fragmentName)
-            );
-
-            PreferenceScreen screen = factory.build(fragmentName);
-            if (screen != null) {
-                collectPreferences(screen, category, factory, results);
-            }
-        }
     }
 
     public List<Result> search(String query) {
