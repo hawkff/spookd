@@ -4,6 +4,7 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import java.io.File;
 import java.io.IOException;
@@ -13,9 +14,12 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.settings.AccountSettings;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -98,37 +102,102 @@ public enum BrowserLists {
         }
         Context context = Utils.getContext();
         Utils.runOnBackgroundThread(() -> {
-            boolean downloading = false;
             try {
-                StringBuilder ids = new StringBuilder();
-                for (BrowserLists list : lists) {
-                    if (refresh || !list.available(context)) {
-                        if (!downloading) Utils.showToastShort(str("spookd_browser_updating"));
-                        downloading = true;
-                        list.download(context);
-                    }
-                    if (ids.length() > 0) ids.append(',');
-                    ids.append(list.id);
-                }
-                synchronized (AccountSettings.class) {
-                    if (!owner.equals(SharedPref.getStringPref(AccountSettings.OWNER_KEY, ""))
-                            || !SharedPref.setStringPref(Settings.BROWSER_LISTS.key, ids.toString())) {
-                        throw new IOException("Could not save list selection");
-                    }
-                }
-                Pref.invalidateCaches();
+                update(context, lists, owner, refresh, BrowserLists::download);
                 Utils.showToastShort(str("spookd_browser_lists_applied"));
             } catch (IOException | RuntimeException e) {
                 Utils.showToastShort(str("spookd_browser_lists_failed"));
             } finally {
-                // Earlier downloads may have replaced active mappings before a later one failed.
-                BrowserFilter.invalidate();
                 updating.set(false);
             }
         });
     }
 
-    private void download(Context context) throws IOException {
+    interface Downloader {
+        void download(BrowserLists list, File output) throws IOException;
+    }
+
+    static void update(Context context, EnumSet<BrowserLists> lists, String owner, boolean refresh,
+                       Downloader downloader) throws IOException {
+        Map<File, File> staged = new LinkedHashMap<>();
+        try {
+            StringBuilder ids = new StringBuilder();
+            for (BrowserLists list : lists) {
+                if (refresh || !list.available(context)) {
+                    if (staged.isEmpty()) Utils.showToastShort(str("spookd_browser_updating"));
+                    File temp = File.createTempFile("spookd-browser-", ".part", context.getFilesDir());
+                    staged.put(list.file(context), temp);
+                    downloader.download(list, temp);
+                    BrowserDomains.open(temp);
+                }
+                if (ids.length() > 0) ids.append(',');
+                ids.append(list.id);
+            }
+            SharedPreferences live = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+            // A filter load must not map a mix of old and new lists during publication or rollback.
+            synchronized (BrowserFilter.class) {
+                synchronized (AccountSettings.class) {
+                    if (!AccountSettings.isLiveOwner(live, owner)) throw new IOException("Settings changed");
+                    try {
+                        publish(staged, live, ids.toString());
+                    } finally {
+                        BrowserFilter.invalidate();
+                        Pref.invalidateCaches();
+                    }
+                }
+            }
+        } finally {
+            for (File temp : staged.values()) temp.delete();
+        }
+    }
+
+    private static void publish(Map<File, File> staged, SharedPreferences live, String ids) throws IOException {
+        String key = Settings.BROWSER_LISTS.key;
+        String previous = live.getString(key, null);
+        Map<File, File> backups = new LinkedHashMap<>();
+        try {
+            for (Map.Entry<File, File> entry : staged.entrySet()) {
+                File target = entry.getKey();
+                File temp = entry.getValue();
+                // Keep the old inode for rollback without copying or truncating a mapped file.
+                File backup = target.exists() ? new File(temp.getPath() + ".old") : null;
+                if (backup != null) Files.createLink(backup.toPath(), target.toPath());
+                backups.put(target, backup);
+                replace(temp, target);
+            }
+            boolean saved = false;
+            try {
+                saved = live.edit().putString(key, ids).commit();
+                if (!saved) throw new IOException("Could not save list selection");
+            } finally {
+                // A failed commit can still change the in-memory selection.
+                if (!saved) live.edit().putString(key, previous).commit();
+            }
+        } catch (IOException | RuntimeException failure) {
+            for (Map.Entry<File, File> entry : backups.entrySet()) {
+                try {
+                    File backup = entry.getValue();
+                    if (backup == null) {
+                        Files.deleteIfExists(entry.getKey().toPath());
+                    } else {
+                        replace(backup, entry.getKey());
+                        backup.delete(); // Renaming two links to the same inode is a no-op.
+                    }
+                } catch (IOException | RuntimeException rollback) {
+                    failure.addSuppressed(rollback);
+                }
+            }
+            throw failure;
+        }
+        for (File backup : backups.values()) if (backup != null) backup.delete();
+    }
+
+    private static void replace(File source, File target) throws IOException {
+        Files.move(source.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private void download(File output) throws IOException {
         String path = id.startsWith("oisd-")
                 ? "sjhgvr/oisd/main/domainswild2_" + id.substring(5) + ".txt"
                 : "hagezi/dns-blocklists/main/wildcard/" + id + "-onlydomains.txt";
@@ -141,16 +210,8 @@ public enum BrowserLists {
         connection.setRequestProperty("User-Agent", "spookd");
         try {
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("List unavailable");
-            File temp = File.createTempFile("spookd-browser-", ".part", context.getFilesDir());
-            try {
-                try (InputStream input = connection.getInputStream()) {
-                    BrowserDomains.compile(input, temp);
-                }
-                // Never truncate an active mapping or publish a partial download.
-                Files.move(temp.toPath(), file(context).toPath(), StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                temp.delete();
+            try (InputStream input = connection.getInputStream()) {
+                BrowserDomains.compile(input, output);
             }
         } finally {
             connection.disconnect();

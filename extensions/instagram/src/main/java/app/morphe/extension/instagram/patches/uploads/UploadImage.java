@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.zip.CRC32;
 import java.util.zip.DataFormatException;
+import java.util.zip.DeflaterOutputStream;
 import java.util.zip.Inflater;
 
 final class UploadImage {
@@ -26,6 +27,7 @@ final class UploadImage {
     private static final int MAX_PARTS = 16384;
     private static final int MAX_METADATA = 1024 * 1024;
     private static final long PNG = 0x89504e470d0a1a0aL;
+    private static final byte[] ICC = "ICC_PROFILE\0".getBytes(ISO_8859_1);
     private static final byte[] EXIF = "Exif\0\0".getBytes(ISO_8859_1);
 
     private UploadImage() {}
@@ -92,6 +94,7 @@ final class UploadImage {
         byte[] buffer = new byte[8192];
         boolean scan = false, exif = false, quantization = false, huffman = false;
         int components = 0, profiles = 0, totalProfiles = 0;
+        ByteArrayOutputStream profile = new ByteArrayOutputStream();
         int marker = nextMarker(in);
         for (int parts = 0; parts < MAX_PARTS; parts++) {
             if (marker == 0xd9) {
@@ -133,9 +136,13 @@ final class UploadImage {
                 }
                 case 0xe2 -> {
                     require(size > 14 && new String(data, 0, 12, ISO_8859_1).equals("ICC_PROFILE\0"));
+                    require(!scan && size - 14 <= UploadColorProfile.MAX_BYTES - profile.size());
                     if (profiles == 0) totalProfiles = data[13] & 255;
                     profiles++;
-                    require((data[13] & 255) == totalProfiles && (data[12] & 255) == profiles);
+                    require((data[13] & 255) == totalProfiles && (data[12] & 255) == profiles && profiles <= totalProfiles);
+                    profile.write(data, 14, size - 14);
+                    if (profiles == totalProfiles) writeProfile(out, UploadColorProfile.clean(profile.toByteArray()));
+                    keep = false;
                 }
                 case 0xed, 0xfe -> {
                     rejectProvenance(data);
@@ -172,6 +179,20 @@ final class UploadImage {
             marker = marker == 0xda ? copyScan(in, out, buffer) : nextMarker(in);
         }
         throw new IOException("Too many JPEG segments");
+    }
+
+    private static void writeProfile(DataOutputStream out, byte[] profile) throws IOException {
+        int capacity = 65535 - 2 - 14; // Segment length and ICC marker header.
+        int count = (profile.length + capacity - 1) / capacity;
+        for (int i = 0; i < count; i++) {
+            int length = Math.min(capacity, profile.length - i * capacity);
+            out.writeShort(0xffe2);
+            out.writeShort(2 + 14 + length);
+            out.write(ICC);
+            out.writeByte(i + 1);
+            out.writeByte(count);
+            out.write(profile, i * capacity, length);
+        }
     }
 
     private static int nextMarker(DataInputStream in) throws IOException {
@@ -232,18 +253,23 @@ final class UploadImage {
             require(offset < data.length && data[offset] == 0);
             offset++;
         }
+        byte[] decoded = inflate(data, offset, buffer, MAX_METADATA);
+        rejectProvenance(decoded);
+        return decoded.length;
+    }
+
+    private static byte[] inflate(byte[] data, int offset, byte[] buffer, int limit) throws IOException {
         Inflater inflater = new Inflater();
         try {
             inflater.setInput(data, offset, data.length - offset);
             ByteArrayOutputStream decoded = new ByteArrayOutputStream();
             while (!inflater.finished()) {
                 int n = inflater.inflate(buffer);
-                require((n > 0 || inflater.finished()) && n <= MAX_METADATA - decoded.size());
+                require((n > 0 || inflater.finished()) && n <= limit - decoded.size());
                 decoded.write(buffer, 0, n);
             }
             require(inflater.getRemaining() == 0);
-            rejectProvenance(decoded.toByteArray());
-            return decoded.size();
+            return decoded.toByteArray();
         } catch (DataFormatException e) {
             throw new IOException(e);
         } finally {
@@ -332,13 +358,13 @@ final class UploadImage {
                     int end = 0;
                     while (end < size && data[end] != 0) end++;
                     require(end >= 1 && end <= 79 && end + 2 < size && data[end + 1] == 0);
-                    // The profile name is free text. Keep the compressed color data, not its name.
-                    byte[] profile = new byte[size - end + 3];
-                    profile[0] = 'I';
-                    profile[1] = 'C';
-                    profile[2] = 'C';
-                    System.arraycopy(data, end, profile, 3, size - end);
-                    data = profile;
+                    byte[] profile = inflate(data, end + 2, buffer, UploadColorProfile.MAX_BYTES);
+                    ByteArrayOutputStream payload = new ByteArrayOutputStream();
+                    payload.write("ICC\0\0".getBytes(ISO_8859_1));
+                    try (DeflaterOutputStream zip = new DeflaterOutputStream(payload)) {
+                        zip.write(UploadColorProfile.clean(profile));
+                    }
+                    data = payload.toByteArray();
                     crc.reset();
                     crc.update(name);
                     crc.update(data);

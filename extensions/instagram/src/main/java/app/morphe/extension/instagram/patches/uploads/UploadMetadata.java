@@ -15,6 +15,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 
+import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Utils;
@@ -63,7 +64,9 @@ public final class UploadMetadata {
             String name = Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest());
             File ready = new File(directory, name + "." + extension);
             if (ready.getCanonicalFile().equals(source.getCanonicalFile())) throw new IOException("Already staged");
-            Files.move(temp.toPath(), ready.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            synchronized (UploadMetadata.class) {
+                Files.move(temp.toPath(), ready.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            }
             return ready;
         } finally {
             temp.delete();
@@ -72,7 +75,9 @@ public final class UploadMetadata {
 
     public static void cleanupOnStartup() {
         Context context = Utils.getContext();
-        if (context != null) Utils.runOnBackgroundThread(() -> cleanup(context.getCacheDir()));
+        if (context != null && !SafeStartup.featuresOff()) {
+            Utils.runOnBackgroundThread(() -> cleanup(context.getCacheDir()));
+        }
     }
 
     static void cleanup(File cache) {
@@ -81,7 +86,9 @@ public final class UploadMetadata {
         if (copies == null) return;
         long cutoff = System.currentTimeMillis() - RETRY_WINDOW;
         for (File copy : copies) {
-            if (copy.isFile() && copy.lastModified() < cutoff) copy.delete();
+            synchronized (UploadMetadata.class) {
+                if (copy.isFile() && copy.lastModified() < cutoff) copy.delete();
+            }
         }
     }
 }

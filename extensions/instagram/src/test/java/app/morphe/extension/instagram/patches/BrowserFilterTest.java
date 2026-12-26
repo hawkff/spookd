@@ -8,6 +8,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
@@ -29,6 +30,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.GZIPInputStream;
@@ -36,6 +38,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.settings.AccountSettings;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
@@ -58,6 +62,7 @@ public class BrowserFilterTest {
     @After
     public void reset() {
         SettingsStatus.browserFilter = false;
+        ReflectionHelpers.setStaticField(AccountSettings.class, "liveFileReplaced", false);
         ReflectionHelpers.setField(ReflectionHelpers.getStaticField(SharedPref.class, "INSTANCE"), "sp", null);
         BrowserFilter.invalidate();
         Pref.invalidateCaches();
@@ -112,6 +117,103 @@ public class BrowserFilterTest {
         Pref.invalidateCaches();
         assertEquals(204, BrowserFilter.intercept(request("https://a.example", false)).getStatusCode());
         assertNull(BrowserFilter.intercept(request("https://www.google-analytics.com", false)));
+    }
+
+    private File existingPro() throws IOException {
+        SharedPref.setStringPref(AccountSettings.OWNER_KEY, "one");
+        SharedPref.setStringPref(Settings.BROWSER_LISTS.key, "pro");
+        File pro = BrowserLists.PRO.file(context);
+        compile("# Entries: 1\nold.example\n", pro);
+        return pro;
+    }
+
+    @Test
+    public void laterDownloadFailureDiscardsTheWholeBatch() throws IOException {
+        File pro = existingPro();
+        assertThrows(IOException.class, () -> BrowserLists.update(context, BrowserLists.selected("pro,oisd-big"),
+                "one", true, (list, output) -> {
+                    assertFalse(Thread.holdsLock(AccountSettings.class));
+                    assertTrue(BrowserDomains.open(pro).matches("old.example"));
+                    if (list == BrowserLists.OISD_BIG) throw new IOException("Download interrupted");
+                    compile("# Entries: 1\nnew.example\n", output);
+                }));
+        assertTrue(BrowserDomains.open(pro).matches("old.example"));
+        assertFalse(BrowserLists.OISD_BIG.file(context).exists());
+        assertEquals("pro", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+        assertEquals(0, context.getFilesDir().list((dir, name) -> name.endsWith(".part")).length);
+    }
+
+    @Test
+    public void accountSwitchDuringDownloadLeavesRulesAndIncomingSelectionAlone() throws IOException {
+        File pro = existingPro();
+        assertThrows(IOException.class, () -> BrowserLists.update(context, EnumSet.of(BrowserLists.PRO),
+                "one", true, (list, output) -> {
+                    compile("# Entries: 1\nnew.example\n", output);
+                    SharedPref.setStringPref(AccountSettings.OWNER_KEY, "two");
+                    SharedPref.setStringPref(Settings.BROWSER_LISTS.key, "multi");
+                }));
+        assertTrue(BrowserDomains.open(pro).matches("old.example"));
+        assertEquals("multi", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+    }
+
+    @Test
+    public void sameOwnerRestoreDuringDownloadPreventsPublication() throws IOException {
+        File pro = existingPro();
+        assertThrows(IOException.class, () -> BrowserLists.update(context, EnumSet.of(BrowserLists.PRO),
+                "one", true, (list, output) -> {
+                    compile("# Entries: 1\nnew.example\n", output);
+                    assertTrue(AccountSettings.restoreLiveSettings(committed -> {
+                        SharedPref.setStringPref(Settings.BROWSER_LISTS.key, "light");
+                        committed.run();
+                    }));
+                }));
+        assertTrue(BrowserDomains.open(pro).matches("old.example"));
+        assertEquals("light", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+    }
+
+    @Test
+    public void publicationFailureRollsBackEarlierReplacements() throws IOException {
+        File pro = existingPro();
+        assertTrue(BrowserLists.OISD_BIG.file(context).mkdir());
+        assertThrows(IOException.class, () -> BrowserLists.update(context, BrowserLists.selected("pro,oisd-big"),
+                "one", true, (list, output) -> compile("# Entries: 1\nnew.example\n", output)));
+        assertTrue(BrowserDomains.open(pro).matches("old.example"));
+        assertEquals("pro", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+    }
+
+    @Test
+    public void exceptionAfterSelectionWriteRestoresBothRulesAndSelection() throws IOException {
+        File pro = existingPro();
+        SharedPreferences live = context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences.OnSharedPreferenceChangeListener fail = (prefs, key) -> {
+            if (Settings.BROWSER_LISTS.key.equals(key) && "pro,oisd-big".equals(prefs.getString(key, null))) {
+                throw new IllegalStateException("Selection write failed");
+            }
+        };
+        live.registerOnSharedPreferenceChangeListener(fail);
+        try {
+            assertThrows(IllegalStateException.class, () -> BrowserLists.update(context,
+                    BrowserLists.selected("pro,oisd-big"), "one", true,
+                    (list, output) -> compile("# Entries: 1\nnew.example\n", output)));
+        } finally {
+            live.unregisterOnSharedPreferenceChangeListener(fail);
+        }
+        assertTrue(BrowserDomains.open(pro).matches("old.example"));
+        assertFalse(BrowserLists.OISD_BIG.file(context).exists());
+        assertEquals("pro", SharedPref.getStringPref(Settings.BROWSER_LISTS));
+    }
+
+    @Test
+    public void successfulRefreshReloadsActiveRulesAndApplyReusesLocalLists() throws IOException {
+        existingPro();
+        assertEquals(204, BrowserFilter.intercept(request("https://old.example", false)).getStatusCode());
+        BrowserLists.update(context, EnumSet.of(BrowserLists.PRO), "one", true,
+                (list, output) -> compile("# Entries: 1\nnew.example\n", output));
+        assertNull(BrowserFilter.intercept(request("https://old.example", false)));
+        assertEquals(204, BrowserFilter.intercept(request("https://new.example", false)).getStatusCode());
+        BrowserLists.update(context, BrowserLists.selected("light,pro"), "one", false,
+                (list, output) -> { throw new AssertionError("Unexpected download"); });
+        assertEquals("light,pro", SharedPref.getStringPref(Settings.BROWSER_LISTS));
     }
 
     @Test

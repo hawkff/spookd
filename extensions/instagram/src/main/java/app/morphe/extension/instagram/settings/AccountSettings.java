@@ -144,6 +144,11 @@ public final class AccountSettings {
         }
     }
 
+    /** Hold the account lock through the write so a swap or restore cannot follow this check. */
+    public static synchronized boolean isLiveOwner(SharedPreferences live, String owner) {
+        return !liveFileReplaced && owner.equals(live.getString(OWNER_KEY, ""));
+    }
+
     /** A settings restore that writes the live file and calls {@code settingsCommitted} once it is saved. */
     public interface LiveSettingsRestore {
         void run(Runnable settingsCommitted) throws Exception;

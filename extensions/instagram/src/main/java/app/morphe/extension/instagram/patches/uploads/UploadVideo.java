@@ -234,6 +234,9 @@ final class UploadVideo {
             };
             List<Box> properties = boxes(entry.data + 78, entry.end, config, "btrt", "pasp", "colr", "clap",
                     "fiel", "gama", "chrm", "mdcv", "clli", "dvcC", "dvvC", "ccst", "srat");
+            for (Box property : properties) {
+                if (property.type.equals("colr")) color(property);
+            }
             Box decoder = one(properties, config);
             require(decoder.end > decoder.data);
         } else {
@@ -249,6 +252,23 @@ final class UploadVideo {
             }
             if (entry.type.equals("mp4a")) one(properties, "esds", "wave");
         }
+    }
+
+    private void color(Box box) throws IOException {
+        require(box.end - box.data >= 4);
+        input.seek(box.data);
+        String type = fourcc();
+        long length = box.end - box.data - 4;
+        if (type.equals("nclc") || type.equals("nclx")) {
+            require(length == (type.equals("nclc") ? 6 : 7));
+            return;
+        }
+        require((type.equals("prof") || type.equals("rICC")) && length <= UploadColorProfile.MAX_BYTES);
+        require(length <= tableBytesLeft);
+        tableBytesLeft -= (int) length;
+        byte[] profile = new byte[(int) length];
+        input.readFully(profile);
+        edits.add(new Edit(box.data + 4, box.end, false, UploadColorProfile.clean(profile)));
     }
 
     private ByteBuffer table(Box box) throws IOException {
@@ -324,8 +344,14 @@ final class UploadVideo {
     private static final class Edit {
         final long start, end;
         final boolean free;
+        final byte[] replacement;
 
         Edit(long start, long end, boolean free) {
+            this(start, end, free, null);
+        }
+
+        Edit(long start, long end, boolean free, byte[] replacement) {
+            this.replacement = replacement;
             this.start = start;
             this.end = end;
             this.free = free;
@@ -337,6 +363,7 @@ final class UploadVideo {
         byte[] zeros = new byte[buffer.length];
         for (Edit edit : edits) {
             copy(output, edit.start);
+            if (edit.replacement != null) output.write(edit.replacement);
             if (edit.free) {
                 long size = edit.end - edit.start;
                 output.writeInt(size > 0xffffffffL ? 1 : (int) size);

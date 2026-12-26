@@ -25,11 +25,14 @@ public class UploadImageTest {
     @Test
     public void jpegKeepsOnlyOrientationIccAndOriginalImageEvenWithCommentAfterScan() throws IOException {
         byte[] image = image("jpg");
-        byte[] icc = segment(0xe2, bytes("ICC_PROFILE\0\1\1profile"));
+        byte[] profile = UploadColorProfileTest.profile(false);
+        byte[] first = segment(0xe2, bytes("ICC_PROFILE\0\1\2"), Arrays.copyOf(profile, 60));
+        byte[] second = segment(0xe2, bytes("ICC_PROFILE\0\2\2"), Arrays.copyOfRange(profile, 60, profile.length));
         byte[] input = insert(image, 2, segment(0xe1, bytes("Exif\0\0"), tiff(6, true)),
                 segment(0xe1, bytes("http://ns.adobe.com/xap/1.0/\0GPSLatitude")),
-                segment(0xed, bytes("Photoshop 3.0\0IPTC")), icc);
+                segment(0xed, bytes("Photoshop 3.0\0IPTC")), first, second);
         input = insert(input, input.length - 2, segment(0xfe, bytes("private comment")));
+        byte[] icc = segment(0xe2, bytes("ICC_PROFILE\0\1\1"), UploadColorProfileTest.profile(true));
         byte[] expected = insert(image, 2, segment(0xe1, bytes("Exif\0\0"), tiff(6, false)), icc);
         assertArrayEquals(expected, clean(input, "jpg"));
         assertArrayEquals(expected, clean(expected, "jpg"));
@@ -69,8 +72,10 @@ public class UploadImageTest {
     @Test
     public void pngDropsThePrivateProfileNameButKeepsItsColorData() throws IOException {
         byte[] image = image("png");
-        byte[] named = chunk("iCCP", compressed("Camera owner\0\0", "profile"));
-        byte[] clean = chunk("iCCP", compressed("ICC\0\0", "profile"));
+        String profile = new String(UploadColorProfileTest.profile(false), ISO_8859_1);
+        String scrubbed = new String(UploadColorProfileTest.profile(true), ISO_8859_1);
+        byte[] named = chunk("iCCP", compressed("Camera owner\0\0", profile));
+        byte[] clean = chunk("iCCP", compressed("ICC\0\0", scrubbed));
         assertArrayEquals(insert(image, 33, clean), clean(insert(image, 33, named), "png"));
     }
 

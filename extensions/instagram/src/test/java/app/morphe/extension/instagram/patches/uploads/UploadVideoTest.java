@@ -139,7 +139,7 @@ public final class UploadVideoTest {
         byte[] entry = new byte[video ? 78 : 28];
         entry[7] = 1;
         if (video && !clean) System.arraycopy(bytes("Encoder"), 0, entry, 42, 7);
-        byte[] description = video ? box("avc1", entry, box("avcC", ints(1)), box("colr", bytes("profICC")))
+        byte[] description = video ? box("avc1", entry, box("avcC", ints(1)), box("colr", bytes("prof"), UploadColorProfileTest.profile(clean)))
                 : box("mp4a", entry, box("esds", ints(0)));
         byte[] tables = box("stbl", box("stsd", ints(0, 1), description), box("stts", ints(0, 1, 1, 1000)),
                 box("stsc", ints(0, 1, 1, 1, 1)), box("stsz", video ? ints(0, 0, 1, 5) : ints(0, 5, 1)),
