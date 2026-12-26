@@ -36,6 +36,7 @@ public class Settings {
     // Legacy stored key, kept so existing settings and exports still load.
     public static final BooleanSetting FIRST_TIME_SPOOKD = new BooleanSetting("first_time_piko", true, NOT_REQUIRED);
 
+    public static final BooleanSetting LIMIT_TRACKING = new BooleanSetting("limit_tracking", true, REQUIRED);
     public static final BooleanSetting DISABLE_ADS = new BooleanSetting("disable_ads", true, REQUIRED);
     public static final BooleanSetting OPEN_LINKS_EXTERNALLY = new BooleanSetting("open_links_externally", true, NOT_REQUIRED);
     public static final BooleanSetting SANITIZE_SHARE_LINKS = new BooleanSetting("sanitize_share_links", true, NOT_REQUIRED);
@@ -327,6 +328,7 @@ public class Settings {
 
     // Keys of the rows labeled NEW in settings; reset at each release.
     public static final Set<String> NEW_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            LIMIT_TRACKING.key,
             PIP_FOR_VIDEOS.key,
             GALLERY_PICKER.key,
             STORY_STICKER_VIDEOS.key,

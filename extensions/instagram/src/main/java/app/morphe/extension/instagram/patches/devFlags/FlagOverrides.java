@@ -8,6 +8,7 @@
 package app.morphe.extension.instagram.patches.devFlags;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -25,6 +26,10 @@ final class FlagOverrides<V> {
     private final Object[] paramValues;
 
     FlagOverrides(Map<String, V> flags) {
+        this(flags, Collections.emptyMap());
+    }
+
+    FlagOverrides(Map<String, V> flags, Map<Long, V> forcedFields) {
         TreeSet<Integer> overridden = new TreeSet<>();
         TreeMap<Integer, V> universalFlags = new TreeMap<>();
         TreeMap<Long, V> paramFlags = new TreeMap<>();
@@ -33,16 +38,25 @@ final class FlagOverrides<V> {
             V value = entry.getValue();
             if (flagId == null || value == null) continue;
             int end = flagId.indexOf("::");
-            Integer universalId = parseId(end < 0 ? flagId : flagId.substring(0, end));
+            String group = end < 0 ? flagId : flagId.substring(0, end);
+            Integer universalId = parseId(group);
             if (universalId == null) continue;
             if (end < 0) {
                 universalFlags.put(universalId, value);
             } else {
+                // An ordinary field cannot override a group. Resolve that once, not on every read.
+                if (flags.get(group) != null) continue;
                 Integer paramId = parseId(flagId.substring(end + 2));
                 if (paramId == null) continue;
                 paramFlags.put(packedKey(universalId, paramId), value);
             }
             overridden.add(universalId);
+        }
+
+        // A privacy override applies only to its field, even when the whole group is enabled.
+        for (Map.Entry<Long, V> entry : forcedFields.entrySet()) {
+            paramFlags.put(entry.getKey(), entry.getValue());
+            overridden.add((int) (entry.getKey() >>> 32));
         }
 
         overriddenUniversalIds = new int[overridden.size()];
@@ -94,14 +108,13 @@ final class FlagOverrides<V> {
         return Arrays.binarySearch(overriddenUniversalIds, universalId) >= 0;
     }
 
-    // A universal-level entry wins over the parameter entry, as with the string maps.
     @SuppressWarnings("unchecked")
     V get(int universalId, int paramId) {
         if (!hasOverride(universalId)) return null;
-        int i = Arrays.binarySearch(universalKeys, universalId);
-        if (i >= 0) return (V) universalValues[i];
-        i = Arrays.binarySearch(paramKeys, packedKey(universalId, paramId));
-        return i >= 0 ? (V) paramValues[i] : null;
+        int i = Arrays.binarySearch(paramKeys, packedKey(universalId, paramId));
+        if (i >= 0) return (V) paramValues[i];
+        i = Arrays.binarySearch(universalKeys, universalId);
+        return i >= 0 ? (V) universalValues[i] : null;
     }
 
     /**

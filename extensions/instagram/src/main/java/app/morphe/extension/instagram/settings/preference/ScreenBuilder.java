@@ -1497,6 +1497,7 @@ public class ScreenBuilder {
 
     public void buildSettingsPage() {
         section(str("spookd_home_privacy"));
+        addSwitch(SettingsStatus.limitTracking, "spookd_limit_tracking", Settings.LIMIT_TRACKING);
         addCategoryRow(SettingsStatus.ghostSection(), "spookd_category_ghost", Constants.SPOOKD_FRAGMENT_GHOST);
         addCategoryRow(SettingsStatus.dmSection(), "spookd_category_dm", Constants.SPOOKD_FRAGMENT_DM);
         addCategoryRow(SettingsStatus.instantsSection(), "spookd_instants_title", Constants.SPOOKD_FRAGMENT_INSTANTS);

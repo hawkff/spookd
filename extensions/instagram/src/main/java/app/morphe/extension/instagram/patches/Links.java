@@ -18,7 +18,6 @@ import java.util.regex.Pattern;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
-import android.util.Log;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ShareLinkSanitizer;
 import app.morphe.extension.instagram.constants.PostType;
@@ -101,11 +100,8 @@ public class Links {
         } catch (Exception ex) {
             Logger.printException(() -> "intercept URI failed: ", ex);
         }
-        // Exception is hanndled at call.
-        if (shouldBlockUri && Pref.spookdDebug()) {
-            Log.d("spookd", "blocked uri: " + uri);
-        }
-        if(shouldBlockUri) {
+        // A blocked URL can include account identifiers and signed query parameters.
+        if (shouldBlockUri) {
             throw new IOException("Block uri");
         }
     }

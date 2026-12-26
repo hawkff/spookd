@@ -3,6 +3,8 @@
     <string name="spookd_title_settings">spookd settings</string>
     <!-- Settings layout: home groups, categories and section headers -->
     <string name="spookd_home_privacy">Privacy</string>
+    <string name="spookd_limit_tracking">Limit tracking</string>
+    <string name="spookd_limit_tracking_desc">Limits ad ID lookups and logging of installed apps, SIM carrier, in-app links and Story metadata. Instagram can still record activity on its servers. Restart to apply.</string>
     <string name="spookd_home_feed">Feed and content</string>
     <string name="spookd_home_media">Media</string>
     <string name="spookd_home_interface">Interface</string>
