@@ -82,9 +82,12 @@ public final class InstagramVideoCache {
         if (!"https".equals(uri.getScheme()) || host == null
                 || host.isEmpty() || uri.getUserInfo() != null) return null;
         String path = uri.getEncodedPath();
-        // A CDN endpoint without a file name can select different media by query.
-        return MediaUrls.isCdn(host) && path != null && !path.isEmpty() && !path.endsWith("/")
-                ? path : uri.toString();
+        // Extensionless CDN endpoints can select different media by query.
+        if (MediaUrls.isCdn(host) && path != null
+                && (path.endsWith(".mp4") || path.endsWith(".mov") || path.endsWith(".m4a"))) {
+            return path;
+        }
+        return uri.toString();
     }
 
     public static synchronized void clear() {

@@ -197,6 +197,26 @@ public class JumpToOldestMessageTest {
     }
 
     @Test
+    public void followsTheCurrentRowsAfterRecomposition() {
+        View host = showComposeChat();
+        host.scrollTo(0, 2 * host.getHeight());
+        arrow.performClick();
+        advance(48);
+        int previous = host.getScrollY();
+        assertTrue(previous > 0);
+
+        View replacement = new View(chat.getContext());
+        replacement.scrollTo(0, host.getHeight());
+        host.setTag(ROW_LOOKUP, replacement);
+        complete = true;
+        advance(1500);
+
+        assertEquals(previous, host.getScrollY());
+        assertEquals(0, replacement.getScrollY());
+        assertEquals(label, arrow.getContentDescription());
+    }
+
+    @Test
     public void releasesControlsIfTheChatIsClosedWhileWaiting() {
         arrow.performClick();
         assertNotEquals(label, arrow.getContentDescription());

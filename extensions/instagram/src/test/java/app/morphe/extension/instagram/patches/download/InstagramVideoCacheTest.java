@@ -85,12 +85,12 @@ public class InstagramVideoCacheTest {
     }
 
     @Test
-    public void aCdnDirectoryDoesNotIdentifyAFile() throws IOException {
-        String endpoint = "https://a.cdninstagram.com/video/?id=";
-        play(endpoint + "1", KEY, VIDEO);
-
-        assertNull(InstagramVideoCache.open(endpoint + "2"));
-        assertServed(InstagramVideoCache.open(endpoint + "1"));
+    public void cdnEndpointsWithoutFileNamesKeepTheirQueries() throws IOException {
+        for (String endpoint : new String[]{"https://a.cdninstagram.com/video?id=", "https://a.cdninstagram.com/video/?id="}) {
+            play(endpoint + "1", endpoint, VIDEO);
+            assertNull(InstagramVideoCache.open(endpoint + "2"));
+            assertServed(InstagramVideoCache.open(endpoint + "1"));
+        }
     }
 
     @Test

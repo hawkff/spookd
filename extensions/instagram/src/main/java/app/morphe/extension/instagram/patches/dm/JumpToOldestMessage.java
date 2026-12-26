@@ -40,16 +40,16 @@ public final class JumpToOldestMessage implements Choreographer.FrameCallback, V
 
     private final Choreographer choreographer = Choreographer.getInstance();
     private final View list;
-    private final Object composeRows;
+    private final int rowLookupId;
     private final Object thread;
     private final InputGuard inputGuard;
     private long lastFrameNanos;
     private long waitingSince;
     private boolean confirmingEnd;
 
-    private JumpToOldestMessage(View list, Object composeRows, Object thread, InputGuard inputGuard) {
+    private JumpToOldestMessage(View list, int rowLookupId, Object thread, InputGuard inputGuard) {
         this.list = list;
-        this.composeRows = composeRows;
+        this.rowLookupId = rowLookupId;
         this.thread = thread;
         this.inputGuard = inputGuard;
     }
@@ -71,19 +71,19 @@ public final class JumpToOldestMessage implements Choreographer.FrameCallback, V
     private static void start(View threadRoot, Object thread, View arrow, View back) {
         try {
             View list = threadRoot.findViewById(ResourceUtils.getIdentifier(ResourceType.ID, "message_list"));
-            Object composeRows = null;
+            int rowLookupId = 0;
             // Compose chats keep the old RecyclerView in the hierarchy with visibility GONE.
             if (list == null || !list.isShown()) {
                 list = threadRoot.findViewById(ResourceUtils.getIdentifier(ResourceType.ID, "direct_thread_lazy_column_host"));
                 if (list == null || !list.isShown()) return;
-                composeRows = list.getTag(ResourceUtils.getIdentifier(ResourceType.ID, "direct_thread_row_anchor_lookup"));
-                if (composeRows == null) return;
+                rowLookupId = ResourceUtils.getIdentifier(ResourceType.ID, "direct_thread_row_anchor_lookup");
+                if (rowLookupId == 0 || list.getTag(rowLookupId) == null) return;
             }
             View host = threadRoot.getRootView().findViewById(android.R.id.content);
             if (!list.isAttachedToWindow() || !(host instanceof FrameLayout)) return;
 
             InputGuard guard = new InputGuard(threadRoot, arrow, back);
-            active = new JumpToOldestMessage(list, composeRows, thread, guard);
+            active = new JumpToOldestMessage(list, rowLookupId, thread, guard);
             list.addOnAttachStateChangeListener(active);
             guard.install((FrameLayout) host);
             if (active != null) active.choreographer.postFrameCallback(active);
@@ -228,9 +228,10 @@ public final class JumpToOldestMessage implements Choreographer.FrameCallback, V
         // A slow frame must not turn into a full-screen jump to catch up.
         float fraction = Math.min(0.25f, (float) elapsedNanos / NANOS_PER_SCREEN);
         int step = Math.max(1, Math.round(height * fraction));
-        if (composeRows != null) {
-            // The Compose list is reversed: positive deltas move toward older messages.
-            return scrollCompose(composeRows, step);
+        if (rowLookupId != 0) {
+            // Recomposition can replace the lookup. Positive deltas move toward older messages.
+            Object rows = list.getTag(rowLookupId);
+            return rows == null ? Float.NaN : scrollCompose(rows, step);
         }
         if (!list.canScrollVertically(-1)) return 0;
         list.scrollBy(0, -step);
