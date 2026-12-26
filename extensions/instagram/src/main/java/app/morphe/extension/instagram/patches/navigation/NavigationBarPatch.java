@@ -10,6 +10,9 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.fragment.app.Fragment;
 
@@ -19,6 +22,8 @@ import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.shared.ResourceType;
+import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 
 import java.util.ArrayList;
@@ -56,6 +61,7 @@ public final class NavigationBarPatch {
             EnumSet.of(Tab.HOME, Tab.REELS, Tab.MESSAGES, Tab.SEARCH, Tab.PROFILE)
     );
     private static final int MAX_NATIVE_TABS = 7;
+    private static volatile Config cachedConfig;
     private static volatile NotificationsVisibility notificationsVisibility =
             NotificationsVisibility.UNKNOWN;
 
@@ -176,11 +182,13 @@ public final class NavigationBarPatch {
         private final List<Tab> order;
         private final Set<Tab> visible;
         private final StartupChoice startup;
+        private final String encoded;
 
         private Config(List<Tab> order, Set<Tab> visible, StartupChoice startup) {
             this.order = Collections.unmodifiableList(new ArrayList<>(order));
             this.visible = Collections.unmodifiableSet(EnumSet.copyOf(visible));
             this.startup = startup;
+            this.encoded = encodeConfig(this);
         }
 
         public List<Tab> order() {
@@ -250,19 +258,19 @@ public final class NavigationBarPatch {
     }
 
     private static Config loadConfig(Boolean nativeCreateVisible) {
-        boolean legacyPresent = Pref.hasLegacyNavigationSettings();
+        String stored = Pref.navigationTabs();
+        Config cached = cachedConfig;
+        if (cached != null && cached.encoded.equals(stored)) return cached;
+
+        boolean legacyPresent = (stored == null || stored.isEmpty()) && Pref.hasLegacyNavigationSettings();
         Set<Tab> legacyVisible = legacyPresent
                 ? legacyVisibleTabs(Boolean.TRUE.equals(nativeCreateVisible))
                 : Collections.emptySet();
-        String stored = Pref.navigationTabs();
         Config config = resolveConfig(stored, legacyPresent, legacyVisible);
         // A shortcut can open settings before native tabs exist; keep legacy migration pending.
-        if (nativeCreateVisible == null && legacyPresent
-                && (stored == null || stored.isEmpty())) {
-            return config;
-        }
-        String normalized = encodeConfig(config);
-        if (!Objects.equals(stored, normalized)) Pref.setNavigationTabs(normalized);
+        if (nativeCreateVisible == null && legacyPresent) return config;
+        if (!config.encoded.equals(stored)) Pref.setNavigationTabs(config.encoded);
+        cachedConfig = config;
         return config;
     }
 
@@ -294,8 +302,8 @@ public final class NavigationBarPatch {
 
     public static boolean saveConfig(List<Tab> order, Set<Tab> visible, StartupChoice startup) {
         Config normalized = normalize(order, visible, startup);
-        String previous = encodeConfig(loadConfig());
-        String next = encodeConfig(normalized);
+        String previous = loadConfig().encoded;
+        String next = normalized.encoded;
         if (Objects.equals(previous, next)) return true;
         if (!Pref.setNavigationTabs(next)) return false;
         SettingsRestart.markChanged(Settings.NAVIGATION_TABS.key, previous, next);
@@ -394,6 +402,26 @@ public final class NavigationBarPatch {
             }
         } catch (Throwable ignored) {
             // Preserve Instagram's native startup behavior.
+        }
+    }
+
+    public static void syncTabBarMargin(Activity activity, FrameLayout.LayoutParams next, boolean tabBarVisible) {
+        if (tabBarVisible) syncTabBarMargin(activity, next);
+    }
+
+    /**
+     * Instagram swaps the content layout for shared instances, but only updates the margin of the current one.
+     * With the floating tab bar enabled, the shared layout has no margin when Reels docks the bar, which puts
+     * the video behind it. The bar's shadow always gets the same margin and is never swapped.
+     */
+    public static void syncTabBarMargin(Activity activity, FrameLayout.LayoutParams next) {
+        if (SafeStartup.featuresOff() || next == null) return;
+        View shadow = activity.findViewById(
+                ResourceUtils.getIdentifier(activity, ResourceType.ID, "tab_bar_shadow"));
+        if (shadow == null) return;
+        ViewGroup.LayoutParams current = shadow.getLayoutParams();
+        if (current instanceof ViewGroup.MarginLayoutParams) {
+            next.bottomMargin = ((ViewGroup.MarginLayoutParams) current).bottomMargin;
         }
     }
 

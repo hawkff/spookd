@@ -38,10 +38,16 @@ body:
       required: true
 
   - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or screen recording
+      description: Hide any personal information.
+
+  - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: Paste relevant logs, if available.
+      description: Remove personal information and tokens before pasting logs.
       render: shell
 
   - type: checkboxes

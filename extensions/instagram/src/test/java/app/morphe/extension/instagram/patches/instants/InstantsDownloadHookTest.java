@@ -30,6 +30,14 @@ import app.morphe.extension.instagram.entity.UserData;
 @Config(sdk = 29, manifest = Config.NONE)
 public final class InstantsDownloadHookTest {
     @Test
+    public void skipsTutorialSamplesBeforeClaimingADownload() {
+        assertFalse(InstantsDownloadHook.canCapture(null));
+        assertFalse(InstantsDownloadHook.canCapture(""));
+        assertFalse(InstantsDownloadHook.canCapture("instantssample-ec7ec78d-5852-4a94-aba8-a696f7a1bed3"));
+        assertTrue(InstantsDownloadHook.canCapture("123456789"));
+    }
+
+    @Test
     public void failedAndSkippedRequestsReleaseTheirAccountScopedClaimForRetry() {
         String key = "33:101";
         assertTrue(InstantsDownloadHook.claim(key));
