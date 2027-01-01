@@ -218,7 +218,7 @@ final class CapturedPostConfirm {
         return found.invoke(receiver, args);
     }
 
-    private static void invokeUnchecked(Class<?> owner, String name, Object receiver, Object... args) {
+    static void invokeUnchecked(Class<?> owner, String name, Object receiver, Object... args) {
         try {
             invoke(owner, name, receiver, args);
         } catch (ReflectiveOperationException e) {

@@ -185,6 +185,7 @@ public class Settings {
     public static final BooleanSetting RESUME_REELS_AFTER_SCROLLING = new BooleanSetting("resume_reels_after_scrolling", false, NOT_REQUIRED);
     public static final BooleanSetting PLAYBACK_SPEED_CONTROLS = new BooleanSetting("playback_speed_controls", true, REQUIRED);
     public static final StringSetting DEFAULT_PLAYBACK_SPEED = new StringSetting("default_playback_speed", "1", NOT_REQUIRED);
+    public static final BooleanSetting LONG_VIDEO_CONTROLS = new BooleanSetting("long_video_controls", false, NOT_REQUIRED);
     public static final BooleanSetting REELS_START_MUTED = new BooleanSetting("reels_start_muted", false, NOT_REQUIRED);
     public static final BooleanSetting REELS_STOP_LOOPING = new BooleanSetting("reels_stop_looping", false, NOT_REQUIRED);
     public static final BooleanSetting REELS_TAP_TO_PAUSE = new BooleanSetting("reels_tap_to_pause", false, NOT_REQUIRED);
@@ -360,6 +361,7 @@ public class Settings {
             NOTES_PAUSE_OTHER_AUDIO.key,
             HIDE_REELS_SOCIAL_CONTEXT.key,
             RESUME_EXPANDED_VIDEOS.key,
+            LONG_VIDEO_CONTROLS.key,
             EXPLORE_TAB_TAP_ACTION.key,
             EXPLORE_TAB_SEARCH_FROM_OTHER_TABS.key,
             EXPLORE_TAP_SEARCH_KEYBOARD.key,

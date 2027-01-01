@@ -131,6 +131,7 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    maxHeapSize = "1g"
     inputs.files(generateRecommendedFlags).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file(rootProject.file("patches/src/main/resources/instagram/browser/light.txt.gz"))
         .withPathSensitivity(PathSensitivity.RELATIVE)

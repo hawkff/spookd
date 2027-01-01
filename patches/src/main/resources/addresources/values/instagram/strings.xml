@@ -95,7 +95,7 @@
     <string name="spookd_detect_links_in_text">Tappable links in captions</string>
     <string name="spookd_detect_links_in_text_desc">Underlines plain http, https and www. addresses in feed captions. Tapping one opens it in your external browser, without trackers when Sanitize share links is on</string>
     <string name="spookd_hold_send_copy_link">Hold Send to copy link</string>
-    <string name="spookd_hold_send_copy_link_desc">Long-pressing the Send button under a post in the home feed copies the post link, cleaned like Copy link. A tap still opens the share sheet</string>
+    <string name="spookd_hold_send_copy_link_desc">Hold Send under a feed post to copy its link. This also works in the long video viewer with Long video controls on. Tap to open the share sheet.</string>
     <string name="spookd_post_link_copied">Copied post link</string>
 
     <!-- Ghost Section -->
@@ -434,7 +434,10 @@
     <string name="spookd_profile_reels_sort_keep">Keep most viewed</string>
     <string name="spookd_profile_reels_sort_remove">Remove most viewed</string>
     <string name="spookd_profile_just_watched">Jump to the Reel you just watched</string>
-    <string name="spookd_profile_just_watched_desc">Open a profile from a Reel. Once the Reels tab loads that Reel, tap Just watched to jump to it.</string>
+    <string name="spookd_find_reel">Find Reel</string>
+    <string name="spookd_find_reel_timeout">Loading more Reels took too long. Try again.</string>
+    <string name="spookd_find_reel_no_match">No match in the pages loaded so far.</string>
+    <string name="spookd_profile_just_watched_desc">Open a profile from a Reel. In the Reels tab, tap Just watched to jump to it or Find Reel to load up to five more pages. Tap Cancel to stop searching.</string>
     <string name="spookd_just_watched_button">Just watched</string>
     <string name="spookd_reorder_highlights">Reorder highlights</string>
     <string name="spookd_reorder_highlights_desc">Adds Instagram\'s own Reorder entry when you hold one of your highlights on your profile. Pick it, then drag highlights in the tray; each move is saved by Instagram.</string>
@@ -532,6 +535,14 @@
     <string name="spookd_playback_speed_controls_desc">In the feed, hold the left or right edge of a playing video to watch it at 2x. In Reels, a Speed row appears in the More menu and in the menu that opens when you long-press a Reel.</string>
     <string name="spookd_default_playback_speed">Default playback speed</string>
     <string name="spookd_default_playback_speed_desc">Reels and feed videos start at this speed, with normal voice pitch. A speed picked in Speed and seek applies to that Reel only.</string>
+    <string name="spookd_long_video_controls">Long video controls</string>
+    <string name="spookd_long_video_controls_desc">Open playback controls and media actions from the action button or More in the long video viewer. Your Reels confirmations and Hold Send to copy link settings also apply.</string>
+    <string name="spookd_long_video_menu">Configure video actions</string>
+    <string name="spookd_long_video_menu_desc">Choose Speed and seek under More for playback controls. Changes also apply to the action menu on posts, Reels, stories and messages.</string>
+    <string name="spookd_long_video_empty_menu">No actions to show. Open Playback and choose Configure video actions.</string>
+    <string name="spookd_long_video_actions">spookd actions</string>
+    <string name="spookd_long_video_mute">Mute</string>
+    <string name="spookd_long_video_unmute">Unmute</string>
     <string name="spookd_reels_player_options">Reels player options</string>
     <string name="spookd_reels_start_muted">Start Reels muted</string>
     <string name="spookd_reels_start_muted_desc">Reels play without sound until you turn sound on. After that, sound stays on the way Instagram normally keeps it.</string>

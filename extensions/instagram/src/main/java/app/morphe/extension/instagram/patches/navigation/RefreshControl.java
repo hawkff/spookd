@@ -55,6 +55,12 @@ public final class RefreshControl {
                 () -> !Pref.disableHomeBackgroundRefresh());
     }
 
+    /** Called only for a second tap on the currently selected tab. */
+    public static boolean blockReelsRetap(Object tab) {
+        return tab instanceof Enum<?> && "CLIPS".equals(((Enum<?>) tab).name())
+                && SafeHook.decide("Reels limit check failed", false, Pref::strictReelsLimit);
+    }
+
     /** From the Reels tab tap, on the main thread; false still scrolls to the first Reel, without reloading. */
     public static boolean allowReelsTabRefresh(boolean refresh) {
         return SafeHook.decide("allowReelsTabRefresh failure", refresh,
