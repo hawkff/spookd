@@ -101,6 +101,7 @@ public class Settings {
     public static final BooleanSetting HIDE_PROFILE_GRID_REELS = new BooleanSetting("hide_profile_grid_reels", false, NOT_REQUIRED);
     // "default", "keep" or "remove"; read each time a profile's Reels tab works out its sort menu.
     public static final StringSetting PROFILE_REELS_SORT = new StringSetting("profile_reels_sort", "default", NOT_REQUIRED);
+    public static final BooleanSetting PROFILE_JUST_WATCHED = new BooleanSetting("profile_just_watched", false, NOT_REQUIRED);
     public static final BooleanSetting REORDER_HIGHLIGHTS = new BooleanSetting("reorder_highlights", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_LIKE = new BooleanSetting("confirm_like", false, NOT_REQUIRED);
     public static final BooleanSetting CONFIRM_FOLLOW = new BooleanSetting("confirm_follow", false, NOT_REQUIRED);
@@ -173,8 +174,13 @@ public class Settings {
     // "background", "inbox" or "manual"; read each time the hidden chats are opened.
     public static final StringSetting HIDDEN_CHATS_HIDE_AGAIN = new StringSetting("hidden_chats_hide_again", "background", NOT_REQUIRED);
     public static final BooleanSetting PIN_RECIPIENTS = new BooleanSetting("pin_recipients", false, NOT_REQUIRED);
+    public static final BooleanSetting CHAT_PREVIEW = new BooleanSetting("chat_preview", false, NOT_REQUIRED);
+    public static final StringSetting CHAT_PREVIEW_SIZE = new StringSetting("chat_preview_size", "large", NOT_REQUIRED);
+    public static final BooleanSetting CHAT_PREVIEW_SCROLL = new BooleanSetting("chat_preview_scroll", false, NOT_REQUIRED);
+    public static final BooleanSetting NOTES_PAUSE_OTHER_AUDIO = new BooleanSetting("notes_pause_other_audio", false, NOT_REQUIRED);
     public static final BooleanSetting OPEN_REELS_ON_FOLLOWING = new BooleanSetting("open_reels_on_following", false, REQUIRED);
     public static final BooleanSetting HIDE_REELS_COMMENT_BAR = new BooleanSetting("hide_reels_comment_bar", false, NOT_REQUIRED);
+    public static final BooleanSetting HIDE_REELS_SOCIAL_CONTEXT = new BooleanSetting("hide_reels_social_context", false, NOT_REQUIRED);
     public static final BooleanSetting IMPROVE_IMAGE_VIEWING = new BooleanSetting("improve_image_viewing", false, REQUIRED);
     public static final BooleanSetting RESUME_REELS_AFTER_SCROLLING = new BooleanSetting("resume_reels_after_scrolling", false, NOT_REQUIRED);
     public static final BooleanSetting PLAYBACK_SPEED_CONTROLS = new BooleanSetting("playback_speed_controls", true, REQUIRED);
@@ -184,6 +190,7 @@ public class Settings {
     public static final BooleanSetting REELS_TAP_TO_PAUSE = new BooleanSetting("reels_tap_to_pause", false, NOT_REQUIRED);
     public static final BooleanSetting REELS_HOLD_TO_PAUSE = new BooleanSetting("reels_hold_to_pause", false, REQUIRED);
     public static final BooleanSetting EXPANDED_FEED_VIDEOS_MUTED = new BooleanSetting("expanded_feed_videos_muted", false, NOT_REQUIRED);
+    public static final BooleanSetting RESUME_EXPANDED_VIDEOS = new BooleanSetting("resume_expanded_videos", false, NOT_REQUIRED);
     // "default", "on" or "off"; read once at startup into Instagram's flags.
     public static final StringSetting REELS_AUTO_SCROLL = new StringSetting("reels_auto_scroll", "default", REQUIRED);
     // Each Reels viewer sets up picture-in-picture when it is created; read once per process.
@@ -197,6 +204,7 @@ public class Settings {
     public static final BooleanSetting COMMENT_COPY_MEDIA_BUTTON = new BooleanSetting("comment_copy_media_button", true, NOT_REQUIRED);
     public static final BooleanSetting HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET = new BooleanSetting("hide_group_creation_button_on_sharesheet", true, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_REELS_SCROLLING = new BooleanSetting("disable_reels_scrolling", false, REQUIRED);
+    public static final BooleanSetting STRICT_REELS_LIMIT = new BooleanSetting("strict_reels_limit", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_SWIPE_TO_CREATE = new BooleanSetting("disable_swipe_to_create", false, NOT_REQUIRED);
     public static final StringSetting FOCUS_LOCK_DURATION_MINUTES = new StringSetting("focus_lock_duration_minutes", "10080", NOT_REQUIRED);
     // Epoch millis. "0" means not locked.
@@ -305,6 +313,14 @@ public class Settings {
     public static final BooleanSetting HIDE_FRIENDS_MAP = new BooleanSetting("hide_friends_map", false, REQUIRED);
     public static final BooleanSetting HIDE_RECENT_SEARCHES = new BooleanSetting("hide_recent_searches", false, NOT_REQUIRED);
     public static final BooleanSetting SQUARE_EXPLORE_GRID = new BooleanSetting("square_explore_grid", false, REQUIRED);
+    public static final StringSetting EXPLORE_TAB_TAP_ACTION = new StringSetting("explore_tab_tap_action", "default", NOT_REQUIRED);
+    public static final BooleanSetting EXPLORE_TAB_SEARCH_FROM_OTHER_TABS = new BooleanSetting("explore_tab_search_from_other_tabs", false, NOT_REQUIRED);
+    public static final BooleanSetting EXPLORE_TAP_SEARCH_KEYBOARD = new BooleanSetting("explore_tap_search_keyboard", true, NOT_REQUIRED);
+    public static final BooleanSetting EXPLORE_CONFIRM_REFRESH = new BooleanSetting("explore_confirm_refresh", false, NOT_REQUIRED);
+    public static final StringSetting EXPLORE_FEED_MODE = new StringSetting("explore_feed_mode", "default", REQUIRED);
+    public static final BooleanSetting EXPLORE_DISABLE_AUTOPLAY = new BooleanSetting("explore_disable_autoplay", false, NOT_REQUIRED);
+    public static final BooleanSetting EXPLORE_CAROUSEL_BADGE = new BooleanSetting("explore_carousel_badge", true, NOT_REQUIRED);
+    public static final BooleanSetting HIDE_SEARCH_SUGGESTIONS = new BooleanSetting("hide_search_suggestions", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_CHAT_BLEND_BUTTON = new BooleanSetting("hide_chat_blend_button", false, REQUIRED);
     public static final BooleanSetting HIDE_INBOX_INSTANTS = new BooleanSetting("hide_inbox_instants", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_REELS_TAB_HEADER = new BooleanSetting("hide_reels_tab_header", false, REQUIRED);
@@ -333,6 +349,25 @@ public class Settings {
 
     // Keys of the rows labeled NEW in settings; reset at each release.
     public static final Set<String> NEW_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            Constants.SPOOKD_FRAGMENT_EXPLORE,
+            Constants.SPOOKD_FRAGMENT_LIMITS,
+            STRICT_REELS_LIMIT.key,
+            PROFILE_JUST_WATCHED.key,
+            "spookd_reels_lock",
+            CHAT_PREVIEW.key,
+            CHAT_PREVIEW_SIZE.key,
+            CHAT_PREVIEW_SCROLL.key,
+            NOTES_PAUSE_OTHER_AUDIO.key,
+            HIDE_REELS_SOCIAL_CONTEXT.key,
+            RESUME_EXPANDED_VIDEOS.key,
+            EXPLORE_TAB_TAP_ACTION.key,
+            EXPLORE_TAB_SEARCH_FROM_OTHER_TABS.key,
+            EXPLORE_TAP_SEARCH_KEYBOARD.key,
+            EXPLORE_CONFIRM_REFRESH.key,
+            EXPLORE_FEED_MODE.key,
+            EXPLORE_DISABLE_AUTOPLAY.key,
+            EXPLORE_CAROUSEL_BADGE.key,
+            HIDE_SEARCH_SUGGESTIONS.key,
             LIMIT_TRACKING.key,
             STRIP_UPLOAD_METADATA.key,
             BROWSER_FILTER.key,

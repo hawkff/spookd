@@ -45,7 +45,7 @@ public final class StorySeenButton {
         final Object reel;
         final Object source;
 
-        private CapturedStory(Object session, Object item, Object reel, Object source) {
+        CapturedStory(Object session, Object item, Object reel, Object source) {
             this.session = session;
             this.item = item;
             this.reel = reel;
@@ -341,29 +341,30 @@ public final class StorySeenButton {
             if (button == null) {
                 return null;
             }
-            BindingState bindingState = new BindingState(story, button, storyKey);
-            synchronized (BINDINGS) {
-                BINDINGS.put(button, bindingState);
-            }
-            BINDING_UPDATES.bind(
-                    button,
-                    storyKey,
-                    () -> updateBinding(bindingState, StorySeenBridge.SeenState.MARKED),
-                    () -> updateBinding(bindingState, StorySeenBridge.SeenState.UNMARKED)
-            );
-            StorySeenBridge.SeenState seenState = StorySeenBridge.state(
-                    story.session,
-                    story.item
-            );
-            showState(button, bindingState, seenState);
-            if (seenState == StorySeenBridge.SeenState.PENDING) {
-                refreshAfterTimeout(button, bindingState);
-            }
+            bindButton(story, button, storyKey);
             return toolbar;
         } catch (Throwable throwable) {
             StorySeenButtonView.setUnavailable(toolbar, true);
             Logger.printException(() -> "Failed to bind mark story as seen button", throwable);
             return null;
+        }
+    }
+
+    static void bindButton(CapturedStory story, ImageView button, StorySeenKey storyKey) {
+        BindingState binding = new BindingState(story, button, storyKey);
+        synchronized (BINDINGS) {
+            BINDINGS.put(button, binding);
+        }
+        BINDING_UPDATES.bind(
+                button,
+                storyKey,
+                () -> updateBinding(binding, StorySeenBridge.SeenState.MARKED),
+                () -> updateBinding(binding, StorySeenBridge.SeenState.UNMARKED)
+        );
+        StorySeenBridge.SeenState state = StorySeenBridge.state(story.session, story.item);
+        showState(button, binding, state);
+        if (state == StorySeenBridge.SeenState.PENDING) {
+            refreshAfterTimeout(button, binding);
         }
     }
 
@@ -430,6 +431,14 @@ public final class StorySeenButton {
                 }
             }
         };
+    }
+
+    // A failed or timed-out request must not restore the previous story's click listener.
+    static void unbind(ImageView button) {
+        synchronized (BINDINGS) {
+            BINDINGS.remove(button);
+        }
+        BINDING_UPDATES.bind(button, null, null, null);
     }
 
     private static BindingState currentBinding(ImageView button) {

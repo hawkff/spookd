@@ -9,6 +9,8 @@ package app.spookd.patches.instagram.misc.navigation
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
+import app.spookd.patches.instagram.utils.returnVoidIf
 import app.spookd.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -70,6 +72,29 @@ private object ReelsTabScrollToTopFingerprint : Fingerprint(
     ),
 )
 
+// Both options use the same tap handler. Install it once even when both patches are selected.
+internal val reelsTabActionPatch = patch {
+    dependsOn(settingsPatch)
+
+    execute {
+        ReelsTabScrollToTopFingerprint.let {
+            val result = it.instructionMatches[1].getInstruction<OneRegisterInstruction>()
+            val branch = it.instructionMatches[2]
+            val refresh = branch.getInstruction<OneRegisterInstruction>().registerA
+            if (refresh != result.registerA || refresh > 15) throw PatchException("Unexpected Reels tab reload register")
+            it.method.addInstructions(
+                branch.index,
+                """
+                invoke-static {v$refresh}, $REFRESH_CONTROL->allowReelsTabRefresh(Z)Z
+                move-result v$refresh
+                """.trimIndent(),
+            )
+            if (it.method.implementation!!.registerCount < 2) throw PatchException("Reels tab tap has no free register")
+            it.method.returnVoidIf("$PREF_CALL_DESCRIPTOR->strictReelsLimit()Z", "v0", "spookd_retap")
+        }
+    }
+}
+
 @Suppress("unused")
 val refreshControlPatch =
     patch(
@@ -78,7 +103,7 @@ val refreshControlPatch =
             "and Home from reloading while the app is in the background.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch)
+        dependsOn(reelsTabActionPatch)
 
         execute {
             HomeScrollToTopFingerprint.let {
@@ -138,20 +163,6 @@ val refreshControlPatch =
                     return-void
                     """.trimIndent(),
                     ExternalLabel("refresh_allowed", getInstruction(0)),
-                )
-            }
-
-            ReelsTabScrollToTopFingerprint.let {
-                val result = it.instructionMatches[1].getInstruction<OneRegisterInstruction>()
-                val branch = it.instructionMatches[2]
-                val refresh = branch.getInstruction<OneRegisterInstruction>().registerA
-                if (refresh != result.registerA || refresh > 15) throw PatchException("Unexpected Reels tab reload register")
-                it.method.addInstructions(
-                    branch.index,
-                    """
-                    invoke-static {v$refresh}, $REFRESH_CONTROL->allowReelsTabRefresh(Z)Z
-                    move-result v$refresh
-                    """.trimIndent(),
                 )
             }
 

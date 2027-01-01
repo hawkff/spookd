@@ -3,6 +3,7 @@ package app.morphe.extension.instagram.patches;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -39,6 +40,7 @@ public class ReelSeekPanelTest {
     private static class Player {
         Object request = new Object(), media = new Object();
         int duration, reads, seeks, lastSeek, speedWrites;
+        boolean playing;
         Runnable onSpeed = () -> {};
     }
 
@@ -48,6 +50,10 @@ public class ReelSeekPanelTest {
         @Implementation protected static Object reelPlaybackSource(Object p) { return ((Player) p).request; }
         @Implementation protected static Object reelMedia(Object p) { return ((Player) p).media; }
         @Implementation protected static Object playingContent(Object p) { return ((Player) p).media; }
+        @Implementation protected static Object itemMedia(Object item) { return item; }
+        @Implementation protected static Object feedMedia(Object request) { return request; }
+        @Implementation protected static boolean isPlaying(Object p) { return ((Player) p).playing; }
+        @Implementation protected static void setPlaying(Object p, boolean playing) { ((Player) p).playing = playing; }
         @Implementation protected static int durationMs(Object p) { Player player = (Player) p; player.reads++; return player.duration; }
         @Implementation protected static int positionMs(Object p) { return 1000; }
         @Implementation protected static void seekTo(Object p, int ms, boolean flag) {
@@ -109,6 +115,56 @@ public class ReelSeekPanelTest {
     }
 
     private static void advance(int millis) { shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS); }
+
+    @Test public void expandOnlyPausesTheMatchingFeedItemAndReturnsItsPosition() {
+        player.duration = 90_000;
+        player.playing = true;
+        PlaybackSpeed.onFeedStarted(player);
+        assertNull(PlaybackSpeed.expandVideo(false, new Object()));
+        assertTrue(player.playing);
+        PlaybackSpeed.ExpandedVideo video = PlaybackSpeed.expandVideo(false, player.request);
+        assertEquals(1000, video.startMs);
+        assertFalse(player.playing);
+        video.finish(71_000);
+        assertEquals(71_000, player.lastSeek);
+        assertTrue(player.playing);
+    }
+
+    @Test public void expandLeavesAnExistingReelPauseToTheMenuOrUser() {
+        player.duration = 60_000;
+        PlaybackSpeed.onReelStarted(player);
+        PlaybackSpeed.expandVideo(true, player.media).finish(15_000);
+        assertEquals(15_000, player.lastSeek);
+        assertFalse(player.playing);
+    }
+
+    @Test public void completedExpandReturnsToTheLastPlayableInstantWithoutTakingOverTheMenuPause() {
+        player.duration = 60_000;
+        PlaybackSpeed.onReelStarted(player);
+        PlaybackSpeed.expandVideo(true, player.media).finish(60_000);
+        assertEquals(59_999, player.lastSeek);
+        assertFalse(player.playing);
+
+        player.playing = true;
+        PlaybackSpeed.expandVideo(true, player.media).finish(60_025);
+        assertEquals(2, player.seeks);
+        assertEquals(59_999, player.lastSeek);
+        assertTrue(player.playing);
+    }
+
+    @Test public void closingBeforePlaybackResumesWithoutSeekingButNeverTouchesAReboundRequest() {
+        player.duration = 60_000;
+        player.playing = true;
+        PlaybackSpeed.onReelStarted(player);
+        PlaybackSpeed.expandVideo(true, player.media).finish(-1);
+        assertTrue(player.playing);
+        assertEquals(0, player.seeks);
+        PlaybackSpeed.ExpandedVideo video = PlaybackSpeed.expandVideo(true, player.media);
+        player.request = new Object();
+        video.finish(15_000);
+        assertFalse(player.playing);
+        assertEquals(0, player.seeks);
+    }
 
     @Test public void metadataArrivesAfterOpening() {
         player.duration = -1;

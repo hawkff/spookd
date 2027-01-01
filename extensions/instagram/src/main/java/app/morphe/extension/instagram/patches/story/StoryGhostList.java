@@ -59,6 +59,7 @@ public final class StoryGhostList {
     /** Start of Instagram's story like action, on the main thread. */
     public static void onStoryLiked(Object controller, Object state, Object reelModel, Object item, Object reel) {
         try {
+            if (!SettingsStatus.markStorySeenOnInteraction) return;
             if (!(state instanceof Enum && "LIKED".equals(((Enum<?>) state).name()))) return;
             if (interactionMarksSeen()) markSeen(controllerSessionNative(controller), item, reel);
             StoryAdvance.afterLike();
@@ -67,17 +68,22 @@ public final class StoryGhostList {
         }
     }
 
-    /** Start of the story viewer's sent-reply log, which also covers quick reactions. */
-    public static void onStoryReplySent(Object logger, Object reel) {
+    /** A quick reaction can be confirmed after the viewer has moved to another story. */
+    public static void onStoryReplySent(Object session, Object item, Object reel) {
         try {
-            if (interactionMarksSeen()) {
-                Object session = loggerSessionNative(logger);
-                markSeen(session, currentItemNative(session, reel), reel);
-            }
+            if (!SettingsStatus.markStorySeenOnInteraction) return;
+            boolean mark = interactionMarksSeen();
+            if (!mark && !Pref.on(Settings.ADVANCE_STORY_ON_REPLY)) return;
+            if (!replyTargetsCurrentStory(item, currentItemNative(session, reel))) return;
+            if (mark) markSeen(session, item, reel);
             StoryAdvance.afterReply();
         } catch (Throwable throwable) {
             Logger.printException(() -> "Failed to mark a replied story as seen", throwable);
         }
+    }
+
+    static boolean replyTargetsCurrentStory(Object item, Object current) {
+        return item != null && item == current;
     }
 
     private static boolean interactionMarksSeen() {

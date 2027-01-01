@@ -14,6 +14,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
@@ -30,7 +31,7 @@ private object NotesTrayUpdateFingerprint : Fingerprint(
     ),
 )
 
-private object FriendAppsRegistrationsFingerprint : Fingerprint(
+internal object FriendAppsRegistrationsFingerprint : Fingerprint(
     name = "invoke",
     filters = listOf(
         string("Notes Friend App registrations unavailable; using legacy tray"),
@@ -41,6 +42,25 @@ private object FriendAppsRegistrationsFingerprint : Fingerprint(
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
     ),
 )
+
+// The Friend Apps tray accepts a null map registration independently of the legacy map flag.
+internal fun hideFriendAppsMap() {
+    val map = Fingerprint(
+        definingClass = "LX/02TH;", name = "A0A", returnType = "LX/0C9V;",
+        filters = listOf(fieldAccess(definingClass = "LX/0AMW;", opcode = Opcode.SGET_OBJECT)),
+    ).method
+    map.addInstructions(
+        0,
+        """
+        $PREF_CALL_DESCRIPTOR->hideFriendsMap()Z
+        move-result v0
+        if-eqz v0, :original
+        const/4 v0, 0x0
+        return-object v0
+        """.trimIndent(),
+        ExternalLabel("original", map.getInstruction(0)),
+    )
+}
 
 @Suppress("unused")
 val hideNotesTrayPatch = patch(

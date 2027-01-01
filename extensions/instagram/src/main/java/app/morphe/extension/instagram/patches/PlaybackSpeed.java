@@ -27,6 +27,7 @@ public final class PlaybackSpeed {
     private static final float MAX_SPEED = 4f;
 
     private static volatile WeakReference<Object> startedReel = new WeakReference<>(null);
+    private static volatile WeakReference<Object> startedFeed = new WeakReference<>(null);
     // Both native restore paths and both kinds of picks use the Reel's Media, not its playback wrapper.
     private static final WeakHashMap<Object, Boolean> menuPicks = new WeakHashMap<>();
     private static final WeakHashMap<Object, Float> panelPicks = new WeakHashMap<>();
@@ -54,6 +55,56 @@ public final class PlaybackSpeed {
     public static void onReelStarted(Object player) {
         if (startedReel.get() != player) startedReel = new WeakReference<>(player);
         ReelsPlayerOptions.onReelStarted(player);
+    }
+
+    public static void onFeedStarted(Object player) {
+        if (startedFeed.get() != player) startedFeed = new WeakReference<>(player);
+    }
+
+    /** The native request behind Expand. A dialog pause already owned by the Reels menu stays with it. */
+    public static final class ExpandedVideo {
+        private final Object player, request;
+        private final boolean reel, resume;
+        public final int startMs;
+
+        private ExpandedVideo(Object player, Object request, boolean reel) {
+            this.player = player;
+            this.request = request;
+            this.reel = reel;
+            startMs = Math.max(0, positionMs(player));
+            resume = isPlaying(player);
+            if (resume) setPlaying(player, false);
+        }
+
+        public void finish(int position) {
+            try {
+                if ((reel ? startedReel : startedFeed).get() != player || reelPlaybackSource(player) != request) return;
+                try {
+                    if (position >= 0) {
+                        int duration = durationMs(player);
+                        // Return to the last playable instant so Instagram handles looping or stopping.
+                        if (duration > 0) seekTo(player, seekTarget(position, 0, duration), false);
+                    }
+                } finally {
+                    if (resume && reelPlaybackSource(player) == request && !isPlaying(player)) setPlaying(player, true);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                Logger.printException(() -> "Could not return to the expanded video", e);
+            }
+        }
+    }
+
+    public static ExpandedVideo expandVideo(boolean reel, Object media) {
+        try {
+            Object player = (reel ? startedReel : startedFeed).get();
+            Object request = player == null ? null : reelPlaybackSource(player);
+            if (request == null || media == null || (reel && ReelsPlayerOptions.isEndedReel(request))) return null;
+            Object playing = reel ? itemMedia(playingContent(player)) : feedMedia(request);
+            return media.equals(playing) ? new ExpandedVideo(player, request, reel) : null;
+        } catch (RuntimeException | LinkageError e) {
+            Logger.printException(() -> "Could not read the video for Expand", e);
+            return null;
+        }
     }
 
     static boolean isLastStarted(Object player) {
@@ -172,6 +223,17 @@ public final class PlaybackSpeed {
 
     private static Object itemMedia(Object item) {
         return null;
+    }
+
+    private static Object feedMedia(Object request) {
+        return null;
+    }
+
+    private static boolean isPlaying(Object player) {
+        return false;
+    }
+
+    private static void setPlaying(Object player, boolean playing) {
     }
 
     static int positionMs(Object player) {

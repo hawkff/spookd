@@ -68,6 +68,8 @@ public class SettingsScreenTest {
 
     private static void resetStore() {
         ReflectionHelpers.setField(ReflectionHelpers.getStaticField(SharedPref.class, "INSTANCE"), "sp", null);
+        // Robolectric replaces the store between tests. Register the lock listener on the new one.
+        ReflectionHelpers.setField(ReflectionHelpers.getStaticField(FocusLock.class, "LOCKED_UNTIL"), "listening", false);
         Pref.invalidateCaches();
     }
 
@@ -238,9 +240,11 @@ public class SettingsScreenTest {
         assertNull(ShadowAlertDialog.getLatestAlertDialog());
         assertTrue(FocusLock.isActive());
 
-        Pref.setFocusLockUntil("0");
+        assertTrue(Pref.setFocusLockUntil("0"));
+        assertFalse(FocusLock.isActive());
         reset.getOnPreferenceClickListener().onPreferenceClick(reset);
         AlertDialog confirmation = ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(confirmation);
         assertTrue(confirmation.isShowing());
         confirmation.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
         shadowOf(Looper.getMainLooper()).idle();

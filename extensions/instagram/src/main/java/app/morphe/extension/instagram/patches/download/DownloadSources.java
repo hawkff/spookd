@@ -49,24 +49,34 @@ final class DownloadSources {
         }
     }
 
+    private static Set<String> imageUrls(DownloadRequest request) {
+        Set<String> urls = new HashSet<>();
+        urls.add(request.url);
+        urls.add(request.fallbackUrl);
+        for (DownloadRequest.Source source : request.fallbackSources) urls.add(source.url);
+        return urls;
+    }
+
     static void preferLargerImage(DownloadRequest request, int width, int height, List<ImageResolution> sizes) {
         if (sizes == null) return;
+        Set<String> seen = imageUrls(request);
+        List<DownloadRequest.Source> upgrades = new ArrayList<>();
         for (ImageResolution larger : sizes) {
             if (larger.getWidth() <= width || larger.getHeight() <= height) continue;
             double expected = (double) larger.getHeight() * width;
             if (Math.abs((double) larger.getWidth() * height - expected) > expected * MediaData.ROUNDING_TOLERANCE) continue;
 
-            List<String> urls = larger.getCandidateUrls();
-            if (urls.contains(request.url)) continue;
-            // Only peers of the new size may be selected from cache before trying the network.
-            request.fallbackSources.add(0, new DownloadRequest.Source(request.url, null));
-            for (int i = 1; i < urls.size(); i++) {
-                request.fallbackSources.add(i - 1, new DownloadRequest.Source(urls.get(i), null));
+            boolean firstSize = upgrades.isEmpty();
+            for (String url : larger.getCandidateUrls()) {
+                if (seen.add(url)) upgrades.add(new DownloadRequest.Source(url, null));
             }
-            request.url = larger.getUrl();
-            request.sameResolutionFallbacks = urls.size() - 1;
-            return;
+            // Intermediate sizes are retries, not cache substitutes for the largest size.
+            if (firstSize && !upgrades.isEmpty()) request.sameResolutionFallbacks = upgrades.size() - 1;
         }
+        if (upgrades.isEmpty()) return;
+        upgrades.add(new DownloadRequest.Source(request.url, null));
+        request.url = upgrades.remove(0).url;
+        request.fallbackSources.addAll(0, upgrades);
     }
 
     static void addFinalImageFallbacks(DownloadRequest request, MediaData mediaData,
@@ -76,10 +86,7 @@ final class DownloadSources {
             if (!request.fallbackUrl.equals(image.getUrl())) return;
             DownloadRequest fallback = new DownloadRequest(request.fallbackUrl, request.subFolder, request.fileName);
             addImageFallbacks(fallback, mediaData, image.getWidth(), image.getHeight());
-            Set<String> seen = new HashSet<>();
-            seen.add(request.url);
-            seen.add(request.fallbackUrl);
-            for (DownloadRequest.Source source : request.fallbackSources) seen.add(source.url);
+            Set<String> seen = imageUrls(request);
             fallback.fallbackSources.removeIf(source -> !seen.add(source.url));
             if (fallback.fallbackSources.isEmpty()) return;
             // Sources run before fallbackUrl, so move the original cover ahead of its new peers.
@@ -96,9 +103,7 @@ final class DownloadSources {
         if (request.url != null && request.url.equals(request.fallbackUrl)) request.fallbackUrl = null;
         if (width == null || height == null || width <= 0 || height <= 0) return;
         try {
-            Set<String> seen = new HashSet<>();
-            seen.add(request.url);
-            seen.add(request.fallbackUrl);
+            Set<String> seen = imageUrls(request);
             for (ImageResolution resolution : ImageResolution.group(mediaData.getImageVariants())) {
                 if (!width.equals(resolution.getWidth()) || !height.equals(resolution.getHeight())) continue;
                 for (String url : resolution.getCandidateUrls()) {

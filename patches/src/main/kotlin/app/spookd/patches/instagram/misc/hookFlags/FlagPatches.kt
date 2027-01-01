@@ -6,6 +6,7 @@
 
 package app.spookd.patches.instagram.misc.hookFlags
 
+import app.spookd.patches.instagram.misc.distractionFree.hideFriendAppsMap
 import app.spookd.patches.instagram.misc.settings.settingsPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.addFlags
@@ -50,6 +51,7 @@ val hideFriendsMapPatch =
         description = "Adds an option to turn off the Friends Map and its entry in the inbox notes tray.",
     ) {
         setFlags {
+            hideFriendAppsMap()
             addFlags("hideFriendsMapFlags")
             enableSettings("hideFriendsMap")
         }

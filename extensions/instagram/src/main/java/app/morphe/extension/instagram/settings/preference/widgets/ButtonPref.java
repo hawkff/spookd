@@ -193,6 +193,8 @@ public class ButtonPref extends Preference {
             case Constants.SPOOKD_FRAGMENT_STORY: return InstagramUi.DRAWABLE_STORY_ICON;
             case Constants.SPOOKD_FRAGMENT_LINKS: return InstagramUi.DRAWABLE_LINK_ICON;
             case Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE: return InstagramUi.DRAWABLE_TARGET_ICON;
+            case Constants.SPOOKD_FRAGMENT_EXPLORE: return InstagramUi.DRAWABLE_SEARCH;
+            case Constants.SPOOKD_FRAGMENT_LIMITS: return InstagramUi.DRAWABLE_LOCK_ICON;
             case Constants.SPOOKD_FRAGMENT_MISC: return InstagramUi.DRAWABLE_APPEARANCE_ICON;
             case Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA: return InstagramUi.DRAWABLE_DOWNLOAD_ICON;
             case Constants.SPOOKD_FRAGMENT_NAV_BTNS: return InstagramUi.DRAWABLE_NAVIGATION_ICON;

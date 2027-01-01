@@ -188,6 +188,11 @@ public final class ProfileAnalyzer {
         return dataGeneration;
     }
 
+    /** Main thread. Manual and automatic scans share the same stop action. */
+    static Runnable stopAction(String accountId) {
+        return scan == null ? null : scan.stopAction(accountId);
+    }
+
     /** Main thread, from the 'Start scan' action of the results screen in a resumed activity. */
     static void startScan(Activity activity) {
         try {
@@ -295,6 +300,9 @@ public final class ProfileAnalyzer {
             FollowScan.State current;
             int currentList, currentReceived, currentExpected;
             synchronized (ProfileAnalyzer.class) {
+                if (isScanning() && !scan.isRunningFor(accountId)) {
+                    return str("spookd_profile_analyzer_running");
+                }
                 current = state;
                 currentList = list;
                 currentReceived = received;
@@ -344,17 +352,18 @@ public final class ProfileAnalyzer {
             ProfileAnalyzer.state = state;
             followers = followersReceived;
         }
-        if (state == FollowScan.State.FINISHED) {
-            Utils.showToastLong(str("spookd_profile_analyzer_finished", count(followers), count(received)));
-            AutoRefresh.onDataChanged();
-        } else if (state == FollowScan.State.FAILED) {
-            Utils.showToastLong(str("spookd_profile_analyzer_failed"));
-        }
+        if (state == FollowScan.State.FINISHED) AutoRefresh.onDataChanged();
         String text = null;
-        if (state == FollowScan.State.PAUSED) {
-            text = str(ROW_PAUSED);
-        } else if (state == FollowScan.State.RUNNING || state == FollowScan.State.BACKING_OFF) {
-            text = progress(list, received, expected);
+        if (scan.isRunningFor(currentAccountId())) {
+            if (state == FollowScan.State.FINISHED) {
+                Utils.showToastLong(str("spookd_profile_analyzer_finished", count(followers), count(received)));
+            } else if (state == FollowScan.State.FAILED) {
+                Utils.showToastLong(str("spookd_profile_analyzer_failed"));
+            } else if (state == FollowScan.State.PAUSED) {
+                text = str(ROW_PAUSED);
+            } else if (state == FollowScan.State.RUNNING || state == FollowScan.State.BACKING_OFF) {
+                text = progress(list, received, expected);
+            }
         }
         updateNotification(text, received, expected);
         Utils.runOnMainThread(ProfileAnalyzer::refreshRow);

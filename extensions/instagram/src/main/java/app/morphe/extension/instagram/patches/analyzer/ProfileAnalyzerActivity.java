@@ -243,17 +243,16 @@ public final class ProfileAnalyzerActivity {
             header.addView(summary);
             startAction = actionButton(header, str(ProfileAnalyzer.ROW_START),
                     InstagramPreferenceStyle.primaryTextColor());
-            startAction.setOnClickListener(v -> {
-                if (sameAccount()) ProfileAnalyzer.startScan(activity);
-            });
             clearAction = actionButton(header, str("spookd_profile_analyzer_clear_history"),
                     InstagramPreferenceStyle.primaryTextColor());
             clearAction.setOnClickListener(v -> confirm("spookd_profile_analyzer_clear_history_confirm",
-                    "spookd_profile_analyzer_clear", CLEAR_HISTORY));
+                    "spookd_profile_analyzer_clear", () -> load(CLEAR_HISTORY, accountId)));
             deleteAction = actionButton(header, str("spookd_profile_analyzer_delete_data"),
                     InstagramUi.getThemedColor("igds_color_error_or_destructive"));
             deleteAction.setOnClickListener(v -> confirm("spookd_profile_analyzer_delete_data_confirm",
-                    "spookd_delete", DELETE_DATA));
+                    "spookd_delete", () -> {
+                        if (!ProfileAnalyzer.isScanning()) load(DELETE_DATA, accountId);
+                    }));
 
             ListView list = new ListView(activity);
             list.addHeaderView(header, null, false);
@@ -369,8 +368,14 @@ public final class ProfileAnalyzerActivity {
             if (!sameAccount() || accountId == null) return;
             String state = ProfileAnalyzer.rowSummary(activity);
             boolean scanning = ProfileAnalyzer.isScanning();
-            startAction.setText(state);
-            setActionEnabled(startAction, str(ProfileAnalyzer.ROW_START).equals(state));
+            Runnable stop = ProfileAnalyzer.stopAction(accountId);
+            String stopKey = "spookd_profile_analyzer_stop";
+            startAction.setText(stop == null ? state : state + "\n" + str(stopKey));
+            setActionEnabled(startAction, stop != null || str(ProfileAnalyzer.ROW_START).equals(state));
+            startAction.setOnClickListener(v -> {
+                if (stop != null) confirm("spookd_profile_analyzer_stop_confirm", stopKey, stop);
+                else if (sameAccount()) ProfileAnalyzer.startScan(activity);
+            });
             setActionEnabled(clearAction, hasHistory);
             // A scan that commits after a delete would bring the data back.
             setActionEnabled(deleteAction, (hasScan || hasHistory || hasVisits) && !scanning);
@@ -379,15 +384,14 @@ public final class ProfileAnalyzerActivity {
             if (ended) load(LOAD, accountId);
         }
 
-        private void confirm(String messageKey, String actionKey, int job) {
+        private void confirm(String messageKey, String actionKey, Runnable action) {
             if (!sameAccount() || accountId == null) return;
             String account = accountId;
             new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
                     .setMessage(str(messageKey))
                     .setPositiveButton(str(actionKey), (dialog, which) -> {
                         if (!sameAccount() || !account.equals(accountId)) return;
-                        if (job == DELETE_DATA && ProfileAnalyzer.isScanning()) return;
-                        load(job, account);
+                        action.run();
                     })
                     .setNegativeButton(str("spookd_cancel"), null)
                     .show();

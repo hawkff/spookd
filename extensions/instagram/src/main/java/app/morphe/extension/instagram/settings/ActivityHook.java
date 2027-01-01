@@ -27,6 +27,7 @@ import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.analyzer.ProfileAnalyzerActivity;
 import app.morphe.extension.instagram.patches.dm.DeletedMessagesActivity;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
+import app.morphe.extension.instagram.patches.dm.presence.ActivityAlerts;
 import app.morphe.extension.instagram.patches.download.gallery.DownloadHistoryActivity;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryBackup;
 import app.morphe.extension.instagram.patches.download.gallery.PrivateGalleryActivity;
@@ -50,6 +51,7 @@ public class ActivityHook {
     static final String LAUNCH_TYPE_RESTORE = "restore";
     static final String LAUNCH_TYPE_FOLDER_PICKER = "folder_picker";
     static final String LAUNCH_TYPE_DELETED_MESSAGES = "deleted_messages";
+    static final String LAUNCH_TYPE_ACTIVITY_ALERT = "activity_alert";
     static final String LAUNCH_TYPE_INSTANTS_VAULT = "instants_vault";
     static final String LAUNCH_TYPE_PROFILE_ANALYZER = "profile_analyzer";
     static final String LAUNCH_TYPE_PRIVATE_GALLERY = "private_gallery";
@@ -162,6 +164,9 @@ public class ActivityHook {
                 SettingsLock.open(activity, () -> SettingsActivity.setupOnActivity(activity, savedInstanceState),
                         () -> SettingsActivity.onResumedAfterSetup(activity));
                 break;
+            case LAUNCH_TYPE_ACTIVITY_ALERT:
+                InboxLock.confirmViewer(activity, () -> ActivityAlerts.openChat(activity, intent));
+                break;
             case LAUNCH_TYPE_DELETED_MESSAGES:
                 InboxLock.confirmViewer(activity, () -> DeletedMessagesActivity.setupOnActivity(activity));
                 break;
@@ -235,6 +240,10 @@ public class ActivityHook {
             intent.putExtra(Constants.SPOOKD_SEARCH_TARGET_PREFERENCE_KEY, targetPreferenceKey);
         }
         return launchActivity(context, intent);
+    }
+
+    public static Intent createActivityAlertIntent(Context context) {
+        return createLaunchIntent(context, LAUNCH_TYPE_ACTIVITY_ALERT);
     }
 
     public static Intent createDeletedMessagesIntent(Context context) {

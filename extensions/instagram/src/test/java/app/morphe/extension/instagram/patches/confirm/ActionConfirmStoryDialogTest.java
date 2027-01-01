@@ -1,6 +1,7 @@
 package app.morphe.extension.instagram.patches.confirm;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -12,6 +13,8 @@ import android.content.Context;
 import android.os.Looper;
 import android.view.ContextThemeWrapper;
 import android.view.View;
+
+import java.util.Arrays;
 
 import org.junit.After;
 import org.junit.Before;
@@ -87,6 +90,29 @@ public class ActionConfirmStoryDialogTest {
         SharedPref.setBooleanPref(Settings.CONFIRM_STORY_LIKE.key, savedConfirmation);
         ReflectionHelpers.setStaticField(SafeStartup.class, "featuresOff", savedFeaturesOff);
         ReflectionHelpers.setStaticField(utils, "context", savedContext);
+    }
+
+    @Implements(value = StoryReactionConfirm.class, isInAndroidSdk = false)
+    public static class ReactionViewer {
+        @Implementation
+        protected static Object currentItemNative(Object handler) {
+            return ((ActionConfirmStoryDialogTest) handler).presenterItem;
+        }
+    }
+
+    @Test
+    @Config(shadows = ReactionViewer.class)
+    public void quickReactionApprovalRequiresTheOriginalStoryToStillBeCurrent() {
+        Object[] refs = {this, null, heart, null, displayedItem, "🔥", ""};
+        Runnable replay = () -> {
+            if (StoryReactionConfirm.allow(refs, getClass(), "send")) nativeClicks++;
+        };
+        assertTrue(ActionConfirm.runConfirmed(this, Arrays.asList(refs[5], displayedItem), replay));
+        presenterItem = new Object();
+        assertFalse(ActionConfirm.runConfirmed(this, Arrays.asList(refs[5], displayedItem), replay));
+        presenterItem = null;
+        assertFalse(ActionConfirm.runConfirmed(this, Arrays.asList(refs[5], displayedItem), replay));
+        assertEquals(1, nativeClicks);
     }
 
     @Test

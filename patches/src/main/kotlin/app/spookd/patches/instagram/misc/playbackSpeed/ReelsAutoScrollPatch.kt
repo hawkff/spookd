@@ -31,6 +31,17 @@ private object ReelsAutoScrollAvailableFingerprint : Fingerprint(
     filters = listOf(literal(0x8108d10000325cL), string("auto_scroll")),
 )
 
+internal val reelsAutoScrollAvailabilityPatch = patch {
+    dependsOn(settingsPatch)
+
+    execute {
+        ReelsAutoScrollAvailableFingerprint.method.apply {
+            if (p0Register < 1) throw PatchException("Unexpected Reels auto-scroll check")
+            returnZeroIf("$PREF_CALL_DESCRIPTOR->reelsAutoScrollOff()Z", "v0", "spookd_auto_scroll")
+        }
+    }
+}
+
 @Suppress("unused")
 val reelsAutoScrollPatch =
     patch(
@@ -38,14 +49,10 @@ val reelsAutoScrollPatch =
         description = "Adds an option to turn Instagram's own Reels auto-scroll on or off, or leave it to Instagram.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch, hookFlagsPatch)
+        dependsOn(reelsAutoScrollAvailabilityPatch, hookFlagsPatch)
 
         execute {
             addFlags("reelsAutoScrollFlags")
-            ReelsAutoScrollAvailableFingerprint.method.apply {
-                if (p0Register < 1) throw PatchException("Unexpected Reels auto-scroll check")
-                returnZeroIf("$PREF_CALL_DESCRIPTOR->reelsAutoScrollOff()Z", "v0", "spookd_auto_scroll")
-            }
             enableSettings("reelsAutoScroll")
         }
     }

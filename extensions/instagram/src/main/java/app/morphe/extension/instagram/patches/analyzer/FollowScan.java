@@ -31,14 +31,14 @@ public final class FollowScan {
 
     public enum Refusal { TOO_MANY_ACCOUNTS, ALREADY_RUNNING, TOO_SOON }
 
-    public enum State { RUNNING, PAUSED, BACKING_OFF, FINISHED, FAILED }
+    public enum State { RUNNING, PAUSED, BACKING_OFF, FINISHED, FAILED, STOPPED }
 
     public interface Sleeper {
         void sleep(long millis) throws InterruptedException;
     }
 
     public interface Listener {
-        /** Called on the scan worker thread; FINISHED or FAILED comes last, once. */
+        /** Called on the scan worker thread; FINISHED, FAILED or STOPPED comes last, once. */
         void onProgress(int list, int received, int expected, State state);
     }
 
@@ -52,6 +52,10 @@ public final class FollowScan {
 
     // Guarded by this.
     private Thread worker;
+    private String activeAccount;
+    private boolean finishing;
+    // A page source can consume the interrupt, so it isn't the cancellation flag.
+    private volatile boolean stopped;
 
     public FollowScan(Context context, SpookdFollowDb db, PageSource source, Foreground foreground,
                       LongSupplier clock, Sleeper sleeper, Random random) {
@@ -84,6 +88,9 @@ public final class FollowScan {
         if (worker != null) return Refusal.ALREADY_RUNNING;
         if (nextAllowedStart(accountId) != 0) return Refusal.TOO_SOON;
         prefs.edit().putLong(lastStartKey(accountId), clock.getAsLong()).apply();
+        activeAccount = accountId;
+        finishing = false;
+        stopped = false;
         worker = new Thread(() -> run(accountId, followerCount, followingCount, listener),
                 "spookd-follow-scan");
         worker.start();
@@ -94,22 +101,52 @@ public final class FollowScan {
         return worker != null;
     }
 
+    synchronized boolean isRunningFor(String accountId) {
+        return worker != null && accountId != null && accountId.equals(activeAccount);
+    }
+
+    /** A confirmation left open from a previous scan must not stop a later one. */
+    synchronized Runnable stopAction(String accountId) {
+        if (!isRunningFor(accountId) || finishing || stopped) return null;
+        Thread target = worker;
+        return () -> {
+            synchronized (FollowScan.this) {
+                if (target != worker || finishing || stopped) return;
+                stopped = true;
+                target.interrupt();
+            }
+        };
+    }
+
     private void run(String accountId, int followerCount, int followingCount, Listener listener) {
         String rankToken = UUID.randomUUID().toString();
         Map<String, FollowUser> followers = new LinkedHashMap<>();
         Map<String, FollowUser> following = new LinkedHashMap<>();
         int list = SpookdFollowDb.LIST_FOLLOWERS;
-        State outcome = State.FAILED;
+        boolean complete = false;
         try {
             if (scanList(accountId, list, followerCount, rankToken, followers, listener)) {
                 list = SpookdFollowDb.LIST_FOLLOWING;
-                if (scanList(accountId, list, followingCount, rankToken, following, listener)) {
-                    db.commitScan(accountId, clock.getAsLong(), followers.values(), following.values());
-                    outcome = State.FINISHED;
-                }
+                complete = scanList(accountId, list, followingCount, rankToken, following, listener);
             }
         } catch (Throwable t) {
-            SafeHook.logFailureType("FollowScan failed", t);
+            if (!stopped) SafeHook.logFailureType("FollowScan failed", t);
+        }
+        // Stop and commit are mutually exclusive. Never hold the lock during database I/O.
+        synchronized (this) {
+            finishing = true;
+        }
+        State outcome = State.FAILED;
+        if (stopped) {
+            Thread.interrupted();
+            outcome = State.STOPPED;
+        } else if (complete) {
+            try {
+                db.commitScan(accountId, clock.getAsLong(), followers.values(), following.values());
+                outcome = State.FINISHED;
+            } catch (Throwable t) {
+                SafeHook.logFailureType("FollowScan commit failed", t);
+            }
         }
         // Still running until the last report returned, so no other scan's reports come in between.
         try {
@@ -124,22 +161,23 @@ public final class FollowScan {
         } finally {
             synchronized (this) {
                 worker = null;
+                activeAccount = null;
             }
         }
     }
 
-    /** Returns true when the list finished, false after the fourth throttle in a row. */
+    /** Returns true when the list finished, false on stop or the fourth throttle in a row. */
     private boolean scanList(String accountId, int list, int expected, String rankToken,
                              Map<String, FollowUser> staged, Listener listener)
             throws InterruptedException {
         String cursor = null;
         int throttles = 0;
+        if (stopped) return false;
         report(listener, list, 0, expected, State.RUNNING);
-        while (true) {
-            // Before each request, since a wait may have ended in the background.
-            pauseInBackground(listener, list, staged.size(), expected);
+        // Before each request, since a wait may have ended in the background.
+        while (awaitForeground(listener, list, staged.size(), expected)) {
             PageSource.Page page = fetch(accountId, list, cursor, rankToken);
-            pauseInBackground(listener, list, staged.size(), expected);
+            if (!awaitForeground(listener, list, staged.size(), expected)) return false;
             if (isThrottle(page, cursor, staged.size(), expected)) {
                 if (throttles == BACKOFF_MS.length) {
                     Logger.printInfo(() -> "FollowScan: throttled " + (BACKOFF_MS.length + 1)
@@ -147,6 +185,7 @@ public final class FollowScan {
                     return false;
                 }
                 report(listener, list, staged.size(), expected, State.BACKING_OFF);
+                if (stopped) return false;
                 sleeper.sleep(BACKOFF_MS[throttles++]);
                 continue;
             }
@@ -158,18 +197,24 @@ public final class FollowScan {
             int pageRows = page.users.size();
             Logger.printInfo(() -> "FollowScan page: list " + list + ", rows " + pageRows);
             report(listener, list, staged.size(), expected, State.RUNNING);
+            if (stopped) return false;
             if (cursor == null && list == SpookdFollowDb.LIST_FOLLOWING) return true;
             sleeper.sleep(MIN_PAGE_WAIT_MS + random.nextInt(MAX_PAGE_WAIT_MS - MIN_PAGE_WAIT_MS + 1));
             if (cursor == null) return true;
         }
+        return false;
     }
 
-    private void pauseInBackground(Listener listener, int list, int received, int expected)
+    private boolean awaitForeground(Listener listener, int list, int received, int expected)
             throws InterruptedException {
-        if (foreground.isResumed()) return;
-        report(listener, list, received, expected, State.PAUSED);
-        foreground.awaitResumed();
-        report(listener, list, received, expected, State.RUNNING);
+        if (stopped) return false;
+        if (!foreground.isResumed()) {
+            report(listener, list, received, expected, State.PAUSED);
+            if (stopped) return false;
+            foreground.awaitResumed();
+            if (!stopped) report(listener, list, received, expected, State.RUNNING);
+        }
+        return !stopped;
     }
 
     private static boolean isThrottle(PageSource.Page page, String cursor, int received, int expected) {

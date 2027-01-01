@@ -9,6 +9,7 @@ import app.morphe.extension.instagram.patches.dm.ChatMenuEntry;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -59,9 +60,24 @@ public class ActivityAlertsTest {
         ActivityAlerts.Tracker tracker = new ActivityAlerts.Tracker();
         tracker.changed("a:1", true, 0);
         tracker.changed("b:1", true, 0);
-        tracker.forget("a:");
+        tracker.forget("a:", MINUTE);
         assertFalse(tracker.changed("a:1", false, 10 * MINUTE));
         assertTrue(tracker.changed("b:1", false, 10 * MINUTE));
+    }
+
+    @Test
+    public void switchingAccountsDoesNotShortenPresenceOrReadCooldowns() {
+        ActivityAlerts.Tracker tracker = new ActivityAlerts.Tracker();
+        assertFalse(tracker.changed("a:1", false, 0));
+        assertTrue(tracker.changed("a:1", true, 1));
+        assertTrue(tracker.due("a:1:read", 0));
+        tracker.forget("a:", MINUTE);
+        assertFalse(tracker.changed("a:1", false, MINUTE));
+        assertFalse(tracker.changed("a:1", true, MINUTE + 1));
+        assertFalse(tracker.due("a:1:read", MINUTE));
+        assertTrue(tracker.due("b:1:read", MINUTE));
+        assertTrue(tracker.due("a:1:read", 2 * MINUTE));
+        assertTrue(tracker.changed("a:1", false, 3 * MINUTE + 1));
     }
 
     @Test
@@ -74,10 +90,86 @@ public class ActivityAlertsTest {
     }
 
     @Test
+    public void onlyActivitiesThatInstagramShowsAsIndicatorsStartTyping() {
+        for (int activity : new int[]{-100, 1, 2, 5, 6, 7}) assertTrue(ActivityAlerts.typingIndicator(activity));
+        for (int activity : new int[]{-1, 0, 3, 4, 8}) assertFalse(ActivityAlerts.typingIndicator(activity));
+    }
+
+    @Test
+    public void typingStartsOncePerBurstAndSeparatelyInEachChatAndAccount() {
+        ActivityAlerts.Tracker tracker = new ActivityAlerts.Tracker();
+        String direct = ActivityAlerts.tag("1", "2", "3");
+        String group = ActivityAlerts.tag("1", "2", "4");
+        String other = ActivityAlerts.tag("10", "2", "4");
+        assertTrue(tracker.startedTyping(direct, true));
+        assertFalse(tracker.startedTyping(direct, true));
+        assertTrue(tracker.startedTyping(group, true));
+        assertTrue(tracker.startedTyping(other, true));
+        assertFalse(tracker.startedTyping(direct, false));
+        assertTrue(tracker.startedTyping(direct, true));
+        assertFalse(tracker.startedTyping(group, true));
+        assertTrue(tracker.due(direct, 0));
+        assertTrue(tracker.due(group, 0));
+        tracker.forget("spookd_activity:1:", MINUTE);
+        assertTrue(tracker.startedTyping(group, true));
+        assertFalse(tracker.due(group, MINUTE));
+        assertTrue(tracker.due(group, 2 * MINUTE));
+        assertFalse(tracker.startedTyping(other, true));
+    }
+
+    @Test
+    public void groupEventsUseTheListedPersonNotAnUnrelatedSender() {
+        Map<String, String> people = Collections.singletonMap("22:33", "Name");
+        assertEquals("22:33", ActivityAlerts.listedPerson(people, "22", "33"));
+        assertEquals("22:33", ActivityAlerts.listedPerson(people, "22", "44"));
+        assertNull(ActivityAlerts.listedPerson(people, "2", "44"));
+        assertNull(ActivityAlerts.listedPerson(people, "22", ""));
+        assertNull(ActivityAlerts.listedPerson(people, null, "44"));
+        assertNull(ActivityAlerts.listedPerson(Collections.singletonMap("22:", "Name"), "22", "44"));
+    }
+
+    @Test
+    public void onlyUnlockedUnmutedThreadsCanNotify() {
+        assertTrue(ActivityAlerts.canNotify(0, false));
+        assertFalse(ActivityAlerts.canNotify(0, true));
+        assertFalse(ActivityAlerts.canNotify(1, false));
+        assertFalse(ActivityAlerts.canNotify(-1, false));
+    }
+
+    @Test
+    public void hidingTheGroupOrThePersonSilencesGroupAlerts() {
+        assertTrue(ActivityAlerts.hidden("2", "4", "3", Collections.singleton("4"), Collections.emptyMap()));
+        assertTrue(ActivityAlerts.hidden("2", "4", "3", Collections.singleton("3"), Collections.emptyMap()));
+        assertTrue(ActivityAlerts.hidden("2", "4", "3", Collections.emptySet(), Collections.singletonMap("person:2", "2")));
+        assertFalse(ActivityAlerts.hidden("2", "4", "3", Collections.singleton("5"), Collections.singletonMap("5", "22")));
+    }
+
+    @Test
+    public void groupReceiptsRequireOurMessageAndReplayedReadsNeverAdvance() {
+        assertTrue(ActivityAlerts.readOfOwnMessage("1", true, "1"));
+        assertFalse(ActivityAlerts.readOfOwnMessage("1", true, "2"));
+        assertFalse(ActivityAlerts.readOfOwnMessage("1", true, null));
+        assertTrue(ActivityAlerts.readOfOwnMessage("1", false, null));
+        assertFalse(ActivityAlerts.readOfOwnMessage("1", false, "2"));
+        ActivityAlerts.Tracker tracker = new ActivityAlerts.Tracker();
+        assertFalse(tracker.newRead("a:2:3", 110, ActivityAlerts.readOfOwnMessage("1", true, "2")));
+        assertTrue(tracker.newRead("a:2:3", 100, ActivityAlerts.readOfOwnMessage("1", true, "1")));
+        assertFalse(tracker.newRead("a:2:3", 100, true));
+        assertFalse(tracker.newRead("a:2:3", 99, true));
+        assertTrue(tracker.newRead("a:2:4", 99, true));
+        assertTrue(tracker.newRead("a:2:3", 101, true));
+        tracker.forget("a:", MINUTE);
+        assertTrue(tracker.newRead("a:2:3", 100, true));
+    }
+
+    @Test
     public void onlyRecentReadsCount() {
         long now = 1_700_000_000_000L;
         assertTrue(ActivityAlerts.recent(String.valueOf(now - MINUTE), now));
         assertFalse(ActivityAlerts.recent(String.valueOf(now - 6 * MINUTE), now));
+        assertTrue(ActivityAlerts.recent(String.valueOf(now + 5_000), now));
+        assertFalse(ActivityAlerts.recent(String.valueOf(now + 5_001), now));
+        assertFalse(ActivityAlerts.recent(String.valueOf(Long.MIN_VALUE), now));
         assertFalse(ActivityAlerts.recent("", now));
         assertFalse(ActivityAlerts.recent(null, now));
     }
