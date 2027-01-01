@@ -288,6 +288,19 @@ public final class ProfileJustWatchedTest {
     }
 
     @Test
+    public void anEmptyFinalPageEndsTheSearchWithoutWaitingForATimeout() {
+        attach();
+        button.performClick();
+        loading = false;
+        cursor = null;
+        poll();
+        assertEquals(1, requests);
+        assertEquals(View.GONE, button.getVisibility());
+        completePage("123");
+        assertTrue(jumps.isEmpty());
+    }
+
+    @Test
     public void noRequestsWhileBusyOrAfterExhaustion() {
         attach();
         loading = true;

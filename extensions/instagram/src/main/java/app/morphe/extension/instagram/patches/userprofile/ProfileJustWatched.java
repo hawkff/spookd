@@ -141,7 +141,8 @@ public final class ProfileJustWatched implements Runnable, View.OnAttachStateCha
                 return;
             }
             // The fetcher can publish its cursor before the adapter commits the new rows.
-            if (requests > 0 && (now.loading || now.count <= previous.count || previous.cursor.equals(now.cursor))) {
+            if (requests > 0 && (now.loading || (now.cursor != null
+                    && (now.count <= previous.count || now.cursor.equals(previous.cursor))))) {
                 grid.postDelayed(this, POLL_MS);
                 return;
             }
