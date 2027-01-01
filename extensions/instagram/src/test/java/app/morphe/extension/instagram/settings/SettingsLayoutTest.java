@@ -262,10 +262,14 @@ public class SettingsLayoutTest {
         String key = Settings.LONG_VIDEO_CONTROLS.key;
         String playback = Constants.SPOOKD_FRAGMENT_PLAYBACK;
         assertNull(open(host, playback).findPreference(key));
+        assertNull(open(host, playback).findPreference("spookd_long_video_menu"));
         SettingsStatus.longVideoControls = true;
         SwitchPref toggle = (SwitchPref) open(host, playback).findPreference(key);
         assertFalse(toggle.isChecked());
         assertFoundOn(index(host), toggle.getTitle().toString(), key, playback);
+        Preference editor = open(host, playback).findPreference("spookd_long_video_menu");
+        assertTrue(editor.isEnabled());
+        assertFoundOn(index(host), editor.getTitle().toString(), editor.getKey(), playback);
         SharedPref.setBooleanPref(key, true);
         assertTrue(LongVideo.enabled());
         SettingsStatus.longVideoControls = false;

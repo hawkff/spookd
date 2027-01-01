@@ -537,6 +537,9 @@
     <string name="spookd_default_playback_speed_desc">Reels and feed videos start at this speed, with normal voice pitch. A speed picked in Speed and seek applies to that Reel only.</string>
     <string name="spookd_long_video_controls">Long video controls</string>
     <string name="spookd_long_video_controls_desc">Open playback controls and media actions from the action button or More in the long video viewer. Your Reels confirmations and Hold Send to copy link settings also apply.</string>
+    <string name="spookd_long_video_menu">Configure video actions</string>
+    <string name="spookd_long_video_menu_desc">Choose Speed and seek under More for playback controls. Changes also apply to the action menu on posts, Reels, stories and messages.</string>
+    <string name="spookd_long_video_empty_menu">No actions to show. Open Playback and choose Configure video actions.</string>
     <string name="spookd_long_video_actions">spookd actions</string>
     <string name="spookd_long_video_mute">Mute</string>
     <string name="spookd_long_video_unmute">Unmute</string>

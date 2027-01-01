@@ -261,7 +261,8 @@ public final class ActionButton {
                     .shown(action -> applies(action, target));
             String header = header(target);
             // Nothing to show or pick: no menu, so a DM Save goes ahead as Instagram's.
-            if (sections.isEmpty() && header == null) {
+            if (sections.isEmpty() && (header == null || longVideo != null)) {
+                if (longVideo != null) Utils.showToastShort(str("spookd_long_video_empty_menu"));
                 resume.run();
                 return false;
             }

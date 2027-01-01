@@ -16,10 +16,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.Before;
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.LooperMode;
@@ -36,6 +38,8 @@ public final class ProfileJustWatchedTest {
     private final List<String> rows = new ArrayList<>();
     private final List<Integer> jumps = new ArrayList<>();
     private FrameLayout parent;
+    private ActivityController<Activity> host;
+    private int windowVisibility = View.VISIBLE;
     private View grid;
     private Button button;
     private Object fetcher = new Object();
@@ -46,11 +50,21 @@ public final class ProfileJustWatchedTest {
     @Before
     public void setUp() {
         Utils.setContext(RuntimeEnvironment.getApplication());
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        parent = new FrameLayout(activity);
-        grid = new View(activity);
+        host = Robolectric.buildActivity(Activity.class).setup().windowFocusChanged(true);
+        parent = new FrameLayout(host.get());
+        grid = new View(host.get()) {
+            @Override public int getWindowVisibility() { return windowVisibility; }
+        };
         parent.addView(grid);
-        activity.setContentView(parent);
+        host.get().setContentView(parent);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(grid.isAttachedToWindow());
+        assertTrue(grid.isShown());
+    }
+
+    @After
+    public void close() {
+        host.pause().stop().destroy();
     }
 
     private void attach() {
@@ -201,6 +215,16 @@ public final class ProfileJustWatchedTest {
         button.performClick();
         assertEquals(1, requests);
         button.performClick();
+    }
+
+    @Test
+    public void invisibleWindowStopsBeforeOpeningTheMatch() {
+        attach();
+        button.performClick();
+        windowVisibility = View.INVISIBLE;
+        completePage("123");
+        assertEquals(1, requests);
+        assertTrue(jumps.isEmpty());
     }
 
     @Test

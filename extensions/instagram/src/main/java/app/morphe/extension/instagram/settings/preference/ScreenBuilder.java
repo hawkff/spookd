@@ -969,7 +969,14 @@ public class ScreenBuilder {
                 Settings.RESUME_REELS_AFTER_SCROLLING);
 
         section(str("spookd_section_videos"));
-        addSwitch(SettingsStatus.longVideoControls, "spookd_long_video_controls", Settings.LONG_VIDEO_CONTROLS);
+        if (SettingsStatus.longVideoControls) {
+            addSwitch("spookd_long_video_controls", Settings.LONG_VIDEO_CONTROLS);
+            ActionMenuEditorPreference actions = new ActionMenuEditorPreference(context);
+            actions.setKey("spookd_long_video_menu");
+            actions.setTitle(str("spookd_long_video_menu"));
+            actions.setSummary(str("spookd_long_video_menu_desc"));
+            addPreference(actions);
+        }
         addSwitch(SettingsStatus.playbackSpeedControls, "spookd_playback_speed_controls",
                 Settings.PLAYBACK_SPEED_CONTROLS);
         if (SettingsStatus.defaultPlaybackSpeed) {
