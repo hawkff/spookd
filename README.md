@@ -64,6 +64,10 @@ tab.
 
 ### Messages
 
+- Hold a chat to preview recent text without marking it seen. Turn on Chat
+  preview under DM to choose the size and enable scrolling.
+- Get activity notifications for people you choose, including typing and
+  read alerts in shared groups.
 - Keep messages after the sender deletes them, marked as deleted.
 - Save received photos, videos and voice messages, view-once included, in
   encrypted storage on your phone.
@@ -100,8 +104,13 @@ to refresh.
   Following.
 - Pick a default playback speed, and use a speed and seek panel in Reels and
   stories.
-- Start Reels muted, stop them looping, pause them by holding, or stop the
-  endless scroll.
+- Start Reels muted, stop them looping, pause them by holding or hide
+  who liked the Reel or followed its creator.
+- Stop swipes, pull to refresh, repeated tab taps and auto-scroll in Reels
+  limits. Commitment lock can keep the limits on across accounts. A permanent
+  lock requires clearing Instagram data or uninstalling the app to remove it.
+- Control playback and open the action menu in the long video viewer.
+  Resume a video where you left off when you expand it or return to the feed.
 - Filter stories by type, hide promo cards between stories, show story
   mentions and poll vote counts, copy story links, and search the viewers of
   your own story.
@@ -111,7 +120,13 @@ to refresh.
 - Exact follower, following and post counts.
 - Square profile grids, a Saved tab on your profile, and profile grids
   without Reels.
-- A profile analyzer that tracks who followed and unfollowed you.
+- Track follows and unfollows with Profile analyzer. Stop a scan without
+  losing your previous results.
+- Jump to the Reel that opened a profile. Find Reel can load up to five
+  more pages at a time.
+- Choose what tapping Explore does, confirm refreshes, stop grid videos
+  from playing automatically and hide search suggestions. Pick a default
+  feed where Instagram offers Not personalized.
 - A badge in your following list for people who don't follow you back.
 
 ### Interface and tools
@@ -172,7 +187,7 @@ Follow the [Morphe documentation](https://github.com/MorpheApp/morphe-documentat
 
 spookd is based on [Piko](https://github.com/crimera/piko).
 
-[Sparkle](https://github.com/efibalogh/sparkle-ig/releases/tag/v1.7.0)
+[Sparkle](https://github.com/efibalogh/sparkle-ig/releases/tag/v1.8.0)
 inspired many of spookd's features and ideas.
 
 Thank you to both projects.

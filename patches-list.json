@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "patches": [
     {
       "name": "Activity notifications",
@@ -186,6 +186,35 @@
     {
       "name": "Change like animation",
       "description": "Change the animation to one from existing Rings like animations",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Chat preview",
+      "description": "Adds a read-only preview of recent text messages to the inbox chat menu.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -1306,7 +1335,7 @@
     },
     {
       "name": "Disable Reels scrolling",
-      "description": "Disables the endless scrolling behavior in Instagram Reels, preventing swiping to the next Reel. Note: On a clean install, the 'Tip' animation may appear but will stop on its own after a few seconds.",
+      "description": "Stops swiping and pulling to refresh in Reels. You can also block tab re-taps and auto-scroll, or lock the limit across accounts.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -1914,6 +1943,64 @@
       "options": []
     },
     {
+      "name": "Explore feed",
+      "description": "Choose the default Explore feed and control video autoplay and carousel badges in the grid.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Explore tab",
+      "description": "Choose what tapping Explore does and ask before refreshing its grid.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "External downloader",
       "description": "Adds support to share post links directly to external downloader",
       "default": true,
@@ -2176,7 +2263,7 @@
     },
     {
       "name": "Hide Instants in inbox",
-      "description": "Adds an option to hide the Instants stack in the inbox.",
+      "description": "Adds an option to hide the Instants stack and tile in the inbox.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2293,6 +2380,35 @@
     {
       "name": "Hide Reels comment bar",
       "description": "Adds an option to hide the comment bar at the bottom of the Reels viewer.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Reels social context",
+      "description": "Adds an option to hide Liked by and Followed by under Reels captions.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2871,6 +2987,35 @@
       "options": []
     },
     {
+      "name": "Hide search suggestions",
+      "description": "Adds an option to hide suggested searches while typing in Explore, keeping accounts and hashtags.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Hide share button",
       "description": "Hides the share button on posts, reels and stories",
       "default": true,
@@ -3306,6 +3451,35 @@
       "options": []
     },
     {
+      "name": "Long video controls",
+      "description": "Adds actions, playback controls and Reels confirmations to the standalone long video viewer.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Loop story",
       "description": "Replay the current story when it ends",
       "default": true,
@@ -3596,6 +3770,35 @@
       "options": []
     },
     {
+      "name": "Pause other audio for music notes",
+      "description": "Adds an option to ask other apps to pause while a music note plays.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Per-account settings",
       "description": "Keeps separate settings for each logged-in account.",
       "default": true,
@@ -3830,6 +4033,35 @@
     {
       "name": "Profile analyzer",
       "description": "Adds a Profile analyzer row to the Misc settings that scans your own followers and following lists and can keep a list of the profiles you open.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Profile just watched reel",
+      "description": "Finds the Reel that led you to a profile by loading up to five more pages when you tap Find Reel.",
       "default": true,
       "category": null,
       "compatiblePackages": [

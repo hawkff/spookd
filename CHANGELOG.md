@@ -1,3 +1,74 @@
+# [0.1.7](https://github.com/hawkff/spookd/compare/v0.1.6...v0.1.7) (2027-01-01)
+
+### Features
+
+* feat(explore): choose what happens when you tap Explore again in spookd
+  settings → Explore. Scroll to the top without refreshing, open search or
+  scroll first and tap again to search. You can also open search from other
+  tabs, with or without the keyboard. Tap behavior stays unchanged by default.
+* feat(explore): pick For you, Not personalized or Remember last in spookd
+  settings → Explore → Default Explore feed. For you is the default. The other
+  choices work where Instagram offers both feeds.
+* feat(explore): turn off grid video autoplay, confirm refreshes or hide
+  suggested searches as you type. All three options start off in spookd
+  settings → Explore. Carousel badge starts on when you disable autoplay.
+* feat(reels): block tab re-taps and auto-scroll in spookd settings → Reels
+  limits after you turn on Disable Reels scrolling. Both switches start off.
+  You can still change the scrolling switch in Distraction free.
+* feat(reels): keep scrolling off across all accounts on this device with
+  Commitment lock in Reels limits. Use a timer, a friend's passcode, a 24-hour
+  wait or a combination. The lock starts off. Permanent requires a separate
+  confirmation. Only clearing Instagram data or uninstalling removes it.
+* feat(reels): hide the Liked by and Followed by lines under captions. Hide
+  social context starts off in spookd settings → Distraction free.
+* feat(media): control speed, seek, play and mute in Instagram's full-screen
+  long video viewer. Open the action button or More → spookd actions for
+  playback and downloads. Your Reels confirmations and Hold Send to copy link
+  settings apply. In spookd settings → Playback, Long video controls is off
+  by default.
+* feat(media): continue a feed video or Reel where you left off when you use
+  Expand and again when you close it. Resume expanded videos starts off in
+  spookd settings → Downloads → Action button.
+* feat(messages): hold a chat and choose Preview chat to read cached text
+  without marking it seen. Chat preview and Scroll in preview start off in
+  spookd settings → DM. Preview size defaults to Large. Open chat takes you
+  to the conversation and can mark it seen.
+* feat(messages): pause other audio for music notes in spookd settings → DM.
+  The switch starts off. Some audio apps ignore pause requests.
+* feat(messages): get typing and read alerts in groups you share with people
+  you select. Both start off in spookd settings → DM → Activity notifications.
+  Instagram must be running. Group read alerts need a cached message you sent.
+* feat(profile): jump back to the Reel that opened a profile. Tap Just watched
+  in the profile's Reels tab or Find Reel to load up to five more pages. Tap
+  Cancel to stop. Jump to the Reel you just watched starts off in spookd
+  settings → Profile.
+* feat(profile): tap Stop scan in spookd settings → Profile → Profile analyzer
+  to discard partial results and keep your last completed scan and history.
+  Automatic scans remain off by default.
+
+### Bug fixes
+
+* fix(messages): open the chat that triggered an activity notification only
+  when its account is active. Hidden, muted and locked chats stay quiet.
+* fix(messages): hide Friends Map and Instants in the inbox tile layout when
+  their hide switches are on.
+* fix(stories): stop an old reaction confirmation or seen button from acting
+  on the next story. A reply no longer marks a different story seen.
+* fix(downloads): try other high-resolution photos with the same crop before
+  falling back to the feed copy when the largest photo fails to download.
+* fix(app): prevent an Android 17 verification error when Instagram resets
+  a text style with the Custom font patch installed.
+
+### Build and dependencies
+
+* build(app): sign the patch bundle with the spookd GPG key. The signature
+  is the .asc file. Patch Instagram 458.0.0.58.163 (arm64-v8a) again in
+  Morphe 2.12.0 or newer. Keep the same APK signing key to update in place.
+  For Instagram 456.0.0.53.78, use [v0.1.2][v012].
+* build(deps): update Piko Patches Library to 0.12.0. See the [exact source][p].
+
+[p]: https://github.com/piko-org/piko-patches-library/archive/41390b8c68.tar.gz
+
 # [0.1.6](https://github.com/hawkff/spookd/compare/v0.1.5...v0.1.6) (2026-12-26)
 
 ### Features
