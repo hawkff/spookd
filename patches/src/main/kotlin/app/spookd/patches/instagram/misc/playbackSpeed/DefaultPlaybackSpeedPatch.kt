@@ -314,12 +314,17 @@ val defaultPlaybackSpeedPatch =
                 """,
             )
             val onStarted = addMethod(
-                owner, "spookdTrackReelStart", emptyList(), "V", registers = 2,
+                owner, "spookdTrackVideoStart", emptyList(), "V", registers = 3,
                 instructions = """
                     iget-object v0, p0, $listenerField
-                    instance-of v0, v0, $reels
-                    if-eqz v0, :done
+                    instance-of v1, v0, $reels
+                    if-eqz v1, :feed
                     invoke-static {p0}, $PLAYBACK_SPEED_CLASS->onReelStarted($OBJECT)V
+                    return-void
+                    :feed
+                    instance-of v1, v0, $feedListener
+                    if-eqz v1, :done
+                    invoke-static {p0}, $PLAYBACK_SPEED_CLASS->onFeedStarted($OBJECT)V
                     :done
                     return-void
                 """,
@@ -374,6 +379,44 @@ val defaultPlaybackSpeedPatch =
                 iget-object p0, p0, $contentField
                 :none
                 return-object p0
+            """)
+            // Feed requests resolve the selected carousel child; their content field holds the parent.
+            val feedMedia = Fingerprint(
+                definingClass = feedListener, name = REEL_START, parameters = listOf(source),
+                filters = listOf(methodCall(smali = "LX/06Fc;->A00()$MEDIA_CLASS_NAME")),
+            ).instructionMatches.first().methodReference
+            replaceStub("feedMedia", """
+                check-cast p0, ${feedMedia.definingClass}
+                invoke-virtual {p0}, $feedMedia
+                move-result-object p0
+                return-object p0
+            """)
+            val pause = Fingerprint(
+                definingClass = feedListener,
+                filters = listOf(string("bottom_sheet"), methodCall(smali = "$owner->A0c(Ljava/lang/String;)V",
+                    location = MatchAfterImmediately())),
+            ).instructionMatches.last().methodReference
+            val (play, playing) = Fingerprint(
+                definingClass = feedListener, name = "A06",
+                filters = listOf(methodCall(smali = "$owner->A0f(Ljava/lang/String;Z)V"), methodCall(smali = "$owner->A0q()Z")),
+            ).instructionMatches
+            replaceStub("isPlaying", """
+                check-cast p0, $owner
+                invoke-virtual {p0}, ${playing.methodReference}
+                move-result p0
+                return p0
+            """)
+            Fingerprint(definingClass = PLAYBACK_SPEED_CLASS, name = "setPlaying").method.replaceBody(3, """
+                check-cast p0, $owner
+                if-nez p1, :resume
+                const-string v0, "bottom_sheet"
+                invoke-virtual {p0, v0}, $pause
+                return-void
+                :resume
+                const-string v0, "resume"
+                const/4 p1, 0x0
+                invoke-virtual {p0, v0, p1}, ${play.methodReference}
+                return-void
             """)
             replaceStub("positionMs", """
                 check-cast p0, $owner

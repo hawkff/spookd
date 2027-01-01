@@ -52,6 +52,8 @@ public class Constants {
     public static final String SPOOKD_FRAGMENT_STORY = "spookd_frag_story";
     public static final String SPOOKD_FRAGMENT_LINKS = "spookd_frag_links";
     public static final String SPOOKD_FRAGMENT_DISTRACTION_FREE = "spookd_frag_distraction_free";
+    public static final String SPOOKD_FRAGMENT_EXPLORE = "spookd_frag_explore";
+    public static final String SPOOKD_FRAGMENT_LIMITS = "spookd_frag_limits";
     public static final String SPOOKD_FRAGMENT_FOCUS_LOCK = "spookd_frag_focus_lock";
     public static final String SPOOKD_FRAGMENT_MISC = "spookd_frag_misc";
     public static final String SPOOKD_FRAGMENT_DOWNLOAD_MEDIA = "spookd_frag_download_media";

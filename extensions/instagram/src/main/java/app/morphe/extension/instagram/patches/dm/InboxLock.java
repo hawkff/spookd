@@ -286,6 +286,11 @@ public final class InboxLock {
         return initialized && !unlocked;
     }
 
+    // A saved lock must also protect chat access before initialization or without the lock patch.
+    public static boolean allowsChatAccess() {
+        return !prompting && (initialized ? unlocked : !Pref.inboxLock());
+    }
+
     public static boolean isPrompting() { return prompting; }
 
     /**

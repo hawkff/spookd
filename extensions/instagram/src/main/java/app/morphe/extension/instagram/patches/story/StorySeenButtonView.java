@@ -60,6 +60,7 @@ final class StorySeenButtonView {
         if (button == null) {
             return;
         }
+        StorySeenButton.unbind(button);
         button.setEnabled(false);
         button.setOnClickListener(null);
         if (hide) {

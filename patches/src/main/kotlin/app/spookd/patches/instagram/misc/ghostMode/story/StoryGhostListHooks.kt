@@ -14,6 +14,8 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.string
+import app.morphe.patcher.util.registersUsed
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 internal const val STORY_GHOST_LIST_DESCRIPTOR =
@@ -109,6 +111,22 @@ internal fun addStoryGhostListHooks(
         ) {
             return@let false
         }
+        // The logger only receives the reel. Its seven callers still hold the actual reply target.
+        val callers = Fingerprint(
+            filters = listOf(
+                methodCall(parameters = listOf(REEL_ITEM_CLASS, reelParentClass), returnType = "L", opcode = Opcode.INVOKE_STATIC),
+                methodCall(reference = currentItem),
+                methodCall(reference = reply.originalMethod),
+            ),
+        ).matchAllOrNull() ?: return@let false
+        if (callers.size != 7) return@let false
+        val hooks = callers.map { caller ->
+            val (recipient, current, log) = caller.instructionMatches
+            val (item, reel) = recipient.instruction.registersUsed
+            val (receiver, session) = current.instruction.registersUsed
+            if (receiver != reel || session > 15) return@let false
+            Triple(caller.method, log.index + 1, "v$session, v$item, v$reel")
+        }
         storyGhostListFingerprint("currentItemNative").method.addInstructions(
             0,
             """
@@ -119,11 +137,13 @@ internal fun addStoryGhostListHooks(
             return-object p0
             """.trimIndent(),
         )
-        reply.method.addInstruction(
-            0,
-            "invoke-static/range {p0 .. p1}, $STORY_GHOST_LIST_DESCRIPTOR->" +
-                "onStoryReplySent(Ljava/lang/Object;Ljava/lang/Object;)V",
-        )
+        for ((method, index, arguments) in hooks) {
+            method.addInstruction(
+                index,
+                "invoke-static {$arguments}, $STORY_GHOST_LIST_DESCRIPTOR->" +
+                    "onStoryReplySent(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
+            )
+        }
         true
     } ?: false
 

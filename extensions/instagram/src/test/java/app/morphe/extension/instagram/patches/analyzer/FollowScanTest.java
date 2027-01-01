@@ -241,6 +241,107 @@ public final class FollowScanTest {
     }
 
     @Test
+    public void stopWhilePausedIsBoundToOneAccountAndOneRun() throws Exception {
+        foreground.onPaused();
+        Recorder first = new Recorder();
+        first.resumeOnPause = false;
+        assertNull(scan.start(ACCOUNT, 1, 1, first));
+        assertTrue(first.paused.await(10, TimeUnit.SECONDS));
+        assertNull(scan.stopAction("2002"));
+        assertNull(scan.stopAction(null));
+        Runnable stop = scan.stopAction(ACCOUNT);
+        stop.run();
+        awaitIdle();
+        assertEquals(State.STOPPED, first.end);
+        assertTrue(script.requests.isEmpty());
+        assertNull(scan.stopAction(ACCOUNT));
+        assertEquals(NOW + FollowScan.MIN_START_INTERVAL_MS, scan.nextAllowedStart(ACCOUNT));
+        assertEquals(0, scan.nextAllowedStart("2002"));
+
+        clock[0] += FollowScan.MIN_START_INTERVAL_MS;
+        script.add(page(null, "1"), page(null, "2"));
+        Recorder next = new Recorder();
+        next.resumeOnPause = false;
+        assertNull(scan.start(ACCOUNT, 1, 1, next));
+        assertTrue(next.paused.await(10, TimeUnit.SECONDS));
+        stop.run();
+        foreground.onResumed();
+        awaitIdle();
+        assertEquals(State.FINISHED, next.end);
+    }
+
+    @Test
+    public void stopInterruptsTheInFlightFetchWithoutRetrying() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch interrupted = new CountDownLatch(1);
+        PageSource source = (account, list, cursor, token) -> FollowScanRequest.withTimeout(() -> {
+            entered.countDown();
+            try {
+                new CountDownLatch(1).await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                interrupted.countDown();
+            }
+            return page("more", "1");
+        }, FollowScanRequest.FETCH_TIMEOUT_MS);
+        scan = new FollowScan(context, db, source, foreground, () -> NOW, sleeps::add, new Random());
+        Recorder recorder = new Recorder();
+        assertNull(scan.start(ACCOUNT, 1, 1, recorder));
+        assertTrue(entered.await(10, TimeUnit.SECONDS));
+        scan.stopAction(ACCOUNT).run();
+        assertTrue(interrupted.await(10, TimeUnit.SECONDS));
+        awaitIdle();
+        assertEquals(Arrays.asList(State.RUNNING, State.STOPPED), recorder.states);
+        assertTrue(sleeps.isEmpty());
+        assertNull(db.latestScan(ACCOUNT));
+    }
+
+    @Test
+    public void stopInterruptsBackOffBeforeTheNextRequest() throws Exception {
+        script.add(page("next", "1"), null, page(null, "2"), page(null, "3"));
+        CountDownLatch waiting = new CountDownLatch(1);
+        scan = new FollowScan(context, db, script, foreground, () -> NOW, millis -> {
+            if (millis == FollowScan.BACKOFF_MS[0]) {
+                waiting.countDown();
+                Thread.sleep(millis);
+            }
+        }, new Random());
+        Recorder recorder = new Recorder();
+        assertNull(scan.start(ACCOUNT, 2, 1, recorder));
+        assertTrue(waiting.await(10, TimeUnit.SECONDS));
+        scan.stopAction(ACCOUNT).run();
+        assertTrue(recorder.done.await(5, TimeUnit.SECONDS));
+        awaitIdle();
+        assertEquals(Arrays.asList(State.RUNNING, State.RUNNING, State.BACKING_OFF, State.STOPPED),
+                recorder.states);
+        assertEquals(Arrays.asList("0:null", "0:next"), script.requests);
+        assertNull(db.latestScan(ACCOUNT));
+    }
+
+    @Test
+    public void stopAfterTheLastPageKeepsThePreviousSnapshotAndHistory() throws Exception {
+        db.commitScan(ACCOUNT, NOW - 2, page(null, "1").users, page(null, "1").users);
+        db.commitScan(ACCOUNT, NOW - 1, page(null, "1", "2").users, page(null, "1").users);
+        script.add(page(null, "3"), page(null, "4"));
+        Recorder recorder = new Recorder() {
+            @Override
+            public void onProgress(int list, int received, int expected, State state) {
+                super.onProgress(list, received, expected, state);
+                if (state == State.RUNNING && list == SpookdFollowDb.LIST_FOLLOWING && received == 1) {
+                    scan.stopAction(ACCOUNT).run();
+                }
+            }
+        };
+        assertNull(scan.start(ACCOUNT, 1, 1, recorder));
+        awaitIdle();
+        assertEquals(State.STOPPED, recorder.end);
+        assertEquals(NOW - 1, db.latestScan(ACCOUNT).finishedAt);
+        assertEquals("1", db.mutuals(ACCOUNT).get(0).id);
+        assertEquals(1, db.history(ACCOUNT).size());
+        assertEquals("2", db.history(ACCOUNT).get(0).userId);
+        assertEquals(2, count("SELECT COUNT(*) FROM follow_users"));
+    }
+
+    @Test
     public void requestBackgroundedInFlightPausesBeforeAnyWait() throws Exception {
         script.add(null, page(null, "1"), page(null, "2"));
         script.pauseAt = 0;
@@ -365,7 +466,7 @@ public final class FollowScanTest {
                 paused.countDown();
                 if (resumeOnPause) foreground.onResumed();
             }
-            if (state == State.FINISHED || state == State.FAILED) {
+            if (state == State.FINISHED || state == State.FAILED || state == State.STOPPED) {
                 end = state;
                 done.countDown();
             }

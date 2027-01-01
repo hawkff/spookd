@@ -55,6 +55,7 @@ import app.morphe.extension.instagram.patches.story.StoryGhostList;
 import app.morphe.extension.instagram.patches.story.StoryLink;
 import app.morphe.extension.instagram.patches.story.ViewStoryMentionsPatch;
 import app.morphe.extension.instagram.settings.SafeStartup;
+import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.ExactTime;
 import app.morphe.extension.instagram.utils.MediaUrls;
@@ -544,14 +545,28 @@ public final class ActionButton {
     /** Shows the item full screen: photos at their largest size with pinch zoom, videos playing. */
     private static void expand(Activity activity, Target target, Runnable onClosed) throws Exception {
         boolean video = target.item.isVideo();
+        boolean reel = target.surface == Surface.REELS;
+        boolean resume = video && (reel ? SettingsStatus.reelDownloadButton
+                : target.surface == Surface.FEED && SettingsStatus.feedDownloadButton)
+                && SettingsStatus.defaultPlaybackSpeed && Pref.on(Settings.RESUME_EXPANDED_VIDEOS);
         DownloadUtils.ViewingCopy copy = DownloadUtils.viewingCopy(activity, target.post, target.position,
                 target.group, target.hint());
+        PlaybackSpeed.ExpandedVideo source = resume ? PlaybackSpeed.expandVideo(reel, target.item.getObject()) : null;
         // A viewer closed before the copy arrived leaves nothing behind.
         // Posts, Reels, stories and DM messages are not stored media, so screenshots stay allowed.
         // Its own threads: waiting for the copy must not hold up the gallery's and vault's viewer loads.
-        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), false, EXPAND_LOADER, () -> {
-            copy.discard();
-            onClosed.run();
+        int startMs = !resume ? -1 : source == null ? 0 : source.startMs;
+        VaultViewer.showFor(activity, () -> viewerMedia(copy.call(), video), false, EXPAND_LOADER, startMs, position -> {
+            try {
+                if (source != null && !activity.isFinishing() && !activity.isDestroyed()
+                        && !activity.isChangingConfigurations()
+                        && activity.getWindow().getDecorView().getWindowVisibility() == View.VISIBLE) {
+                    source.finish(position);
+                }
+                copy.discard();
+            } finally {
+                onClosed.run();
+            }
         });
     }
 

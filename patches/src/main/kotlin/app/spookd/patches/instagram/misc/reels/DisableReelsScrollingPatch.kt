@@ -1,6 +1,7 @@
 package app.spookd.patches.instagram.misc.reels
 
-import app.spookd.patches.instagram.misc.settings.settingsPatch
+import app.spookd.patches.instagram.misc.navigation.reelsTabActionPatch
+import app.spookd.patches.instagram.misc.playbackSpeed.reelsAutoScrollAvailabilityPatch
 import app.spookd.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.spookd.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.spookd.patches.instagram.utils.enableSettings
@@ -21,11 +22,11 @@ private object ClipsSwipeRefreshLayoutOnInterceptTouchEventFingerprint : Fingerp
 @Suppress("unused")
 val disableReelsScrollingPatch = patch(
     name = "Disable Reels scrolling",
-    description = "Disables the endless scrolling behavior in Instagram Reels, preventing swiping to the next Reel. " +
-            "Note: On a clean install, the 'Tip' animation may appear but will stop on its own after a few seconds."
+    description = "Stops swiping and pulling to refresh in Reels. You can also block tab re-taps and auto-scroll, " +
+            "or lock the limit across accounts."
 ) {
     compatibleWith(COMPATIBILITY_INSTAGRAM)
-    dependsOn(settingsPatch)
+    dependsOn(reelsTabActionPatch, reelsAutoScrollAvailabilityPatch)
 
     execute {
         val viewPagerField = ClipsViewPagerImplGetViewAtIndexFingerprint.classDef.fields.first {

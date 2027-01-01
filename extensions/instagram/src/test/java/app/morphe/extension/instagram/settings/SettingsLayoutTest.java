@@ -1,6 +1,7 @@
 package app.morphe.extension.instagram.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -35,11 +36,13 @@ import java.util.TreeMap;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.devFlags.FlagsSharedPref;
+import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
 import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SwitchPref;
 import app.morphe.extension.instagram.utils.IgStr;
+import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Utils;
 
 @RunWith(RobolectricTestRunner.class)
@@ -155,6 +158,93 @@ public class SettingsLayoutTest {
         assertFoundOn(index, wifi.getTitle().toString(), wifi.getKey(), links);
         Preference lists = browser.findPreference("spookd_browser_lists");
         assertFoundOn(index, lists.getTitle().toString(), lists.getKey(), links);
+    }
+
+    @Test
+    public void exploreKeepsExistingChoicesAndSearchIndexesEachSwitchOnce() {
+        Host host = createHost();
+        String home = Constants.SPOOKD_FRAGMENT_SETTINGS;
+        String explore = Constants.SPOOKD_FRAGMENT_EXPLORE;
+        assertNull(open(host, home).findPreference(explore));
+
+        SettingsStatus.squareExploreGrid = true;
+        SharedPref.setBooleanPref(Settings.SQUARE_EXPLORE_GRID.key, true);
+        String key = Settings.SQUARE_EXPLORE_GRID.key;
+        assertNotNull(open(host, home).findPreference(explore));
+        assertNull(open(host, explore).findPreference(Settings.EXPLORE_TAB_TAP_ACTION.key));
+        for (String page : new String[]{explore, Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE}) {
+            assertTrue(((SwitchPref) open(host, page).findPreference(key)).isChecked());
+        }
+
+        SettingsStatus.exploreTab = true;
+        SettingsStatus.exploreFeed = true;
+        SettingsStatus.hideSearchSuggestions = true;
+        SettingsSearchIndex index = SettingsSearchIndex.create(open(host, home), name -> {
+            PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
+            new ScreenBuilder(host, screen, new PreferenceHelper(host))
+                    .buildFragmentForSearch(name, RecommendedFlags.getSnapshot(false));
+            return screen;
+        });
+        PreferenceScreen page = open(host, explore);
+        String title = page.findPreference(key).getTitle().toString();
+        assertEquals(1, index.search(title).stream().filter(r -> key.equals(r.preferenceKey)).count());
+        for (String setting : new String[]{key, Settings.EXPLORE_TAB_TAP_ACTION.key, Settings.EXPLORE_FEED_MODE.key,
+                Settings.EXPLORE_CONFIRM_REFRESH.key, Settings.HIDE_SEARCH_SUGGESTIONS.key}) {
+            assertFoundOn(index, page.findPreference(setting).getTitle().toString(), setting, explore);
+        }
+        assertFalse(((SwitchPref) page.findPreference(Settings.EXPLORE_CAROUSEL_BADGE.key)).isSwitchInteractionEnabled());
+        assertFalse(((SwitchPref) page.findPreference(Settings.EXPLORE_TAP_SEARCH_KEYBOARD.key)).isSwitchInteractionEnabled());
+    }
+
+    @Test
+    public void reelsLimitsKeepExistingTapBehaviorUntilEnabled() {
+        Host host = createHost();
+        String limits = Constants.SPOOKD_FRAGMENT_LIMITS;
+        assertNull(open(host, Constants.SPOOKD_FRAGMENT_SETTINGS).findPreference(limits));
+        SettingsStatus.disableReelsScrolling = true;
+        SharedPref.setBooleanPref(Settings.DISABLE_REELS_SCROLLING.key, true);
+        assertTrue(Pref.disableReelsScrolling());
+        assertFalse(Pref.strictReelsLimit());
+        assertFalse(Pref.reelsAutoScrollOff());
+        assertNotNull(open(host, Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE)
+                .findPreference(Settings.DISABLE_REELS_SCROLLING.key));
+        PreferenceHelper helper = new PreferenceHelper(host);
+        PreferenceScreen page = host.getPreferenceManager().createPreferenceScreen(host);
+        new ScreenBuilder(host, page, helper).buildFragment(limits);
+        SwitchPref strict = (SwitchPref) page.findPreference(Settings.STRICT_REELS_LIMIT.key);
+        assertTrue(strict.isSwitchInteractionEnabled());
+        assertNotNull(page.findPreference("spookd_reels_lock"));
+        assertNull(page.findPreference("spookd_limits_hide_tab"));
+        SettingsStatus.hideNavigationButtons = true;
+        assertNotNull(open(host, limits).findPreference("spookd_limits_hide_tab"));
+        SharedPref.setBooleanPref(Settings.STRICT_REELS_LIMIT.key, true);
+        assertTrue(Pref.strictReelsLimit());
+        assertTrue(Pref.reelsAutoScrollOff());
+        SharedPref.setBooleanPref(Settings.DISABLE_REELS_SCROLLING.key, false);
+        helper.updateDependencies(page);
+        assertFalse(strict.isSwitchInteractionEnabled());
+        assertFalse(Pref.strictReelsLimit());
+        SettingsStatus.disableReelsScrolling = false;
+        SharedPref.setBooleanPref(Settings.DISABLE_REELS_SCROLLING.key, true);
+        assertFalse(Pref.reelsAutoScrollOff());
+    }
+
+    @Test
+    public void chatPreviewAndMusicNotesDoNotRequireOtherMessagePatches() {
+        Host host = createHost();
+        String dm = Constants.SPOOKD_FRAGMENT_DM;
+        SettingsStatus.chatPreview = true;
+        assertNotNull(open(host, Constants.SPOOKD_FRAGMENT_SETTINGS).findPreference(dm));
+        PreferenceScreen page = open(host, dm);
+        assertFalse(((SwitchPref) page.findPreference(Settings.CHAT_PREVIEW.key)).isChecked());
+        assertFalse(page.findPreference(Settings.CHAT_PREVIEW_SIZE.key).isEnabled());
+        assertNull(page.findPreference(Settings.NOTES_PAUSE_OTHER_AUDIO.key));
+        SettingsStatus.chatPreview = false;
+        SettingsStatus.notesPauseOtherAudio = true;
+        assertNotNull(open(host, Constants.SPOOKD_FRAGMENT_SETTINGS).findPreference(dm));
+        page = open(host, dm);
+        assertNull(page.findPreference(Settings.CHAT_PREVIEW.key));
+        assertFalse(((SwitchPref) page.findPreference(Settings.NOTES_PAUSE_OTHER_AUDIO.key)).isChecked());
     }
 
     @Test

@@ -21,6 +21,15 @@ import org.robolectric.annotation.Config;
 public class StoryGhostListTest {
 
     @Test
+    public void confirmingAReplyCannotMarkTheNextStorySeen() {
+        Object tapped = new Object();
+        assertTrue(StoryGhostList.replyTargetsCurrentStory(tapped, tapped));
+        assertFalse(StoryGhostList.replyTargetsCurrentStory(tapped, new Object()));
+        assertFalse(StoryGhostList.replyTargetsCurrentStory(tapped, null));
+        assertFalse(StoryGhostList.replyTargetsCurrentStory(null, null));
+    }
+
+    @Test
     public void everyoneModeAppliesToListedAndUnlistedOwners() {
         assertTrue(StoryGhostList.appliesTo(StoryGhostList.MODE_EVERYONE, true));
         assertTrue(StoryGhostList.appliesTo(StoryGhostList.MODE_EVERYONE, false));

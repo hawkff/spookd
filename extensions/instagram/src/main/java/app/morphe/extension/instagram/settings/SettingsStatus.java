@@ -68,12 +68,14 @@ public class SettingsStatus {
     public static boolean hiddenChats = false;
     public static boolean hiddenChatsShare = false;
     public static boolean pinRecipients = false;
+    public static boolean chatPreview = false;
+    public static boolean notesPauseOtherAudio = false;
     public static boolean sendKeyboardGifs = false;
     public static boolean sendAudioAsVoice = false;
     public static boolean stopVisualMessageAutoAdvance = false;
     public static boolean exactLastActive = false;
     public static boolean activityAlerts = false;
-    public static boolean dmSection(){ return markChatAsRead || unlimitedReplaysOnEphemeralMedia || saveDeletedMessages || dmMediaVault || inboxLock || hiddenChats || pinRecipients || disableDisappearingMessagesGesture || sendKeyboardGifs || sendAudioAsVoice || stopVisualMessageAutoAdvance || exactLastActive || activityAlerts ;}
+    public static boolean dmSection(){ return markChatAsRead || unlimitedReplaysOnEphemeralMedia || saveDeletedMessages || dmMediaVault || inboxLock || hiddenChats || pinRecipients || chatPreview || notesPauseOtherAudio || disableDisappearingMessagesGesture || sendKeyboardGifs || sendAudioAsVoice || stopVisualMessageAutoAdvance || exactLastActive || activityAlerts ;}
 
     //Story section
     public static boolean customiseStoryTimestamp = false;
@@ -131,11 +133,21 @@ public class SettingsStatus {
     public static boolean hideCommentEmojiBar = false;
     public static boolean hideCommentGiftsButton = false;
     public static boolean hideReelsVisualSearch = false;
+    public static boolean hideReelsSocialContext = false;
     public static boolean hideProfileNotesBubble = false;
     public static boolean hideThreadsButton = false;
     public static boolean hideFriendsMap = false;
     public static boolean hideRecentSearches = false;
     public static boolean squareExploreGrid = false;
+    public static boolean exploreTab = false;
+    public static boolean exploreFeed = false;
+    public static boolean hideSearchSuggestions = false;
+
+    public static boolean exploreSection() {
+        return exploreTab || exploreFeed || hideSearchSuggestions || disableExplore || hideRecentSearches
+                || restoreAccountSearch || squareExploreGrid;
+    }
+
     public static boolean hideReelsCommentBar = false;
     public static boolean hideChatBlendButton = false;
     public static boolean hideInboxInstants = false;
@@ -147,7 +159,7 @@ public class SettingsStatus {
     public static boolean hideCounts = false;
     public static boolean distractionFreeSection() {
         return (hideFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableFeedAutoRefresh || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock
-                || hideCommentEmojiBar || hideCommentGiftsButton || hideReelsVisualSearch || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
+                || hideCommentEmojiBar || hideCommentGiftsButton || hideReelsVisualSearch || hideReelsSocialContext || hideProfileNotesBubble || hideThreadsButton || hideFriendsMap
                 || hideRecentSearches || squareExploreGrid || hideReelsCommentBar || hideChatBlendButton || hideInboxInstants || hideReelsTabHeader
                 || restoreAccountSearch || hideMuse || hideCounts || hideMetaPromotions || hideAudioUnavailableToast);
     }
@@ -162,6 +174,7 @@ public class SettingsStatus {
     public static boolean profileSavedTab = false;
     public static boolean hideProfileGridReels = false;
     public static boolean profileReelsSort = false;
+    public static boolean profileJustWatched = false;
     public static boolean reorderHighlights = false;
     public static boolean confirmFollow = false;
     public static boolean confirmFeedLike = false;
@@ -215,7 +228,7 @@ public class SettingsStatus {
     public static boolean disableAppHaptics = false;
     public static boolean profileSection() {
         return followBackIndicator || followListNonFollowerBadge || profileAnalyzer || exactProfileCounts || squareProfileGrid
-                || profileSavedTab || hideProfileGridReels || profileReelsSort || reorderHighlights;
+                || profileSavedTab || hideProfileGridReels || profileReelsSort || profileJustWatched || reorderHighlights;
     }
     // Instagram's PiP view needs Android 15; its row is hidden below it.
     public static boolean playbackSection() {
@@ -366,6 +379,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_profile_saved_tab"), SettingsStatus.profileSavedTab);
         FLAGS.put(str("spookd_hide_profile_grid_reels"), SettingsStatus.hideProfileGridReels);
         FLAGS.put(str("spookd_profile_reels_sort"), SettingsStatus.profileReelsSort);
+        FLAGS.put(str("spookd_profile_just_watched"), SettingsStatus.profileJustWatched);
         FLAGS.put(str("spookd_reorder_highlights"), SettingsStatus.reorderHighlights);
         FLAGS.put(str("spookd_confirm_follow"), SettingsStatus.confirmFollow);
         FLAGS.put(str("spookd_patch_confirm_feed_like"), SettingsStatus.confirmFeedLike);
@@ -424,6 +438,12 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_hide_meta_promotions"), SettingsStatus.hideMetaPromotions);
         FLAGS.put(str("spookd_hide_audio_unavailable_toast"), SettingsStatus.hideAudioUnavailableToast);
         FLAGS.put(str("spookd_square_explore_grid"), SettingsStatus.squareExploreGrid);
+        FLAGS.put(str("spookd_explore_tab"), SettingsStatus.exploreTab);
+        FLAGS.put(str("spookd_explore_feed_mode"), SettingsStatus.exploreFeed);
+        FLAGS.put(str("spookd_hide_search_suggestions"), SettingsStatus.hideSearchSuggestions);
+        FLAGS.put(str("spookd_hide_reels_social_context"), SettingsStatus.hideReelsSocialContext);
+        FLAGS.put(str("spookd_chat_preview"), SettingsStatus.chatPreview);
+        FLAGS.put(str("spookd_notes_pause_other_audio"), SettingsStatus.notesPauseOtherAudio);
         FLAGS.put(str("spookd_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         FLAGS.put(str("spookd_hide_chat_blend_button"), SettingsStatus.hideChatBlendButton);
         FLAGS.put(str("spookd_hide_inbox_instants"), SettingsStatus.hideInboxInstants);

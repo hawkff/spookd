@@ -234,6 +234,27 @@ public class DownloadMediaTest {
     }
 
     @Test
+    public void retriesDistinctLargerSizesBeforeReturningToTheFeedPhoto() {
+        String feed = "https://example.invalid/feed.jpg";
+        Source cached = new Source("https://example.invalid/cached.jpg", null);
+        String full = "https://example.invalid/full.jpg";
+        Source peer = new Source("https://example.invalid/peer.jpg", null);
+        Source medium = new Source("https://example.invalid/medium.jpg", null);
+        DownloadRequest request = new DownloadRequest(feed, null, "photo.jpg");
+        request.fallbackSources.add(cached);
+        request.sameResolutionFallbacks = 1;
+
+        DownloadSources.preferLargerImage(request, 720, 1080, ImageResolution.group(List.of(
+                image(medium.url, 1440, 2160), image(full, 1440, 2160),
+                image(feed, 2730, 4096), image(full, 2730, 4096), image(peer.url, 2730, 4096),
+                image(cached.url, 2048, 3072), image("https://example.invalid/crop.jpg", 2048, 2048))));
+
+        assertEquals(full, request.url);
+        assertEquals(1, request.sameResolutionFallbacks);
+        assertEquals(List.of(peer, medium, new Source(feed, null), cached), request.fallbackSources);
+    }
+
+    @Test
     public void keepsFeedSourcesWhenRefreshFailsOrChangesCrop() {
         String feed = "https://example.invalid/feed.jpg";
         Source cached = new Source("https://example.invalid/cached.jpg", null);
@@ -244,6 +265,7 @@ public class DownloadMediaTest {
         DownloadSources.preferLargerImage(request, 1080, 720, null);
         DownloadSources.preferLargerImage(request, 1080, 720, ImageResolution.group(List.of(
                 image("https://example.invalid/square.jpg", 4096, 4096),
+                image(cached.url, 4096, 2730), image(feed, 2160, 1440),
                 image("https://example.invalid/same.jpg", 1080, 720),
                 image("https://example.invalid/small.jpg", 540, 360))));
         assertEquals(feed, request.url);

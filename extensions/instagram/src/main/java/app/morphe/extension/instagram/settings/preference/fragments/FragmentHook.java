@@ -28,6 +28,10 @@ public class FragmentHook {
             actionBarTitleKey = "spookd_category_posts_links";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE)){
             actionBarTitleKey = "spookd_category_distraction_free";
+        }else if(key.equals(Constants.SPOOKD_FRAGMENT_EXPLORE)){
+            actionBarTitleKey = "spookd_category_explore";
+        }else if(key.equals(Constants.SPOOKD_FRAGMENT_LIMITS)){
+            actionBarTitleKey = "spookd_category_limits";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_FOCUS_LOCK)){
             actionBarTitleKey = "spookd_focus_lock";
         }else if(key.equals(Constants.SPOOKD_FRAGMENT_MISC)){

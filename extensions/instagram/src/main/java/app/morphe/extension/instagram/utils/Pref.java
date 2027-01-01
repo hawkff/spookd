@@ -34,6 +34,7 @@ import app.morphe.extension.instagram.settings.SafeStartup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
+import app.morphe.extension.instagram.patches.focusLock.ReelsScrollLock;
 import app.morphe.extension.instagram.patches.navigation.GlassStyle;
 import app.morphe.extension.instagram.patches.download.ReelDownload;
 import app.morphe.extension.instagram.patches.dm.DmGhostChats;
@@ -243,7 +244,7 @@ public class Pref {
 
     /** Called when Instagram decides whether Reels auto-scroll is available; true makes it unavailable. */
     public static boolean reelsAutoScrollOff() {
-        return SettingsStatus.reelsAutoScroll && REELS_AUTO_SCROLL_OFF.get();
+        return strictReelsLimit() || (SettingsStatus.reelsAutoScroll && REELS_AUTO_SCROLL_OFF.get());
     }
 
     public static boolean disableVideoAutoplay() {
@@ -509,7 +510,13 @@ public class Pref {
     }
 
     public static boolean disableReelsScrolling() {
-        return lockable(Settings.DISABLE_REELS_SCROLLING) && SettingsStatus.disableReelsScrolling;
+        return SettingsStatus.disableReelsScrolling
+                && (ReelsScrollLock.isActive() || lockable(Settings.DISABLE_REELS_SCROLLING));
+    }
+
+    public static boolean strictReelsLimit() {
+        return SettingsStatus.disableReelsScrolling && (ReelsScrollLock.isActive()
+                || (on(Settings.STRICT_REELS_LIMIT) && lockable(Settings.DISABLE_REELS_SCROLLING)));
     }
 
     public static boolean disableSwipeToCreate() {
@@ -804,6 +811,10 @@ public class Pref {
         return SettingsStatus.profileReelsSort ? value(Settings.PROFILE_REELS_SORT) : "default";
     }
 
+    public static boolean profileJustWatched() {
+        return SettingsStatus.profileJustWatched && on(Settings.PROFILE_JUST_WATCHED);
+    }
+
     public static boolean reorderHighlights() {
         return SettingsStatus.reorderHighlights && on(Settings.REORDER_HIGHLIGHTS);
     }
@@ -886,7 +897,7 @@ public class Pref {
     }
 
     public static boolean disableReelsTabRefresh() {
-        return on(Settings.DISABLE_REELS_TAB_REFRESH);
+        return SettingsStatus.refreshControls && on(Settings.DISABLE_REELS_TAB_REFRESH);
     }
 
     public static boolean disableStoryFlipping() {

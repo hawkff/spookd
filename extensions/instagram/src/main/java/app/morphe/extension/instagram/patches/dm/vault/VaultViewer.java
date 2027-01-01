@@ -39,6 +39,7 @@ import java.util.WeakHashMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 import app.morphe.extension.instagram.utils.ActivityCallbacks;
@@ -69,6 +70,8 @@ public final class VaultViewer extends Dialog {
     private MediaPlayer player;
     private MediaController controller;
     private boolean prepared;
+    private int startMs = -1, stoppedMs = -1;
+    private boolean background, resumeOnReturn;
 
     /**
      * Shows the stored media of a saved message once the device credential is confirmed; the
@@ -141,16 +144,18 @@ public final class VaultViewer extends Dialog {
      * shows the screen-lock notice. Runs on the main thread and never throws; {@link #close} dismisses it.
      */
     public static void showFor(Activity activity, Callable<Opened> source) {
-        present(activity, source, true, LOADER);
+        present(activity, source, true, LOADER, -1);
     }
 
     /** {@link #showFor(Activity, Callable)} returning the shown viewer, or null when it could not be shown. */
-    private static VaultViewer present(Activity activity, Callable<Opened> source, boolean secure, Executor loader) {
+    private static VaultViewer present(Activity activity, Callable<Opened> source, boolean secure, Executor loader,
+                                       int startMs) {
         VaultViewer viewer = null;
         try {
             VaultViewer previous = shown.remove(activity);
             if (previous != null) previous.dismiss();
             viewer = new VaultViewer(activity, secure);
+            viewer.startMs = startMs;
             shown.put(activity, viewer);
             viewer.show();
             if (source == null) {
@@ -177,29 +182,40 @@ public final class VaultViewer extends Dialog {
      */
     public static void showFor(Activity activity, Callable<Opened> source, boolean secure, Executor loader,
                                Runnable onClosed) {
-        boolean[] done = {false};
-        Runnable closed = () -> {
-            if (done[0]) return;
-            done[0] = true;
-            onClosed.run();
-        };
-        VaultViewer viewer = present(activity, source, secure, loader);
+        showFor(activity, source, secure, loader, -1, ignored -> onClosed.run());
+    }
+
+    /** A nonnegative start enables Expand playback handoff. Returns -1 if playback never started. */
+    public static void showFor(Activity activity, Callable<Opened> source, boolean secure, Executor loader,
+                               int startMs, IntConsumer onClosed) {
+        VaultViewer viewer = present(activity, source, secure, loader, startMs);
         if (viewer == null) {
-            closed.run();
+            onClosed.accept(-1);
             return;
         }
-        // Instagram's own activities never call close, so the viewer ends with its host.
-        Application.ActivityLifecycleCallbacks lifecycle = new DestroyListener(activity, () -> close(activity));
+        // Stop, not pause: a visible picture-in-picture window has a paused activity.
+        Application.ActivityLifecycleCallbacks lifecycle = new DestroyListener(activity, () -> close(activity)) {
+            @Override public void onActivityStopped(Activity host) {
+                if (host == activity && startMs >= 0) viewer.background(true);
+            }
+
+            @Override public void onActivityResumed(Activity host) {
+                if (host == activity && startMs >= 0) viewer.background(false);
+            }
+        };
         activity.getApplication().registerActivityLifecycleCallbacks(lifecycle);
+        boolean[] done = {false};
         viewer.setOnDismissListener(d -> {
+            if (done[0]) return;
+            done[0] = true;
             activity.getApplication().unregisterActivityLifecycleCallbacks(lifecycle);
             viewer.release();
-            closed.run();
+            onClosed.accept(viewer.stoppedMs);
         });
     }
 
     /** Runs {@code onDestroyed} when {@code host} is destroyed. */
-    public static final class DestroyListener extends ActivityCallbacks {
+    public static class DestroyListener extends ActivityCallbacks {
         private final Activity host;
         private final Runnable onDestroyed;
 
@@ -471,13 +487,50 @@ public final class VaultViewer extends Dialog {
         controller.setMediaPlayer(new Control());
         controller.setAnchorView(root);
         media.setOnPreparedListener(mp -> {
-            if (released) return;
-            prepared = true;
-            mp.start();
-            // Voice messages have nothing else on screen, so their controls stay up.
-            if (controller != null) controller.show(video ? 3000 : 0);
+            if (released || controller == null) return;
+            // Avoid opening on a video's last second, just as it is about to loop.
+            if (startMs > 0 && startMs < mp.getDuration() - 1000) {
+                mp.setOnSeekCompleteListener(seeked -> {
+                    if (released || controller == null) return;
+                    seeked.setOnSeekCompleteListener(null);
+                    startPrepared(video);
+                });
+                try {
+                    mp.seekTo(startMs, MediaPlayer.SEEK_CLOSEST);
+                    return;
+                } catch (RuntimeException e) {
+                    mp.setOnSeekCompleteListener(null);
+                    Logger.printException(() -> "Could not seek the expanded video", e);
+                }
+            }
+            startPrepared(video);
         });
         media.prepareAsync();
+    }
+
+    private void startPrepared(boolean video) {
+        prepared = true;
+        resumeOnReturn = background;
+        if (background) return;
+        player.start();
+        // Voice messages have nothing else on screen, so their controls stay up.
+        if (controller != null) controller.show(video ? 3000 : 0);
+    }
+
+    private void background(boolean stopped) {
+        if (released || background == stopped) return;
+        background = stopped;
+        if (!prepared) return;
+        try {
+            if (stopped) {
+                resumeOnReturn = player.isPlaying();
+                if (resumeOnReturn) player.pause();
+            } else if (resumeOnReturn) {
+                player.start();
+            }
+        } catch (IllegalStateException e) {
+            Logger.printException(() -> "Could not pause or resume expanded playback", e);
+        }
     }
 
     private void display(SurfaceHolder holder) {
@@ -507,6 +560,13 @@ public final class VaultViewer extends Dialog {
             player = null;
             vault = file;
             file = null;
+        }
+        if (prepared && startMs >= 0 && media != null) {
+            try {
+                stoppedMs = media.getCurrentPosition();
+            } catch (IllegalStateException e) {
+                Logger.printException(() -> "Could not read the expanded video position", e);
+            }
         }
         controller = null;
         prepared = false;
@@ -548,7 +608,7 @@ public final class VaultViewer extends Dialog {
     }
 
     private final class Control implements MediaController.MediaPlayerControl {
-        @Override public void start() { if (prepared && player != null) player.start(); }
+        @Override public void start() { if (prepared && !background && player != null) player.start(); }
         @Override public void pause() { if (prepared && player != null) player.pause(); }
         @Override public int getDuration() { return prepared && player != null ? player.getDuration() : 0; }
         @Override public int getCurrentPosition() { return prepared && player != null ? player.getCurrentPosition() : 0; }

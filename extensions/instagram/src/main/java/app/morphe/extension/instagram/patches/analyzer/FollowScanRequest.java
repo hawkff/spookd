@@ -56,6 +56,7 @@ public final class FollowScanRequest implements PageSource {
             }
             List<FollowUser> rows = new ArrayList<>(users.size());
             for (Object user : users) {
+                if (Thread.currentThread().isInterrupted()) return null;
                 FollowUser row = toFollowUser(user);
                 if (row != null) rows.add(row);
             }
@@ -73,6 +74,7 @@ public final class FollowScanRequest implements PageSource {
      * callback without a time limit, and returns its result, or null after {@code timeoutMs} or a failure.
      */
     static <T> T withTimeout(Callable<T> fetch, long timeoutMs) {
+        if (Thread.currentThread().isInterrupted()) return null;
         if (OUTSTANDING_FETCHES.incrementAndGet() > MAX_OUTSTANDING_FETCHES) {
             OUTSTANDING_FETCHES.decrementAndGet();
             Logger.printInfo(() -> "FollowScanRequest: too many fetches outstanding");

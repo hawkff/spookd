@@ -43,6 +43,8 @@ import app.morphe.extension.instagram.patches.download.gallery.Gallery;
 import app.morphe.extension.instagram.patches.download.gallery.GalleryBackup;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.patches.focusLock.FocusLockTargets;
+import app.morphe.extension.instagram.patches.focusLock.ReelsScrollLock;
+import app.morphe.extension.instagram.patches.focusLock.ReelsScrollLockDialogs;
 import app.morphe.extension.instagram.patches.story.StoryAutoSave;
 import app.morphe.extension.instagram.patches.story.StoryGhostList;
 import app.morphe.extension.instagram.patches.dm.DmGhostChats;
@@ -98,7 +100,11 @@ public class ScreenBuilder {
         } else if (Constants.SPOOKD_FRAGMENT_PATCHES.equals(fragmentName)) {
             patchesSection(SettingsStatus.patchStatus());
         } else if (Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE.equals(fragmentName)) {
-            distractionFreeSection();
+            distractionFreeSection(false);
+        } else if (Constants.SPOOKD_FRAGMENT_EXPLORE.equals(fragmentName)) {
+            exploreSection();
+        } else if (Constants.SPOOKD_FRAGMENT_LIMITS.equals(fragmentName)) {
+            limitsSection();
         } else if (Constants.SPOOKD_FRAGMENT_MISC.equals(fragmentName)) {
             buildMiscSection();
         } else if (Constants.SPOOKD_FRAGMENT_DOWNLOAD_MEDIA.equals(fragmentName)) {
@@ -131,7 +137,10 @@ public class ScreenBuilder {
     }
 
     public void buildFragmentForSearch(String fragmentName, RecommendedFlags.Snapshot snapshot) {
-        if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
+        if (Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE.equals(fragmentName)) {
+            // Index the shared switches once, on Explore and Reels limits.
+            distractionFreeSection(true);
+        } else if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
             RecommendedFlagsScreen.build(context, screen, fragmentName, true, snapshot);
         } else {
             buildFragment(fragmentName);
@@ -303,6 +312,18 @@ public class ScreenBuilder {
         section(str("spookd_section_chats"));
         addSwitch(SettingsStatus.markChatAsRead, "spookd_enable_mark_chat_as_read", Settings.ENABLE_MARK_CHAT_AS_READ);
         addSwitch(SettingsStatus.pinRecipients, "spookd_pin_recipients", Settings.PIN_RECIPIENTS);
+        addSwitch(SettingsStatus.notesPauseOtherAudio, "spookd_notes_pause_other_audio", Settings.NOTES_PAUSE_OTHER_AUDIO);
+
+        if (SettingsStatus.chatPreview) {
+            String preview = str("spookd_chat_preview");
+            addSwitch("spookd_chat_preview", Settings.CHAT_PREVIEW);
+            ListPref size = choicePreference(str("spookd_chat_preview_size"), str("spookd_chat_preview_size_desc"),
+                    Settings.CHAT_PREVIEW_SIZE,
+                    new CharSequence[]{str("spookd_chat_preview_small"), str("spookd_chat_preview_medium"),
+                            str("spookd_chat_preview_large")}, new CharSequence[]{"small", "medium", "large"});
+            addPreference(helper.availableWhen(size, preview, isOn(Settings.CHAT_PREVIEW)));
+            addDependentSwitch("spookd_chat_preview_scroll", Settings.CHAT_PREVIEW_SCROLL, preview, isOn(Settings.CHAT_PREVIEW));
+        }
         addSwitch(SettingsStatus.exactLastActive, "spookd_exact_last_active", Settings.EXACT_LAST_ACTIVE);
         addSwitch(SettingsStatus.sendKeyboardGifs, "spookd_send_keyboard_gifs", Settings.SEND_KEYBOARD_GIFS);
         addSwitch(SettingsStatus.sendAudioAsVoice, "spookd_send_audio_as_voice", Settings.SEND_AUDIO_AS_VOICE);
@@ -555,7 +576,71 @@ public class ScreenBuilder {
         addSwitch(SettingsStatus.holdSendCopyLink, "spookd_hold_send_copy_link", Settings.HOLD_SEND_COPY_LINK);
     }
 
-    public void distractionFreeSection() {
+    private void limitsSection() {
+        if (!SettingsStatus.disableReelsScrolling) return;
+
+        SwitchPref scrolling = helper.switchPreference(str("spookd_disable_reels_scrolling"),
+                str("spookd_disable_reels_scrolling_desc"), Settings.DISABLE_REELS_SCROLLING);
+        Preference lock = helper.buttonPreference(str("spookd_reels_lock"), "", "spookd_reels_lock");
+        ReelsScrollLockDialogs.bind(scrolling, lock, () -> helper.updateDependencies(screen));
+        addPreference(scrolling);
+        addPreference(helper.forcedSwitchPreference(str("spookd_strict_reels_limit"),
+                str("spookd_strict_reels_limit_desc"), Settings.STRICT_REELS_LIMIT,
+                ReelsScrollLock::isActive, () -> SharedPref.getBooleanPref(Settings.DISABLE_REELS_SCROLLING)
+                        || FocusLock.isForced(Settings.DISABLE_REELS_SCROLLING)));
+        addPreference(lock);
+        if (SettingsStatus.hideNavigationButtons) {
+            Preference tabs = helper.navigationBarPreference(str("spookd_limits_hide_tab"),
+                    str("spookd_limits_hide_tab_desc"));
+            tabs.setKey("spookd_limits_hide_tab");
+            addPreference(tabs);
+        }
+    }
+
+    private void exploreSection() {
+        section(str("spookd_explore_tab"));
+        if (SettingsStatus.exploreTab) {
+            addPreference(choicePreference(str("spookd_explore_tab_tap_action"), "%s", Settings.EXPLORE_TAB_TAP_ACTION,
+                    new CharSequence[]{str("spookd_array_default"), str("spookd_explore_scroll_top"),
+                            str("spookd_explore_open_search"), str("spookd_explore_scroll_then_search")},
+                    new CharSequence[]{"default", "scroll_top", "search", "scroll_then_search"}));
+            addSwitch("spookd_explore_tab_search_from_other_tabs", Settings.EXPLORE_TAB_SEARCH_FROM_OTHER_TABS);
+            addDependentSwitch("spookd_explore_tap_search_keyboard", Settings.EXPLORE_TAP_SEARCH_KEYBOARD,
+                    str("spookd_explore_open_search"), () -> {
+                        String action = SharedPref.getStringPref(Settings.EXPLORE_TAB_TAP_ACTION);
+                        return "search".equals(action) || "scroll_then_search".equals(action)
+                                || SharedPref.getBooleanPref(Settings.EXPLORE_TAB_SEARCH_FROM_OTHER_TABS);
+                    });
+            addSwitch("spookd_explore_confirm_refresh", Settings.EXPLORE_CONFIRM_REFRESH);
+        }
+
+        section(str("spookd_explore_grid"));
+        addTitleOnlyLockableSwitch(SettingsStatus.disableExplore, "spookd_disable_explore", Settings.DISABLE_EXPLORE);
+        if (SettingsStatus.exploreFeed) {
+            addPreference(choicePreference(str("spookd_explore_feed_mode"), str("spookd_explore_feed_mode_desc"),
+                    Settings.EXPLORE_FEED_MODE,
+                    new CharSequence[]{str("spookd_explore_feed_for_you"), str("spookd_explore_feed_non_personalized"),
+                            str("spookd_explore_feed_remember")},
+                    new CharSequence[]{"default", "non_personalized", "remember"}));
+            addSwitch("spookd_explore_disable_autoplay", Settings.EXPLORE_DISABLE_AUTOPLAY);
+            addDependentSwitch("spookd_explore_carousel_badge", Settings.EXPLORE_CAROUSEL_BADGE,
+                    str("spookd_explore_disable_autoplay"), isOn(Settings.EXPLORE_DISABLE_AUTOPLAY));
+        }
+        addSwitch(SettingsStatus.squareExploreGrid, "spookd_square_explore_grid", Settings.SQUARE_EXPLORE_GRID);
+
+        section(str("spookd_explore_search"));
+        searchOptions();
+        addSwitch(SettingsStatus.hideSearchSuggestions, "spookd_hide_search_suggestions",
+                Settings.HIDE_SEARCH_SUGGESTIONS);
+    }
+
+    private void searchOptions() {
+        addSwitch(SettingsStatus.hideRecentSearches, "spookd_hide_recent_searches", Settings.HIDE_RECENT_SEARCHES);
+        addSwitch(SettingsStatus.restoreAccountSearch, "spookd_restore_account_search",
+                Settings.RESTORE_ACCOUNT_SEARCH);
+    }
+
+    private void distractionFreeSection(boolean indexing) {
         if (!(SettingsStatus.distractionFreeSection())) return;
 
         if (SettingsStatus.focusLock) {
@@ -595,12 +680,19 @@ public class ScreenBuilder {
                 Settings.DISABLE_HIGHLIGHTS);
 
         section(str("spookd_section_reels"));
-        addLockableSwitch(SettingsStatus.disableReelsScrolling, "spookd_disable_reels_scrolling",
-                Settings.DISABLE_REELS_SCROLLING);
+        if (SettingsStatus.disableReelsScrolling && !indexing) {
+            boolean locked = ReelsScrollLock.isActive();
+            addPreference(helper.forcedSwitchPreference(str("spookd_disable_reels_scrolling"),
+                    str("spookd_disable_reels_scrolling_desc"), Settings.DISABLE_REELS_SCROLLING,
+                    locked || FocusLock.isForced(Settings.DISABLE_REELS_SCROLLING),
+                    str(locked ? "spookd_reels_lock_enforced" : "spookd_focus_lock_enforced")));
+        }
         if (SettingsStatus.hideFollowButton) {
             addFollowButtonPreference();
         }
         addSwitch(SettingsStatus.hideReelsCommentBar, "spookd_hide_reels_comment_bar", Settings.HIDE_REELS_COMMENT_BAR);
+        addSwitch(SettingsStatus.hideReelsSocialContext, "spookd_hide_reels_social_context",
+                Settings.HIDE_REELS_SOCIAL_CONTEXT);
         addSwitch(SettingsStatus.hideReelsTabHeader, "spookd_hide_reels_tab_header", Settings.HIDE_REELS_TAB_HEADER);
         addSwitch(SettingsStatus.hideReelsVisualSearch, "spookd_hide_reels_visual_search",
                 Settings.HIDE_REELS_VISUAL_SEARCH);
@@ -654,12 +746,12 @@ public class ScreenBuilder {
         addSwitch(SettingsStatus.hideCommentGiftsButton, "spookd_hide_comment_gifts_button",
                 Settings.HIDE_COMMENT_GIFTS_BUTTON);
 
-        section(str("spookd_section_search_explore"));
-        addTitleOnlyLockableSwitch(SettingsStatus.disableExplore, "spookd_disable_explore", Settings.DISABLE_EXPLORE);
-        addSwitch(SettingsStatus.hideRecentSearches, "spookd_hide_recent_searches", Settings.HIDE_RECENT_SEARCHES);
-        addSwitch(SettingsStatus.restoreAccountSearch, "spookd_restore_account_search",
-                Settings.RESTORE_ACCOUNT_SEARCH);
-        addSwitch(SettingsStatus.squareExploreGrid, "spookd_square_explore_grid", Settings.SQUARE_EXPLORE_GRID);
+        if (!indexing) {
+            section(str("spookd_section_search_explore"));
+            addTitleOnlyLockableSwitch(SettingsStatus.disableExplore, "spookd_disable_explore", Settings.DISABLE_EXPLORE);
+            searchOptions();
+            addSwitch(SettingsStatus.squareExploreGrid, "spookd_square_explore_grid", Settings.SQUARE_EXPLORE_GRID);
+        }
 
         section(str("spookd_section_messages"));
         addLockableSwitch(SettingsStatus.hideNotesTray, "spookd_hide_notes_tray", Settings.HIDE_NOTES_TRAY);
@@ -856,6 +948,7 @@ public class ScreenBuilder {
                             str("spookd_profile_reels_sort_keep"), str("spookd_profile_reels_sort_remove")},
                     new CharSequence[]{"default", "keep", "remove"}));
         }
+        addSwitch(SettingsStatus.profileJustWatched, "spookd_profile_just_watched", Settings.PROFILE_JUST_WATCHED);
         addSwitch(SettingsStatus.reorderHighlights, "spookd_reorder_highlights", Settings.REORDER_HIGHLIGHTS);
     }
 
@@ -1195,6 +1288,8 @@ public class ScreenBuilder {
         addPreference(actions);
 
         addSwitch("spookd_action_button_show_date", Settings.ACTION_BUTTON_SHOW_DATE);
+        addSwitch(SettingsStatus.defaultPlaybackSpeed && (SettingsStatus.feedDownloadButton || SettingsStatus.reelDownloadButton),
+                "spookd_resume_expanded_videos", Settings.RESUME_EXPANDED_VIDEOS);
     }
 
     /** A list with the choices given here rather than looked up by key in {@link ListPref}. */
@@ -1517,6 +1612,8 @@ public class ScreenBuilder {
         addCategoryRow(SettingsStatus.adsSection(), "spookd_category_ads", Constants.SPOOKD_FRAGMENT_ADS);
         addCategoryRow(SettingsStatus.distractionFreeSection(), "spookd_category_distraction_free",
                 Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE);
+        addCategoryRow(SettingsStatus.exploreSection(), "spookd_category_explore", Constants.SPOOKD_FRAGMENT_EXPLORE);
+        addCategoryRow(SettingsStatus.disableReelsScrolling, "spookd_category_limits", Constants.SPOOKD_FRAGMENT_LIMITS);
         addCategoryRow(SettingsStatus.storySection(), "spookd_category_story", Constants.SPOOKD_FRAGMENT_STORY);
         addCategoryRow(SettingsStatus.postsAndLinksSection(), "spookd_category_posts_links", Constants.SPOOKD_FRAGMENT_LINKS);
         addCategoryRow(SettingsStatus.profileSection(), "spookd_category_profile", Constants.SPOOKD_FRAGMENT_PROFILE);

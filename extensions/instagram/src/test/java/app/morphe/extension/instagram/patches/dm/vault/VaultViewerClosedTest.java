@@ -7,10 +7,13 @@
 package app.morphe.extension.instagram.patches.dm.vault;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.content.Context;
+import android.media.MediaPlayer;
 import android.os.Looper;
 import android.view.WindowManager;
 
@@ -73,6 +76,55 @@ public final class VaultViewerClosedTest {
             assertEquals(secure, (flags & WindowManager.LayoutParams.FLAG_SECURE) != 0);
             VaultViewer.close(host.get());
         }
+    }
+
+    private static class Video extends MediaPlayer {
+        boolean playing = true;
+        @Override public boolean isPlaying() { return playing; }
+        @Override public void pause() { playing = false; }
+        @Override public void start() { playing = true; }
+        @Override public int getCurrentPosition() { return 12_345; }
+    }
+
+    private Video showVideo(Activity host, int startMs, AtomicInteger position) {
+        VaultViewer.showFor(host, () -> null, false, Runnable::run, startMs, position::set);
+        Map<Activity, VaultViewer> shown = ReflectionHelpers.getStaticField(VaultViewer.class, "shown");
+        Video video = new Video();
+        ReflectionHelpers.setField(shown.get(host), "player", video);
+        ReflectionHelpers.setField(shown.get(host), "prepared", true);
+        return video;
+    }
+
+    @Test
+    public void withoutHandoffTheViewerDoesNotPauseOrReportPlayback() {
+        ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup();
+        AtomicInteger position = new AtomicInteger();
+        Video video = showVideo(host.get(), -1, position);
+        host.pause().stop();
+        assertTrue(video.playing);
+        host.destroy();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(-1, position.get());
+    }
+
+    @Test
+    public void expandPausesOnStopButNotOnPauseAndPreservesManualPause() {
+        ActivityController<Activity> host = Robolectric.buildActivity(Activity.class).setup();
+        AtomicInteger position = new AtomicInteger();
+        Video video = showVideo(host.get(), 1000, position);
+        host.pause();
+        assertTrue(video.playing);
+        host.stop();
+        assertFalse(video.playing);
+        host.restart().start().resume();
+        assertTrue(video.playing);
+        video.pause();
+        host.pause().stop().restart().start().resume();
+        assertFalse(video.playing);
+        VaultViewer.close(host.get());
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(12_345, position.get());
+        host.pause().stop().destroy();
     }
 
     @Test
