@@ -261,8 +261,8 @@
     <string name="spookd_copy_post_description">Gönderi açıklamasını kopyala</string>
     <string name="spookd_copy_post_owner_username">Gönderi sahibinin kullanıcı adını kopyala</string>
     <string name="spookd_copy_post_owner_fullname">Gönderi sahibinin tam adını kopyala</string>
-    <string name="spookd_enable_more_options_on_post">Gönderilerde ek seçenekleri etkinleştir</string>
-    <string name="spookd_enable_more_options_on_post_desc">Gönderi ve Reels menüsüne açıklama ve kullanıcı adı kopyalama gibi işlevler içeren “Ek seçenekler” bölümünü ekler</string>
+    <string name="spookd_enable_more_options_on_post">Daha fazla seçeneği etkinleştir</string>
+    <string name="spookd_enable_more_options_on_post_desc">Gönderilerde/reels’lerde/hikâyelerde açıklamayı, kullanıcı adını vb. kopyalamak gibi daha fazla seçenek için bir taşma menüsü düğmesi ekler</string>
     <string name="spookd_more_options">Daha fazla seçenek</string>
     <!-- Navigation Section -->
     <string name="spookd_category_hide_navigation_buttons">Gezinme butonlarını gizle</string>
@@ -580,4 +580,6 @@
     <string name="spookd_select">Seç</string>
     <string name="spookd_apply">Uygula</string>
     <string name="spookd_action_bar_button_saved_icon">Kaydedilenler simgesi</string>
+    <string name="spookd_rec_flag_68327_1_name" formatted="false">"Hikayelerde kapat düğmesini göster"</string>
+    <string name="spookd_rec_flag_68327_1_desc" formatted="false">"Sağ üst köşedeki X\'i gizlemek için devre dışı bırak"</string>
 </resources>
