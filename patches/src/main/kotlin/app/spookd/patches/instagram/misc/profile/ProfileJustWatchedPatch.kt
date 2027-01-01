@@ -108,7 +108,8 @@ val profileJustWatchedPatch = patch(
             return-void
         """)
         installCapturedAccountActionHooks()
-        // 458: the active tab, source, grid and session must still belong to this fetcher.
+        // A06 submits A09 before the fetcher clears its final cursor. Wait until the
+        // adapter's key lookup sees those rows, even if a removed footer kept the count flat.
         Fingerprint(definingClass = JUST_WATCHED, name = "currentPage").method.replaceBody(10, """
             check-cast p0, $tab
             iget-object v0, p0, $grid
@@ -150,8 +151,19 @@ val profileJustWatchedPatch = patch(
             :idle
             invoke-virtual {v0}, LX/083f;->A09()Z
             move-result p2
-            if-eqz p2, :snapshot
+            if-eqz p2, :final_page
             iget-object v3, v6, LX/083g;->A08:Ljava/lang/String;
+            if-nez v3, :snapshot
+            :final_page
+            iget-object v0, p0, $tab->A08:LX/0B6Q;
+            iget-object v6, v0, LX/0B6Q;->A09:Ljava/util/List;
+            iget-object v0, v0, ${setup.instructionMatches.first().fieldReference}
+            iget-object v0, v0, LX/02VL;->A08:LX/0Sam;
+            invoke-interface {v0}, LX/0Sam;->BbE()Ljava/util/List;
+            move-result-object v0
+            invoke-virtual {v6, v0}, Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
+            move-result v5
+            xor-int/lit8 v5, v5, 0x1
             :snapshot
             iget-boolean v6, p0, $tab->A0I:Z
             if-eqz v6, :ready

@@ -288,6 +288,22 @@ public final class ProfileJustWatchedTest {
     }
 
     @Test
+    public void theLastPageWaitsForItsSubmittedRowsBeforeReportingNoMatch() {
+        rows.add("footer");
+        attach();
+        button.performClick();
+        cursor = null;
+        // The native snapshot stays busy until the adapter has committed the submitted list.
+        poll();
+        assertEquals(str("spookd_cancel"), button.getText());
+        rows.set(0, "123");
+        loading = false;
+        poll();
+        assertEquals(List.of(0), jumps);
+        assertEquals(1, requests);
+    }
+
+    @Test
     public void anEmptyFinalPageEndsTheSearchWithoutWaitingForATimeout() {
         attach();
         button.performClick();
