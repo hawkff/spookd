@@ -261,18 +261,30 @@ public final class ProfileJustWatchedTest {
     }
 
     @Test
-    public void unchangedRowCountOrCursorStopsPagination() {
+    public void cursorBeforeAdapterCommitStillJumpsWithoutAnotherTap() {
         attach();
         button.performClick();
         loading = false;
         cursor = "second";
         poll();
         assertEquals(1, requests);
+        rows.add("123");
+        poll();
+        assertEquals(List.of(0), jumps);
+        assertEquals(1, requests);
+    }
+
+    @Test
+    public void rowsWithoutANewCursorCannotTriggerDuplicateRequests() {
+        attach();
         button.performClick();
         rows.add("extra");
         loading = false;
         poll();
-        assertEquals(2, requests);
+        assertEquals(1, requests);
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11));
+        assertEquals(1, requests);
+        assertEquals(str("spookd_find_reel"), button.getText());
     }
 
     @Test

@@ -202,6 +202,10 @@ public class CustomFont {
         return original instanceof Typeface ? apply((Typeface) original) : original;
     }
 
+    public static Typeface setPaintTypeface(Paint paint, Typeface typeface) {
+        return paint.setTypeface(assign(typeface));
+    }
+
     /**
      * Injected wherever the app sets a typeface on its text views, paints and platform spans.
      * {@code null} draws in the platform default, so it is substituted as that.

@@ -49,6 +49,9 @@ private const val END_CONTENT_FONT_REQUEST =
 private const val ASSIGN_CUSTOM_FONT =
     "$CUSTOM_FONT_DESCRIPTOR->assign($TYPEFACE_CLASS)$TYPEFACE_CLASS"
 
+private const val SET_PAINT_TYPEFACE =
+    "$CUSTOM_FONT_DESCRIPTOR->setPaintTypeface(Landroid/graphics/Paint;$TYPEFACE_CLASS)$TYPEFACE_CLASS"
+
 /** The platform text widgets whose direct subclasses get [overrideTypefaceAssignment]. */
 internal val PLATFORM_TEXT_WIDGETS =
     listOf(
@@ -197,21 +200,18 @@ internal fun Instruction.isPaintTypefaceCall() =
 
 private val PAINT_CLASSES = setOf("Landroid/graphics/Paint;", "Landroid/text/TextPaint;")
 
-/** Passes the typeface of every `Paint.setTypeface` call the method makes through the custom font. */
+/** Keep both inputs intact: the caller may reuse a null typeface register as a null String. */
 internal fun MutableMethod.hookPaintTypefaceCalls() {
-    // Last index first, so earlier indices stay valid while instructions are inserted.
-    findInstructionIndicesReversedOrThrow { isPaintTypefaceCall() }
-        .forEach { callIndex ->
-            // The paint is the first register of the call, the typeface the second.
-            val register = getInstruction(callIndex).registersUsed[1]
-            addInstructions(
-                callIndex,
-                """
-                invoke-static/range {v$register .. v$register}, $ASSIGN_CUSTOM_FONT
-                move-result-object v$register
-                """.trimIndent(),
-            )
+    findInstructionIndicesReversedOrThrow { isPaintTypefaceCall() }.forEach { index ->
+        val call = getInstruction(index)
+        val (paint, typeface) = call.registersUsed
+        val invoke = if (call.opcode == Opcode.INVOKE_VIRTUAL_RANGE) {
+            "invoke-static/range {v$paint .. v$typeface}"
+        } else {
+            "invoke-static {v$paint, v$typeface}"
         }
+        replaceInstruction(index, "$invoke, $SET_PAINT_TYPEFACE")
+    }
 }
 
 internal val FONT_EXTENSION_PACKAGE = CUSTOM_FONT_DESCRIPTOR.removeSuffix("CustomFont;")
