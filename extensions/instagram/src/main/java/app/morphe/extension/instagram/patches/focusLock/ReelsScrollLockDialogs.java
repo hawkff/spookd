@@ -4,6 +4,8 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.preference.Preference;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -30,14 +32,18 @@ import app.morphe.extension.instagram.settings.preference.widgets.SwitchPref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
-public final class ReelsScrollLockDialogs {
+public final class ReelsScrollLockDialogs implements Preference.OnPreferenceChangeListener, Runnable {
+    private final Preference.OnPreferenceChangeListener save;
+    private Handler timer;
+    private boolean saving;
     private final Context context;
     private final SwitchPref toggle;
     private final Preference button;
     private final Runnable updateDependencies;
 
     private ReelsScrollLockDialogs(SwitchPref toggle, Preference button, Runnable updateDependencies) {
-        this.context = InstagramPreferenceStyle.dialogContext(button.getContext());
+        this.context = InstagramPreferenceStyle.dialogContext(toggle.getContext());
+        this.save = toggle.getOnPreferenceChangeListener();
         this.toggle = toggle;
         this.button = button;
         this.updateDependencies = updateDependencies;
@@ -45,13 +51,9 @@ public final class ReelsScrollLockDialogs {
 
     public static void bind(SwitchPref toggle, Preference button, Runnable updateDependencies) {
         ReelsScrollLockDialogs dialogs = new ReelsScrollLockDialogs(toggle, button, updateDependencies);
-        Preference.OnPreferenceChangeListener save = toggle.getOnPreferenceChangeListener();
-        toggle.setOnPreferenceChangeListener((pref, value) -> {
-            if (ReelsScrollLock.isActive() || FocusLock.isForced(Settings.DISABLE_REELS_SCROLLING)) return false;
-            if (!save.onPreferenceChange(pref, value)) return false;
-            button.setEnabled(Boolean.TRUE.equals(value));
-            return true;
-        });
+        toggle.setOnPreferenceChangeListener(dialogs);
+        dialogs.refresh();
+        if (button == null) return;
         button.setOnPreferenceClickListener(pref -> {
             dialogs.refresh();
             updateDependencies.run();
@@ -62,7 +64,27 @@ public final class ReelsScrollLockDialogs {
             }
             return true;
         });
-        dialogs.refresh();
+    }
+
+    @Override public boolean onPreferenceChange(Preference pref, Object value) {
+        if (saving || ReelsScrollLock.isActive() || FocusLock.isForced(Settings.DISABLE_REELS_SCROLLING)) return false;
+        if (!save.onPreferenceChange(pref, value)) return false;
+        if (button != null) button.setEnabled(Boolean.TRUE.equals(value));
+        return true;
+    }
+
+    // Only schedule for a visible settings page, never a copy built for search.
+    public static void setResumed(Preference row, boolean resumed) {
+        if (row == null || !(row.getOnPreferenceChangeListener() instanceof ReelsScrollLockDialogs dialogs)) return;
+        if (dialogs.timer != null) dialogs.timer.removeCallbacks(dialogs);
+        dialogs.timer = resumed ? new Handler(Looper.getMainLooper()) : null;
+        if (resumed) dialogs.run();
+    }
+
+    @Override public void run() {
+        if (saving) return;
+        refresh();
+        updateDependencies.run();
     }
 
     private void refresh() {
@@ -78,8 +100,19 @@ public final class ReelsScrollLockDialogs {
         toggle.setSwitchInteractionEnabled(!active && !focus);
         toggle.setSummary(str(focus ? "spookd_focus_lock_enforced" : active ? "spookd_reels_lock_enforced"
                 : "spookd_disable_reels_scrolling_desc"));
-        button.setEnabled(active || saved);
-        button.setSummary(summary(lock));
+        if (button != null) {
+            button.setEnabled(active || saved);
+            button.setSummary(summary(lock));
+        }
+        if (timer != null) {
+            timer.removeCallbacks(this);
+            long wait = lock.pending() ? lock.delayLeft() : lock.timerLeft();
+            if (focus) {
+                long left = Math.max(1, FocusLock.lockedUntil() - System.currentTimeMillis());
+                if (wait == 0 || left < wait) wait = left;
+            }
+            if (wait > 0) timer.postDelayed(this, wait);
+        }
     }
 
     private static String date(long remaining) {
@@ -274,6 +307,7 @@ public final class ReelsScrollLockDialogs {
     }
 
     private void run(char[] code, Supplier<ReelsScrollLock.Result> action) {
+        saving = true;
         button.setEnabled(false);
         toggle.setSwitchInteractionEnabled(false);
         Utils.runOnBackgroundThread(() -> {
@@ -290,8 +324,8 @@ public final class ReelsScrollLockDialogs {
     }
 
     private void finish(ReelsScrollLock.Result result) {
-        refresh();
-        updateDependencies.run();
+        saving = false;
+        run();
         if (result == ReelsScrollLock.Result.FAILED) Utils.showToastShort(str("spookd_setting_save_failed"));
         if (result == ReelsScrollLock.Result.REJECTED) {
             long retry = ReelsScrollLock.current().retryLeft();

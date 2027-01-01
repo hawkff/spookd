@@ -45,6 +45,7 @@ import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
 import app.morphe.extension.instagram.patches.BrowserLists;
+import app.morphe.extension.instagram.patches.focusLock.ReelsScrollLockDialogs;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
 import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
 import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
@@ -699,6 +700,7 @@ public final class SettingsActivity {
             super.onResume();
             preferenceManager.getSharedPreferences()
                     .registerOnSharedPreferenceChangeListener(dependencyListener);
+            ReelsScrollLockDialogs.setResumed(findPreference(Settings.DISABLE_REELS_SCROLLING.key), true);
             helper.updateDependencies(getPreferenceScreen());
             BrowserLists.onRowDisplayed(findPreference("spookd_browser_lists"));
             Preference downloadPath = findPreference("spookd_download_set_path");
@@ -715,6 +717,7 @@ public final class SettingsActivity {
             }
             preferenceManager.getSharedPreferences()
                     .unregisterOnSharedPreferenceChangeListener(dependencyListener);
+            ReelsScrollLockDialogs.setResumed(findPreference(Settings.DISABLE_REELS_SCROLLING.key), false);
             super.onPause();
         }
 

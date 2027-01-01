@@ -9,11 +9,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.preference.Preference;
 import android.view.View;
@@ -210,6 +212,30 @@ public class ReelsScrollLockTest {
         assertFalse(toggle.getOnPreferenceChangeListener().onPreferenceChange(toggle, false));
         assertTrue(button.isEnabled());
         assertFalse(prefs.contains(key));
+    }
+
+    @Test public void expiryRefreshesBothVisibleSwitchesAndTheLockSummaryWithoutAnotherTap() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        PreferenceHelper helper = new PreferenceHelper(activity);
+        SwitchPref limits = helper.switchPreference("Scrolling", "", Settings.DISABLE_REELS_SCROLLING);
+        SwitchPref distractions = helper.switchPreference("Scrolling", "", Settings.DISABLE_REELS_SCROLLING);
+        Preference lock = helper.buttonPreference("Lock", "", "spookd_reels_lock");
+        assertTrue(current().tighten(1, false, null));
+        SystemClock.sleep(HOURS.toMillis(1) - 2000);
+        ReelsScrollLockDialogs.bind(limits, lock, () -> {});
+        ReelsScrollLockDialogs.bind(distractions, null, () -> {});
+        ReelsScrollLockDialogs.setResumed(limits, true);
+        ReelsScrollLockDialogs.setResumed(distractions, true);
+        CharSequence summary = lock.getSummary();
+        assertFalse(limits.isSwitchInteractionEnabled());
+        assertFalse(distractions.isSwitchInteractionEnabled());
+        shadowOf(Looper.getMainLooper()).idleFor(3, java.util.concurrent.TimeUnit.SECONDS);
+        assertTrue(limits.isSwitchInteractionEnabled());
+        assertTrue(distractions.isSwitchInteractionEnabled());
+        assertFalse(summary.equals(lock.getSummary()));
+        assertTrue(prefs.getBoolean(key, false));
+        ReelsScrollLockDialogs.setResumed(limits, false);
+        ReelsScrollLockDialogs.setResumed(distractions, false);
     }
 
     @Test public void choosingPermanentRequiresSeparateConfirmation() {

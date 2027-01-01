@@ -576,14 +576,18 @@ public class ScreenBuilder {
         addSwitch(SettingsStatus.holdSendCopyLink, "spookd_hold_send_copy_link", Settings.HOLD_SEND_COPY_LINK);
     }
 
+    private void addReelsScrolling(Preference lock) {
+        SwitchPref scrolling = helper.switchPreference(str("spookd_disable_reels_scrolling"),
+                str("spookd_disable_reels_scrolling_desc"), Settings.DISABLE_REELS_SCROLLING);
+        ReelsScrollLockDialogs.bind(scrolling, lock, () -> helper.updateDependencies(screen));
+        addPreference(scrolling);
+    }
+
     private void limitsSection() {
         if (!SettingsStatus.disableReelsScrolling) return;
 
-        SwitchPref scrolling = helper.switchPreference(str("spookd_disable_reels_scrolling"),
-                str("spookd_disable_reels_scrolling_desc"), Settings.DISABLE_REELS_SCROLLING);
         Preference lock = helper.buttonPreference(str("spookd_reels_lock"), "", "spookd_reels_lock");
-        ReelsScrollLockDialogs.bind(scrolling, lock, () -> helper.updateDependencies(screen));
-        addPreference(scrolling);
+        addReelsScrolling(lock);
         addPreference(helper.forcedSwitchPreference(str("spookd_strict_reels_limit"),
                 str("spookd_strict_reels_limit_desc"), Settings.STRICT_REELS_LIMIT,
                 ReelsScrollLock::isActive, () -> SharedPref.getBooleanPref(Settings.DISABLE_REELS_SCROLLING)
@@ -680,13 +684,7 @@ public class ScreenBuilder {
                 Settings.DISABLE_HIGHLIGHTS);
 
         section(str("spookd_section_reels"));
-        if (SettingsStatus.disableReelsScrolling && !indexing) {
-            boolean locked = ReelsScrollLock.isActive();
-            addPreference(helper.forcedSwitchPreference(str("spookd_disable_reels_scrolling"),
-                    str("spookd_disable_reels_scrolling_desc"), Settings.DISABLE_REELS_SCROLLING,
-                    locked || FocusLock.isForced(Settings.DISABLE_REELS_SCROLLING),
-                    str(locked ? "spookd_reels_lock_enforced" : "spookd_focus_lock_enforced")));
-        }
+        if (SettingsStatus.disableReelsScrolling && !indexing) addReelsScrolling(null);
         if (SettingsStatus.hideFollowButton) {
             addFollowButtonPreference();
         }
