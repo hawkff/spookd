@@ -8,7 +8,7 @@
 package app.morphe.extension.instagram.entity;
 
 
-public class CommentData extends Entity implements GifMediaInterface {
+public class CommentData extends Entity {
     // Repeats Entity.obj because the Debug object browser lists only the fields a class declares itself.
     private final Object obj;
 
@@ -62,27 +62,22 @@ public class CommentData extends Entity implements GifMediaInterface {
         return (String) super.getField(this.getGifMedia(), fieldName);
     }
 
-    @Override
     public String getGifUrl() throws Exception {
         return this.getGifObjectField("fieldName");
     }
 
-    @Override
     public String getWebpUrl() throws Exception {
         return this.getGifObjectField("fieldName");
     }
 
-    @Override
     public String getGifTag() throws Exception {
         return this.getGifObjectField("fieldName");
     }
 
-    @Override
     public String getGifCreatorName() throws Exception {
         return this.getGifObjectField("fieldName");
     }
 
-    @Override
     public String getGifDownloadName() throws Exception {
         String creatorName = this.getGifCreatorName();
         String gifTag = this.getGifTag();

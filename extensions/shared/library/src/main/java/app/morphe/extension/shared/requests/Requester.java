@@ -12,19 +12,16 @@ public class Requester {
     private Requester() {
     }
 
-    public static HttpURLConnection getConnectionFromRoute(String apiUrl, Route route, String... params) throws IOException {
-        String url = apiUrl + route.compile(params);
+    public static String get(String url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-        // Request data is in the URL parameters and no body is sent.
-        // The calling code must set a length if using a request body.
-        connection.setFixedLengthStreamingMode(0);
-        connection.setRequestMethod(route.getMethod().name());
-        String agentString = System.getProperty("http.agent")
-                + "; Morphe/" + Utils.getAppVersionName()
-                + " (" + Utils.getPatchesReleaseVersion() + ")";
-        connection.setRequestProperty("User-Agent", agentString);
-
-        return connection;
+        try {
+            connection.setRequestProperty("User-Agent", System.getProperty("http.agent")
+                    + "; Morphe/" + Utils.getAppVersionName()
+                    + " (" + Utils.getPatchesReleaseVersion() + ")");
+            return parseString(connection);
+        } finally {
+            connection.disconnect();
+        }
     }
 
     /**
