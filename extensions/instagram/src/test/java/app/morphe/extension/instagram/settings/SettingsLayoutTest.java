@@ -37,6 +37,8 @@ import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.devFlags.FlagsSharedPref;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
+import app.morphe.extension.instagram.patches.longvideo.LongVideo;
+import app.morphe.extension.instagram.patches.navigation.RefreshControl;
 import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -52,6 +54,7 @@ public class SettingsLayoutTest {
     private TreeMap<String, Boolean> savedFlags;
 
     public static class Host extends PreferenceActivity {}
+    private enum Tab { CLIPS, SEARCH, FEED }
 
     @Before
     public void turnOffAllPatches() throws IllegalAccessException {
@@ -205,6 +208,7 @@ public class SettingsLayoutTest {
         SharedPref.setBooleanPref(Settings.DISABLE_REELS_SCROLLING.key, true);
         assertTrue(Pref.disableReelsScrolling());
         assertFalse(Pref.strictReelsLimit());
+        assertFalse(RefreshControl.blockReelsRetap(Tab.CLIPS));
         assertFalse(Pref.reelsAutoScrollOff());
         assertNotNull(open(host, Constants.SPOOKD_FRAGMENT_DISTRACTION_FREE)
                 .findPreference(Settings.DISABLE_REELS_SCROLLING.key));
@@ -219,6 +223,11 @@ public class SettingsLayoutTest {
         assertNotNull(open(host, limits).findPreference("spookd_limits_hide_tab"));
         SharedPref.setBooleanPref(Settings.STRICT_REELS_LIMIT.key, true);
         assertTrue(Pref.strictReelsLimit());
+        assertTrue(RefreshControl.blockReelsRetap(Tab.CLIPS));
+        assertFalse(RefreshControl.blockReelsRetap(Tab.SEARCH));
+        assertFalse(RefreshControl.blockReelsRetap(Tab.FEED));
+        assertFalse(RefreshControl.blockReelsRetap("CLIPS"));
+        assertFalse(RefreshControl.blockReelsRetap(null));
         assertTrue(Pref.reelsAutoScrollOff());
         SharedPref.setBooleanPref(Settings.DISABLE_REELS_SCROLLING.key, false);
         helper.updateDependencies(page);
@@ -245,6 +254,22 @@ public class SettingsLayoutTest {
         page = open(host, dm);
         assertNull(page.findPreference(Settings.CHAT_PREVIEW.key));
         assertFalse(((SwitchPref) page.findPreference(Settings.NOTES_PAUSE_OTHER_AUDIO.key)).isChecked());
+    }
+
+    @Test
+    public void longVideoControlsAreIndependentAndOffByDefault() {
+        Host host = createHost();
+        String key = Settings.LONG_VIDEO_CONTROLS.key;
+        String playback = Constants.SPOOKD_FRAGMENT_PLAYBACK;
+        assertNull(open(host, playback).findPreference(key));
+        SettingsStatus.longVideoControls = true;
+        SwitchPref toggle = (SwitchPref) open(host, playback).findPreference(key);
+        assertFalse(toggle.isChecked());
+        assertFoundOn(index(host), toggle.getTitle().toString(), key, playback);
+        SharedPref.setBooleanPref(key, true);
+        assertTrue(LongVideo.enabled());
+        SettingsStatus.longVideoControls = false;
+        assertFalse(LongVideo.enabled());
     }
 
     @Test

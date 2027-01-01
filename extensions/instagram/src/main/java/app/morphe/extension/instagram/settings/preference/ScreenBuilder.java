@@ -969,6 +969,7 @@ public class ScreenBuilder {
                 Settings.RESUME_REELS_AFTER_SCROLLING);
 
         section(str("spookd_section_videos"));
+        addSwitch(SettingsStatus.longVideoControls, "spookd_long_video_controls", Settings.LONG_VIDEO_CONTROLS);
         addSwitch(SettingsStatus.playbackSpeedControls, "spookd_playback_speed_controls",
                 Settings.PLAYBACK_SPEED_CONTROLS);
         if (SettingsStatus.defaultPlaybackSpeed) {

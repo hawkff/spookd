@@ -49,6 +49,7 @@ import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig;
 import app.morphe.extension.instagram.patches.actionbutton.ActionMenuConfig.Action;
 import app.morphe.extension.instagram.patches.dm.vault.PlainMedia;
 import app.morphe.extension.instagram.patches.dm.vault.VaultViewer;
+import app.morphe.extension.instagram.patches.longvideo.LongVideo;
 import app.morphe.extension.instagram.patches.story.StoryAutoSave;
 import app.morphe.extension.instagram.patches.story.StoryButton;
 import app.morphe.extension.instagram.patches.story.StoryGhostList;
@@ -71,7 +72,7 @@ import app.morphe.extension.instagram.utils.InstaUtils;
  * media on screen. Which actions show, and in which sections, comes from {@link ActionMenuConfig}.
  */
 public final class ActionButton {
-    enum Surface { FEED, REELS, STORY, DM }
+    enum Surface { FEED, REELS, STORY, DM, LONG_VIDEO }
 
     private static final Executor EXPAND_LOADER = Executors.newCachedThreadPool();
 
@@ -144,6 +145,7 @@ public final class ActionButton {
         final UserSession session;
         final Object mediaObject;
         final Object reel;
+        final LongVideo longVideo;
         final MediaData post;
         final int position;
         // Resumes what the menu paused; runs once, when the menu or the dialog an action opened is gone.
@@ -164,12 +166,13 @@ public final class ActionButton {
         String audioId;
 
         Target(Surface surface, Activity activity, UserSession session, Object mediaObject, int position,
-               Object reel, Runnable onClose) {
+               Object reel, LongVideo longVideo, Runnable onClose) {
             this.surface = surface;
             this.activity = activity;
             this.session = session;
             this.mediaObject = mediaObject;
             this.reel = reel;
+            this.longVideo = longVideo;
             this.onClose = onClose;
             this.post = new MediaData(mediaObject, session);
             this.position = Math.max(0, position);
@@ -229,18 +232,23 @@ public final class ActionButton {
 
     /** Main thread: opens the menu for a feed post or a Reel. {@code anchor} may be null; the menu then sits low. */
     static void show(Surface surface, Context context, View anchor, UserSession session, Object media, int position) {
-        show(surface, context, anchor, session, media, position, null);
+        show(surface, context, anchor, session, media, position, null, null);
+    }
+
+    public static void showLongVideo(Activity activity, UserSession session, Object media, LongVideo video) {
+        show(Surface.LONG_VIDEO, activity, null, session, media, 0, null, video);
     }
 
     /** Main thread: opens the menu for the story on screen, which stays paused until the menu is done. */
     static void showStory(View anchor, UserSession session, Object media, Object reel) {
-        show(Surface.STORY, anchor.getContext(), anchor, session, media, 0, reel);
+        show(Surface.STORY, anchor.getContext(), anchor, session, media, 0, reel, null);
     }
 
     /** Returns whether the menu is up; when it is not, what it paused is resumed. */
     private static boolean show(Surface surface, Context context, View anchor, UserSession session, Object media,
-                                int position, Object reel) {
-        Runnable resume = surface == Surface.STORY ? StoryButton.pauseCurrentViewer()
+                                int position, Object reel, LongVideo longVideo) {
+        Runnable resume = longVideo != null ? longVideo.pauseForMenu()
+                : surface == Surface.STORY ? StoryButton.pauseCurrentViewer()
                 : surface == Surface.REELS ? pauseReel(anchor) : () -> {};
         try {
             // Above the anchor last: only the story toolbar has no activity behind its own context.
@@ -248,7 +256,7 @@ public final class ActionButton {
             if (activity == null) activity = HomeLongPress.findActivity(context);
             if (activity == null && anchor != null) activity = activityAbove(anchor);
             if (activity == null || media == null) throw new IllegalStateException("Action button has no screen or media");
-            Target target = new Target(surface, activity, session, media, position, reel, resume);
+            Target target = new Target(surface, activity, session, media, position, reel, longVideo, resume);
             List<ActionMenuConfig.Shown> sections = ActionMenuConfig.parse(Pref.actionButtonActions())
                     .shown(action -> applies(action, target));
             String header = header(target);
@@ -287,7 +295,7 @@ public final class ActionButton {
         Object media = null;
         for (int depth = 0; media == null && depth <= 3; depth++) media = findMedia(source, depth, mediaClass);
         if (media == null) return false;
-        return show(Surface.DM, context, anchor, null, media, 0, null);
+        return show(Surface.DM, context, anchor, null, media, 0, null, null);
     }
 
     static Object findMedia(Object source, int depth, String mediaClass) {
@@ -394,7 +402,9 @@ public final class ActionButton {
             case STORY_AUTO_SAVE_LIST:
                 return story && !target.ownStory && StoryAutoSave.showMenuItem();
             case SPEED_AND_SEEK:
-                if (!target.video || SafeStartup.featuresOff()) return false;
+                if (SafeStartup.featuresOff()) return false;
+                if (target.longVideo != null) return true;
+                if (!target.video) return false;
                 return story ? SettingsStatus.storyPlayback
                         : target.surface == Surface.REELS && SettingsStatus.defaultPlaybackSpeed;
             case EXTERNAL_DOWNLOADER:
@@ -405,6 +415,7 @@ public final class ActionButton {
             case COPY_AUDIO_LINK:
                 return target.audioId != null && !target.audioId.isEmpty();
             case EXPAND:
+                return target.longVideo == null && target.item != null;
             case COPY_MEDIA_LINK:
                 return target.item != null;
             case COPY_LINK:
@@ -434,6 +445,7 @@ public final class ActionButton {
         boolean handedOff = false;
         try {
             Activity activity = target.activity;
+            if (target.longVideo != null && !target.longVideo.matches(activity, target.session)) return;
             int filenameIndex = target.group == null ? target.position : target.group.currentFilenameIndex(target.position);
             switch (action) {
                 case OPEN_PROFILE:
@@ -458,6 +470,9 @@ public final class ActionButton {
                         StoryPlayback.openPanel(str("spookd_speed_and_seek"), activity, StoryButton.currentViewer(),
                                 target.mediaObject, target.closer());
                         handedOff = true;
+                    } else if (target.longVideo != null) {
+                        target.close();
+                        target.longVideo.showControls(activity);
                     } else {
                         PlaybackSpeed.openPanel(activity, target.mediaObject);
                     }

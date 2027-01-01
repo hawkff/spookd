@@ -22,6 +22,7 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -77,6 +78,29 @@ internal val reelsTabActionPatch = patch {
     dependsOn(settingsPatch)
 
     execute {
+        // A selected tab can fetch another Reel in Guw or Hvj without reaching scroll-to-top.
+        // Leave the nested back stack pop alone and stop before the first fragment callback.
+        val retap = Fingerprint(
+            definingClass = "LX/01vN;", name = "A00", returnType = "V",
+            parameters = listOf("Landroidx/fragment/app/Fragment;"),
+            filters = listOf(
+                fieldAccess(smali = "LX/01vN;->A02:LX/05pY;", opcode = Opcode.IGET_OBJECT),
+                methodCall(smali = "Lcom/instagram/mainactivity/InstagramMainActivity;->A2u(LX/05pY;)V"),
+                opcode(Opcode.CONST_4, MatchAfterImmediately()),
+                opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
+                opcode(Opcode.IF_NEZ, MatchAfterImmediately()),
+                methodCall(smali = "LX/0Avo;->Guw()Z"),
+                methodCall(smali = "LX/0Awm;->Hvj()V"),
+                methodCall(smali = "LX/0NiA;->H9u()V"),
+            ),
+        ).match()
+        val tab = retap.instructionMatches.first().instruction.registersUsed.first()
+        require(tab == retap.instructionMatches[1].instruction.registersUsed.last())
+        retap.method.returnVoidIf(
+            "invoke-static {v$tab}, $REFRESH_CONTROL->blockReelsRetap(Ljava/lang/Object;)Z",
+            "t0", "spookd_native_retap", retap.instructionMatches[4].index,
+        )
+
         ReelsTabScrollToTopFingerprint.let {
             val result = it.instructionMatches[1].getInstruction<OneRegisterInstruction>()
             val branch = it.instructionMatches[2]

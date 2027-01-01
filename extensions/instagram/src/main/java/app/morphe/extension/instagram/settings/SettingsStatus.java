@@ -210,6 +210,7 @@ public class SettingsStatus {
     public static boolean openReelsOnFollowing = false;
     public static boolean playbackSpeedControls = false;
     public static boolean defaultPlaybackSpeed = false;
+    public static boolean longVideoControls = false;
     public static boolean reelsPlayerOptions = false;
     public static boolean reelsAutoScroll = false;
     public static boolean reelsHoldToPause = false;
@@ -232,7 +233,7 @@ public class SettingsStatus {
     }
     // Instagram's PiP view needs Android 15; its row is hidden below it.
     public static boolean playbackSection() {
-        return resumeReelsAfterScrolling || openReelsOnFollowing || playbackSpeedControls || defaultPlaybackSpeed || reelsPlayerOptions || reelsAutoScroll
+        return resumeReelsAfterScrolling || openReelsOnFollowing || playbackSpeedControls || defaultPlaybackSpeed || longVideoControls || reelsPlayerOptions || reelsAutoScroll
                 || reelsHoldToPause || (pipForVideos && Build.VERSION.SDK_INT >= 35) || keepOtherAudio;
     }
     public static boolean postsAndLinksSection() {
@@ -342,6 +343,7 @@ public class SettingsStatus {
         FLAGS.put(str("spookd_open_reels_on_following"), SettingsStatus.openReelsOnFollowing);
         FLAGS.put(str("spookd_playback_speed_controls"), SettingsStatus.playbackSpeedControls);
         FLAGS.put(str("spookd_default_playback_speed"), SettingsStatus.defaultPlaybackSpeed);
+        FLAGS.put(str("spookd_long_video_controls"), SettingsStatus.longVideoControls);
         FLAGS.put(str("spookd_reels_player_options"), SettingsStatus.reelsPlayerOptions);
         FLAGS.put(str("spookd_reels_auto_scroll"), SettingsStatus.reelsAutoScroll);
         FLAGS.put(str("spookd_reels_hold_to_pause"), SettingsStatus.reelsHoldToPause);

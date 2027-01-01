@@ -28,19 +28,23 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
+import app.morphe.extension.instagram.patches.longvideo.LongVideoPlayback;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.SpookdType;
 import app.morphe.extension.instagram.utils.ActivityCallbacks;
 import app.morphe.extension.shared.Logger;
 
 /** A bottom panel with speed presets and a seek bar for one playing video. Main thread only. */
-final class PlaybackSpeedPanel {
+public final class PlaybackSpeedPanel {
     private static final long REFRESH_MS = 500;
 
     private final Context context;
     private final Activity host;
     private final Object player;
     private final boolean story;
+    private final LongVideoPlayback longVideo;
+    private TextView play, mute;
+    private float selectedSpeed;
     private final DialogInterface.OnDismissListener onClose;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final int textColor = InstagramPreferenceStyle.primaryTextColor();
@@ -81,12 +85,17 @@ final class PlaybackSpeedPanel {
         this.context = context;
         this.host = host;
         this.player = player;
+        longVideo = player instanceof LongVideoPlayback ? (LongVideoPlayback) player : null;
         this.story = story;
         this.reelSource = reelSource;
         this.onClose = onClose;
         position = label();
         duration = label();
         bar = new SeekBar(context);
+    }
+
+    public static void showForLongVideo(Activity activity, LongVideoPlayback video) {
+        show(activity, video, false, null, null);
     }
 
     static void showForReel(Context context, Object player, Object reelSource) {
@@ -163,6 +172,15 @@ final class PlaybackSpeedPanel {
         }
         root.addView(speedRow);
 
+        if (longVideo != null) {
+            LinearLayout controls = row();
+            play = button("", () -> toggle(longVideo::togglePlay));
+            mute = button("", () -> toggle(longVideo::toggleMute));
+            controls.addView(play, weighted());
+            controls.addView(mute, weighted());
+            root.addView(controls);
+        }
+
         root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
             public void onViewAttachedToWindow(View view) {}
@@ -210,6 +228,12 @@ final class PlaybackSpeedPanel {
     private boolean canUsePlayer() {
         if (disposed) return false;
         if (story) return true;
+        if (longVideo != null) {
+            if (longVideo.isCurrent()) return true;
+            dispose();
+            dialog.dismiss();
+            return false;
+        }
         if (PlaybackSpeed.isCurrentReelSource(player, reelSource)) return true;
         // Losing the request is terminal even if the same player later starts again.
         reelSource = null;
@@ -218,12 +242,28 @@ final class PlaybackSpeedPanel {
         return false;
     }
 
+    private void toggle(Runnable action) {
+        try {
+            if (!canUsePlayer()) return;
+            action.run();
+            update();
+        } catch (RuntimeException | LinkageError e) {
+            Logger.printException(() -> "Failed to toggle long video playback or sound", e);
+        }
+    }
+
     private boolean update() {
         try {
             if (!canUsePlayer()) return false;
+            if (longVideo != null) {
+                play.setText(str(longVideo.playRequested() ? "spookd_video_editor_pause" : "spookd_video_editor_play"));
+                mute.setText(str(longVideo.muted() ? "spookd_long_video_unmute" : "spookd_long_video_mute"));
+                float speed = longVideo.speed();
+                if (speed != selectedSpeed) selectSpeed(speed);
+            }
             int total = durationMs();
             bar.setEnabled(total > 0);
-            if (total <= 0) return !story && reelDurationRetries-- > 0;
+            if (total <= 0) return longVideo != null || (!story && reelDurationRetries-- > 0);
             reelDurationRetries = 0;
             duration.setText(PlaybackSpeed.formatTime(total));
             if (dragging) return true;
@@ -242,7 +282,10 @@ final class PlaybackSpeedPanel {
     private void seek(int positionMs) {
         try {
             if (!canUsePlayer()) return;
-            if (story) StoryPlayback.seekTo(player, positionMs);
+            if (longVideo != null) {
+                int total = durationMs();
+                if (total > 0) longVideo.seekTo(PlaybackSpeed.seekTarget(positionMs, 0, total));
+            } else if (story) StoryPlayback.seekTo(player, positionMs);
             else PlaybackSpeed.seekTo(player, positionMs, false);
         } catch (Throwable t) {
             Logger.printException(() -> "Failed to seek", t);
@@ -266,7 +309,9 @@ final class PlaybackSpeedPanel {
     private void pickSpeed(float speed) {
         try {
             if (!canUsePlayer()) return;
-            if (story) {
+            if (longVideo != null) {
+                longVideo.setSpeed(speed);
+            } else if (story) {
                 StoryPlayback.setSpeed(player, speed);
             } else {
                 PlaybackSpeed.setSpeed(player, speed);
@@ -274,19 +319,26 @@ final class PlaybackSpeedPanel {
                 if (!canUsePlayer()) return;
                 PlaybackSpeed.onPanelSpeedPicked(player, speed);
             }
-            for (int i = 0; i < speeds.length; i++) {
-                style(speeds[i], PlaybackSpeed.PRESETS[i] == speed);
-            }
+            selectSpeed(speed);
         } catch (Throwable t) {
             Logger.printException(() -> "Failed to set the playback speed", t);
         }
     }
 
+    private void selectSpeed(float speed) {
+        selectedSpeed = speed;
+        for (int i = 0; i < speeds.length; i++) {
+            style(speeds[i], PlaybackSpeed.PRESETS[i] == speed);
+        }
+    }
+
     private int durationMs() {
+        if (longVideo != null) return longVideo.durationMs();
         return story ? StoryPlayback.durationMs(player) : PlaybackSpeed.durationMs(player);
     }
 
     private int positionMs() {
+        if (longVideo != null) return longVideo.positionMs();
         return story ? StoryPlayback.positionMs(player) : PlaybackSpeed.positionMs(player);
     }
 
