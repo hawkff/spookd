@@ -8,7 +8,23 @@ package app.spookd.patches.instagram.entity.trackDataIntf
 
 import app.crimera.utils.changeFirstString
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.patch
+import app.spookd.patches.instagram.utils.Constants
+import com.android.tools.smali.dexlib2.Opcode
+
+private const val EXTENSION_CLASS_DESCRIPTOR = "${Constants.ENTITY_CLASS}/TrackDataIntf;"
+
+private object TrackDataFromMusicInfoMethodFingerprint : Fingerprint(
+    definingClass = "Lcom/instagram/api/schemas/MusicInfo;",
+    returnType = "Lcom/instagram/api/schemas/TrackData;",
+)
+
+private object AudioFilterInfoTreeUpdaterFingerprint : Fingerprint(
+    definingClass = "Lcom/instagram/api/schemas/ImmutablePandoAudioFilterInfo;",
+    returnType = "Lcom/facebook/pando/TreeUpdaterJNI;",
+    filters = listOf(methodCall(opcode = Opcode.INVOKE_VIRTUAL)),
+)
 
 private fun extensionMethod(name: String) = Fingerprint(definingClass = EXTENSION_CLASS_DESCRIPTOR, name = name)
 

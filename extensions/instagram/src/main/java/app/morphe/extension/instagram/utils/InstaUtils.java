@@ -16,7 +16,6 @@ import android.os.Looper;
 import android.os.Process;
 
 import java.io.File;
-import java.net.HttpURLConnection;
 import java.util.function.Function;
 
 import app.morphe.extension.instagram.constants.Constants;
@@ -27,9 +26,7 @@ import app.morphe.extension.crimera.PikoUtils;
 
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.requests.Requester;
-import app.morphe.extension.shared.requests.Route;
 import app.morphe.extension.shared.Logger;
-import static app.morphe.extension.shared.requests.Route.Method.GET;
 
 public class InstaUtils {
 
@@ -79,9 +76,7 @@ public class InstaUtils {
         }
         Utils.runOnBackgroundThread(() -> {
             try {
-                Route route = new Route(GET, endpoint);
-                HttpURLConnection connection = Requester.getConnectionFromRoute(host, route);
-                String response = Requester.parseString(connection);
+                String response = Requester.get(host + endpoint);
 
                 boolean fileWritten = save.apply(response);
 

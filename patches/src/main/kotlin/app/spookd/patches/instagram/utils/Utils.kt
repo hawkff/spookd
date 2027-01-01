@@ -12,6 +12,7 @@ import app.spookd.patches.instagram.utils.Constants.ACTIVITY_SETTINGS_STATUS_CLA
 import app.spookd.patches.instagram.utils.Constants.LOAD_FLAGS_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionFilter
+import app.morphe.patcher.Match
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -22,6 +23,7 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.string
+import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -29,6 +31,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
@@ -79,6 +82,10 @@ internal fun storyBindingFingerprint(component: String, filters: List<Instructio
 internal fun requirePublic(member: String, accessFlags: Int) {
     if (!AccessFlags.PUBLIC.isSet(accessFlags)) throw PatchException("$member is not public")
 }
+
+/** Type referenced by a matched instruction such as a check-cast or new-instance. */
+internal val Match.InstructionMatch.typeReference: String
+    get() = instruction.getReference<TypeReference>()!!.type
 
 internal fun MethodReference.parameterList() = parameterTypes.map(CharSequence::toString)
 
